@@ -494,6 +494,9 @@ export const placePosition: Record<string, { lat: number; lng: number }> = Objec
 );
 
 
+/** Which area a place sits in. Ally's own record, not Google's. */
+export const placeAreaId = (id: string) => places.find((p) => p.googlePlaceId === id)?.areaId ?? null;
+
 export const placeById = (id: string) => places.find((p) => p.googlePlaceId === id);
 
 /** The ONLY input to a safety flag, and only rows where authorVerified. */

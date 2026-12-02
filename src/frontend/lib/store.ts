@@ -48,6 +48,9 @@ interface State {
   /** Per request: the landmark the person said they are asking from, if any.
       Never a coordinate — a landmark id or nothing (item 33). */
   askingFrom: Record<string, string | null>;
+  /** Per request: the place ids the client returned. A pick that is not in
+      here was never fetched, and may not be shown (item 46, PRD 13.2). */
+  candidateIds: Record<string, string[]>;
 
   users: User[];
   profiles: Profile[];
@@ -72,6 +75,10 @@ interface State {
   cases: ModerationCase[];
   savedPickIds: string[];
   likedPickIds: string[];
+  /** What the person saw when they liked it, captured at that moment. The
+      pick itself does not survive the refresh a like triggers, and a like
+      refers to what was on screen, not to a row looked up later. */
+  likedSnapshots: Array<{ pickId: string; placeId: string | null; name: string; categories: string[] }>;
   /** Type and size only. The bytes of an ID are never kept — see
       submitVerification(). */
   idUploads: Array<{ type: string; size: number; at: string }>;
@@ -149,6 +156,7 @@ function build(): State {
     outbox: [],
     actingUserId: seed.CURRENT_USER_ID,
     askingFrom: {},
+    candidateIds: {},
     users: structuredClone(seed.users),
     profiles: structuredClone(seed.profiles),
     privateAttributes: structuredClone(seed.privateAttributes),
@@ -170,6 +178,7 @@ function build(): State {
     cases: structuredClone(seed.moderationCases),
     savedPickIds: [],
     likedPickIds: [],
+    likedSnapshots: [],
     idUploads: [],
     blocks: [],
     lanternEvents: [],
@@ -458,7 +467,7 @@ function fitScore(place: Place, question: string, p: Profile, learned: string[])
  * substituted by code from the fetched payload, which is why the reason never
  * contains one.
  */
-function writeReason(place: Place, wantsQuiet: boolean): string {
+function writeReason(place: { name: string; qualities: string[] }, wantsQuiet: boolean): string {
   const picked = place.qualities.slice(0, 2);
   if (wantsQuiet && place.qualities.includes("quiet")) {
     const extra = place.qualities.find((x) => x !== "quiet");
@@ -477,6 +486,7 @@ function check(
   picks: Pick[],
   sources: SourceFetch[],
   absoluteNos: string[],
+  fetchedIds?: string[],
 ): { verdict: "pass" | "fail"; failures: Array<{ path: string; code: string }> } {
   const refs = new Set(sources.map((s) => s.sourceRef));
   const failures: Array<{ path: string; code: string }> = [];
@@ -484,7 +494,11 @@ function check(
   picks.forEach((pk, i) => {
     const cited = (pk.source as Source & { sourceRef?: string }).sourceRef;
     if (cited && !refs.has(cited)) failures.push({ path: `picks[${i}]`, code: "no_source" });
-    if (pk.placeId && !seed.placeById(pk.placeId)) failures.push({ path: `picks[${i}]`, code: "invented_place" });
+    /* A place must have come back from the client for THIS request. Checking
+       against a table would pass a place nobody fetched (item 46). */
+    if (pk.placeId && fetchedIds && !fetchedIds.includes(pk.placeId)) {
+      failures.push({ path: `picks[${i}]`, code: "invented_place" });
+    }
     if (!pk.reason.trim()) failures.push({ path: `picks[${i}].reason`, code: "source_mismatch" });
     try { rejectModelFacts(pk.reason); } catch { failures.push({ path: `picks[${i}].reason`, code: "model_emitted_fact" }); }
     const hay = [...pk.categories, pk.name].map(rules.normaliseNo);
@@ -680,10 +694,6 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     maxResultCount: 20,
   });
 
-  /* The seed's own record of each place, for qualities the API does not
-     carry. A candidate Ally has no record of is still a candidate. */
-  const recorded = (id: string) => seed.places.find((x) => x.googlePlaceId === id);
-
   let candidates = nearby.places;
   if (candidates.length === 0) {
     candidates = (await placesClient().searchNearby({
@@ -697,11 +707,12 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     p.absoluteNos,
   ) as typeof candidates;
 
+  /* Everything the client returned, so nothing outside it can be shown. */
+  db().candidateIds[req.id] = candidates.map((c) => c.id);
+
   const weekday = new Date().getDay();
-  const kept: Array<{ place: Place; result: (typeof candidates)[number]; note?: string; distanceM: number }> = [];
+  const kept: Array<{ result: (typeof candidates)[number]; note?: string; distanceM: number; qualities: string[] }> = [];
   for (const c of candidates) {
-    const rec = recorded(c.id);
-    if (!rec) continue;
     const fit = rules.practicalFit({
       hours: c.openingHours[weekday] ?? null,
       arriveAtMinutes,
@@ -712,14 +723,19 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       radiusKm: req.radiusKm,
     });
     if (!fit.ok) continue;
-    kept.push({ place: rec, result: c, note: fit.note, distanceM: c.distanceM });
+    /* Facts from the API payload; qualities from Ally's own records, kept
+       separate so each is cited to the right source. */
+    kept.push({
+      result: c, note: fit.note, distanceM: c.distanceM,
+      qualities: c.qualities.length > 0 ? c.qualities : allyQualitiesFor(c.id),
+    });
   }
 
   /* 3. Travel time from the area being searched, one batched call. */
   const travel = await routesClient().travelTimes({
     origin: area.centroid,
     destinations: kept.map((k) => ({
-      id: k.place.googlePlaceId,
+      id: k.result.id,
       lat: k.result.location.lat,
       lng: k.result.location.lng,
       straightLineM: k.distanceM,
@@ -731,9 +747,9 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   const scored = kept.map((k) => {
     const fit = taste.fitFor(
       {
-        name: k.place.name,
-        categories: k.place.categories,
-        qualities: k.place.qualities,
+        name: k.result.displayName,
+        categories: k.result.categories,
+        qualities: k.qualities,
         distanceM: k.distanceM,
         priceMinor: k.result.priceLevelMinor,
         rating: k.result.rating,
@@ -748,8 +764,8 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   scored.sort(
     (a, b) =>
       b.fit - a.fit ||
-      (secondsFor.get(a.place.googlePlaceId) ?? a.distanceM) -
-        (secondsFor.get(b.place.googlePlaceId) ?? b.distanceM),
+      (secondsFor.get(a.result.id) ?? a.distanceM) -
+        (secondsFor.get(b.result.id) ?? b.distanceM),
   );
   const top = scored.slice(0, 5);
 
@@ -761,7 +777,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     (signals.qualities.quiet ?? 0) > 0;
 
   const picks: Pick[] = top.map((k, i) => {
-    const flags = db().placeFlags.filter((f) => f.googlePlaceId === k.place.googlePlaceId);
+    const flags = db().placeFlags.filter((f) => f.googlePlaceId === k.result.id);
     const verifiedFlagCount = flags.filter((f) => f.authorVerified).length;
     const conf = rules.computeConfidence({
       fitScore: k.fit,
@@ -771,7 +787,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       unbacked: false,
     });
 
-    const reason = writeReason(k.place, wantsQuiet);
+    const reason = writeReason({ name: k.result.displayName, qualities: k.qualities }, wantsQuiet);
     rejectModelFacts(reason); // throws rather than shipping a model-written fact
 
     const source: Source & { sourceRef?: string } = {
@@ -780,14 +796,14 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       date: seed.TODAY(),
       confidence: conf.level,
       confidenceReason: conf.reason,
-      openUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
+      openUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.result.displayName)}`,
       googleAttribution:
         k.result.rating !== null && k.result.userRatingCount !== null && k.result.reviewSummary !== null
           ? {
               rating: k.result.rating,
               reviewCount: k.result.userRatingCount,
               summary: k.result.reviewSummary,
-              reviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
+              reviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.result.displayName)}`,
             }
           : undefined,
     };
@@ -795,11 +811,11 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     return {
       id: `pk-${req.id}-${i}`,
       rank: i,
-      name: k.place.name,
-      placeId: k.place.googlePlaceId,
+      name: k.result.displayName,
+      placeId: k.result.id,
       eventId: null,
       distanceM: k.distanceM,
-      travelTimeS: secondsFor.get(k.place.googlePlaceId) ?? null,
+      travelTimeS: secondsFor.get(k.result.id) ?? null,
       travelTimeEstimated: travel.estimated,
       reason,
       source,
@@ -807,7 +823,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       unbacked: false,
       saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
       startsAt: null,
-      categories: k.place.categories,
+      categories: k.result.categories,
       whyItFits: k.because.length > 0 ? k.because : ["near the area you're searching"],
     };
   });
@@ -845,7 +861,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   picks.forEach((pk, i) => (pk.rank = i));
 
   /* 5. The checker runs before anything is shown. */
-  const verdict = check(picks, sources, p.absoluteNos);
+  const verdict = check(picks, sources, p.absoluteNos, db().candidateIds[req.id]);
   if (verdict.verdict === "fail" || picks.length === 0) {
     // One retry would go here. A second failure is "not sure" plus locals.
     req.status = "not_sure";
@@ -912,13 +928,13 @@ export function isLiked(pickId: string): boolean {
 
 /** The places behind the likes, for the taste signals. */
 export function likedPlaces(): taste.LikedPlace[] {
-  const ids = new Set(db().likedPickIds);
-  const placeIds = new Set(
-    db().requests.flatMap((r) => r.picks).filter((p) => ids.has(p.id)).map((p) => p.placeId),
-  );
-  return seed.places
-    .filter((pl) => placeIds.has(pl.googlePlaceId))
-    .map((pl) => ({ name: pl.name, categories: pl.categories, qualities: pl.qualities }));
+  /* From the snapshot taken when the person tapped like, so it survives the
+     list refresh that a like triggers (item 46). */
+  return db().likedSnapshots.map((s) => ({
+    name: s.name,
+    categories: s.categories,
+    qualities: s.placeId ? allyQualitiesFor(s.placeId) : [],
+  }));
 }
 
 /** Drops the cached home lists so the next read re-runs the pipeline. Called
@@ -1003,7 +1019,12 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     });
   }
   if (action === "like" && pk) {
-    if (!db().likedPickIds.includes(pickId)) db().likedPickIds.push(pickId);
+    if (!db().likedPickIds.includes(pickId)) {
+      db().likedPickIds.push(pickId);
+      db().likedSnapshots.push({
+        pickId, placeId: pk.placeId, name: pk.name, categories: pk.categories,
+      });
+    }
     /* A like is a taste signal, so the next list is built with it. */
     refreshForYou();
     db().learnings.unshift({
@@ -1098,6 +1119,26 @@ export function askingFromView(requestId: string): {
     landmarkName: lm?.name ?? null,
     plot: lm?.plot ?? area.plot,
   };
+}
+
+/**
+ * What ALLY knows about a place, as opposed to what Google returns (item 46).
+ *
+ * Qualities — "quiet", "long tables", "open late" — are Ally's own content,
+ * gathered from checked content and from what members have said. They are
+ * cited as `ally_records`, never as Google: attributing Ally's editorial
+ * judgement to a maps provider would be a false citation (PRD 13.2).
+ *
+ * This is the seam where the real system reads `place_records` from Postgres.
+ */
+export function allyQualitiesFor(placeId: string): string[] {
+  return seed.places.find((p) => p.googlePlaceId === placeId)?.qualities ?? [];
+}
+
+/** Which places the client actually returned for a request. Nothing may be
+    shown that is not in here (PRD 13.2). */
+export function candidateIdsFor(requestId: string): Promise<string[]> {
+  return Promise.resolve(db().candidateIds[requestId] ?? []);
 }
 
 /**

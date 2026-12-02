@@ -1304,3 +1304,47 @@ describe("the nearest landmark, typed, refines what the area means (item 45)", (
     assert.ok(names.includes("Agara Lake"));
   });
 });
+
+describe("the app consumes API results, not the seed (item 46)", () => {
+  test("a pick's facts come from the client's payload", async () => {
+    const { request } = await store.createRequest({
+      questionText: "a quiet cafe to read", areaId: "area-hsr",
+    });
+    const pk = request.picks.find((p) => p.placeId);
+    assert.ok(pk);
+    const fromApi = await store.placeDetail(pk.placeId!);
+    assert.ok(fromApi);
+    assert.equal(pk.name, fromApi.name);
+    if (pk.source.googleAttribution) {
+      assert.equal(pk.source.googleAttribution.rating, fromApi.rating);
+      assert.equal(pk.source.googleAttribution.reviewCount, fromApi.reviewCount);
+    }
+  });
+
+  test("a place the client never returned cannot appear, whatever the seed holds", async () => {
+    const { request } = await store.createRequest({
+      questionText: "a quiet cafe to read", areaId: "area-hsr",
+    });
+    const returned = await store.candidateIdsFor(request.id);
+    for (const pk of request.picks) {
+      if (pk.placeId) assert.ok(returned.includes(pk.placeId), `${pk.name} was never fetched`);
+    }
+  });
+
+  test("qualities are Ally's own records, cited as such, not attributed to Google", async () => {
+    const q = store.allyQualitiesFor("gp-reading-cafe");
+    assert.ok(q.length > 0);
+    const { request } = await store.createRequest({
+      questionText: "a quiet cafe to read", areaId: "area-hsr",
+    });
+    assert.ok(store.sourcesFor(request.id).some((s) => s.kind === "ally_records"));
+  });
+
+  test("likes are read back from fetched picks, not from the seed table", async () => {
+    store.resetStore();
+    const pick = (await store.forYou())[0];
+    store.recordFeedback(pick.id, "like", null);
+    const liked = store.likedPlaces();
+    assert.ok(liked.some((l) => l.name === pick.name));
+  });
+});

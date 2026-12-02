@@ -3,7 +3,9 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db, forYou, myRequests, placeDetail, profile, seed, weekdayName } from "@/lib/store";
+import {
+  allyQualitiesFor, db, forYou, myRequests, placeDetail, profile, seed, weekdayName,
+} from "@/lib/store";
 import { safetyFlagFor, withinBudget, BUDGET_TOLERANCE_PCT } from "@/lib/rules";
 import { SafetyFlag, SourceLink } from "@/components/Trust";
 import { formatDistance } from "@/lib/format";
@@ -27,8 +29,10 @@ export default async function PickDetailsPage({
      and so is used HERE and never for a list. The seed record supplies the
      qualities the API does not carry. */
   const detail = await placeDetail(placeId, from);
-  const place = seed.placeById(placeId);
-  if (!detail || !place) notFound();
+  if (!detail) notFound();
+  /* Ally's own record of what the place is like, cited as ally_records and
+     never attributed to Google (item 46). */
+  const qualities = allyQualitiesFor(placeId);
 
   // Find the pick that produced this view, so feedback attaches to a real
   // impression rather than to a bare place id.
@@ -39,12 +43,13 @@ export default async function PickDetailsPage({
 
   const p = profile();
   const weekday = new Date().getDay();
-  const hours = detail.hours[weekday] ?? place.hours[weekday];
+  const hours = detail.hours[weekday];
   const flags = db().placeFlags.filter((f) => f.googlePlaceId === placeId);
   const flag = safetyFlagFor(flags);
-  const areaName = seed.areaById(place.areaId)?.name ?? "";
+  const areaId = seed.placeAreaId(placeId);
+  const areaName = seed.areaById(areaId ?? "")?.name ?? "";
 
-  const inBudget = withinBudget(detail.priceMinor ?? place.priceMinor, p.budgetDefaultMinor);
+  const inBudget = withinBudget(detail.priceMinor, p.budgetDefaultMinor);
   const localSaid = db().messages.find((m) => /quiet|calm|front room|well lit/i.test(m.body));
 
   return (
@@ -52,12 +57,12 @@ export default async function PickDetailsPage({
       <Link href={from ? `/ask/${from}` : "/home"} className="back">← Back</Link>
 
       <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
-        <h1 className="h1">{place.name}</h1>
+        <h1 className="h1">{detail.name}</h1>
         {flag && <SafetyFlag flag={flag} />}
       </div>
 
       <p className="meta" style={{ margin: 0 }}>
-        {areaName} · {formatDistance(place.distanceM)} · about {Math.round(place.travelTimeS / 60)} min away
+        {areaName} · {pick ? formatDistance(pick.distanceM) : ""}{pick?.travelTimeS ? ` · about ${Math.round(pick.travelTimeS / 60)} min away` : ""}
       </p>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -73,12 +78,12 @@ export default async function PickDetailsPage({
         <div className="row">
           <span style={{ fontSize: 14 }}>Price against your budget</span>
           <strong style={{ fontSize: 14, color: inBudget ? "var(--safe-ink)" : "var(--warn-ink)" }}>
-            {place.priceMinor === null
+            {detail.priceMinor === null
               ? "no typical spend"
-              : `₹${(place.priceMinor / 100).toFixed(0)} vs your ₹${((p.budgetDefaultMinor ?? 0) / 100).toFixed(0)}`}
+              : `₹${(detail.priceMinor / 100).toFixed(0)} vs your ₹${((p.budgetDefaultMinor ?? 0) / 100).toFixed(0)}`}
           </strong>
         </div>
-        {place.priceMinor !== null && !inBudget && (
+        {detail.priceMinor !== null && !inBudget && (
           <span className="muted" style={{ fontSize: 12 }}>
             More than {BUDGET_TOLERANCE_PCT}% over your usual, so Ally would not have suggested this
             without you asking for it.
@@ -90,7 +95,7 @@ export default async function PickDetailsPage({
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontSize: 14 }}>Why it fits you</span>
           <strong style={{ fontSize: 15, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-            {pick?.reason ?? place.qualities.slice(0, 2).join(", ")}
+            {pick?.reason ?? qualities.slice(0, 2).join(", ")}
           </strong>
           <span className="muted" style={{ fontSize: 12 }}>
             From what Ally has learned about you, and what this place is actually like.
@@ -131,12 +136,12 @@ export default async function PickDetailsPage({
           </p>
         )}
 
-        {place.rating !== null && (
+        {detail.rating !== null && (
           <span className="muted" style={{ fontSize: 12 }}>
-            Beside that, Google rates it {place.rating} from{" "}
-            {place.reviewCount?.toLocaleString("en-IN")} reviews: &ldquo;{place.reviewSummary}&rdquo;{" "}
+            Beside that, Google rates it {detail.rating} from{" "}
+            {detail.reviewCount?.toLocaleString("en-IN")} reviews: &ldquo;{detail.reviewSummary}&rdquo;{" "}
             <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}`}
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(detail.name)}`}
               target="_blank"
               rel="noreferrer"
             >
@@ -159,10 +164,10 @@ export default async function PickDetailsPage({
 
       <PickActions
         pickId={pick?.id ?? ""}
-        placeId={place.googlePlaceId}
-        placeName={place.name}
-        mapsUrl={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}`}
-        areaId={place.areaId}
+        placeId={detail.id}
+        placeName={detail.name}
+        mapsUrl={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(detail.name)}`}
+        areaId={areaId ?? ""}
         saved={pick?.saved ?? false}
       />
     </div>

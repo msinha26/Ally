@@ -28,6 +28,26 @@ actually calls; the rest of this document describes the design.
 | Speech to text | no | no | no | The mic is a 900 ms timeout that types a canned phrase |
 | Langfuse | no | no | no | No tracing of any kind |
 
+## 0.1 Where the data comes from
+
+The application consumes the **client's payload**, not the seed. Facts and editorial content are
+kept apart, because they have different sources and must be cited differently:
+
+| Field | Source | Cited as |
+| --- | --- | --- |
+| name, rating, review count, review summary, price level, opening hours, coordinates | the Places payload | `google_places`, with Google's attribution |
+| travel time | the Routes payload | `google_places` |
+| **qualities** — "quiet", "long tables", "open late" | **Ally's own records** (`allyQualitiesFor`) | `ally_records` |
+| which area a place sits in | Ally's own records | `ally_records` |
+
+Attributing Ally's editorial judgement to a maps provider would be a false citation, so the two
+never merge. A pick is also checked against the ids the client actually returned for that request —
+checking against a table would pass a place nobody fetched.
+
+**The seed is the stub client's fixture, not an application data source.** With `GOOGLE_MAPS_SERVER_KEY`
+set, the live payload flows through the same code with no seed involvement, except for qualities and
+area membership, which are Ally's own content and in the real system come from Postgres.
+
 ## 1. The register
 
 | # | API | Host | Key | Supplies | Without it |
