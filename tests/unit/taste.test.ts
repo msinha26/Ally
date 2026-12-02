@@ -221,3 +221,39 @@ describe("a reason names the signal it actually came from", () => {
     assert.ok(!f.because.some((b) => /liked before|told Ally/.test(b)));
   });
 });
+
+describe("a nearby rail means nearby (found with live Google data)", () => {
+  /* Live Google returns a far larger pool than the seed ever did, and a
+     quiet place 17 km away was outranking a quiet place 2 km away. A
+     67-minute journey is not "near me", whatever else is right about it. */
+
+  const sig = tasteSignals(base);
+  const at = (distanceM: number, qualities: string[] = ["quiet"]) => ({
+    name: "P", categories: ["cafe"], qualities, distanceM,
+    priceMinor: null, rating: 4.5, reviewCount: 2000,
+  });
+
+  test("a near place outranks a far one of the same character", () => {
+    const near = fitFor(at(1200), { question: "somewhere to sit", signals: sig, budgetMinor: null });
+    const far = fitFor(at(17000), { question: "somewhere to sit", signals: sig, budgetMinor: null });
+    assert.ok(near.score > far.score, `near ${near.score} vs far ${far.score}`);
+  });
+
+  test("character cannot buy back a very long journey", () => {
+    const perfectButFar = fitFor(at(17000, ["quiet", "calm", "outdoor", "good coffee"]), {
+      question: "quiet outdoor coffee", signals: sig, budgetMinor: null,
+    });
+    const plainButNear = fitFor(at(900, []), { question: "quiet outdoor coffee", signals: sig, budgetMinor: null });
+    assert.ok(plainButNear.score > perfectButFar.score,
+      `near-plain ${plainButNear.score} must beat far-perfect ${perfectButFar.score}`);
+  });
+
+  test("the penalty grows with distance rather than switching on at a line", () => {
+    const d = [1000, 4000, 9000, 16000].map((m) => fitFor(at(m), { question: "x", signals: sig, budgetMinor: null }).score);
+    for (let i = 1; i < d.length; i++) assert.ok(d[i] < d[i - 1], `${d}`);
+  });
+
+  test("a far place is still offered, just last (R-13)", () => {
+    assert.ok(fitFor(at(19000), { question: "x", signals: sig, budgetMinor: null }).score > 0);
+  });
+});

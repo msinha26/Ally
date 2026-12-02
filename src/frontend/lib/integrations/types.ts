@@ -83,7 +83,14 @@ export interface GeocodingClient {
    * Returns an AREA. The point is used once and dropped — the return type has
    * no coordinate in it, which is the control (PRD 10.3, R-08).
    */
-  reverseToArea(point: { lat: number; lng: number }): Promise<{ areaId: string; areaName: string }>;
+  reverseToArea(point: { lat: number; lng: number }): Promise<{
+    areaId: string | null;
+    areaName: string | null;
+    /** The position is outside the city Ally covers. Saying so is the only
+        honest answer: the alternative is curating Bengaluru for somebody in
+        Mumbai without mentioning it. */
+    outsideCity: boolean;
+  }>;
 }
 
 /* ------------------------------------------------------------------ routes -- */

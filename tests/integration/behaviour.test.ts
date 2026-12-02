@@ -1189,9 +1189,14 @@ describe("the geocoding client is what resolves a shared position (item 44)", ()
     assert.equal("lng" in r, false);
   });
 
-  test("a position far from every area still resolves to one", async () => {
+  test("a position outside the city says so rather than picking the nearest", async () => {
+    /* This test used to assert the opposite — that a far-off point still
+       resolved to SOME area. Live data showed what that meant: a Mumbai
+       position became "Yelahanka", and Ally would have curated Bengaluru
+       for someone 840 km away without a word. */
     const r = await store.resolvePosition({ lat: 19.07, lng: 72.87 });
-    assert.ok(store.seed.areas.some((a) => a.id === r.areaId));
+    assert.equal(r.outsideCity, true);
+    assert.equal(r.areaId, null);
   });
 });
 

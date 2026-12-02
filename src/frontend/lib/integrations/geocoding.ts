@@ -6,20 +6,18 @@
    field here for a point to survive in (PRD 10.3, R-05).
 
    STUB resolves to the nearest seeded area, which is what the live call's
-   `sublocality` result is matched against anyway. */
+   `sublocality` result is matched against anyway.
+
+   Either way, NEAREST IS NOT NEAR. A point outside the city resolves to
+   nothing and the caller is told, rather than being handed the closest
+   Bengaluru centroid 800 km away — see lib/map.ts areaForPosition. */
 
 import * as seed from "../seed.ts";
-import * as rules from "../rules.ts";
+import { areaForPosition } from "../map.ts";
 import type { GeocodingClient } from "./types.ts";
 
 function nearestArea(point: { lat: number; lng: number }) {
-  let best = seed.areas[0];
-  let bestM = Infinity;
-  for (const a of seed.areas) {
-    const m = rules.metresBetween(point, a.centroid);
-    if (m < bestM) { bestM = m; best = a; }
-  }
-  return best;
+  return areaForPosition(point).area;
 }
 
 /**
@@ -50,7 +48,8 @@ export function matchAreaName(body: unknown): string | null {
 const stub: GeocodingClient = {
   async reverseToArea(point) {
     const a = nearestArea(point);
-    return { areaId: a.id, areaName: a.name };
+    if (!a) return { areaId: null, areaName: null, outsideCity: true };
+    return { areaId: a.id, areaName: a.name, outsideCity: false };
   },
 };
 
@@ -68,7 +67,8 @@ function live(key: string): GeocodingClient {
          so it falls back to the nearest one it does. */
       const name = matchAreaName(await res.json());
       const a = (name ? seed.areas.find((x) => x.name === name) : undefined) ?? nearestArea(point);
-      return { areaId: a.id, areaName: a.name };
+      if (!a) return { areaId: null, areaName: null, outsideCity: true };
+      return { areaId: a.id, areaName: a.name, outsideCity: false };
     },
   };
 }

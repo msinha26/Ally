@@ -184,7 +184,10 @@ export async function shareNearestAreaAction(requestId: string, lat: number, lng
   /* Through the geocoding client: with a key this is Google's reverse
      geocode, without one it is the nearest seeded centroid. Either way what
      comes back is an area, and the point goes no further. */
-  const { areaId } = await store.resolvePosition({ lat, lng });
+  const { areaId, outsideCity } = await store.resolvePosition({ lat, lng });
+  if (outsideCity || !areaId) {
+    redirect(`/requests/${requestId}/people?location=outside`);
+  }
   store.setAskingFrom(requestId, { areaId, landmarkId: null });
   revalidatePath(`/requests/${requestId}/people`);
 }
@@ -228,7 +231,10 @@ export async function setSearchAreaAction(formData: FormData) {
 export async function setSearchAreaFromPositionAction(lat: number, lng: number) {
   await requireUser();
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-  const { areaId } = await store.resolvePosition({ lat, lng });
+  const { areaId, outsideCity } = await store.resolvePosition({ lat, lng });
+  /* Ally is in Bengaluru only. Quietly snapping a Mumbai position to the
+     nearest Bengaluru neighbourhood would curate the wrong city. */
+  if (outsideCity || !areaId) redirect("/home?location=outside");
   store.setSearchArea(areaId);
   revalidatePath("/home");
 }

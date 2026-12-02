@@ -20,8 +20,10 @@ import { LocationPicker } from "./LocationPicker";
 
 export default async function PeoplePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ requestId: string }>;
+  searchParams: Promise<{ location?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
@@ -29,6 +31,7 @@ export default async function PeoplePage({
   await requireUser();
 
   const { requestId } = await params;
+  const { location } = await searchParams;
   const req = requestById(requestId);
   if (!req) notFound();
 
@@ -106,6 +109,13 @@ export default async function PeoplePage({
                   just came from. The back link above already does it. */}
               <Link href={`/ask?area=${req.areaId}`} className="btn2">Try a wider area</Link>
             </div>
+
+            {location === "outside" && (
+              <div role="alert" className="notice notice-warn">
+                <strong>Ally isn&apos;t in your city yet.</strong> You seem to be outside Bengaluru.
+                Choose an area below instead.
+              </div>
+            )}
 
             <LocationPicker
               requestId={req.id}

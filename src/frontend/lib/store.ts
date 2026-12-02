@@ -1070,7 +1070,7 @@ export function landmarksIn(areaId: string) {
  */
 export async function resolvePosition(
   point: { lat: number; lng: number },
-): Promise<{ areaId: string; areaName: string }> {
+): Promise<{ areaId: string | null; areaName: string | null; outsideCity: boolean }> {
   return geocodingClient().reverseToArea(point);
 }
 

@@ -211,12 +211,27 @@ export function fitFor(
     because.push("somewhere plenty of people already go");
   }
 
-  /* ---- 4. where they are ----
-     Distance is measured from the area being searched, upstream. */
+  /* ---- 4. how far it actually is ----
+     Distance is measured from the area being searched, upstream.
+
+     A CONTINUOUS PENALTY, not a threshold. With live Google data the
+     candidate pool is large, and a stepped bonus let a quiet place 17 km and
+     67 minutes away outrank a quiet place 2 km away — every step above the
+     top band scored identically, so character decided everything. Nothing
+     about a café is worth an hour each way on a rail that says "near me".
+
+     It stays a penalty, never a filter: the worst case still scores above
+     the floor, so a distant place is offered last rather than hidden
+     (R-13). */
   const closeM = signals.prefersClose ? 1200 : 1500;
   if (place.distanceM <= closeM) { score += 0.15; because.push("a short walk away"); }
   else if (place.distanceM <= closeM * 2) score += 0.08;
-  else if (signals.prefersClose) score -= 0.05;
+
+  /* Beyond about 3 km it costs, rising with the distance and capped so it
+     can always be outweighed by an explicit ask plus strong fit. */
+  const farM = Math.max(0, place.distanceM - 3000);
+  if (farM > 0) score -= Math.min(0.5, (farM / 1000) * 0.035);
+  if (signals.prefersClose && farM > 0) score -= Math.min(0.1, (farM / 1000) * 0.008);
 
   /* ---- 5. what it costs, and what others make of it ---- */
   if (budgetMinor !== null && place.priceMinor !== null && place.priceMinor <= budgetMinor) {

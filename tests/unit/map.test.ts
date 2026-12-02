@@ -15,7 +15,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { mapPinFor, mapsMode } from "../../src/frontend/lib/map.ts";
+import { CITY_RADIUS_M, areaForPosition, mapPinFor, mapsMode } from "../../src/frontend/lib/map.ts";
 import * as seed from "../../src/frontend/lib/seed.ts";
 
 const hsr = seed.areaById("area-hsr")!;
@@ -56,5 +56,36 @@ describe("which map surface renders", () => {
     assert.equal(mapsMode(undefined), "schematic");
     assert.equal(mapsMode(""), "schematic");
     assert.equal(mapsMode("   "), "schematic");
+  });
+});
+
+describe("a position outside the city Ally covers (found with live data)", () => {
+  /* Live geocoding of a Mumbai point returned "Yelahanka" — the nearest
+     Bengaluru centroid, 840 km away. Ally would then have curated Bengaluru
+     cafés for someone standing in Mumbai, and said nothing about it. */
+
+  test("a point in the city resolves to its area", () => {
+    const r = areaForPosition({ lat: 12.9352, lng: 77.6245 });
+    assert.equal(r.area?.id, "area-kora");
+    assert.equal(r.outsideCity, false);
+  });
+
+  test("a point far outside the city says so rather than guessing", () => {
+    const r = areaForPosition({ lat: 19.07, lng: 72.87 }); // Mumbai
+    assert.equal(r.outsideCity, true);
+    assert.equal(r.area, null);
+  });
+
+  test("the edge of the city is still inside it", () => {
+    // Yelahanka is the furthest seeded area; a point just beyond it is fine.
+    const yela = seed.areaById("area-yela")!;
+    const r = areaForPosition({ lat: yela.centroid.lat + 0.02, lng: yela.centroid.lng });
+    assert.equal(r.outsideCity, false);
+    assert.equal(r.area?.id, "area-yela");
+  });
+
+  test("the boundary is a stated distance, not a magic number", () => {
+    assert.equal(typeof CITY_RADIUS_M, "number");
+    assert.ok(CITY_RADIUS_M > 20000);
   });
 });

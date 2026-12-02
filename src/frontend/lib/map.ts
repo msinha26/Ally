@@ -15,6 +15,8 @@
    components/GoogleAreaMap.tsx renders these and decides nothing.
    =========================================================================== */
 
+import * as seed from "./seed.ts";
+import * as rules from "./rules.ts";
 import type { Area } from "./types";
 
 /** Everything the map ever receives about one pin. */
@@ -63,3 +65,33 @@ export function mapsMode(browserKey: string | undefined): MapsMode {
 
 /** Where the map opens, and how tightly. A neighbourhood, not a street. */
 export const MAP_DEFAULT_ZOOM = 13;
+
+/**
+ * How far from a known neighbourhood a position can be and still count as
+ * "in this city". Generous — Bengaluru is large and Ally seeds only nine
+ * areas — but finite.
+ */
+export const CITY_RADIUS_M = 40_000;
+
+/**
+ * Which area a position belongs to, or an honest "not here".
+ *
+ * Found with live data: geocoding a Mumbai point returned Yelahanka, the
+ * nearest Bengaluru centroid 840 km away, and Ally would have gone on to
+ * curate Bengaluru cafés for someone standing in Mumbai without ever saying
+ * so. Nearest is not the same as near, and a city Ally has not launched in
+ * is a thing it should admit rather than approximate.
+ */
+export function areaForPosition(point: { lat: number; lng: number }): {
+  area: Area | null;
+  outsideCity: boolean;
+} {
+  let best: Area | null = null;
+  let bestM = Infinity;
+  for (const a of seed.areas) {
+    const m = rules.metresBetween(point, a.centroid);
+    if (m < bestM) { bestM = m; best = a; }
+  }
+  if (!best || bestM > CITY_RADIUS_M) return { area: null, outsideCity: true };
+  return { area: best, outsideCity: false };
+}
