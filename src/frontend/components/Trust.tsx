@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { likeAction } from "@/lib/actions";
+import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, languageLine } from "@/lib/format";
 
@@ -278,8 +279,10 @@ export function PersonSheet({
       {person.summary && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>{person.summary}</p>}
 
       <span style={{ fontSize: 14 }}>Languages: {languageLine(person.languages)}</span>
-      <span style={{ fontSize: 14 }}>
-        Lanterns: {person.lanterns}
+      {/* The mark beside the count (item 28). The number is still text. */}
+      <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
+        <LanternIcon size={16} />
+        {person.lanterns} {person.lanterns === 1 ? "Lantern" : "Lanterns"}
         {person.badge && ` · ${person.badge} badge`}
       </span>
       {person.topics.length > 0 && (
@@ -293,9 +296,10 @@ export function PersonSheet({
 
 /* ------------------------------------------------------------- safety menu -- */
 
-/** Report, Block and I'm in danger, from every chat, profile and pin (R-27). */
+/** Report, Block and Emergency, from every profile and pin (R-27, narrowed by
+    item 11: not from a chat menu — see docs/product/changelog.md). */
 export function SafetyMenu({
-  subjectId, threadId, onBlock, compact, blockButton,
+  subjectId, threadId, onBlock, compact, blockButton, showEmergency,
 }: {
   subjectId: string;
   threadId?: string | null;
@@ -304,6 +308,9 @@ export function SafetyMenu({
   /** Renders Block as a submit for the enclosing form, so a profile has one
       Block rather than two. */
   blockButton?: boolean;
+  /** Emergency is on by default, for pins and profiles. The chat menu is the
+      one place it is not offered (item 11). */
+  showEmergency?: boolean;
 }) {
   const reportHref = `/me/reports?subject=${subjectId}${threadId ? `&thread=${threadId}` : ""}`;
 
@@ -320,9 +327,11 @@ export function SafetyMenu({
           Block
         </button>
       )}
-      <Link href="/danger" className="danger" style={{ flex: compact ? 1 : undefined, minWidth: 120 }}>
-        I&apos;m in danger
-      </Link>
+      {showEmergency !== false && (
+        <Link href="/emergency" className="danger" style={{ flex: compact ? 1 : undefined, minWidth: 120 }}>
+          Emergency
+        </Link>
+      )}
     </div>
   );
 }

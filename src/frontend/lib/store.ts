@@ -1614,8 +1614,25 @@ export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings
   return ck;
 }
 
-export function submitVerification(): void {
+/**
+ * Records that an ID was submitted, and what kind of file it was.
+ *
+ * THE BYTES ARE DELIBERATELY NOT KEPT. The screen promises the document is
+ * stored encrypted on servers in India, readable only by the verification
+ * check and, if a check fails, by a moderator (R-06, ADR-0002). This build
+ * cannot do any of that, and keeping the file anyway would make the screen's
+ * promise false. So the file is checked against the fixed rules, its type and
+ * size are recorded, and the bytes are dropped.
+ *
+ * This is the seam where the real system hands the file to S3 with a KMS key
+ * and queues the verification check.
+ */
+export function submitVerification(meta?: { type: string; size: number }): void {
   currentUser().verificationState = "submitted";
+  if (meta) db().idUploads.push({ type: meta.type, size: meta.size, at: nowIso() });
+
+  /* The check is a moderator queue item, as it was before the upload became
+     real: an ID still gets looked at by a person. */
   db().cases.unshift({
     id: id("case"), kind: "id_check", subjectId: actingUserId(), reportId: null,
     urgency: 25, triageReason: "ID submitted, awaiting review.",

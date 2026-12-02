@@ -6,7 +6,7 @@ import { settingsAlerts } from "@/lib/store";
  * The tab shell. Side nav above 860px, bottom bar at or below it, from one
  * markup tree so the two forms cannot drift (PRD 7.1).
  *
- * S17 "I'm in danger" lives OUTSIDE this shell, at /danger, so it is reachable
+ * S17 "Emergency" lives OUTSIDE this shell, at /emergency, so it is reachable
  * with no chrome, no consent gate and no network.
  */
 /* This route reads live application state, so it is rendered per request.

@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { currentUser, meView } from "@/lib/store";
-import { submitVerificationAction } from "@/lib/actions";
+import { IdUpload } from "./IdUpload";
 
 const DOCS = ["Aadhaar", "Passport", "Driving licence", "Voter ID"];
 
@@ -16,8 +16,13 @@ const DOCS = ["Aadhaar", "Passport", "Driving licence", "Voter ID"];
    interaction. */
 export const dynamic = "force-dynamic";
 
-export default async function VerifyPage() {
+export default async function VerifyPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ uploaded?: string; error?: string }>;
+}) {
   await requireUser();
+  const { uploaded, error } = await searchParams;
 
   const me = currentUser();
   const v = meView().verification;
@@ -28,6 +33,19 @@ export default async function VerifyPage() {
         <div className="wrap narrow" style={{ gap: 16 }}>
           <Link href="/home" className="back">← Home</Link>
           <h1 className="h1" style={{ fontSize: 26 }}>Verify your ID</h1>
+
+          {/* The confirmation stays on this screen, where the upload happened
+              (item 27). */}
+          {uploaded && (
+            <div role="status" className="notice notice-info">
+              <strong>ID uploaded successfully.</strong> Our team will review and get back to you
+              shortly.
+            </div>
+          )}
+
+          {error && (
+            <div role="alert" className="notice notice-warn">{error}</div>
+          )}
 
           {v.state === "verified" ? (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -73,14 +91,7 @@ export default async function VerifyPage() {
                   ever sees it. It is deleted when your account is.
                 </p>
 
-                <form action={submitVerificationAction}>
-                  <button type="submit" className="btn" style={{ width: "100%" }}>
-                    Take a photo or upload a file
-                  </button>
-                </form>
-                <span className="muted" style={{ fontSize: 12, textAlign: "center" }}>
-                  This demo submits a placeholder. Nothing is uploaded.
-                </span>
+                <IdUpload />
               </div>
 
               <p className="muted" style={{ fontSize: 13, margin: 0 }}>

@@ -945,3 +945,29 @@ describe("the profile screen shows the Lanterns the person earned (item 28)", ()
     assert.equal("ageBand" in m, false);
   });
 });
+
+describe("the ID upload is checked on the server, not only in the browser (item 27)", () => {
+  test("an accepted image submits and records only its metadata", () => {
+    store.submitVerification({ type: "image/jpeg", size: 2048 });
+    assert.equal(store.currentUser().verificationState, "submitted");
+    const row = store.db().idUploads.at(-1)!;
+    assert.equal(row.type, "image/jpeg");
+    assert.equal(row.size, 2048);
+    // The bytes are deliberately not kept. See the spec, section 7.
+    assert.equal("bytes" in row, false);
+    assert.equal("content" in row, false);
+    assert.equal("data" in row, false);
+  });
+
+  test("a rejected file is refused by the rule before anything is recorded", () => {
+    assert.ok(rules.idUploadRejection({ type: "application/zip", size: 10 }));
+    assert.equal(store.currentUser().verificationState, "unverified");
+    assert.equal(store.db().idUploads.length, 0);
+  });
+
+  test("the verification state still moves for a submission with no metadata", () => {
+    store.submitVerification();
+    assert.equal(store.currentUser().verificationState, "submitted");
+    assert.equal(store.db().idUploads.length, 0);
+  });
+});

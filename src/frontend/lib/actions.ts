@@ -395,6 +395,30 @@ export async function disconnectChannelAction(formData: FormData) {
   revalidatePath("/rhythm");
 }
 
+/**
+ * Item 27. The browser's checks are a courtesy; these are the ones that
+ * decide, because a replayed action or a cleared `accept` attribute reaches
+ * here with anything at all.
+ */
+export async function uploadIdAction(formData: FormData) {
+  const file = formData.get("idFile");
+  if (!(file instanceof File) || file.size === 0) {
+    redirect(`/verify?error=${encodeURIComponent("Choose a photo of your ID to upload.")}`);
+  }
+
+  const why = rules.idUploadRejection({ type: file.type, size: file.size });
+  if (why) redirect(`/verify?error=${encodeURIComponent(why)}`);
+
+  /* Metadata only. The bytes are never read and never stored — see
+     store.submitVerification for why. */
+  store.submitVerification({ type: file.type, size: file.size });
+
+  revalidatePath("/verify");
+  revalidatePath("/settings");
+  revalidatePath("/home");
+  redirect("/verify?uploaded=1");
+}
+
 export async function submitVerificationAction() {
   store.submitVerification();
   revalidatePath("/verify");
