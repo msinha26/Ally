@@ -8,8 +8,26 @@ This document is the register: one row per API, mapped to the code that implemen
 
 Implemented in [`src/frontend/lib/integrations/`](../../src/frontend/lib/integrations/). One client
 per API, one interface per client, two implementations behind it — the live call and a seeded
-stand-in. **A key in the environment is the whole difference.** Swapping a stub for the real thing is
-configuration, not a rewrite, and `integrationModes()` reports which mode each one is in.
+stand-in. `integrationModes()` reports which mode each one is in.
+
+## 0. What is actually wired, as of 2026-12-02
+
+**A client existing is not an integration.** Three of the clients below are written, with their live
+HTTP calls, and are never called by the application — for those, setting the key changes nothing
+today. This table is the truth; the rest of this document describes the design.
+
+| API | Client written | Live call coded | **Called by the app** | Status |
+| --- | --- | --- | --- | --- |
+| Places — Nearby Search | yes | yes | yes, `store.ts` `buildPicksAsync` | **Integrated** |
+| Routes — Compute Route Matrix | yes | yes | yes, `store.ts` `buildPicksAsync` | **Integrated** |
+| Places — Place Details | yes | yes | **no** — the pick screen reads `seed.placeById()` | Client only |
+| Geocoding — reverse | yes | yes | **no** — "Where I am now" calls `store.areaNearest()` | Client only |
+| Brave Search — events | yes | yes | **no** — imported, never invoked | Client only |
+| Places Autocomplete | no | no | no | Not built |
+| Maps JavaScript | no | no | no | The map is a schematic `div`, not Google Maps |
+| Google Calendar | no | no | no | `connectCalendar()` writes the string `gcal-<slotId>` |
+| Speech to text | no | no | no | The mic is a 900 ms timeout that types a canned phrase |
+| Langfuse | no | no | no | No tracing of any kind |
 
 ## 1. The register
 
@@ -116,3 +134,6 @@ the stub remains the default so the app runs with no keys at all.
 **The live paths are written to the specification and have not been exercised against the real
 services** — this build has no keys and no allowlisted egress. They need a staging pass against real
 endpoints before anyone relies on them.
+
+And see section 0: for Place Details, Geocoding and events, a key changes nothing until the
+application actually calls those clients.
