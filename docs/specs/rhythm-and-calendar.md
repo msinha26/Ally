@@ -101,6 +101,27 @@ If the calendar write fails, the slot still exists in S14 and the WhatsApp remin
 calendar is an optional convenience, which is why PRD 5.3 rates it P0 but notes "optional, because
 WhatsApp reminders work without it".
 
+### 3.5 The calendar flow, as implemented (MEP frontend)
+
+The whole of section 3 exists in this build, behind the same key pair as sign-in:
+
+| | |
+| --- | --- |
+| LIVE when | `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are both set. Without them the buttons keep their in-process behaviour and nothing leaves the machine. |
+| Scope | `calendar.events`, requested from `lib/google-calendar.ts` only. The sign-in module (`lib/google-oauth.ts`) has no way to reach it, and `google-calendar.test.ts` asserts the sign-in URL never carries it. |
+| Consent screen | `access_type=offline` + `prompt=consent`, so a refresh token comes back even on a re-grant. |
+| Reads | **None.** The only verbs are POST (create one event) and DELETE (an event Ally itself created). There is no GET against `www.googleapis.com` in the module, and a test asserts that over every request a write issues. |
+| The write | `weeklyEventBody` builds exactly section 3.2's body: the slot title, the next matching weekday in `Asia/Kolkata`, `RRULE:FREQ=WEEKLY`, one popup reminder 60 minutes before, and **no attendees** — each property asserted by its own test. |
+| The token | The refresh token is encrypted at rest with AES-256-GCM under `GOOGLE_TOKEN_ENCRYPTION_KEY` (in this build a random in-process key stands in when the env key is unset; a restart clears it with the store), keyed to the person in the store — never in a cookie, never in a response. |
+| The pending slot | Rides in the OAuth state itself (`encodeCalendarState`), so the callback can write to the slot the person tapped and no other, and a state that does not verify never reaches a write. |
+| Degraded | A failure at any step lands back on `/rhythm?calendar=failed` with the slot untouched: still active, reminder only. The connection, once granted, is recorded even if the event write fails (3.4). |
+| Revocation | `/me` → Disconnect deletes the token (`revokeCalendarGrant`) and leaves existing events in place. The slots survive, marked "Reminder only". |
+| Removing a slot | `removeFromCalendarAction` deletes the event on Google first, best-effort, and never blocks the removal: a stub event id never reaches the outside world, and a failed delete does not hold the person's slot hostage. |
+
+Two screens reach the grant: the per-slot "Add to Google Calendar" on S14 (the tap is the ask; the
+slot rides in the state) and "Connect Google Calendar" on `/me` (grant only; the first event write
+waits for a slot tap). Sign-in never does.
+
 ---
 
 ## 4. Reminders

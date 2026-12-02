@@ -28,7 +28,7 @@ import {
   eventsClient, geocodingClient, placesClient, routesClient,
 } from "./integrations/index.ts";
 import type {
-  Account, AllyRequest, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
+  Account, AllyRequest, CalendarGrant, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
   PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
@@ -43,6 +43,10 @@ interface State {
   confirmTokens: ConfirmToken[];
   /** The stubbed mail transport, rendered at /dev/mail. */
   outbox: OutboxMessage[];
+  /** The Google Calendar grant, per person. Empty in the stub build: the
+      live grant is written only by the calendar callback route, and the
+      token in it is already encrypted (rhythm-and-calendar.md 3.3). */
+  calendarGrants: CalendarGrant[];
   /** Who the store is acting for. See actingUserId(). */
   actingUserId: string;
   /** Per request: the landmark the person said they are asking from, if any.
@@ -154,6 +158,7 @@ function build(): State {
     sessions: [],
     confirmTokens: [],
     outbox: [],
+    calendarGrants: [],
     actingUserId: seed.CURRENT_USER_ID,
     askingFrom: {},
     candidateIds: {},
@@ -1750,13 +1755,55 @@ export function addSlot(input: {
   return s;
 }
 
-/** A calendar event cannot exist without its own recorded consent (R-25). */
-export function connectCalendar(slotId: string): RhythmSlot | null {
+/**
+ * A calendar event cannot exist without its own recorded consent (R-25).
+ *
+ * In the stub build the event id is the placeholder below, and the write is
+ * the whole point of the demo. In the live build the id comes from Google
+ * itself (lib/google-calendar.ts createWeeklyEvent, called by the calendar
+ * callback route only after the state, the session and the grant all
+ * verified) — and recording the id and the consent in the same assignment
+ * is what keeps ck_rhythm__calendar_consented true in the real schema too.
+ */
+export function connectCalendar(slotId: string, eventId?: string): RhythmSlot | null {
   const s = db().rhythmSlots.find((x) => x.id === slotId);
   if (!s) return null;
   s.calendarConsentAt = nowIso();
-  s.calendarEventId = `gcal-${s.id}`;
+  s.calendarEventId = eventId ?? `gcal-${s.id}`;
   return s;
+}
+
+/* --------------------------------------------------- the calendar grant ---- */
+
+/**
+ * rhythm-and-calendar.md 3.3. The token is ALREADY encrypted by the caller
+ * (lib/google-calendar.ts); this store never sees the plaintext, so nothing
+ * downstream can leak it. One row per person: a re-grant replaces it.
+ */
+export function saveCalendarGrant(userId: string, encryptedRefreshToken: string): void {
+  const existing = db().calendarGrants.find((g) => g.userId === userId);
+  if (existing) {
+    existing.encryptedRefreshToken = encryptedRefreshToken;
+    existing.grantedAt = nowIso();
+    return;
+  }
+  db().calendarGrants.push({
+    userId, encryptedRefreshToken, grantedAt: nowIso(),
+  });
+}
+
+/** The encrypted token, for the one caller that needs it: the write path. */
+export function calendarGrant(userId: string): CalendarGrant | null {
+  return db().calendarGrants.find((g) => g.userId === userId) ?? null;
+}
+
+/**
+ * Revoking deletes the token and LEAVES existing events in place — they are
+ * the person's events now, not Ally's (3.3). Used by the disconnect control
+ * and nowhere else.
+ */
+export function revokeCalendarGrant(userId: string): void {
+  db().calendarGrants = db().calendarGrants.filter((g) => g.userId !== userId);
 }
 
 /**
@@ -2098,7 +2145,8 @@ export function disconnectChannel(key: ConnectionKey): Connections {
   }
   if (key === "googleCalendar") {
     /* Revoking deletes the token and LEAVES existing events in place: they are
-       the person's events now, not Ally's. */
+       the person's events now, not Ally's (rhythm-and-calendar.md 3.3). */
+    revokeCalendarGrant(actingUserId());
     c.googleCalendar = { connected: false, connectedAt: null };
     for (const slot of db().rhythmSlots) {
       if (slot.userId === actingUserId()) slot.calendarEventId = null;

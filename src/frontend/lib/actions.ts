@@ -17,6 +17,10 @@ import * as auth from "./auth";
 import * as rules from "./rules";
 import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
+import {
+  calendarConfigured, decryptRefreshToken, deleteEvent,
+  googleOAuthConfig, refreshAccessToken,
+} from "./google-calendar";
 
 /* ------------------------------------------------------------------ auth --- */
 
@@ -397,6 +401,14 @@ export async function connectCalendarAction(formData: FormData) {
   await requireUser();
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;
+
+  /* LIVE: the tap is the ask, and Google's consent screen is the yes. The
+     slot rides in the OAuth state, so the callback can write to this slot
+     and no other. Nothing is recorded until Google answers. */
+  if (calendarConfigured()) {
+    redirect(`/api/auth/google/calendar/start?slot=${encodeURIComponent(slotId)}`);
+  }
+
   store.connectCalendar(slotId);
   revalidatePath("/rhythm");
 }
@@ -404,9 +416,27 @@ export async function connectCalendarAction(formData: FormData) {
 /** The mirror of the calendar write. Clearing the event clears the consent
     with it, so a later write needs its own fresh yes (R-25, item 18). */
 export async function removeFromCalendarAction(formData: FormData) {
-  await requireUser();
+  const { account } = await requireUser();
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;
+  const slot = store.rhythm().find((s) => s.id === slotId);
+  if (!slot) return;
+
+  /* LIVE: the event Ally created is deleted on Google first, best-effort.
+     A slot id is deleted only if it is a real Google id — a stub id never
+     reaches the outside world. And a failed delete does NOT block the
+     removal: the slot is the person's to remove, whatever Google says. */
+  if (calendarConfigured() && slot.calendarEventId && !slot.calendarEventId.startsWith("gcal-")) {
+    const grant = store.calendarGrant(account.userId);
+    const refresh = grant ? decryptRefreshToken(grant.encryptedRefreshToken) : null;
+    if (refresh) {
+      const access = await refreshAccessToken({ config: googleOAuthConfig()!, refreshToken: refresh });
+      if (!("error" in access)) {
+        await deleteEvent({ accessToken: access.accessToken, eventId: slot.calendarEventId });
+      }
+    }
+  }
+
   store.removeFromCalendar(slotId);
   revalidatePath("/rhythm");
 }
@@ -494,6 +524,15 @@ export async function connectChannelAction(formData: FormData) {
   const key = String(formData.get("key") ?? "") as "whatsapp" | "email" | "googleCalendar";
   const value = String(formData.get("value") ?? "");
   if (!key) return;
+
+  /* The calendar is the one connection whose consent lives on Google's
+     screen, not in this form: LIVE sends the person there for the calendar
+     scope alone, and the callback records the connection (PRD 8.7, two
+     separate consents; the form tap is the first, Google's screen the second). */
+  if (key === "googleCalendar" && calendarConfigured()) {
+    redirect("/api/auth/google/calendar/start");
+  }
+
   try {
     store.connectChannel(key, value);
   } catch {

@@ -98,6 +98,15 @@ implies Google Calendar, which is optional, reads nothing, and still needs its
 own yes per rhythm slot before a single event is written. A number given here is
 never shown to another member: only the last four digits are kept for display.
 
+The calendar grant is real when the OAuth key pair is set: "Connect Google
+Calendar" here, and "Add to Google Calendar" on a rhythm slot, send the person
+to Google for the `calendar.events` scope alone — never at sign-in — and the
+refresh token is stored encrypted. Ally writes one repeating event per slot and
+reads nothing. Without the key pair the buttons stay in-process, like every
+other stub. See
+[`docs/specs/rhythm-and-calendar.md`](../../docs/specs/rhythm-and-calendar.md)
+section 3.5.
+
 ## What is real here, and what is not
 
 **Real**, and the reason the app is worth looking at rather than just the mockups:
@@ -135,7 +144,15 @@ never shown to another member: only the last four digits are kept for display.
   Places come from `lib/seed.ts`. The map on S10 is a schematic that receives exactly the payload the
   real one would: an area centroid and nothing else. The mic fills in a canned transcript after a pause,
   and shows it as editable text, which is the real interaction.
-- **Auth.** There is one signed-in person and no password check.
+- **Google sign-in and the Calendar write, round trip.** With
+  `GOOGLE_OAUTH_CLIENT_ID` / `GOOGLE_OAUTH_CLIENT_SECRET` set, S1 and S1b run the real OAuth code flow
+  with PKCE (`lib/google-oauth.ts`), and the calendar grant in
+  [`docs/specs/rhythm-and-calendar.md`](../../docs/specs/rhythm-and-calendar.md) section 3.5 runs
+  against Google too: `calendar.events`, one repeating event per slot, refresh token encrypted at
+  rest, reads nothing. Without the key pair the address stub stays, and a key in the environment is
+  the whole difference.
+- **Auth, when the OAuth key pair is unset.** Passwords, confirmations and sessions are real; the
+  Google hand-off is the address stub described above.
 - **Persistence.** State lives in a module-level object and resets when the server restarts.
 
 ## Where the app server went

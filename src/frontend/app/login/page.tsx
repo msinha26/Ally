@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { loginAction, loginGoogleAction, resendAction } from "@/lib/actions";
+import { googleOAuthConfigured } from "@/lib/google-oauth";
 import { DEMO_PASSWORD } from "@/lib/seed";
 
 export default async function LoginPage({
@@ -76,8 +77,23 @@ export default async function LoginPage({
             <button type="submit" className="btn">Log in</button>
           </form>
 
-          {/* An account created through the Google stub has no password, so
-              this is how it gets back in (review I2). */}
+          {/* An account created through Google has no password, so this is
+              how it gets back in (review I2). With the OAuth key pair set it
+              is the real flow; without it, the stub asks for the address. */}
+          {googleOAuthConfigured() ? (
+            <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+                Signed up with Google?
+              </strong>
+              <a
+                href="/api/auth/google/start"
+                className="btn2"
+                style={{ textAlign: "center", display: "block" }}
+              >
+                Continue with Google
+              </a>
+            </div>
+          ) : (
           <form action={loginGoogleAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
               Signed up with Google?
@@ -88,6 +104,7 @@ export default async function LoginPage({
             </label>
             <button type="submit" className="btn2">Continue with Google</button>
           </form>
+          )}
 
           <Link href="/" style={{ fontSize: 13, textAlign: "center" }}>
             I&apos;m new here — sign up

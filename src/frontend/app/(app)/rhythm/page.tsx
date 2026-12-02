@@ -20,14 +20,14 @@ import { AddAnything } from "./AddAnything";
 export default async function RhythmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string }>;
+  searchParams: Promise<{ week?: string; calendar?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
 
-  const { week } = await searchParams;
+  const { week, calendar } = await searchParams;
   /* 0 is today and the six days before it; each step back is another seven
      (item 41). Clamped so a hand-typed value cannot ask for the future. */
   const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
@@ -45,6 +45,21 @@ export default async function RhythmPage({
           </p>
         </div>
       </div>
+
+      {/* The calendar round trip answers here, in plain words. The failed
+          state is the degraded rule in person-readable form: the slot is
+          untouched and the reminders still work (rhythm-and-calendar.md 3.4). */}
+      {calendar === "connected" && (
+        <div role="status" className="notice notice-info">
+          It&apos;s in your calendar, with a reminder an hour before.
+        </div>
+      )}
+      {calendar === "failed" && (
+        <div role="alert" className="notice notice-warn">
+          Ally couldn&apos;t reach Google Calendar this time. Your slot is saved and your reminders
+          still work — try the calendar again any time.
+        </div>
+      )}
 
       {slots.length === 0 ? (
         <Empty
