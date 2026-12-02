@@ -7,6 +7,9 @@ export type VerificationState = "unverified" | "submitted" | "verified" | "faile
 export type MemberKind = "newcomer" | "settled";
 export type AccountFlag = "broker" | "business";
 export type StaffRole = "moderator" | "super_admin";
+/** Two roles, and a role is derived from the account email, never chosen
+    in any form (items 23 to 25). */
+export type AccountRole = "user" | "moderator";
 export type HelperRole = "answer" | "company" | "both";
 export type Channel = "app" | "whatsapp" | "email";
 export type RequestKind = "fact" | "places" | "company" | "ask_locals" | "housing";
@@ -21,7 +24,9 @@ export type SourceKind =
 export type ContentGroup = "area" | "home" | "essentials" | "transport" | "formalities";
 export type PlanStepStatus = "todo" | "done" | "skipped" | "not_relevant";
 export type ThreadKind = "locals" | "housing" | "company" | "group";
-export type ThreadState = "open" | "collapsed" | "closed";
+/** A thread freezes once its outcome is answered, or after 7 days with no
+    answer (items 13, 14). Frozen is terminal: it is never reopened. */
+export type ThreadState = "open" | "collapsed" | "frozen" | "closed";
 export type MessageStatus = "pending" | "sent" | "blocked";
 export type CaseKind = "report" | "ai_flag" | "id_check" | "distress" | "misuse" | "underage";
 export type CaseState = "open" | "in_review" | "decided";

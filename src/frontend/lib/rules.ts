@@ -9,7 +9,8 @@
    =========================================================================== */
 
 import type {
-  Area, Confidence, HelperSettings, PlaceFlag, RequestKind, SafetyFlagView, User,
+  AccountRole, Area, Confidence, HelperSettings, PlaceFlag, RequestKind,
+  SafetyFlagView, User,
 } from "./types";
 
 export class RuleViolation extends Error {
@@ -491,5 +492,69 @@ export function misuseCheck(text: string): MisuseKind {
   if (/\b(date|dating|romantic|girlfriend|boyfriend|hook ?up)\b/.test(t)) return "dating";
   if (LOCATION_PROBE.some((p) => t.includes(p)) || /\b(home address|exact location)\b/.test(t)) return "locating";
   if (/\b(discount|offer|promo|my business|my cafe|my shop|advertis)\b/.test(t)) return "promotion";
+  return null;
+}
+
+/* ------------------------------------------------------------------ roles -- */
+
+/**
+ * Who is staff. A moderator is recognised by their address and nothing else:
+ * no form, route or action anywhere accepts a role, so there is no field for a
+ * client to set (items 23 to 25).
+ *
+ * In the architecture of record this list is a column on the accounts table,
+ * seeded by an operator. It is here, in code, for the same reason every other
+ * fixed rule is: a prompt or a client must never be able to change it.
+ */
+export const MODERATOR_EMAILS: readonly string[] = ["moderator@ally.example.in"];
+
+export function roleForEmail(email: string): AccountRole {
+  return MODERATOR_EMAILS.includes(email.trim().toLowerCase()) ? "moderator" : "user";
+}
+
+/* ---------------------------------------------------------------- threads -- */
+
+export const THREAD_FREEZE_DAYS = 7;
+
+export type ThreadStatus = "helped" | "didnt_help" | "awaiting";
+
+/** One status per thread, derived from the thread alone (item 12). */
+export function threadStatus(t: { outcome: { helped: boolean } | null }): ThreadStatus {
+  if (!t.outcome) return "awaiting";
+  return t.outcome.helped ? "helped" : "didnt_help";
+}
+
+/**
+ * An unanswered thread freezes 7 days after its last use (item 14). It keeps
+ * the status it had, which is "awaiting": a timeout must never read as a yes,
+ * because a yes is the only thing that awards a Lantern (R-19).
+ */
+export function shouldFreeze(
+  t: { outcome: { helped: boolean } | null; state: string; startedAt: string; lastUsedAt: string | null },
+  now = new Date(),
+): boolean {
+  if (t.outcome) return false;
+  if (t.state === "frozen" || t.state === "closed") return false;
+  const since = new Date(t.lastUsedAt ?? t.startedAt).getTime();
+  return now.getTime() - since >= THREAD_FREEZE_DAYS * 86_400_000;
+}
+
+/* ------------------------------------------------------------- id uploads -- */
+
+export const ID_UPLOAD_FORMATS = ["image/jpeg", "image/png", "image/heic"] as const;
+export const ID_UPLOAD_MAX_BYTES = 5 * 1024 * 1024;
+
+/**
+ * null means acceptable. A string is shown to the person exactly as returned,
+ * so it has to say what to do next rather than only what was wrong (item 27).
+ */
+export function idUploadRejection(file: { type: string; size: number }): string | null {
+  if (!(ID_UPLOAD_FORMATS as readonly string[]).includes(file.type)) {
+    return "That file type isn't accepted. Use JPEG, PNG or HEIC, up to 5 MB.";
+  }
+  if (file.size <= 0) return "That file is empty. Choose a photo of your ID.";
+  if (file.size > ID_UPLOAD_MAX_BYTES) {
+    return "That file is over 5 MB. Use JPEG, PNG or HEIC, up to 5 MB.";
+  }
   return null;
 }

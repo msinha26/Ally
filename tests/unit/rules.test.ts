@@ -11,7 +11,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  BUDGET_TOLERANCE_PCT, DEMO_MIN_VERIFIED_FLAGS, RuleViolation,
+  BUDGET_TOLERANCE_PCT, DEMO_MIN_VERIFIED_FLAGS, ID_UPLOAD_FORMATS, ID_UPLOAD_MAX_BYTES,
+  RuleViolation, THREAD_FREEZE_DAYS, idUploadRejection, roleForEmail, shouldFreeze, threadStatus,
   accessLevel, assertRadius, badgeFor, bannedWordCheck, computeConfidence,
   daysLeft, distressCheck, helperNotifiable, isNearBreach, labelsFor,
   lanternFor, lanternResetFor, localAskable, mayPromote, mayShareNumber,
@@ -551,5 +552,83 @@ describe("distress detection (PRD 8.6)", () => {
     ]) {
       assert.equal(distressCheck(m), false, m);
     }
+  });
+});
+
+/* ===========================================================================
+   Rules added 2026-12-02 for the auth, roles and screen changes.
+   docs/superpowers/specs/2026-12-02-ally-auth-roles-and-screen-changes-design.md
+   =========================================================================== */
+
+describe("roles are derived from the email, never chosen (items 23-25)", () => {
+  test("a listed address is a moderator", () => {
+    assert.equal(roleForEmail("moderator@ally.example.in"), "moderator");
+  });
+  test("case and surrounding whitespace do not change the answer", () => {
+    assert.equal(roleForEmail("  Moderator@Ally.Example.IN "), "moderator");
+  });
+  test("every other address is a user", () => {
+    assert.equal(roleForEmail("aarav@example.in"), "user");
+    assert.equal(roleForEmail(""), "user");
+    assert.equal(roleForEmail("moderator@ally.example.in.attacker.test"), "user");
+  });
+});
+
+describe("one status per thread (item 12)", () => {
+  test("a yes is helped", () => {
+    assert.equal(threadStatus({ outcome: { helped: true } }), "helped");
+  });
+  test("a no is didnt_help", () => {
+    assert.equal(threadStatus({ outcome: { helped: false } }), "didnt_help");
+  });
+  test("no answer is awaiting, never a yes", () => {
+    assert.equal(threadStatus({ outcome: null }), "awaiting");
+  });
+});
+
+describe("an unanswered thread freezes after 7 days (item 14)", () => {
+  const t = (days: number, over: Record<string, unknown> = {}) => ({
+    outcome: null as { helped: boolean } | null,
+    state: "collapsed",
+    startedAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+    lastUsedAt: null as string | null,
+    ...over,
+  });
+  test("six days is not yet", () => { assert.equal(shouldFreeze(t(6)), false); });
+  test("exactly seven days freezes", () => { assert.equal(shouldFreeze(t(7)), true); });
+  test("eight days freezes", () => { assert.equal(shouldFreeze(t(8)), true); });
+  test("the clock runs from the last message, not the start", () => {
+    assert.equal(
+      shouldFreeze(t(30, { lastUsedAt: new Date(Date.now() - 2 * 86_400_000).toISOString() })),
+      false,
+    );
+  });
+  test("an answered thread is not touched by the timer", () => {
+    assert.equal(shouldFreeze(t(30, { outcome: { helped: true } })), false);
+  });
+  test("an already frozen thread is left alone", () => {
+    assert.equal(shouldFreeze(t(30, { state: "frozen" })), false);
+  });
+  test("the window is seven days", () => {
+    assert.equal(THREAD_FREEZE_DAYS, 7);
+  });
+});
+
+describe("ID upload limits are stated and enforced (item 27)", () => {
+  test("each accepted format passes", () => {
+    for (const type of ID_UPLOAD_FORMATS) {
+      assert.equal(idUploadRejection({ type, size: 1024 }), null);
+    }
+  });
+  test("another type is refused by name", () => {
+    const why = idUploadRejection({ type: "application/pdf", size: 1024 });
+    assert.match(String(why), /JPEG, PNG or HEIC/);
+  });
+  test("exactly the limit passes and one byte over is refused", () => {
+    assert.equal(idUploadRejection({ type: "image/png", size: ID_UPLOAD_MAX_BYTES }), null);
+    assert.match(String(idUploadRejection({ type: "image/png", size: ID_UPLOAD_MAX_BYTES + 1 })), /5 MB/);
+  });
+  test("an empty file is refused", () => {
+    assert.match(String(idUploadRejection({ type: "image/png", size: 0 })), /empty/i);
   });
 });
