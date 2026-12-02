@@ -134,6 +134,13 @@ export default async function ProfilePage() {
         </span>
       </div>
 
+      {/* ---------- sign out ---------- */}
+      {/* Signing out is about the person's identity, so it lives on the
+          Profile tab, beside the account itself — not among the controls. */}
+      <form action="/logout" method="post">
+        <button type="submit" className="btn2" style={{ width: "100%" }}>Sign out</button>
+      </form>
+
       {/* ---------- where the controls live ---------- */}
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         Verification, how Ally reaches you, check-in settings, your public summary and deleting

@@ -133,11 +133,6 @@ export default async function SettingsPage({
         stopped={m.helperSettings?.stopped ?? false}
       />
 
-      {/* ---------- sign out ---------- */}
-      <form action="/logout" method="post">
-        <button type="submit" className="btn2" style={{ width: "100%" }}>Sign out</button>
-      </form>
-
       {/* ---------- delete account (item 20) ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10, borderColor: "var(--danger-border)" }}>
         <strong className="h2">Delete my account and data</strong>

@@ -15,6 +15,7 @@ follow them; **the PRD does not yet**, and needs updating.
 
 | Date | Change | Conflicts with |
 | --- | --- | --- |
+| 2026-12-02 | Sign out moves from Settings to the Profile tab: signing out is about the person's identity, not a control | Nothing. Settings keeps the controls; the Profile tab keeps the person |
 | 2026-12-02 | Once a person says yes to being a helper, two checkboxes say what kind: "Being company for men / women" and "Responding to questions". Checking neither while saying yes is the same as saying no | Nothing. The two boxes fold into the one stored role (answer / company / both); R-33 is unchanged |
 | 2026-12-02 | Open to being a helper is one small yes/no toggle, not a slider with kind radios: Yes opens the helper row (first yes at the default cap of 4 a week, both kinds; a returning yes keeps the limit and kind the person last chose), No stops it instantly and the row survives stopped. The weekly cap and kind are no longer asked on Settings | Nothing. R-33 keeps the opt-in opt-in and revocable; the cap is still enforced by `helperNotifiable` |
 | 2026-12-02 | Settings is the controls only: How others see you (the summary is now editable, not just hideable), Verification, How Ally reaches you, Check-ins, and Open to being a helper as one slider (the weekly limit is the opt-in, with the kind chosen beside it; stopping stops instantly and survives as stopped, not deleted). Who you are moved to the Profile tab | Nothing. The summary stays the person's own words; the helper opt-in stays opt-in and revocable (R-33) |
