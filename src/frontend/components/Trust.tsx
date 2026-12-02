@@ -17,7 +17,7 @@ import Link from "next/link";
 import { likeAction } from "@/lib/actions";
 import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
-import { formatDistance, languageLine } from "@/lib/format";
+import { formatDistance, formatTravel, languageLine } from "@/lib/format";
 
 /** An event's date, substituted in code. A fact never reaches a card through
     a writer-produced string (PRD 13.2). */
@@ -177,6 +177,8 @@ export interface PickCardProps {
   /** Required. There is no way to omit it. */
   source: Source;
   travelTimeS?: number | null;
+  /** The mode the time was measured in, so "12 min away" says by what. */
+  travelMode?: "walk" | "twoWheeler" | "car" | null;
   /** Optional ONLY because absence is meaningful: no flag is not a bad sign. */
   safetyFlag?: SafetyFlagView | null;
   unbacked?: boolean;
@@ -196,7 +198,7 @@ export interface PickCardProps {
 
 export function PickCard(props: PickCardProps) {
   const {
-    href, pickId, name, distanceM, reason, source, travelTimeS, safetyFlag,
+    href, pickId, name, distanceM, reason, source, travelTimeS, travelMode, safetyFlag,
     unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated, startsAt,
   } = props;
 
@@ -215,7 +217,7 @@ export function PickCard(props: PickCardProps) {
         <span className="meta" style={{ display: "block", marginTop: 4 }}>
           {startsAt ? formatEventDate(startsAt) : formatDistance(distanceM)}
           {!startsAt && travelTimeS
-            ? ` · ${Math.round(travelTimeS / 60)} min${travelTimeEstimated ? " (estimated)" : ""} away`
+            ? ` · ${formatTravel(travelTimeS, travelMode, travelTimeEstimated)}`
             : ""}
           {" · "}
           {reason}

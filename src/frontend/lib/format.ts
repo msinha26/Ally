@@ -5,9 +5,73 @@ export function formatDistance(m: number): string {
   return m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1)} km`;
 }
 
-export function formatTravel(seconds: number | null | undefined): string {
+export function formatTravel(
+  seconds: number | null | undefined,
+  mode?: TravelMode | null,
+  estimated?: boolean,
+): string {
   if (!seconds) return "";
-  return `${Math.round(seconds / 60)} min away`;
+  const label = mode ? TRAVEL_MODE_LABEL[mode] : null;
+  return `${Math.round(seconds / 60)} min away${label ? ` by ${label}` : ""}${estimated ? " (estimated)" : ""}`;
+}
+
+/* The three ways around Bengaluru. The label is what the person reads; the
+   keys are what the Routes API answered. */
+export type TravelMode = "walk" | "twoWheeler" | "car";
+export const TRAVEL_MODE_LABEL: Record<TravelMode, string> = {
+  walk: "walk",
+  twoWheeler: "2-wheeler",
+  car: "car",
+};
+
+/** The mode worth showing: a walk if it is genuinely walkable, otherwise the
+    2-wheeler time (the everyday mode here), otherwise the car. A null mode
+    means no mode answered, which renders as the bare distance. */
+export function preferredTravelMode(seconds: {
+  walk: number | null;
+  twoWheeler: number | null;
+  car: number | null;
+}): { mode: TravelMode; seconds: number } | null {
+  const WALKABLE_S = 15 * 60;
+  if (seconds.walk !== null && seconds.walk <= WALKABLE_S) return { mode: "walk", seconds: seconds.walk };
+  if (seconds.twoWheeler !== null) return { mode: "twoWheeler", seconds: seconds.twoWheeler };
+  if (seconds.car !== null) return { mode: "car", seconds: seconds.car };
+  if (seconds.walk !== null) return { mode: "walk", seconds: seconds.walk };
+  return null;
+}
+
+/* ---- what the place is useful for -----------------------------------------
+   Built from the API's own categories (never from a model's imagination,
+   PRD 13.2): one line the person can read in a second. A metro station is
+   called a metro station; what Google's reviews say the place is good for
+   rides along when it exists. */
+const USEFUL_FOR: Array<[RegExp, string]> = [
+  [/metro|subway|transit|train_station|transport/, "A metro stop — for getting across the city"],
+  [/grocery|supermarket|essentials/, "Daily groceries and fresh produce"],
+  [/pharmacy|drugstore/, "Medicines and first aid"],
+  [/cafe|coffee/, "Coffee, snacks and a table to sit at"],
+  [/restaurant|food|meal|dinner/, "Meals out, from quick bites to dinner"],
+  [/mall|shopping|clothing|store/, "Shopping across many stores"],
+  [/gym|fitness/, "Workouts and fitness classes"],
+  [/park|garden|walk/, "Walks, runs and open air"],
+  [/library|bookshop|book/, "Quiet reading and study space"],
+  [/salon|spa|beauty/, "Hair, grooming and self-care"],
+  [/school|college|university/, "Study and classes"],
+  [/hospital|clinic|doctor|dentist/, "Medical care and appointments"],
+  [/atm|bank/, "Money: cash and banking"],
+  [/worship|temple|mosque|church/, "A quiet place to pray"],
+];
+
+export function usefulFor(categories: string[], reviewSummary?: string | null): string {
+  for (const c of categories) {
+    for (const [pattern, line] of USEFUL_FOR) {
+      if (pattern.test(c.toLowerCase())) return line;
+    }
+  }
+  /* No category Ally knows. The reviews are still the API's own summary, so
+     quoting what they say is a fact, not a guess. */
+  if (reviewSummary && reviewSummary.trim().length > 0) return reviewSummary.trim();
+  return "Somewhere to check out";
 }
 
 export function formatRupees(minor: number | null): string {

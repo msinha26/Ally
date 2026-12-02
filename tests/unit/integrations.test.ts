@@ -93,7 +93,7 @@ describe("the geocoding client", () => {
 });
 
 describe("the routes client", () => {
-  test("travel times come back one per destination, in order", async () => {
+  test("travel times come back one per destination, per mode, in order", async () => {
     const r = await routesClient().travelTimes({
       origin: { lat: 12.9116, lng: 77.6474 },
       destinations: [
@@ -103,7 +103,16 @@ describe("the routes client", () => {
     });
     assert.equal(r.results.length, 2);
     assert.equal(r.results[0].id, "a");
-    assert.ok(r.results[0].seconds < r.results[1].seconds);
+    /* A mode that is not answered arrives as null, never as a guess. */
+    for (const key of ["walk", "twoWheeler", "car"] as const) {
+      assert.ok(r.results[0].seconds[key] !== undefined);
+      assert.ok(r.results[1].seconds[key] !== undefined);
+    }
+    /* On the same road a walk is never faster than a 2-wheeler, and the
+       nearer place is quicker by every mode. */
+    assert.ok(r.results[0].seconds.walk! > r.results[0].seconds.twoWheeler!);
+    assert.ok(r.results[0].seconds.walk! < r.results[1].seconds.walk!);
+    assert.ok(r.results[0].seconds.car! < r.results[1].seconds.car!);
   });
 
   test("a degraded result is marked as an estimate, so the Source line can say so", async () => {

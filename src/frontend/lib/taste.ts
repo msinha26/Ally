@@ -224,7 +224,10 @@ export function fitFor(
      the floor, so a distant place is offered last rather than hidden
      (R-13). */
   const closeM = signals.prefersClose ? 1200 : 1500;
-  if (place.distanceM <= closeM) { score += 0.15; because.push("a short walk away"); }
+  /* The closeness still lifts the score, but says nothing: the card already
+     carries the distance and "X min away by walk / 2-wheeler / car", so a
+     "short walk away" line would repeat one and guess the other. */
+  if (place.distanceM <= closeM) score += 0.15;
   else if (place.distanceM <= closeM * 2) score += 0.08;
 
   /* Beyond about 3 km it costs, rising with the distance and capped so it

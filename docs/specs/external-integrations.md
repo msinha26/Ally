@@ -137,8 +137,17 @@ Ranking uses **travel time from the chosen location, not just distance** (PRD 4.
 POST https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix
 ```
 
-Batched one call per request, up to 20 destinations. Failure degrades to straight-line distance, and the
-pick is tagged so the Source popover says the travel time is an estimate.
+Batched one call **per mode** per request, up to 20 destinations: `WALK`, `TWO_WHEELER` and `DRIVE`.
+A time without its mode is not useful in a city where the three differ by a factor, so the card says
+"12 min away by 2-wheeler": a walk when the walk is genuinely walkable (≤ 15 minutes on foot),
+otherwise the 2-wheeler time (the everyday mode here), otherwise the car. A mode the API does not
+answer arrives as null and the next mode is shown, never a guess. Failure degrades to straight-line
+speeds per mode, and the pick is tagged so the Source popover says the travel time is an estimate.
+
+Three calls per request triples the matrix cost; that is accepted, and it is why the Places results
+stay cached (PRD 5.7). The Routes API carries live traffic in the DRIVE and TWO_WHEELER durations;
+crowd levels inside a metro station are not something any API here supplies, so they are never
+claimed.
 
 ---
 

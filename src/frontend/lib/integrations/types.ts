@@ -95,13 +95,24 @@ export interface GeocodingClient {
 
 /* ------------------------------------------------------------------ routes -- */
 
+/** Travel time per mode, in seconds. Null means the API did not answer for
+    that mode (e.g. WALK is refused across water); the UI then falls to the
+    next mode rather than guessing. */
+export interface TravelSeconds {
+  walk: number | null;
+  twoWheeler: number | null;
+  car: number | null;
+}
+
 export interface RoutesClient {
-  /** POST https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix */
+  /** POST https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix
+      One call per mode: WALK, TWO_WHEELER and DRIVE, because a time without
+      its mode is not useful in a city where the three differ by a factor. */
   travelTimes(args: {
     origin: { lat: number; lng: number };
     destinations: Array<{ id: string; lat: number; lng: number; straightLineM: number }>;
   }): Promise<{
-    results: Array<{ id: string; seconds: number }>;
+    results: Array<{ id: string; seconds: TravelSeconds }>;
     /** True when this fell back to straight-line distance. The pick is then
         tagged so the Source popover says the time is an estimate. */
     estimated: boolean;

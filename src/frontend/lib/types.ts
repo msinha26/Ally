@@ -264,6 +264,9 @@ export interface Pick {
   eventId: string | null;
   distanceM: number;
   travelTimeS: number | null;
+  /** How the travel time was measured: the Routes API answers per mode, and
+      the card shows the one worth naming. Null when no mode answered. */
+  travelMode: "walk" | "twoWheeler" | "car" | null;
   reason: string;
   source: Source;
   safetyFlag: SafetyFlagView | null;

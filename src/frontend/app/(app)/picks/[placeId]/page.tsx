@@ -8,7 +8,7 @@ import {
 } from "@/lib/store";
 import { safetyFlagFor, withinBudget, BUDGET_TOLERANCE_PCT } from "@/lib/rules";
 import { SafetyFlag, SourceLink } from "@/components/Trust";
-import { formatDistance } from "@/lib/format";
+import { formatDistance, formatTravel, usefulFor } from "@/lib/format";
 import { PickActions } from "./PickActions";
 
 export default async function PickDetailsPage({
@@ -62,7 +62,16 @@ export default async function PickDetailsPage({
       </div>
 
       <p className="meta" style={{ margin: 0 }}>
-        {areaName} · {pick ? formatDistance(pick.distanceM) : ""}{pick?.travelTimeS ? ` · about ${Math.round(pick.travelTimeS / 60)} min away` : ""}
+        {areaName} · {pick ? formatDistance(pick.distanceM) : ""}
+        {pick?.travelTimeS ? ` · ${formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated)}` : ""}
+      </p>
+
+      {/* What this place is actually for, built from the API's own
+          categories and review summary. A metro station says metro; the
+          traffic itself is not something the Places API carries, so it is
+          never claimed. */}
+      <p className="meta" style={{ margin: 0 }}>
+        {usefulFor(detail.categories, detail.reviewSummary)}
       </p>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>

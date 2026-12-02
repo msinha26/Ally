@@ -23,6 +23,7 @@
 import * as seed from "./seed.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
+import { preferredTravelMode, usefulFor } from "./format.ts";
 import {
   EVENTS_SOURCE_NAME, PLACES_ATTRIBUTION_URL, PLACES_SOURCE_NAME,
   eventsClient, geocodingClient, placesClient, routesClient,
@@ -747,7 +748,6 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     })),
   });
   const secondsFor = new Map(travel.results.map((r) => [r.id, r.seconds]));
-
   /* 4. Rank on who this person is and what they have liked. */
   const scored = kept.map((k) => {
     const fit = taste.fitFor(
@@ -820,7 +820,8 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       placeId: k.result.id,
       eventId: null,
       distanceM: k.distanceM,
-      travelTimeS: secondsFor.get(k.result.id) ?? null,
+      travelTimeS: null,
+      travelMode: null,
       travelTimeEstimated: travel.estimated,
       reason,
       source,
@@ -829,9 +830,20 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
       startsAt: null,
       categories: k.result.categories,
-      whyItFits: k.because.length > 0 ? k.because : ["near the area you're searching"],
+      whyItFits: k.because.length > 0 ? k.because : [usefulFor(k.result.categories, k.result.reviewSummary)],
     };
   });
+
+  /* The time each pick carries is the mode worth naming: a walk if it is
+     genuinely walkable, otherwise the 2-wheeler, otherwise the car. The
+     distance is already on the card; the mode is the part that makes
+     "12 min away" mean something. */
+  for (const pk of picks) {
+    if (!pk.placeId) continue;
+    const chosen = preferredTravelMode(secondsFor.get(pk.placeId) ?? { walk: null, twoWheeler: null, car: null });
+    pk.travelTimeS = chosen ? chosen.seconds : null;
+    pk.travelMode = chosen ? chosen.mode : null;
+  }
 
   /* Events sit at the top when they were asked for: something happening on a
      date beats somewhere that is merely open. Each carries its own booking
@@ -845,6 +857,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       eventId: `ev-${i}`,
       distanceM: 0,
       travelTimeS: null,
+      travelMode: null,
       travelTimeEstimated: false,
       /* Words only. The date is a field, below. */
       reason: "happening near you this week",

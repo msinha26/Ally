@@ -138,6 +138,7 @@ export default async function HomePage({
                   liked={isLiked(pk.id)}
                   whyItFits={pk.whyItFits}
                   travelTimeEstimated={pk.travelTimeEstimated}
+                  travelMode={pk.travelMode}
                   startsAt={pk.startsAt}
                   href={`/picks/${pk.placeId}`}
                   name={pk.name}
@@ -175,6 +176,7 @@ export default async function HomePage({
                   liked={isLiked(pk.id)}
                   whyItFits={pk.whyItFits}
                   travelTimeEstimated={pk.travelTimeEstimated}
+                  travelMode={pk.travelMode}
                   startsAt={pk.startsAt}
                   href={`/picks/${pk.placeId}`}
                   name={pk.name}
