@@ -12,7 +12,9 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  CURATION_APIS, integrationModes, placesClient, geocodingClient, routesClient, eventsClient,
+  CURATION_APIS, integrationModes, matchAreaName, qualitiesFromSummary, toGoogleTypes,
+  placesClient, geocodingClient,
+  routesClient, eventsClient,
 } from "../../src/frontend/lib/integrations/index.ts";
 
 describe("the APIs curation depends on are declared, not implicit", () => {
@@ -130,5 +132,144 @@ describe("the events client", () => {
   test("with no key the product still works, with places only (PRD 5.7)", async () => {
     const r = await eventsClient().search({ areaName: "Nowhere At All", lookaheadDays: 7 });
     assert.ok(Array.isArray(r.events));
+  });
+});
+
+describe("matching a Google geocode response to an Ally area", () => {
+  /* Real response for 12.9352,77.6245. The FIRST component of the FIRST
+     result is "4th Block" — the sublocality level 2 — and the area Ally
+     knows is "Koramangala", one component further in. Taking
+     results[0].address_components[0] silently misses every area. */
+  const real = {
+    status: "OK",
+    results: [
+      {
+        formatted_address: "4th Block, Koramangala, Bengaluru, Karnataka, India",
+        address_components: [
+          { long_name: "4th Block" }, { long_name: "Koramangala" }, { long_name: "Bengaluru" },
+        ],
+      },
+      {
+        formatted_address: "Koramangala, Bengaluru, Karnataka, India",
+        address_components: [
+          { long_name: "Koramangala" }, { long_name: "Bengaluru" }, { long_name: "Bengaluru South" },
+        ],
+      },
+    ],
+  };
+
+  test("it finds the area even when it is not the first component", () => {
+    assert.equal(matchAreaName(real), "Koramangala");
+  });
+
+  test("a response naming no Ally area yields null, so the caller can fall back", () => {
+    assert.equal(matchAreaName({ status: "OK", results: [{ address_components: [{ long_name: "Mumbai" }] }] }), null);
+  });
+
+  test("an empty or failed response yields null rather than throwing", () => {
+    assert.equal(matchAreaName({ status: "ZERO_RESULTS", results: [] }), null);
+    assert.equal(matchAreaName({}), null);
+  });
+
+  test("matching ignores case and surrounding space", () => {
+    assert.equal(matchAreaName({ results: [{ address_components: [{ long_name: "  hsr layout " }] }] }), "HSR Layout");
+  });
+});
+
+describe("Ally's category names are translated to Google place types", () => {
+  test("the ones that happen to match are passed through", () => {
+    assert.deepEqual(toGoogleTypes(["cafe"]), ["cafe"]);
+    assert.deepEqual(toGoogleTypes(["park"]), ["park"]);
+    assert.deepEqual(toGoogleTypes(["restaurant"]), ["restaurant"]);
+  });
+
+  test("the ones that do not are mapped, not sent raw", () => {
+    // "late night" with a space is not a type, and Google answers 400 for it.
+    assert.ok(!toGoogleTypes(["late night"]).includes("late night"));
+    assert.ok(toGoogleTypes(["late night"]).includes("bar"));
+    assert.ok(toGoogleTypes(["bookshop"]).includes("book_store"));
+    assert.ok(toGoogleTypes(["grocery"]).includes("grocery_store"));
+    assert.ok(toGoogleTypes(["salon"]).includes("hair_salon"));
+    assert.ok(toGoogleTypes(["transport"]).includes("transit_station"));
+  });
+
+  test("an unknown category is dropped rather than sent and rejected", () => {
+    assert.deepEqual(toGoogleTypes(["something Ally invented"]), []);
+  });
+
+  test("duplicates collapse, so one call does not ask twice", () => {
+    assert.deepEqual(toGoogleTypes(["cafe", "coffee"]).filter((t) => t === "cafe").length, 1);
+  });
+
+  test("every type produced is lower snake case, as Google requires", () => {
+    const all = toGoogleTypes([
+      "cafe", "coffee", "gym", "park", "library", "bookshop", "grocery",
+      "pharmacy", "salon", "transport", "restaurant", "late night",
+    ]);
+    assert.ok(all.length > 0);
+    for (const t of all) assert.match(t, /^[a-z][a-z_]*$/, `${t} is not a valid type token`);
+  });
+});
+
+describe("a failing places call degrades, it does not take the page down", () => {
+  test("the client reports degraded rather than throwing", async () => {
+    const r = await placesClient().searchNearby({
+      centre: { lat: 12.9116, lng: 77.6474 },
+      radiusM: 20000,
+      includedTypes: ["cafe"],
+      maxResultCount: 5,
+    });
+    assert.equal(typeof r.degraded, "boolean");
+  });
+
+  test("an unmappable category list searches wide rather than failing", async () => {
+    // Nothing Ally invents should produce a request Google rejects.
+    const r = await placesClient().searchNearby({
+      centre: { lat: 12.9116, lng: 77.6474 },
+      radiusM: 20000,
+      includedTypes: ["something Ally invented"],
+      maxResultCount: 5,
+    });
+    assert.ok(Array.isArray(r.places));
+  });
+});
+
+describe("qualities for a live place come from Google's own review summary", () => {
+  /* Ally's editorial records cover its own content only. For a real place it
+     has never seen, the only grounded description available is the summary
+     Google itself returns — which is fetched, cited and shown verbatim in the
+     Source popover. Inferring from it is traceable; inventing is not. */
+
+  test("a summary describing a quiet place yields quiet", () => {
+    const q = qualitiesFromSummary("People say this is a quiet spot, calm even at the weekend.");
+    assert.ok(q.includes("quiet"));
+  });
+
+  test("a summary describing a busy place yields lively, not quiet", () => {
+    const q = qualitiesFromSummary("People say it is lively and usually buzzing in the evenings.");
+    assert.ok(q.includes("lively"));
+    assert.ok(!q.includes("quiet"));
+  });
+
+  test("outdoor seating, working and late hours are each picked up", () => {
+    assert.ok(qualitiesFromSummary("a lovely garden with outdoor seating").includes("outdoor"));
+    assert.ok(qualitiesFromSummary("popular with people working on laptops").includes("space to work"));
+    assert.ok(qualitiesFromSummary("open late into the night").includes("open late"));
+  });
+
+  test("a summary saying none of those yields nothing, rather than a guess", () => {
+    assert.deepEqual(qualitiesFromSummary("People say the pizzas are good."), []);
+  });
+
+  test("empty or missing input is safe", () => {
+    assert.deepEqual(qualitiesFromSummary(null), []);
+    assert.deepEqual(qualitiesFromSummary(""), []);
+  });
+
+  test("a real Google summary produces something usable", () => {
+    const real =
+      "People say this art cafe offers a unique experience where visitors can paint " +
+      "various ceramic items, including mugs and plates, while enjoying coffee in a calm space.";
+    assert.ok(qualitiesFromSummary(real).length > 0);
   });
 });

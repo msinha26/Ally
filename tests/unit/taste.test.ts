@@ -188,3 +188,36 @@ describe("with no category asked for, the person decides which kinds to look at"
     assert.ok(defaultCategories(sig({})).length > 0);
   });
 });
+
+describe("a reason names the signal it actually came from", () => {
+  test("a weight from a LIKE says so", () => {
+    const s = tasteSignals({
+      ...base,
+      likedPlaces: [{ name: "Third Wave", categories: ["cafe"], qualities: ["quiet"] }],
+    });
+    const f = fitFor(
+      { name: "X", categories: ["cafe"], qualities: ["quiet"], distanceM: 900, priceMinor: null, rating: 4.4, reviewCount: 300 },
+      { question: "somewhere to sit", signals: s, budgetMinor: null },
+    );
+    assert.ok(f.because.some((b) => /liked before/.test(b)));
+  });
+
+  test("a weight from a LEARNED LINE does not claim you liked anything", () => {
+    const s = tasteSignals({ ...base, learnings: ["Finds places too loud"] });
+    const f = fitFor(
+      { name: "X", categories: ["cafe"], qualities: ["quiet"], distanceM: 900, priceMinor: null, rating: 4.4, reviewCount: 300 },
+      { question: "somewhere to sit", signals: s, budgetMinor: null },
+    );
+    assert.ok(!f.because.some((b) => /liked before/.test(b)), `claimed a like: ${JSON.stringify(f.because)}`);
+    assert.ok(f.because.some((b) => /told Ally|learned/i.test(b)), `no honest wording: ${JSON.stringify(f.because)}`);
+  });
+
+  test("with neither, nothing of the sort is claimed", () => {
+    const s = tasteSignals(base);
+    const f = fitFor(
+      { name: "X", categories: ["cafe"], qualities: ["quiet"], distanceM: 900, priceMinor: null, rating: 4.4, reviewCount: 300 },
+      { question: "somewhere to sit", signals: s, budgetMinor: null },
+    );
+    assert.ok(!f.because.some((b) => /liked before|told Ally/.test(b)));
+  });
+});

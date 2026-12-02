@@ -150,9 +150,17 @@ Set `GOOGLE_MAPS_SERVER_KEY` (IP-restricted to the app server's egress addresses
 `BRAVE_SEARCH_API_KEY`. No code changes. `integrationModes()` reports the mode of each on boot, and
 the stub remains the default so the app runs with no keys at all.
 
-**The live paths are written to the specification and have not been exercised against the real
-services** — this build has no keys and no allowlisted egress. They need a staging pass against real
-endpoints before anyone relies on them.
+**The Google paths have now been run against the real services** (2026-12-02), with Places API (New),
+Geocoding and Routes enabled. Four things only live traffic revealed, all fixed:
+
+| What live traffic showed | Fix |
+| --- | --- |
+| Ally's category names are not Google place types. `"late night"` has a space; `bookshop`, `grocery`, `salon`, `transport` are not types. Google answers **400 for the whole call**, not just the bad type | `toGoogleTypes()` translates Ally's vocabulary and drops anything unmapped |
+| A failed call **threw**, taking the whole page down | The client returns `degraded: true` with no places. A maps outage must not break a screen whose checked-content half still works (PRD 10.6). It is never satisfied from the seed — that would present fixture data as a live result |
+| `results[0].address_components[0]` for a Koramangala point is **"4th Block"**, not "Koramangala". Every area match silently missed | `matchAreaName()` scans every component of every result |
+| Live places have no entry in Ally's editorial records, so every reason read "close to you" | `qualitiesFromSummary()` reads character out of **Google's own review summary**, which is fetched, cited and shown verbatim in the Source popover |
+
+The Brave events path is still unexercised — no key.
 
 And see section 0: for Place Details, Geocoding and events, a key changes nothing until the
 application actually calls those clients.

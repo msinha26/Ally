@@ -22,8 +22,8 @@ import { routesClient } from "./routes.ts";
 import { eventsClient } from "./events.ts";
 
 export * from "./types.ts";
-export { placesClient } from "./places.ts";
-export { geocodingClient } from "./geocoding.ts";
+export { placesClient, qualitiesFromSummary, toGoogleTypes } from "./places.ts";
+export { geocodingClient, matchAreaName } from "./geocoding.ts";
 export { routesClient } from "./routes.ts";
 export { eventsClient } from "./events.ts";
 export { PLACES_SOURCE_NAME, PLACES_ATTRIBUTION_URL } from "./places.ts";

@@ -18,13 +18,91 @@ import type { PlaceResult, PlacesClient } from "./types.ts";
 const LIST_FIELD_MASK = [
   "places.id", "places.displayName", "places.location", "places.rating",
   "places.userRatingCount", "places.currentOpeningHours", "places.priceLevel",
-  "places.reviewSummary",
+  "places.reviewSummary", "places.types", "places.primaryType",
 ].join(",");
 
 const DETAIL_FIELD_MASK = [
   "id", "displayName", "location", "rating", "userRatingCount",
   "regularOpeningHours", "currentOpeningHours", "priceLevel", "reviewSummary", "reviews",
+  "types", "primaryType",
 ].join(",");
+
+/**
+ * Ally's category vocabulary, translated to Google place types.
+ *
+ * These are NOT the same language. Ally says "late night" and "bookshop";
+ * Google's types table has `bar` and `book_store`, and answers 400 — the
+ * whole call, not just that type — for anything not in its table. A space in
+ * a type name is enough to fail the request.
+ *
+ * An unknown category is DROPPED rather than sent: a request that fails
+ * entirely is worse than one that searches a little less widely.
+ */
+const GOOGLE_TYPE: Record<string, string[]> = {
+  cafe: ["cafe"],
+  coffee: ["cafe"],
+  restaurant: ["restaurant"],
+  "late night": ["bar"],
+  bar: ["bar"],
+  park: ["park"],
+  gym: ["gym"],
+  library: ["library"],
+  bookshop: ["book_store"],
+  grocery: ["grocery_store", "supermarket"],
+  pharmacy: ["pharmacy"],
+  salon: ["hair_salon", "beauty_salon"],
+  transport: ["transit_station"],
+};
+
+export function toGoogleTypes(categories: string[]): string[] {
+  const out: string[] = [];
+  for (const c of categories) {
+    for (const t of GOOGLE_TYPE[c.trim().toLowerCase()] ?? []) {
+      if (!out.includes(t)) out.push(t);
+    }
+  }
+  return out;
+}
+
+/**
+ * What a place is like, read from GOOGLE'S OWN review summary.
+ *
+ * Ally's editorial records (`allyQualitiesFor`) cover its own content only.
+ * For a real place it has never seen, the summary Google returns is the one
+ * grounded description available — it is fetched, it is recorded in the
+ * grounding ledger, and it is shown verbatim in the Source popover. Reading
+ * "quiet spot" out of it is traceable to that source; deciding a place is
+ * quiet without one would not be (PRD 13.2).
+ *
+ * Deliberately a small vocabulary with no overlap: a summary that says
+ * nothing about character yields NOTHING, and the card then says only what
+ * can be sourced.
+ */
+const SUMMARY_QUALITY: Array<[RegExp, string]> = [
+  [/\b(quiet|calm|peaceful|serene|relaxing|tranquil)\b/i, "quiet"],
+  [/\b(lively|buzzing|bustling|vibrant|busy|crowded)\b/i, "lively"],
+  [/\b(outdoors?|gardens?|terraces?|rooftops?|al fresco|courtyards?)\b/i, "outdoor"],
+  [/\b(laptops?|work(ing)?|wifi|wi-fi|co-?working)\b/i, "space to work"],
+  [/\b(late|midnight|after hours)\b/i, "open late"],
+  [/\b(breakfast|early morning|opens early)\b/i, "early"],
+  [/\b(coffee|espresso|brew|filter coffee)\b/i, "good coffee"],
+  [/\b(books?|reading|library)\b/i, "books to borrow"],
+  [/\b(green|parks?|trees?|lakes?)\b/i, "green"],
+];
+
+export function qualitiesFromSummary(summary: string | null | undefined): string[] {
+  if (!summary) return [];
+  const out: string[] = [];
+  for (const [re, quality] of SUMMARY_QUALITY) {
+    if (re.test(summary) && !out.includes(quality)) out.push(quality);
+  }
+  /* "quiet" and "lively" are contradictory; a summary mentioning both is
+     describing different times of day, and Ally should claim neither. */
+  if (out.includes("quiet") && out.includes("lively")) {
+    return out.filter((q) => q !== "quiet" && q !== "lively");
+  }
+  return out;
+}
 
 export const PLACES_SOURCE_NAME = "Google Places";
 export const PLACES_ATTRIBUTION_URL = "https://maps.google.com";
@@ -64,7 +142,7 @@ const stub: PlacesClient = {
       .slice(0, maxResultCount)
       .map(({ pl, distanceM }) => ({ ...fromSeed(pl.googlePlaceId)!, distanceM }));
 
-    return { places, sourceName: PLACES_SOURCE_NAME, attributionUrl: PLACES_ATTRIBUTION_URL };
+    return { places, sourceName: PLACES_SOURCE_NAME, attributionUrl: PLACES_ATTRIBUTION_URL, degraded: false };
   },
 
   async placeDetails(placeId) {
@@ -77,31 +155,53 @@ const stub: PlacesClient = {
 function live(key: string): PlacesClient {
   return {
     async searchNearby({ centre, radiusM, includedTypes, maxResultCount }) {
-      const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-Goog-Api-Key": key,
-          "X-Goog-FieldMask": LIST_FIELD_MASK,
-        },
-        body: JSON.stringify({
-          locationRestriction: { circle: { center: { latitude: centre.lat, longitude: centre.lng }, radius: radiusM } },
-          includedTypes,
-          maxResultCount,
-        }),
-      });
-      if (!res.ok) throw new Error(`places:searchNearby ${res.status}`);
-      const body = (await res.json()) as { places?: unknown[] };
-      const places = (body.places ?? []).map((raw) => mapLivePlace(raw, centre));
-      return { places, sourceName: PLACES_SOURCE_NAME, attributionUrl: PLACES_ATTRIBUTION_URL };
+      const empty = {
+        places: [] as PlaceResult[],
+        sourceName: PLACES_SOURCE_NAME,
+        attributionUrl: PLACES_ATTRIBUTION_URL,
+        degraded: true,
+      };
+      try {
+        const res = await fetch("https://places.googleapis.com/v1/places:searchNearby", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": key,
+            "X-Goog-FieldMask": LIST_FIELD_MASK,
+          },
+          body: JSON.stringify({
+            locationRestriction: {
+              circle: { center: { latitude: centre.lat, longitude: centre.lng }, radius: radiusM },
+            },
+            /* Ally's vocabulary is not Google's. An empty list after mapping
+               means "no type filter", which searches wider — better than a
+               request Google refuses outright. */
+            includedTypes: toGoogleTypes(includedTypes),
+            maxResultCount,
+          }),
+        });
+        /* Degrades, never throws: a maps outage must not take down a screen
+           whose checked-content half still works (PRD 10.6). */
+        if (!res.ok) return empty;
+
+        const body = (await res.json()) as { places?: unknown[] };
+        const places = (body.places ?? []).map((raw) => mapLivePlace(raw, centre));
+        return { places, sourceName: PLACES_SOURCE_NAME, attributionUrl: PLACES_ATTRIBUTION_URL, degraded: false };
+      } catch {
+        return empty;
+      }
     },
 
     async placeDetails(placeId) {
-      const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
-        headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": DETAIL_FIELD_MASK },
-      });
-      if (!res.ok) return null;
-      return mapLivePlace(await res.json(), null);
+      try {
+        const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}`, {
+          headers: { "X-Goog-Api-Key": key, "X-Goog-FieldMask": DETAIL_FIELD_MASK },
+        });
+        if (!res.ok) return null;
+        return mapLivePlace(await res.json(), null);
+      } catch {
+        return null;
+      }
     },
   };
 }
@@ -122,8 +222,11 @@ function mapLivePlace(raw: unknown, centre: { lat: number; lng: number } | null)
     priceLevelMinor: null,
     openingHours: mapOpeningHours(r.currentOpeningHours ?? r.regularOpeningHours),
     reviewSummary: ((r.reviewSummary as { text?: { text?: string } } | undefined)?.text?.text) ?? null,
-    qualities: [],
-    categories: [],
+    qualities: qualitiesFromSummary(
+      ((r.reviewSummary as { text?: { text?: string } } | undefined)?.text?.text) ?? null,
+    ),
+    /* Google's own types, so category signals work on live data too. */
+    categories: Array.isArray(r.types) ? (r.types as string[]) : [],
   };
 }
 

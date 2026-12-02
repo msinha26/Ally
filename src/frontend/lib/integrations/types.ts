@@ -58,7 +58,16 @@ export interface PlacesClient {
     radiusM: number;
     includedTypes: string[];
     maxResultCount: number;
-  }): Promise<{ places: PlaceResult[]; sourceName: string; attributionUrl: string }>;
+  }): Promise<{
+    places: PlaceResult[];
+    sourceName: string;
+    attributionUrl: string;
+    /** The call failed or was refused. Places could not load; the request
+        must say so rather than showing nothing as if nothing fits
+        (PRD 10.6). NEVER satisfied from the seed: presenting fixture data as
+        a live result would be a false citation. */
+    degraded: boolean;
+  }>;
 
   /** GET https://places.googleapis.com/v1/places/{placeId} — the costlier tier,
       so it is called on pick details only, never for a list. */

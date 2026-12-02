@@ -31,6 +31,10 @@ import type { Profile } from "./types";
 export interface TasteSignals {
   /** quality name -> 0..1 weight, from likes and learned lines. */
   qualities: Record<string, number>;
+  /** Where each weight came from. A reason must name the signal it actually
+      came from: telling someone "like the places you've liked before" when
+      they have liked nothing is a small lie, and they cannot act on it. */
+  qualitySource: Record<string, "like" | "learned">;
   /** category name -> 0..1 weight. */
   categories: Record<string, number>;
   prefersQuiet: boolean;
@@ -58,6 +62,7 @@ export function tasteSignals(input: {
 }): TasteSignals {
   const { personality, interests, learnings, likedPlaces } = input;
   const qualities: Record<string, number> = {};
+  const qualitySource: Record<string, "like" | "learned"> = {};
   const categories: Record<string, number> = {};
   const because: string[] = [];
 
@@ -80,7 +85,10 @@ export function tasteSignals(input: {
      weighs more than anything inferred. */
   const liked = likedPlaces.slice(0, 40);
   for (const p of liked) {
-    for (const q of p.qualities) qualities[q] = Math.min(1, (qualities[q] ?? 0) + PER_LIKE);
+    for (const q of p.qualities) {
+      qualities[q] = Math.min(1, (qualities[q] ?? 0) + PER_LIKE);
+      qualitySource[q] = "like";
+    }
     for (const c of p.categories) categories[c] = Math.min(1, (categories[c] ?? 0) + PER_LIKE);
   }
   if (liked.length > 0) {
@@ -97,9 +105,14 @@ export function tasteSignals(input: {
       prefersClose = true;
       because.push("you found earlier suggestions too far away");
     }
-    if (/quiet|calm/.test(l)) qualities.quiet = Math.min(1, (qualities.quiet ?? 0) + PER_LIKE);
-    if (/loud/.test(l)) qualities.quiet = Math.min(1, (qualities.quiet ?? 0) + PER_LIKE);
-    if (/outdoor|green|garden/.test(l)) qualities.outdoor = Math.min(1, (qualities.outdoor ?? 0) + PER_LIKE);
+    if (/quiet|calm|loud/.test(l)) {
+      qualities.quiet = Math.min(1, (qualities.quiet ?? 0) + PER_LIKE);
+      qualitySource.quiet ??= "learned";
+    }
+    if (/outdoor|green|garden/.test(l)) {
+      qualities.outdoor = Math.min(1, (qualities.outdoor ?? 0) + PER_LIKE);
+      qualitySource.outdoor ??= "learned";
+    }
     if (/expensive|costly/.test(l)) because.push("you found earlier suggestions too expensive");
   }
 
@@ -111,7 +124,10 @@ export function tasteSignals(input: {
     categories[k] = Math.min(1, (categories[k] ?? 0) + 0.15);
   }
 
-  return { qualities, categories, prefersQuiet, prefersLively, prefersClose, prefersWellKnown, because };
+  return {
+    qualities, qualitySource, categories,
+    prefersQuiet, prefersLively, prefersClose, prefersWellKnown, because,
+  };
 }
 
 export interface FitInput {
@@ -165,11 +181,25 @@ export function fitFor(
 
   /* ---- 2. what they have liked before ---- */
   let likedLift = 0;
-  for (const qual of place.qualities) likedLift += (signals.qualities[qual] ?? 0) * 0.12;
-  for (const cat of place.categories) likedLift += (signals.categories[cat] ?? 0) * 0.08;
+  let fromALike = false;
+  for (const qual of place.qualities) {
+    const w = signals.qualities[qual] ?? 0;
+    if (w > 0) {
+      likedLift += w * 0.12;
+      if (signals.qualitySource[qual] === "like") fromALike = true;
+    }
+  }
+  for (const cat of place.categories) {
+    const w = signals.categories[cat] ?? 0;
+    if (w > 0) {
+      likedLift += w * 0.08;
+      if (signals.categories[cat] !== undefined && signals.qualitySource[cat] === "like") fromALike = true;
+    }
+  }
   if (likedLift > 0) {
     score += Math.min(0.2, likedLift);
-    because.push("like the places you've liked before");
+    /* Name the signal that actually applied. */
+    because.push(fromALike ? "like the places you've liked before" : "what you told Ally you prefer");
   }
 
   /* ---- 3. who they are ----

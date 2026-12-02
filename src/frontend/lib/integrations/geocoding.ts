@@ -22,6 +22,31 @@ function nearestArea(point: { lat: number; lng: number }) {
   return best;
 }
 
+/**
+ * Finds the Ally area named anywhere in a Geocoding response.
+ *
+ * Google orders components most-specific first, so for a point in Koramangala
+ * the first component of the first result is "4th Block" — the sublocality
+ * level 2 — and "Koramangala" sits one further in. Reading
+ * `results[0].address_components[0]` therefore misses every area Ally knows,
+ * silently, and falls back to the nearest centroid as if the call had failed.
+ *
+ * So: scan every component of every result, and take the first that names an
+ * area Ally actually covers. Returns null when none do, which is a real
+ * answer — an area Ally does not cover is not one it can answer for.
+ */
+export function matchAreaName(body: unknown): string | null {
+  const results = (body as { results?: Array<{ address_components?: Array<{ long_name?: string }> }> })?.results ?? [];
+  const known = new Map(seed.areas.map((a) => [a.name.trim().toLowerCase(), a.name]));
+  for (const r of results) {
+    for (const c of r.address_components ?? []) {
+      const hit = known.get((c.long_name ?? "").trim().toLowerCase());
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
 const stub: GeocodingClient = {
   async reverseToArea(point) {
     const a = nearestArea(point);
@@ -38,14 +63,11 @@ function live(key: string): GeocodingClient {
       const res = await fetch(url);
       if (!res.ok) return stub.reverseToArea(point);
 
-      const body = (await res.json()) as { results?: Array<{ formatted_address?: string; address_components?: Array<{ long_name?: string }> }> };
-      const name = body.results?.[0]?.address_components?.[0]?.long_name ?? "";
-
-      /* Matched against Ally's own areas: a sublocality Ally does not cover
-         is not a place it can answer for, so it falls back to the nearest
-         one it does. */
-      const matched = seed.areas.find((a) => a.name.toLowerCase() === name.toLowerCase());
-      const a = matched ?? nearestArea(point);
+      /* Matched against Ally's own areas across every component Google
+         returns. An area Ally does not cover is not one it can answer for,
+         so it falls back to the nearest one it does. */
+      const name = matchAreaName(await res.json());
+      const a = (name ? seed.areas.find((x) => x.name === name) : undefined) ?? nearestArea(point);
       return { areaId: a.id, areaName: a.name };
     },
   };
