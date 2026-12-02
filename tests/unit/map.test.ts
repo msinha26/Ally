@@ -15,7 +15,9 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { CITY_RADIUS_M, areaForPosition, mapPinFor, mapsMode } from "../../src/frontend/lib/map.ts";
+import {
+  CITY_RADIUS_M, areaForPosition, backFromPeopleMap, mapPinFor, mapsMode,
+} from "../../src/frontend/lib/map.ts";
 import * as seed from "../../src/frontend/lib/seed.ts";
 
 const hsr = seed.areaById("area-hsr")!;
@@ -87,5 +89,25 @@ describe("a position outside the city Ally covers (found with live data)", () =>
   test("the boundary is a stated distance, not a magic number", () => {
     assert.equal(typeof CITY_RADIUS_M, "number");
     assert.ok(CITY_RADIUS_M > 20000);
+  });
+});
+
+describe("the way back from the locals map", () => {
+  test("arriving from Home goes back to Home", () => {
+    assert.equal(backFromPeopleMap("home", "r-9"), "/home");
+  });
+
+  test("arriving from an answer goes back to that answer", () => {
+    assert.equal(backFromPeopleMap("ask", "r-9"), "/ask/r-9");
+  });
+
+  test("with nothing recorded it goes to the answer, as before", () => {
+    assert.equal(backFromPeopleMap(undefined, "r-9"), "/ask/r-9");
+  });
+
+  test("an unrecognised origin never becomes an open redirect", () => {
+    assert.equal(backFromPeopleMap("https://evil.example", "r-9"), "/ask/r-9");
+    assert.equal(backFromPeopleMap("//evil.example", "r-9"), "/ask/r-9");
+    assert.equal(backFromPeopleMap("/anything", "r-9"), "/ask/r-9");
   });
 });

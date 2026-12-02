@@ -159,7 +159,9 @@ export async function askLocalsAboutListAction(formData: FormData) {
   request.status = outcome.notified.length > 0 ? "notifying" : "no_match";
 
   revalidatePath(`/requests/${request.id}/people`);
-  redirect(`/requests/${request.id}/people`);
+  /* Carries where the person came from, so the back arrow returns there and
+     not to an answer screen they never saw. */
+  redirect(`/requests/${request.id}/people?from=home`);
 }
 
 /** Item 33. A landmark id or nothing — never a coordinate. */

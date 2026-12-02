@@ -16,7 +16,7 @@
    moves a stated distance: distances stay measured from the area's centroid,
    which is a figure Ally can source (PRD 8.1). */
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import {
   setSearchAreaAction, setSearchAreaFromPositionAction, setSearchLandmarkAction,
 } from "@/lib/actions";
@@ -34,6 +34,16 @@ export function AreaSelect({
   const areaFormRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+
+  /* CONTROLLED, not uncontrolled.
+     `defaultValue` applies only when the node first mounts, so after the
+     server action re-rendered the page React kept the old DOM and the select
+     snapped back to whatever it was showing before. Holding the value in
+     state means the person's choice stays on screen the instant they make
+     it, and `useEffect` re-syncs if the server comes back with something
+     different — which it will when they pick "Use my home area". */
+  const [chosen, setChosen] = useState(current);
+  useEffect(() => { setChosen(current); }, [current]);
 
   function useMyLocation() {
     setProblem(null);
@@ -60,8 +70,11 @@ export function AreaSelect({
             id="search-area"
             name="areaId"
             className="select"
-            defaultValue={current}
-            onChange={() => areaFormRef.current?.requestSubmit()}
+            value={chosen}
+            onChange={(e) => {
+              setChosen(e.target.value);
+              areaFormRef.current?.requestSubmit();
+            }}
             style={{
               minHeight: 36, padding: "0 26px 0 10px", fontSize: 12, borderRadius: 999,
               color: "var(--accent-deep)", borderColor: "var(--border)",
@@ -104,6 +117,7 @@ export function AreaSelect({
           name="landmark"
           className="input"
           list="landmark-options"
+          key={landmark ?? ""}
           defaultValue={landmark ?? ""}
           maxLength={80}
           placeholder="Nearest landmark, e.g. Agara Lake"

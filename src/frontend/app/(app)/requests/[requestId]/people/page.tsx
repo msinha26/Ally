@@ -14,6 +14,7 @@ import {
   askingFromView, landmarksIn, matchHelpers, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
+import { backFromPeopleMap } from "@/lib/map";
 import { PeopleBoard } from "./PeopleBoard";
 import { YourPinMap } from "./YourPinMap";
 import { LocationPicker } from "./LocationPicker";
@@ -23,7 +24,7 @@ export default async function PeoplePage({
   searchParams,
 }: {
   params: Promise<{ requestId: string }>;
-  searchParams: Promise<{ location?: string }>;
+  searchParams: Promise<{ location?: string; from?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
@@ -31,7 +32,8 @@ export default async function PeoplePage({
   await requireUser();
 
   const { requestId } = await params;
-  const { location } = await searchParams;
+  const { location, from: cameFrom } = await searchParams;
+  const backHref = backFromPeopleMap(cameFrom, requestId);
   const req = requestById(requestId);
   if (!req) notFound();
 
@@ -75,7 +77,7 @@ export default async function PeoplePage({
   if (people.length === 0) {
     return (
       <div className="wrap">
-        <Link href={`/ask/${req.id}`} className="back">← Back</Link>
+        <Link href={backHref} className="back">{cameFrom === "home" ? "← Home" : "← Back"}</Link>
 
         <div className="page-head">
           <div>
@@ -132,7 +134,7 @@ export default async function PeoplePage({
 
   return (
     <div className="wrap">
-      <Link href={`/ask/${req.id}`} className="back">← Back</Link>
+      <Link href={backHref} className="back">{cameFrom === "home" ? "← Home" : "← Back"}</Link>
 
       <div className="page-head">
         <div>

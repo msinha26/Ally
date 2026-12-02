@@ -67,6 +67,21 @@ export function mapsMode(browserKey: string | undefined): MapsMode {
 export const MAP_DEFAULT_ZOOM = 13;
 
 /**
+ * Where the back arrow on the locals map goes.
+ *
+ * Reaching it from Home — "Ask locals instead" — creates a request purely to
+ * carry the question, so sending the person "back" to that request's answer
+ * screen lands them somewhere they have never been. Back has to mean back.
+ *
+ * An allow-list of two, mapped to literal paths: anything unrecognised falls
+ * through to the answer screen, so a crafted value can never become an open
+ * redirect.
+ */
+export function backFromPeopleMap(from: string | undefined, requestId: string): string {
+  return from === "home" ? "/home" : `/ask/${requestId}`;
+}
+
+/**
  * How far from a known neighbourhood a position can be and still count as
  * "in this city". Generous — Bengaluru is large and Ally seeds only nine
  * areas — but finite.
