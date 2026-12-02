@@ -12,7 +12,8 @@ import assert from "node:assert/strict";
 
 import {
   BUDGET_TOLERANCE_PCT, DEMO_MIN_VERIFIED_FLAGS, ID_UPLOAD_FORMATS, ID_UPLOAD_MAX_BYTES,
-  RuleViolation, THREAD_FREEZE_DAYS, idUploadRejection, roleForEmail, shouldFreeze, threadStatus,
+  RuleViolation, THREAD_FREEZE_DAYS, idUploadRejection, mayUseModeratorConsole,
+  postSignInPath, roleForEmail, shouldFreeze, threadStatus,
   accessLevel, assertRadius, badgeFor, bannedWordCheck, computeConfidence,
   daysLeft, distressCheck, helperNotifiable, isNearBreach, labelsFor,
   lanternFor, lanternResetFor, localAskable, mayPromote, mayShareNumber,
@@ -630,5 +631,18 @@ describe("ID upload limits are stated and enforced (item 27)", () => {
   });
   test("an empty file is refused", () => {
     assert.match(String(idUploadRejection({ type: "image/png", size: 0 })), /empty/i);
+  });
+});
+
+describe("where a sign-in lands, by role (items 22, 25)", () => {
+  test("a moderator lands on the console", () => {
+    assert.equal(postSignInPath("moderator"), "/moderator");
+  });
+  test("a user lands in the app and never on the console", () => {
+    assert.equal(postSignInPath("user"), "/home");
+  });
+  test("a user may not see the console", () => {
+    assert.equal(mayUseModeratorConsole("user"), false);
+    assert.equal(mayUseModeratorConsole("moderator"), true);
   });
 });

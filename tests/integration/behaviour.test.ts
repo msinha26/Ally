@@ -13,6 +13,8 @@ import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
+import * as rules from "../../src/frontend/lib/rules.ts";
 
 beforeEach(() => store.resetStore());
 
@@ -625,5 +627,41 @@ describe("How Ally sees you (R-07)", () => {
     assert.equal(store.currentUser().publicSummary.visible, false);
     store.setPublicSummaryVisible(true);
     assert.ok(store.currentUser().publicSummary.agreedAt, "turning it on records when");
+  });
+});
+
+/* ===========================================================================
+   Added 2026-12-02 — auth, roles and screen changes.
+   docs/superpowers/specs/2026-12-02-ally-auth-roles-and-screen-changes-design.md
+   =========================================================================== */
+
+describe("roles are never chosen by the client (items 22 to 25)", () => {
+  test("a moderator address resolves to the moderator role", () => {
+    const a = auth.accountByEmail("moderator@ally.example.in")!;
+    assert.equal(rules.roleForEmail(a.email), "moderator");
+  });
+
+  test("a newly signed-up person is a user, whatever they send", () => {
+    const r = auth.createAccount({ email: "sneaky@example.in", password: "a-long-enough-pw", via: "email" });
+    assert.ok("account" in r);
+    assert.equal(rules.roleForEmail(r.account.email), "user");
+    // There is no role field to set: the Account type has none.
+    assert.equal("role" in r.account, false);
+    assert.equal("staffRole" in r.account, false);
+  });
+
+  test("a user session points the store at that user and nobody else", () => {
+    const r = auth.createAccount({ email: "acting@example.in", password: "a-long-enough-pw", via: "email" });
+    assert.ok("account" in r);
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
+    assert.equal(store.currentUser().id, r.account.userId);
+    assert.equal(store.currentUser().email, "acting@example.in");
+  });
+
+  test("the seeded moderator's own account points at the moderator user", () => {
+    const a = auth.accountByEmail("moderator@ally.example.in")!;
+    store.setActingUser(a.userId);
+    assert.equal(store.currentUser().staffRole, "moderator");
   });
 });

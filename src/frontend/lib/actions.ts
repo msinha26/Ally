@@ -13,7 +13,49 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as store from "./store";
+import * as auth from "./auth";
+import * as rules from "./rules";
+import { setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
+
+/* ------------------------------------------------------------------ auth --- */
+
+/**
+ * Sign-up, email or Google. Both routes send a confirmation email and NEITHER
+ * starts a session: confirming the address is what proves it (item 1).
+ *
+ * No branch of this function reads a role from the form. There is nothing to
+ * read: the role comes from the address, later, at every sign-in (item 24).
+ */
+export async function signupAction(formData: FormData) {
+  const via = String(formData.get("via") ?? "email") === "google" ? "google" : "email";
+  const email = String(formData.get("email") ?? "");
+  const password = String(formData.get("password") ?? "");
+
+  const result = auth.createAccount({
+    email,
+    password: via === "email" ? password : undefined,
+    via,
+  });
+  if ("error" in result) redirect(`/?error=${result.error}&via=${via}`);
+  redirect(`/signup/sent?to=${encodeURIComponent(email.trim().toLowerCase())}`);
+}
+
+export async function loginAction(formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  const result = auth.authenticate(email, String(formData.get("password") ?? ""));
+  if ("error" in result) {
+    redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
+  }
+  await setSessionCookie(auth.startSession(result.account.id));
+  redirect(rules.postSignInPath(rules.roleForEmail(result.account.email)));
+}
+
+export async function resendAction(formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  auth.resendConfirmation(email);
+  redirect(`/signup/sent?to=${encodeURIComponent(email.trim().toLowerCase())}&resent=1`);
+}
 
 /* ------------------------------------------------------------------- ask --- */
 

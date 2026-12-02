@@ -126,7 +126,7 @@ function build(): State {
     },
     {
       id: "acc-mod", email: "moderator@ally.example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
-      via: "email", confirmedAt: stamp(60), userId: "u-moderator", createdAt: stamp(60),
+      via: "email", confirmedAt: stamp(60), userId: "u-mod", createdAt: stamp(60),
     },
   ];
 

@@ -5,6 +5,7 @@
    (PRD 2.4, Journey 1 step 4). */
 
 import Link from "next/link";
+import { requireUser } from "@/lib/session";
 import { currentUser, meView } from "@/lib/store";
 import { submitVerificationAction } from "@/lib/actions";
 
@@ -15,7 +16,9 @@ const DOCS = ["Aadhaar", "Passport", "Driving licence", "Voter ID"];
    interaction. */
 export const dynamic = "force-dynamic";
 
-export default function VerifyPage() {
+export default async function VerifyPage() {
+  await requireUser();
+
   const me = currentUser();
   const v = meView().verification;
 

@@ -512,6 +512,18 @@ export function roleForEmail(email: string): AccountRole {
   return MODERATOR_EMAILS.includes(email.trim().toLowerCase()) ? "moderator" : "user";
 }
 
+/** Where a sign-in lands. A moderator never sees the newcomer app, and a user
+    is never sent to the console (item 22). */
+export function postSignInPath(role: AccountRole): "/moderator" | "/home" {
+  return role === "moderator" ? "/moderator" : "/home";
+}
+
+/** The gate on /moderator. A user is answered 404, not 403, so the console's
+    existence is never confirmed to them (item 22). */
+export function mayUseModeratorConsole(role: AccountRole): boolean {
+  return role === "moderator";
+}
+
 /* ---------------------------------------------------------------- threads -- */
 
 export const THREAD_FREEZE_DAYS = 7;

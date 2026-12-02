@@ -4,6 +4,7 @@
    review without them. "Not now" returns to S1 and keeps no data. */
 
 import Link from "next/link";
+import { requireUser } from "@/lib/session";
 import { Logo } from "@/components/Logo";
 
 const SECTIONS = [
@@ -34,7 +35,9 @@ const SECTIONS = [
   },
 ];
 
-export default function ConsentPage() {
+export default async function ConsentPage() {
+  await requireUser();
+
   return (
     <div className="app">
       <main className="main">

@@ -1,4 +1,5 @@
 import { SideNav, BottomNav } from "@/components/Nav";
+import { requireUser } from "@/lib/session";
 
 /**
  * The tab shell. Side nav above 860px, bottom bar at or below it, from one
@@ -12,7 +13,11 @@ import { SideNav, BottomNav } from "@/components/Nav";
    interaction. */
 export const dynamic = "force-dynamic";
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  /* No session, no app. This also points the store at the signed-in person,
+     which every screen below then reads (lib/store.ts actingUserId). */
+  await requireUser();
+
   return (
     <div className="app">
       <SideNav />

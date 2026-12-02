@@ -2,8 +2,21 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { signupAction } from "@/lib/actions";
 
-export default function WelcomePage() {
+const SIGNUP_ERROR: Record<string, string> = {
+  taken: "There's already an account for that address. Try logging in instead.",
+  invalid_email: "That doesn't look like an email address.",
+  weak_password: "Use at least 12 characters.",
+};
+
+export default async function WelcomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; via?: string }>;
+}) {
+  const { error } = await searchParams;
+
   return (
     <div className="app">
       <main className="main">
@@ -69,7 +82,36 @@ export default function WelcomePage() {
               New in town? Let&apos;s get you settled.
             </p>
 
-            <Link href="/consent" className="btn2">Continue with Google</Link>
+            {error && (
+              <div role="alert" className="notice notice-warn" style={{ fontSize: 13 }}>
+                {SIGNUP_ERROR[error] ?? SIGNUP_ERROR.invalid_email}
+                {error === "taken" && (
+                  <>
+                    {" "}
+                    <Link href="/login">Log in</Link>.
+                  </>
+                )}
+              </div>
+            )}
+
+            {/* Google is a stub: it asks for the address rather than running
+                OAuth, and then takes the same path as email — including the
+                confirmation link, which both routes send (item 1). */}
+            <form action={signupAction} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <input type="hidden" name="via" value="google" />
+              <label className="field">
+                Your Gmail address
+                <input
+                  type="email"
+                  name="email"
+                  className="input"
+                  placeholder="name@gmail.com"
+                  autoComplete="email"
+                  required
+                />
+              </label>
+              <button type="submit" className="btn2">Continue with Google</button>
+            </form>
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ink-muted)", fontSize: 12 }}>
               <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
@@ -77,23 +119,42 @@ export default function WelcomePage() {
               <span style={{ flex: 1, height: 1, background: "var(--border)" }} />
             </div>
 
-            <label className="field">
-              Email
-              <input type="email" className="input" placeholder="name@email.com" autoComplete="email" />
-            </label>
+            <form action={signupAction} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+              <input type="hidden" name="via" value="email" />
 
-            <label className="field">
-              Password
-              <input type="password" className="input" placeholder="At least 12 characters" autoComplete="new-password" />
-            </label>
+              <label className="field">
+                Email
+                <input
+                  type="email"
+                  name="email"
+                  className="input"
+                  placeholder="name@email.com"
+                  autoComplete="email"
+                  required
+                />
+              </label>
 
-            <Link href="/consent" className="btn">Sign up with email</Link>
+              <label className="field">
+                Password
+                <input
+                  type="password"
+                  name="password"
+                  className="input"
+                  placeholder="At least 12 characters"
+                  autoComplete="new-password"
+                  minLength={12}
+                  required
+                />
+              </label>
+
+              <button type="submit" className="btn">Sign up with email</button>
+            </form>
 
             <p style={{ margin: 0, fontSize: 12, textAlign: "center" }} className="muted">
-              We&apos;ll send a link to confirm your email.
+              We&apos;ll send a link to confirm your email, whichever way you sign up.
             </p>
 
-            <Link href="/home" style={{ fontSize: 13, textAlign: "center" }}>
+            <Link href="/login" style={{ fontSize: 13, textAlign: "center" }}>
               I already have an account
             </Link>
           </div>

@@ -144,7 +144,6 @@ export default function MePage() {
         <Link href="/me/reports" className="btn2">My reports</Link>
         <Link href="/me/progress" className="btn2">Your progress</Link>
         <Link href="/me/impact" className="btn2">Your impact, for helpers</Link>
-        <Link href="/moderator" className="btn2">Moderator console (staff)</Link>
       </div>
 
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10, borderColor: "var(--danger-border)" }}>
