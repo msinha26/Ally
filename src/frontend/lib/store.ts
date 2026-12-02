@@ -2075,6 +2075,11 @@ export function meView() {
     privateAttributes: { gender: priv.gender, ageBand: priv.ageBand },
     absoluteNos: p.absoluteNos,
     languages: me.languages,
+    /* What the person told Ally about themselves in onboarding. Shown on the
+       Settings screen so the profile is visible, not just used for ranking:
+       the old Me tab carried these, and moving the tab must not lose them. */
+    personality: p.personality,
+    interests: me.interests,
   };
 }
 

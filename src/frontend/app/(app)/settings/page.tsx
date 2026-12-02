@@ -161,6 +161,13 @@ export default async function SettingsPage({
         <Row label="Office or college" value={m.basics.anchorName ?? "not set"} />
         <Row label="Languages" value={m.languages.map((l) => `${LANG[l.code] ?? l.code} (${l.level})`).join(", ")} />
         <Row label="Open to new people" value={m.openToPeople ? "Yes" : "No"} />
+        {/* The old Me tab showed these; Settings is the profile now, so the
+            person can see what they told Ally, not only be ranked by it. */}
+        <Row
+          label="Personality"
+          value={`${m.personality.socialEnergy}, ${m.personality.initiative} initiative, ${m.personality.pace} pace`}
+        />
+        <Row label="Interests" value={m.interests.join(", ") || "nothing set"} />
         <Row label="Never suggest" value={m.absoluteNos.join(", ") || "nothing set"} />
       </div>
 
