@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { PersonSheet, SafetyMenu, type PublicPersonView } from "@/components/Trust";
 import { blockAction, openThreadAction } from "@/lib/actions";
 import { mapPinFor, nearestPinIndex } from "@/lib/map";
@@ -14,6 +15,17 @@ interface Entry {
   areaCentroid: { lat: number; lng: number };
   replied: boolean;
   matchReason: Record<string, unknown>;
+  /** The chat the VIEWER has with this person on this request, if any.
+      Carried here so the board can mark reached pins and open the thread
+      rather than offering to start a second one. */
+  chat: { threadId: string; status: string; frozen: boolean } | null;
+}
+
+/** One plain-language word for where a conversation stands, on the strip. */
+function chatStatusWord(s: { status: string; frozen: boolean }): string {
+  if (s.frozen) return "finished";
+  if (s.status === "awaiting") return "waiting for a reply";
+  return "chatting";
 }
 
 export function PeopleBoard({
@@ -31,7 +43,10 @@ export function PeopleBoard({
      is on the right before the first tap, so the pane is never empty. */
   const [sel, setSel] = useState(() =>
     nearestPinIndex(
-      people.map((e) => ({ id: e.person.id, areaCentroid: e.areaCentroid, areaName: e.areaName, replied: e.replied })),
+      people.map((e) => ({
+        id: e.person.id, areaCentroid: e.areaCentroid, areaName: e.areaName,
+        replied: e.replied, chatting: !!e.chat,
+      })),
       centre,
     ),
   );
@@ -42,6 +57,12 @@ export function PeopleBoard({
      already beside the map and the sheet never applies. */
   const [sheetOpen, setSheetOpen] = useState(false);
   const current = people[Math.min(sel, people.length - 1)];
+
+  /* The conversations already started on this question, newest first on the
+     page but simply "however many there are" here: the strip is what makes
+     talking to several people legible. Coming back to the map, the person
+     sees who they have reached and can open any of them in one tap. */
+  const chats = people.filter((e) => e.chat).map((e) => ({ ...e, chat: e.chat! }));
 
   return (
     <div className="cols">
@@ -55,6 +76,7 @@ export function PeopleBoard({
               id: e.person.id,
               area: { id: "", cityId: "", name: e.areaName, centroid: e.areaCentroid, plot: e.plot },
               replied: e.replied,
+              chatting: !!e.chat,
             }),
           )}
           centre={centre}
@@ -80,19 +102,48 @@ export function PeopleBoard({
                   type="button"
                   className="pin"
                   style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
-                  aria-label={`Open ${e.person.displayName}, ${e.areaName}`}
+                  aria-label={`Open ${e.person.displayName}, ${e.areaName}${e.chat ? ", chat started" : ""}`}
                   aria-pressed={i === sel}
                   onClick={() => { setSel(i); setSheetOpen(true); }}
                 >
+                  {/* Three states, one look each, matching the Google map:
+                      chatting (deep, white core) > replied (deep, plain) >
+                      just notified (mid). Size still follows the selection. */}
                   <span
                     style={{
                       width: i === sel ? 26 : 16,
                       height: i === sel ? 26 : 16,
-                      background: e.replied ? "var(--accent-deep)" : "var(--accent-mid)",
+                      background: e.replied || e.chat ? "var(--accent-deep)" : "var(--accent-mid)",
+                      border: e.chat ? "3px solid var(--surface)" : undefined,
+                      boxSizing: "border-box",
                     }}
                   />
                 </button>
               ))}
+
+              {/* The legend, because three pin states are only obvious when
+                  named. One line, under the map, before anything else. */}
+              <span
+                style={{
+                  position: "absolute", left: 12, bottom: 12, display: "flex", gap: 12,
+                  alignItems: "center", fontSize: 11, color: "var(--ink-muted)",
+                  background: "var(--surface)", borderRadius: 999, padding: "4px 12px",
+                  border: "1px solid var(--border)",
+                }}
+              >
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--accent-mid)" }} />
+                  notified
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--accent-deep)" }} />
+                  replied
+                </span>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                  <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--accent-deep)", border: "2px solid var(--surface)", boxSizing: "border-box" }} />
+                  chat started
+                </span>
+              </span>
             </div>
           }
         />
@@ -111,7 +162,7 @@ export function PeopleBoard({
               onClick={() => setSel(i)}
             >
               {e.person.displayName}
-              {e.replied && " ·  replied"}
+              {e.chat ? " · chat" : e.replied ? " · replied" : ""}
             </button>
           ))}
         </div>
@@ -132,6 +183,35 @@ export function PeopleBoard({
             ×
           </button>
         )}
+
+        {/* ---- your conversations on this question ----
+            The person can contact several helpers at once, so the map keeps
+            every thread they have started here one tap away. Newest state is
+            named in one word; the chip opens the chat directly. */}
+        {chats.length > 0 && (
+          <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <strong className="h2" style={{ fontSize: 15 }}>
+              Your {chats.length === 1 ? "conversation" : `${chats.length} conversations`}
+            </strong>
+            {chats.map((c) => (
+              <Link
+                key={c.chat.threadId}
+                href={`/chats/${c.chat.threadId}`}
+                style={{
+                  display: "flex", justifyContent: "space-between", alignItems: "center",
+                  textDecoration: "none", color: "var(--ink)", fontSize: 14,
+                  padding: "6px 0", borderBottom: "1px solid var(--border)",
+                }}
+              >
+                <strong>{c.person.displayName}</strong>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {chatStatusWord(c.chat)} →
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+
         <PersonSheet person={current.person}>
           {typeof current.matchReason.score === "number" && (
             <span className="muted" style={{ fontSize: 12 }}>
@@ -152,11 +232,19 @@ export function PeopleBoard({
             </span>
           ) : (
             <>
-              <form action={openThreadAction.bind(null, requestId, current.person.id)}>
-                <button type="submit" className="btn" style={{ width: "100%" }}>
-                  Message {current.person.displayName.split(" ")[0]}
-                </button>
-              </form>
+              {/* The primary action tells the truth about where this contact
+                  stands: an existing thread OPENS, it does not start another. */}
+              {current.chat ? (
+                <Link href={`/chats/${current.chat.threadId}`} className="btn" style={{ textAlign: "center" }}>
+                  Open chat with {current.person.displayName.split(" ")[0]}
+                </Link>
+              ) : (
+                <form action={openThreadAction.bind(null, requestId, current.person.id)}>
+                  <button type="submit" className="btn" style={{ width: "100%" }}>
+                    Message {current.person.displayName.split(" ")[0]}
+                  </button>
+                </form>
+              )}
 
               {/* One Block, inside the safety menu. There used to be two.
                   Emergency is NOT here: this pane is the way to a chat, and

@@ -98,14 +98,18 @@ export function GoogleAreaMap({
           }).Marker({
             position: pin.areaCentroid,
             map: mapRef.current,
-            title: pin.you ? `You, in ${pin.areaName}` : `${pin.areaName}${pin.replied ? " · replied" : ""}`,
+            title: pin.you
+              ? `You, in ${pin.areaName}`
+              : `${pin.areaName}${pin.replied ? " · replied" : ""}${pin.chatting ? " · chat started" : ""}`,
             icon: {
               path: (g.maps as unknown as { SymbolPath: { CIRCLE: unknown } }).SymbolPath.CIRCLE,
               scale: pin.id === selectedId ? 12 : 8,
-              fillColor: pin.you ? "#ffffff" : pin.replied ? "#8c2f4b" : "#d9708c",
+              /* Three states, one colour each: chatting (deep, thick white
+                 ring) > replied (deep, plain ring) > just notified (mid). */
+              fillColor: pin.you ? "#ffffff" : pin.chatting || pin.replied ? "#8c2f4b" : "#d9708c",
               fillOpacity: 1,
               strokeColor: pin.you ? "#8c2f4b" : "#ffffff",
-              strokeWeight: pin.you ? 3 : 2,
+              strokeWeight: pin.you ? 3 : pin.chatting ? 5 : 2,
             },
           });
           if (onSelect && !pin.you) {

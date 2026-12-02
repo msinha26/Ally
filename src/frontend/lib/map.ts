@@ -27,6 +27,11 @@ export interface MapPin {
   areaCentroid: { lat: number; lng: number };
   areaName: string;
   replied: boolean;
+  /** The VIEWER's own contact state, not anybody's position: true when the
+      viewer has already started a chat with this person, so the map can mark
+      who has been reached. This is the person's own data, which is why it is
+      allowed on a pin that must never carry anybody's location (PRD 8.3). */
+  chatting?: boolean;
   /** The person's own pin, drawn as a ring rather than a tappable marker. */
   you?: boolean;
 
@@ -40,6 +45,7 @@ export function mapPinFor(input: {
   area: Area;
   replied: boolean;
   you?: boolean;
+  chatting?: boolean;
 }): MapPin {
   const pin: MapPin = {
     id: input.id,
@@ -48,6 +54,7 @@ export function mapPinFor(input: {
     replied: input.replied,
   };
   if (input.you) pin.you = true;
+  if (input.chatting) pin.chatting = true;
   return pin;
 }
 

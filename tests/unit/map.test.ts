@@ -137,4 +137,12 @@ describe("the pin the board opens with", () => {
     assert.deepEqual(Object.keys(pin).sort(), ["areaCentroid", "areaName", "id", "replied"]);
     assert.equal(nearestPinIndex([pin], hsr.centroid), 0);
   });
+
+  test("a pin can say the VIEWER already started a chat — still no position", () => {
+    const pin = mapPinFor({ id: "u-a", area: hsr, replied: true, chatting: true });
+    assert.equal(pin.chatting, true);
+    // The chat state is the viewer's own data, not anybody's location, so
+    // the pin's keys grow by exactly that and nothing finer.
+    assert.deepEqual(Object.keys(pin).sort(), ["areaCentroid", "areaName", "chatting", "id", "replied"]);
+  });
 });

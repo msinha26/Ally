@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  askingFromView, landmarksIn, notifiedFor, publicPerson, requestById, seed, userById,
+  askingFromView, landmarksIn, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
 import { backFromPeopleMap } from "@/lib/map";
@@ -45,6 +45,16 @@ export default async function PeoplePage({
      tests; none of it reaches the person (2026-12-02 review). */
   const notified = notifiedFor(req.id);
 
+  /* The person may start chats with MORE THAN ONE helper for this question.
+     Each thread they have opened on this request is passed to the board, so
+     the map can mark who has been reached and the pane can offer the open
+     conversations rather than pretending each contact is the first. */
+  const chatByHelper = new Map<string, { threadId: string; status: string; frozen: boolean }>();
+  for (const t of myThreads()) {
+    if (t.thread.requestId !== req.id) continue;
+    chatByHelper.set(t.person.id, { threadId: t.thread.id, status: t.status, frozen: t.frozen });
+  }
+
   const people = notified
     .sort((a, b) => a.rank - b.rank)
     .map((n) => {
@@ -59,6 +69,7 @@ export default async function PeoplePage({
         areaCentroid: { lat: pa.centroid.lat, lng: pa.centroid.lng },
         replied: n.repliedAt !== null,
         matchReason: n.matchReason as Record<string, unknown>,
+        chat: chatByHelper.get(n.helperId) ?? null,
       };
     });
 
