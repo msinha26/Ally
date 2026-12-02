@@ -21,7 +21,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, landmarksIn, likedPlaces,
-  meView, myRequests, notifiedFor, planView, profile, searchAreaId, seed,
+  meView, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId, seed,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -54,6 +54,16 @@ export default async function HomePage({
   );
   const latest = requests[0];
   const history = requests.slice(latest ? 1 : 0, 7);
+
+  /* A question that already has a conversation does not need "see who was
+     asked" again: the person has talked to somebody, so the question's
+     destination is that conversation, not the list of who was notified.
+     The map is the deciding structure — a requestId with a thread in it
+     goes to the chat, everything else behaves as before. */
+  const chatByRequest = new Map<string, string>();
+  for (const t of myThreads()) {
+    if (t.thread.requestId) chatByRequest.set(t.thread.requestId, t.thread.id);
+  }
 
   const picks = await forYou();
   const basics = await essentials();
@@ -246,7 +256,7 @@ export default async function HomePage({
 
             {latest ? (
               <Link
-                href={destinationFor(latest)}
+                href={destinationFor(latest, chatByRequest)}
                 className="card flat"
                 style={{ textDecoration: "none", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 4 }}
               >
@@ -255,7 +265,11 @@ export default async function HomePage({
                 </strong>
                 <span className="meta">{outcomeOf(latest)}</span>
                 <span style={{ color: "var(--accent-deep)", fontSize: 13 }}>
-                  {latest.status === "notifying" ? "See who was asked" : "See the answer"}
+                  {chatByRequest.has(latest.id)
+                    ? "See the conversation"
+                    : latest.status === "notifying"
+                      ? "See who was asked"
+                      : "See the answer"}
                 </span>
               </Link>
             ) : (
@@ -280,7 +294,7 @@ export default async function HomePage({
               history.map((r) => (
                 <Link
                   key={r.id}
-                  href={destinationFor(r)}
+                  href={destinationFor(r, chatByRequest)}
                   style={{
                     textDecoration: "none", color: "var(--ink)", fontSize: 14,
                     display: "flex", flexDirection: "column", gap: 2,
@@ -347,7 +361,9 @@ function PersonalisationLine() {
   );
 }
 
-function destinationFor(r: { id: string; status: string }): string {
+function destinationFor(r: { id: string; status: string }, chatByRequest: Map<string, string>): string {
+  const chat = chatByRequest.get(r.id);
+  if (chat) return `/chats/${chat}`;
   return r.status === "notifying" || r.status === "no_match"
     ? `/requests/${r.id}/people`
     : `/ask/${r.id}`;
