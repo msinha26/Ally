@@ -150,6 +150,20 @@ export interface OutboxMessage {
   sentAt: string;
 }
 
+/**
+ * The Google Calendar grant, per person (rhythm-and-calendar.md 3.3). The
+ * refresh token is stored ENCRYPTED (lib/google-calendar.ts, AES-256-GCM
+ * under GOOGLE_TOKEN_ENCRYPTION_KEY) — the plaintext never enters this store,
+ * never appears in a cookie or a response, and revoking the connection
+ * deletes the row outright.
+ */
+export interface CalendarGrant {
+  userId: string;
+  /** AES-256-GCM ciphertext, format set by encryptRefreshToken. */
+  encryptedRefreshToken: string;
+  grantedAt: string;
+}
+
 export interface Profile {
   userId: string;
   summaryPrivate: string;
