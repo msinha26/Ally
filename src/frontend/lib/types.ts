@@ -352,6 +352,22 @@ export interface RhythmSlot {
   active: boolean;
 }
 
+/**
+ * What happened on one occurrence of one rhythm slot, as the PERSON recorded
+ * it. Ally never asks per slot (R-25): there is no notification behind this,
+ * only a control on the Rhythm screen for someone who wants to keep score.
+ *
+ * Absence is absence. An unmarked day is "not marked", never "missed" —
+ * Ally does not know, and saying otherwise would be stating a fact it has no
+ * source for (PRD 8.1).
+ */
+export interface RhythmMark {
+  slotId: string;
+  /** Local date, YYYY-MM-DD. */
+  date: string;
+  outcome: "done" | "missed";
+}
+
 export interface SurveyResponse {
   id: string;
   userId: string;

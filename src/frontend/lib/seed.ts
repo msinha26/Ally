@@ -16,7 +16,7 @@
 import type {
   Area, CheckinSettings, City, Connections, ContentItem, EventItem, HelperSettings, Landmark, Learning,
   Message, ModerationCase, Place, PlaceFlag, PrivateAttributes, Profile, Report,
-  RhythmSlot, SurveyResponse, Thread, User,
+  RhythmMark, RhythmSlot, SurveyResponse, Thread, User,
 } from "./types";
 import { bearingTo, pointAtDistance, verificationDueAt } from "./rules.ts";
 
@@ -655,6 +655,26 @@ export const rhythmSlots: RhythmSlot[] = [
     calendarEventId: null, calendarConsentAt: null, active: true,
   },
 ];
+
+/* A fortnight of the person's own marks, so the graph has something true to
+   draw. Ally did not ask for any of these: the person tapped them. */
+export const rhythmMarks: RhythmMark[] = (() => {
+  const out: RhythmMark[] = [];
+  const key = (back: number) => {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - back);
+    return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, weekday: d.getDay() };
+  };
+  /* seed-rs-1 is Saturday, seed-rs-2 is Tuesday. Mark the occurrences that
+     fall inside the last fortnight, mostly kept and once missed. */
+  for (let back = 1; back <= 13; back++) {
+    const { key: k, weekday } = key(back);
+    if (weekday === 6) out.push({ slotId: "seed-rs-1", date: k, outcome: back > 9 ? "missed" : "done" });
+    if (weekday === 2) out.push({ slotId: "seed-rs-2", date: k, outcome: "done" });
+  }
+  return out;
+})();
 
 export const surveyResponses: SurveyResponse[] = [
   { id: "seed-sv1", userId: "u-aarav", instrument: "nps", part: null, dayIndex: null, score: 8, note: null },

@@ -1042,3 +1042,74 @@ describe("you can always see where you are asking from (item 33)", () => {
     assert.deepEqual(view.plot, l.plot);
   });
 });
+
+describe("the rhythm graph shows what actually happened (item 41)", () => {
+  const dayKey = (back: number) =>
+    new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+
+  test("it covers today and the six days before it", () => {
+    const days = store.rhythmDays(0);
+    assert.equal(days.length, 7);
+    assert.equal(days[6].date, dayKey(0));
+    assert.equal(days[0].date, dayKey(6));
+  });
+
+  test("a week back is the seven days before those", () => {
+    const days = store.rhythmDays(1);
+    assert.equal(days.length, 7);
+    assert.equal(days[6].date, dayKey(7));
+    assert.equal(days[0].date, dayKey(13));
+  });
+
+  test("a day only lists slots that existed on it", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    const slot = store.addSlot({ placeId: null, title: "Swim", weekday: new Date().getDay(), startTime: "07:00", endTime: "08:00" });
+    const days = store.rhythmDays(0);
+    assert.equal(days[6].occurrences.length, 1);
+    // Added today, so last week's same weekday has nothing on it.
+    assert.equal(store.rhythmDays(1)[6].occurrences.length, 0);
+    assert.equal(days[6].occurrences[0].slotId, slot.id);
+  });
+
+  test("an unmarked day is unmarked, never counted as missed", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    store.addSlot({ placeId: null, title: "Swim", weekday: new Date().getDay(), startTime: "07:00", endTime: "08:00" });
+    const today = store.rhythmDays(0)[6];
+    assert.equal(today.missed, 0);
+    assert.equal(today.done, 0);
+    assert.equal(today.unmarked, 1);
+    assert.equal(today.occurrences[0].outcome, null);
+  });
+
+  test("marking a day done, then missed, then clearing it, all count", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    const slot = store.addSlot({ placeId: null, title: "Swim", weekday: new Date().getDay(), startTime: "07:00", endTime: "08:00" });
+    const today = dayKey(0);
+
+    store.markRhythm(slot.id, today, "done");
+    assert.equal(store.rhythmDays(0)[6].done, 1);
+
+    store.markRhythm(slot.id, today, "missed");
+    assert.equal(store.rhythmDays(0)[6].missed, 1);
+    assert.equal(store.rhythmDays(0)[6].done, 0);
+
+    store.clearRhythmMark(slot.id, today);
+    assert.equal(store.rhythmDays(0)[6].unmarked, 1);
+  });
+
+  test("a mark on a day the slot does not fall on is ignored", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    const otherWeekday = (new Date().getDay() + 3) % 7;
+    const slot = store.addSlot({ placeId: null, title: "Swim", weekday: otherWeekday, startTime: "07:00", endTime: "08:00" });
+    store.markRhythm(slot.id, dayKey(0), "done");
+    assert.equal(store.rhythmDays(0)[6].occurrences.length, 0);
+    assert.equal(store.rhythmDays(0)[6].done, 0);
+  });
+
+  test("each day carries its date and weekday for the axis", () => {
+    const d = store.rhythmDays(0)[6];
+    assert.match(d.date, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].includes(d.weekdayShort));
+    assert.ok(d.dayOfMonth >= 1 && d.dayOfMonth <= 31);
+  });
+});

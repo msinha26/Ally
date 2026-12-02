@@ -25,7 +25,7 @@ import * as rules from "./rules.ts";
 import type {
   Account, AllyRequest, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
-  PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmSlot, Session,
+  PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 
@@ -59,6 +59,7 @@ interface State {
   messages: Message[];
   planSteps: PlanStep[];
   rhythmSlots: RhythmSlot[];
+  rhythmMarks: RhythmMark[];
   surveys: SurveyResponse[];
   checkins: CheckinSettings[];
   connections: Connections[];
@@ -156,6 +157,7 @@ function build(): State {
     messages: structuredClone(seed.messages),
     planSteps,
     rhythmSlots: structuredClone(seed.rhythmSlots),
+    rhythmMarks: structuredClone(seed.rhythmMarks),
     surveys: structuredClone(seed.surveyResponses),
     checkins: structuredClone(seed.checkinSettings),
     connections: structuredClone(seed.connections),
@@ -1507,6 +1509,90 @@ export function rhythmProgress(): {
 export function removeSlot(slotId: string): void {
   const s = db().rhythmSlots.find((x) => x.id === slotId);
   if (s) { s.active = false; s.calendarEventId = null; }
+}
+
+/* -------------------------------------------------- the rhythm, day by day -- */
+
+const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** Local YYYY-MM-DD, not UTC: a slot belongs to the day the person had. */
+function dateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * The person's own record of one occurrence (item 41). Ally does not ask for
+ * this and never infers it; the control is on the Rhythm screen and using it
+ * is entirely optional (R-25).
+ */
+export function markRhythm(slotId: string, date: string, outcome: "done" | "missed"): void {
+  const existing = db().rhythmMarks.find((m) => m.slotId === slotId && m.date === date);
+  if (existing) { existing.outcome = outcome; return; }
+  db().rhythmMarks.push({ slotId, date, outcome });
+}
+
+export function clearRhythmMark(slotId: string, date: string): void {
+  db().rhythmMarks = db().rhythmMarks.filter((m) => !(m.slotId === slotId && m.date === date));
+}
+
+export interface RhythmDay {
+  date: string;
+  weekdayShort: string;
+  dayOfMonth: number;
+  isToday: boolean;
+  occurrences: Array<{
+    slotId: string;
+    title: string;
+    startTime: string;
+    /** null means the person has not said. It is NOT a miss. */
+    outcome: "done" | "missed" | null;
+  }>;
+  done: number;
+  missed: number;
+  unmarked: number;
+}
+
+/**
+ * Seven days, oldest first, ending `weeksBack * 7` days before today. Zero is
+ * today and the six days before it; one is the seven before those, which is
+ * how the screen pages backwards.
+ *
+ * A day lists a slot only if the slot FALLS on that weekday and already
+ * existed then. A slot added today does not retroactively appear last week,
+ * and cannot be marked missed for a week it did not exist in.
+ */
+export function rhythmDays(weeksBack = 0): RhythmDay[] {
+  const slots = rhythm();
+  const marks = db().rhythmMarks;
+  const todayKey = dateKey(new Date());
+
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - (weeksBack * 7 + (6 - i)));
+    const key = dateKey(d);
+
+    const occurrences = slots
+      .filter((s) => s.weekday === d.getDay() && dateKey(new Date(s.createdAt)) <= key)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .map((s) => ({
+        slotId: s.id,
+        title: s.title,
+        startTime: s.startTime,
+        outcome: marks.find((m) => m.slotId === s.id && m.date === key)?.outcome ?? null,
+      }));
+
+    return {
+      date: key,
+      weekdayShort: DAY_SHORT[d.getDay()],
+      dayOfMonth: d.getDate(),
+      isToday: key === todayKey,
+      occurrences,
+      done: occurrences.filter((o) => o.outcome === "done").length,
+      missed: occurrences.filter((o) => o.outcome === "missed").length,
+      unmarked: occurrences.filter((o) => o.outcome === null).length,
+    };
+  });
 }
 
 /* ---------------------------------------------------------------- progress -- */

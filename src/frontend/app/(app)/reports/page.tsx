@@ -15,19 +15,27 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
-  IMPACT_MIN_COHORT, impactView, planView, progressView, rhythmProgress,
+  IMPACT_MIN_COHORT, impactView, planView, progressView, rhythmDays, rhythmProgress,
 } from "@/lib/store";
 import { RhythmCharts } from "@/components/RhythmCharts";
+import { RhythmProgress } from "@/components/RhythmProgress";
 import { LanternIcon } from "@/components/Lantern";
 import { SettledCard, NpsCard } from "../me/progress/SurveyCards";
 
 export const dynamic = "force-dynamic";
 
-export default async function ReportsPage() {
+export default async function ReportsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string }>;
+}) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+
+  const { week } = await searchParams;
+  const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
 
   const v = progressView();
   const plan = planView();
@@ -158,6 +166,8 @@ export default async function ReportsPage() {
       <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
         Rhythm
       </p>
+      <RhythmProgress days={rhythmDays(weeksBack)} weeksBack={weeksBack} basePath="/reports" />
+
       <RhythmCharts {...rhythmProgress()} />
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>

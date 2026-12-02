@@ -30,15 +30,15 @@ export default async function ChatsPage({
   const threads = all.filter((t) => {
     if (filter === "asked_by_me") return t.thread.kind !== "group";
     if (filter === "for_me") return false; // Aarav is not a helper in this seed
-    if (filter === "groups") return t.thread.kind === "group";
     return true;
   });
 
+  /* No Groups tab. Group threads are not something this build creates, so the
+     tab was a filter with nothing behind it. */
   const FILTERS = [
     { id: "all", label: "All" },
     { id: "asked_by_me", label: "Asked by me" },
     { id: "for_me", label: "Questions for me" },
-    { id: "groups", label: "Groups" },
   ];
 
   return (

@@ -97,10 +97,10 @@ export default async function PeoplePage({
                 Ally is new in this area. Your question is saved, and the moment someone nearby joins
                 and chooses to answer questions, Ally can ask them.
               </p>
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <Link href={`/ask?area=${req.areaId}`} className="btn2">Try a wider area</Link>
-                <Link href={`/ask/${req.id}`} className="btn2">See what Ally found itself</Link>
-              </div>
+              {/* No "see what Ally found" here: this screen is reached FROM
+                  that screen, so it would send the person back where they
+                  just came from. The back link above already does it. */}
+              <Link href={`/ask?area=${req.areaId}`} className="btn2">Try a wider area</Link>
             </div>
 
             <LocationPicker

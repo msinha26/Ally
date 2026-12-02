@@ -217,6 +217,18 @@ export async function setSearchAreaAction(formData: FormData) {
   revalidatePath("/home");
 }
 
+/**
+ * Item 37. The same "where I am now" the map offers, for the Curated rail.
+ * The coordinate is resolved to a neighbourhood and then dropped: what gets
+ * written is an area id (PRD 8.3, R-05).
+ */
+export async function setSearchAreaFromPositionAction(lat: number, lng: number) {
+  await requireUser();
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  store.setSearchArea(store.areaNearest({ lat, lng }).id);
+  revalidatePath("/home");
+}
+
 /* -------------------------------------------------------------- feedback --- */
 
 /** Item 6. A like is ordinary feedback: it writes a learned line the person
@@ -378,6 +390,25 @@ export async function removeFromCalendarAction(formData: FormData) {
   if (!slotId) return;
   store.removeFromCalendar(slotId);
   revalidatePath("/rhythm");
+}
+
+/**
+ * Item 41. The person's own note on one occurrence. Tapping the state that is
+ * already set clears it, so "not marked" stays reachable.
+ */
+export async function markRhythmAction(formData: FormData) {
+  await requireUser();
+  const slotId = String(formData.get("slotId") ?? "");
+  const date = String(formData.get("date") ?? "");
+  const outcome = String(formData.get("outcome") ?? "");
+  if (!slotId || !date || (outcome !== "done" && outcome !== "missed")) return;
+
+  const current = store.db().rhythmMarks.find((m) => m.slotId === slotId && m.date === date);
+  if (current?.outcome === outcome) store.clearRhythmMark(slotId, date);
+  else store.markRhythm(slotId, date, outcome);
+
+  revalidatePath("/rhythm");
+  revalidatePath("/reports");
 }
 
 export async function removeSlotAction(formData: FormData) {

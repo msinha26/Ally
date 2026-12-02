@@ -9,18 +9,28 @@
        does not imply it. */
 
 import { requireUser } from "@/lib/session";
-import { rhythm, rhythmProgress, savedPicks, weekdayName } from "@/lib/store";
+import { rhythm, rhythmDays, rhythmProgress, savedPicks, weekdayName } from "@/lib/store";
 import { Empty } from "@/components/States";
 import { RhythmCharts } from "@/components/RhythmCharts";
+import { RhythmProgress } from "@/components/RhythmProgress";
 import { connectCalendarAction, removeFromCalendarAction, removeSlotAction } from "@/lib/actions";
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
 
-export default async function RhythmPage() {
+export default async function RhythmPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ week?: string }>;
+}) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+
+  const { week } = await searchParams;
+  /* 0 is today and the six days before it; each step back is another seven
+     (item 41). Clamped so a hand-typed value cannot ask for the future. */
+  const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
 
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   const saved = savedPicks();
@@ -63,17 +73,28 @@ export default async function RhythmPage() {
               <span className="meta">With someone you met on Ally. Both of you agreed to this.</span>
             )}
 
-            {/* ONE calendar control, never both at once (item 18): add when
-                there is no event, remove when there is. The slot's own removal
-                is a separate, differently-named thing. */}
+            {/* One state, one set of controls (items 18, 40).
+
+                Not in the calendar: the only thing on offer is putting it
+                there. In the calendar: take it out of the calendar, or out of
+                the rhythm altogether. "Add to calendar" and "Remove from
+                rhythm" never sit side by side. */}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               {s.calendarEventId ? (
-                <form action={removeFromCalendarAction} style={{ flex: 1, minWidth: 180 }}>
-                  <input type="hidden" name="slotId" value={s.id} />
-                  <button type="submit" className="btn2" style={{ width: "100%" }}>
-                    Remove from calendar
-                  </button>
-                </form>
+                <>
+                  <form action={removeFromCalendarAction} style={{ flex: 1, minWidth: 180 }}>
+                    <input type="hidden" name="slotId" value={s.id} />
+                    <button type="submit" className="btn2" style={{ width: "100%" }}>
+                      Remove from calendar
+                    </button>
+                  </form>
+                  <form action={removeSlotAction} style={{ flex: 1, minWidth: 160 }}>
+                    <input type="hidden" name="slotId" value={s.id} />
+                    <button type="submit" className="btn2" style={{ width: "100%" }}>
+                      Remove from rhythm
+                    </button>
+                  </form>
+                </>
               ) : (
                 <form action={connectCalendarAction} style={{ flex: 1, minWidth: 180 }}>
                   <input type="hidden" name="slotId" value={s.id} />
@@ -82,12 +103,6 @@ export default async function RhythmPage() {
                   </button>
                 </form>
               )}
-              <form action={removeSlotAction} style={{ flex: 1, minWidth: 140 }}>
-                <input type="hidden" name="slotId" value={s.id} />
-                <button type="submit" className="btn2" style={{ width: "100%" }}>
-                  Remove from rhythm
-                </button>
-              </form>
             </div>
 
             {!s.calendarEventId && (
@@ -120,6 +135,8 @@ export default async function RhythmPage() {
           check-in, it asks lightly whether you&apos;re still going.
         </span>
       </div>
+
+      <RhythmProgress days={rhythmDays(weeksBack)} weeksBack={weeksBack} basePath="/rhythm" />
 
       <RhythmCharts {...rhythmProgress()} />
     </div>
