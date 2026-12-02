@@ -1,0 +1,153 @@
+/* Profile — the person's own page.
+
+   Everything the person has told Ally about themselves, and everything Ally
+   has learned, in one place: the header facts (area, verification, Lanterns),
+   the story as Ally reads it, the summary at a glance, the basics, and
+   likes / dislikes.
+
+   Controls stay on Settings (verification, channels, check-ins, delete).
+   This screen is reading, and it is private: nothing here is shown to
+   anybody else, except the public summary, which Settings governs. */
+
+import { requireUser } from "@/lib/session";
+import Link from "next/link";
+import { currentUser, meView, profile, seed } from "@/lib/store";
+import { Avatar } from "@/components/Trust";
+import { LanternIcon } from "@/components/Lantern";
+
+const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", ur: "Urdu" };
+const GENDER: Record<string, string> = { woman: "Woman", man: "Man", other: "Other", undisclosed: "Prefer not to say" };
+const AGE: Record<string, string> = { "18_24": "18 to 24", "25_34": "25 to 34", "35_44": "35 to 44", "45_plus": "45 or over" };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+export default async function ProfilePage() {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
+  const me = currentUser();
+  const m = meView();
+  const p = profile();
+
+  /* The move date is a fact the User already carries. Shown as the month it
+     happened, because "November 2026" is what a person says, not a date. */
+  const arrived = me.arrivedOn ? new Date(me.arrivedOn) : null;
+  const movedHere = arrived
+    ? `${MONTHS[arrived.getMonth()]} ${arrived.getFullYear()}`
+    : null;
+
+  const city = seed.cities.find((c) => c.id === me.cityId)?.name ?? "your city";
+
+  return (
+    <div className="wrap mid">
+      {/* ---------- the header: name, area, verification, Lanterns ---------- */}
+      <div className="page-head">
+        <div style={{ display: "flex", gap: 14, alignItems: "center", flexDirection: "row" }}>
+          <Avatar initials={m.initials} size={56} />
+          <div style={{ minWidth: 0 }}>
+            <h1 className="h1" style={{ fontSize: 26 }}>{m.displayName}</h1>
+            <span
+              className="meta"
+              style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}
+            >
+              {m.basics.areaName && <span>{m.basics.areaName}</span>}
+              {m.basics.areaName && <span aria-hidden="true">·</span>}
+              <span>{m.verification.state === "verified" ? "Verified" : "Unverified"}</span>
+              <span aria-hidden="true">·</span>
+              <LanternIcon size={15} />
+              <span>{m.lanterns} {m.lanterns === 1 ? "Lantern" : "Lanterns"}</span>
+              {m.badge && <span className="pill pill-accent">{m.badge}</span>}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* ---------- how Ally sees you ---------- */}
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="row">
+          <strong className="h2">How Ally sees you</strong>
+          <span className="pill pill-neutral">Private to you</span>
+        </div>
+        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6 }}>{p.summaryPrivate}</p>
+      </div>
+
+      {/* ---------- summary at a glance ---------- */}
+      <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <strong className="h2">Summary at a glance</strong>
+        <Row label="Profession" value={p.profession ?? "not set yet"} />
+        <Row label="Moved from" value={p.movedFrom ?? "not set yet"} />
+        <Row label="Native place" value={p.nativePlace ?? "not set yet"} />
+        <Row label="Current city" value={city} />
+        <Row label="Moved here" value={movedHere ?? "not set yet"} />
+        <Row label="Weekends" value={p.weekends ?? "not set yet"} />
+        <Row label="Passion" value={p.passion ?? "not set yet"} />
+        <Row label="Goals and aspirations" value={p.goals ?? "not set yet"} />
+        <span className="muted" style={{ fontSize: 12 }}>
+          Anything not set yet, Ally asks for in onboarding or a check-in — it is never guessed.
+        </span>
+      </div>
+
+      {/* ---------- basics ---------- */}
+      <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <strong className="h2">Basics</strong>
+        <Row label="Usual spend" value={m.basics.budgetMinor !== null ? `₹${(m.basics.budgetMinor / 100).toFixed(0)}` : "not set"} />
+        <Row label="Your area" value={m.basics.areaName ?? "not sure yet"} />
+        <Row label="Office or college" value={m.basics.anchorName ?? "not set"} />
+        <Row label="Languages" value={m.languages.map((l) => `${LANG[l.code] ?? l.code} (${l.level})`).join(", ")} />
+        <Row label="Open to new people" value={m.openToPeople ? "Yes" : "No"} />
+        <Row
+          label="Personality"
+          value={`${m.personality.socialEnergy}, ${m.personality.initiative} initiative, ${m.personality.pace} pace`}
+        />
+        <Row label="Gender" value={GENDER[m.privateAttributes.gender]} />
+        <Row label="Age group" value={AGE[m.privateAttributes.ageBand]} />
+      </div>
+
+      {/* ---------- likes and dislikes ---------- */}
+      <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <strong className="h2">Likes and dislikes</strong>
+        <Row label="Likes" value={m.interests.join(", ") || "not set yet"} />
+        {/* A hard filter on suggestions, never a ranking penalty (R-13). */}
+        <Row label="Never suggest" value={m.absoluteNos.join(", ") || "nothing set"} />
+        <span className="muted" style={{ fontSize: 12 }}>
+          Your likes shape what Curated for you suggests. Your dislikes never reach a screen.
+        </span>
+      </div>
+
+      {/* ---------- what Ally has learned ---------- */}
+      <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <strong className="h2">What Ally has learned</strong>
+        {m.learnings.length === 0 ? (
+          <span className="muted" style={{ fontSize: 14 }}>
+            Nothing yet. This fills up as you give feedback on suggestions.
+          </span>
+        ) : (
+          m.learnings.map((l) => (
+            <span key={l.id} style={{ fontSize: 14, lineHeight: 1.6 }}>{l.statement}</span>
+          ))
+        )}
+        <span className="muted" style={{ fontSize: 12 }}>
+          Remove any line on Settings and Ally stops using it, and will not work it out again
+          from the same evidence.
+        </span>
+      </div>
+
+      {/* ---------- where the controls live ---------- */}
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+        Verification, how Ally reaches you, check-in settings, your public summary and deleting
+        your account live on{" "}
+        <Link href="/settings" style={{ fontSize: 12 }}>Settings</Link>.
+      </p>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="row" style={{ fontSize: 14, gap: 16 }}>
+      <span className="muted">{label}</span>
+      <span style={{ textAlign: "right" }}>{value}</span>
+    </div>
+  );
+}

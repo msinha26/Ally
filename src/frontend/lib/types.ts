@@ -180,6 +180,17 @@ export interface Profile {
   /** A hard filter on suggestions, never a ranking penalty (R-13). */
   absoluteNos: string[];
   confirmedAt: string | null;
+  /* "Summary at a glance" (profile tab). Each is asked once, in onboarding or
+     the first check-in, and shown back verbatim. Undefined means not asked or
+     not answered: the screen says "not set yet", never a guess. The current
+     city and the move date are NOT here — they derive from the User (cityId,
+     arrivedOn), which is where they were already recorded. */
+  profession?: string;
+  movedFrom?: string;
+  nativePlace?: string;
+  goals?: string;
+  weekends?: string;
+  passion?: string;
 }
 
 export interface Learning {

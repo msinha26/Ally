@@ -180,7 +180,7 @@ app/
   verify/                     S6  Verify your ID, with a real file upload
   emergency/                  S17 Emergency — OUTSIDE the tab shell, static, works offline
   danger/                         redirects to /emergency, so old links never 404
-  (app)/                          the six-tab shell
+  (app)/                          the seven-tab shell
     home/                     S3+S7  pre- and post-onboarding Home, with the Ask bar
     ask/, ask/[requestId]/    S8  Ask, and its four result states
     picks/[placeId]/          S9  Pick details
@@ -190,7 +190,8 @@ app/
     rhythm/                   S14
     settings/                 S15 Profile, how Ally reached you, check-ins, delete account
     reports/                      Helping others and its impact, settle-in progress, rhythm
-    me/                           redirects to settings; me/reports is the abuse-report flow
+    profile/                   S18b The person's own page: story, summary at a glance, basics, likes and dislikes
+    me/                           redirects to profile; me/reports is the abuse-report flow
   moderator/                  S20 Queue and case detail, behind the role gate (404 for a user)
 components/
   Nav.tsx                     side nav and bottom bar, one component two forms

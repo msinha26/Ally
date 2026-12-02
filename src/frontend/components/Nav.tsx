@@ -1,13 +1,17 @@
 "use client";
 
-/* Six tabs. A left sidebar above 860px, a bottom bar at or below it (PRD 7.1).
+/* Seven tabs. A left sidebar above 860px, a bottom bar at or below it (PRD 7.1).
    One component, two rendered forms, so the two can never drift apart.
 
    The Settings tab carries a red dot while anything still needs the person —
    verification, or a way for Ally to reach them (item 29). One dot for any
    number of tasks, with the count in the accessible name, so the dot is never
    the only carrier. It reuses .blink, which already degrades to a static
-   outline under prefers-reduced-motion. */
+   outline under prefers-reduced-motion.
+
+   The Profile tab is the person's own page: who they are, what they told
+   Ally, and what Ally has learned. Settings keeps the controls —
+   verification, channels, check-ins, deleting the account. */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -18,6 +22,7 @@ const TABS = [
   { id: "chats", label: "Chats", href: "/chats" },
   { id: "plan", label: "Plan", href: "/plan" },
   { id: "rhythm", label: "Rhythm", href: "/rhythm" },
+  { id: "profile", label: "Profile", href: "/profile" },
   { id: "reports", label: "Reports", href: "/reports" },
   { id: "settings", label: "Settings", href: "/settings" },
 ] as const;
@@ -28,8 +33,9 @@ function activeTab(pathname: string): string {
   if (pathname.startsWith("/chats")) return "chats";
   if (pathname.startsWith("/plan")) return "plan";
   if (pathname.startsWith("/rhythm")) return "rhythm";
+  if (pathname.startsWith("/profile") || pathname.startsWith("/me")) return "profile";
   if (pathname.startsWith("/reports")) return "reports";
-  if (pathname.startsWith("/settings") || pathname.startsWith("/me")) return "settings";
+  if (pathname.startsWith("/settings")) return "settings";
   return "home";
 }
 
@@ -38,6 +44,7 @@ const ICONS: Record<string, string> = {
   chats: "M4 5h16v10H9l-5 4z",
   plan: "M5 4h14v16H5zM8 9h8M8 13h6",
   rhythm: "M4 12h4l2-5 3 10 2-5h5",
+  profile: "M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0",
   reports: "M5 20V10M12 20V4M19 20v-6",
   settings: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
 };

@@ -312,6 +312,14 @@ export const profiles: Profile[] = [
     openToPeople: true,
     food: { vegetarian: false, drinks: "filter coffee, no sugar" },
     absoluteNos: ["malls", "big events"],
+    /* "Summary at a glance", seeded from the persona the demo account is
+       already telling in summaryPrivate above. */
+    profession: "IT professional (backend engineer)",
+    movedFrom: "Pune",
+    nativePlace: "Pune",
+    weekends: "early walks, a quiet café to read in, and the gym before 8",
+    passion: "reading and long walks",
+    goals: "to feel settled in Bengaluru — a routine, a few people, a regular café",
     confirmedAt: daysAgo(11),
   },
 ];

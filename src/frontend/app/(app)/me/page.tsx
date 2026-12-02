@@ -1,7 +1,7 @@
-/* /me is now /settings (item 20).
+/* /me is now the Profile tab.
 
-   The profile and every control moved to the Settings tab, so this route
-   exists only to keep older links working. */
+   The person's own page lives at /profile, so this route exists only to keep
+   older links working. */
 
 import { requireUser } from "@/lib/session";
 import { redirect } from "next/navigation";
@@ -12,5 +12,5 @@ export default async function MeRedirect() {
      it has said who it is reading for. */
   await requireUser();
 
-  redirect("/settings");
+  redirect("/profile");
 }
