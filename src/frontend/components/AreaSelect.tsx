@@ -2,15 +2,17 @@
 
 /* Where Ally is curating for (items 5, 37, 45).
 
-   Three controls, stacked, because they are three different questions and
-   putting them on one line is what made this row overflow:
+   Three controls, ONE row: the area select, the nearest landmark and
+   "Where I am now" answer one question — where — so they sit together and
+   wrap rather than stack:
 
      1. the area           a select
-     2. where I am now     resolves a position to a neighbourhood
-     3. nearest landmark   typed, to say which part of the area is meant
+     2. nearest landmark   typed, to say which part of the area is meant
+     3. where I am now      resolves a position to a neighbourhood
 
-   Any message — an error, or confirmation of the landmark — sits on its OWN
-   line underneath, never beside the controls.
+   The landmark has NO submit button: it saves on Enter or on leaving the
+   field, because a button that says "Add" for a label nobody needs to
+   confirm is one more thing to read, not one more thing to do.
 
    The landmark is a LABEL. Ally has no coordinate for free text, so it never
    moves a stated distance: distances stay measured from the area's centroid,
@@ -62,7 +64,7 @@ export function AreaSelect({
 
   return (
     <span style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
-      {/* ---- row 1: the area, and where I am now ---- */}
+      {/* ---- one row: the area, the landmark, where I am now ---- */}
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <form ref={areaFormRef} action={setSearchAreaAction} style={{ display: "inline-flex" }}>
           <label className="sr-only" htmlFor="search-area">Where should Ally look?</label>
@@ -89,6 +91,39 @@ export function AreaSelect({
           </noscript>
         </form>
 
+        <form
+          action={setSearchLandmarkAction}
+          style={{ display: "inline-flex", alignItems: "center" }}
+        >
+          <label className="sr-only" htmlFor="search-landmark">Nearest landmark</label>
+          <input
+            id="search-landmark"
+            name="landmark"
+            className="input"
+            list="landmark-options"
+            key={landmark ?? ""}
+            defaultValue={landmark ?? ""}
+            maxLength={80}
+            placeholder="Nearest landmark, optional"
+            autoComplete="off"
+            /* No submit button. The label saves when the person is done with
+               it: on Enter, or on moving focus elsewhere. */
+            onBlur={(e) => {
+              if (e.target.value !== (landmark ?? "")) e.currentTarget.form?.requestSubmit();
+            }}
+            style={{
+              minHeight: 36, width: 200, fontSize: 12, borderRadius: 999,
+              padding: "0 12px", borderColor: "var(--border)",
+            }}
+          />
+          <datalist id="landmark-options">
+            {landmarkSuggestions.map((n) => <option key={n} value={n} />)}
+          </datalist>
+          <noscript>
+            <button type="submit" className="chip" style={{ minHeight: 36, marginLeft: 6 }}>Save landmark</button>
+          </noscript>
+        </form>
+
         <button
           type="button"
           onClick={useMyLocation}
@@ -105,35 +140,6 @@ export function AreaSelect({
           {pending ? "Finding…" : "Where I am now"}
         </button>
       </span>
-
-      {/* ---- row 2: the nearest landmark, typed ---- */}
-      <form
-        action={setSearchLandmarkAction}
-        style={{ display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
-      >
-        <label className="sr-only" htmlFor="search-landmark">Nearest landmark</label>
-        <input
-          id="search-landmark"
-          name="landmark"
-          className="input"
-          list="landmark-options"
-          key={landmark ?? ""}
-          defaultValue={landmark ?? ""}
-          maxLength={80}
-          placeholder="Nearest landmark, e.g. Agara Lake"
-          autoComplete="off"
-          style={{
-            minHeight: 36, width: 220, fontSize: 12, borderRadius: 999,
-            padding: "0 12px", borderColor: "var(--border)",
-          }}
-        />
-        <datalist id="landmark-options">
-          {landmarkSuggestions.map((n) => <option key={n} value={n} />)}
-        </datalist>
-        <button type="submit" className="chip" style={{ minHeight: 36, fontSize: 12 }}>
-          {landmark ? "Update" : "Add"}
-        </button>
-      </form>
 
       {/* ---- the message line, on its own, always ---- */}
       {problem ? (
