@@ -61,11 +61,37 @@ did not already cover it, and Ally then says which ones it skipped.
 Coverage detection is `lib/coverage.ts`. The bias is towards asking: a missed
 match costs one extra question, a false match loses information Ally never has.
 
+## Signing in, and the two roles
+
+Sign up with email or with Google — the Google route asks for the address
+rather than running OAuth — and both send a confirmation email. The session
+starts on confirming it, never before. `/login` is the way back in.
+
+**There is no role selection anywhere, by design.** A moderator is recognised
+by their email address, through `rules.roleForEmail`, at every sign-in. The
+`Account` type has no role field, so there is nothing for a form or a request to
+set. A user who types `/moderator` gets a 404, not a 403: the console's
+existence is not confirmed to them.
+
+The demo accounts, both with the password `ally-demo-password`, shown on the
+login screen:
+
+| Address | What it opens |
+| --- | --- |
+| `aarav@example.in` | The seeded newcomer, day 12 in Bengaluru |
+| `moderator@ally.example.in` | The moderator console, and nothing else |
+
+Password hashing (scrypt, salted per account), the single-use 48-hour confirm
+tokens and the opaque session cookie are all real. **Email delivery is stubbed**:
+the message lands in an in-process outbox rendered at `/dev/mail`, where the
+confirmation link works. Nothing leaves the machine, and that route would not
+exist in production.
+
 ## Connecting WhatsApp, email and the calendar
 
 Ally reaches out first, for people who will not open the app and ask, so it
 needs a channel. Home carries a prompt in the same pattern as the verification
-item, and `/me` has the full section.
+item, and `/settings` has the full section.
 
 Three separate grants. Connecting WhatsApp never implies email, and neither
 implies Google Calendar, which is optional, reads nothing, and still needs its
@@ -125,13 +151,19 @@ actually requires. The function boundaries match the endpoints in
 
 ```
 app/
-  page.tsx                    S1  Welcome and sign in
+  page.tsx                    S1  Welcome and sign up, email or Google
+  login/                      S1b Log in, for an account that already exists
+  signup/sent/                    Check your email
+  signup/confirm/                 Confirm the address, start the session, route by role
+  dev/mail/                       The stubbed mailbox. Would not exist in production
+  logout/                         POST only
   consent/                    S2  Consent gate, all five disclosures
   onboarding/                 S4  One question per screen
   onboarding/review/          S5  Check your profile
-  verify/                     S6  Verify your ID
-  danger/                     S17 I'm in danger — OUTSIDE the tab shell, static, works offline
-  (app)/                          the five-tab shell
+  verify/                     S6  Verify your ID, with a real file upload
+  emergency/                  S17 Emergency — OUTSIDE the tab shell, static, works offline
+  danger/                         redirects to /emergency, so old links never 404
+  (app)/                          the six-tab shell
     home/                     S3+S7  pre- and post-onboarding Home, with the Ask bar
     ask/, ask/[requestId]/    S8  Ask, and its four result states
     picks/[placeId]/          S9  Pick details
@@ -139,14 +171,22 @@ app/
     chats/, chats/[threadId]/ S11, S12
     plan/                     S13
     rhythm/                   S14
-    me/                       S15, and reports, progress, impact
-  moderator/                  S20 Queue and case detail
+    settings/                 S15 Profile, how Ally reached you, check-ins, delete account
+    reports/                      Helping others and its impact, settle-in progress, rhythm
+    me/                           redirects to settings; me/reports is the abuse-report flow
+  moderator/                  S20 Queue and case detail, behind the role gate (404 for a user)
 components/
   Nav.tsx                     side nav and bottom bar, one component two forms
-  Trust.tsx                   PickCard, SourceLink, SafetyFlag, PersonSheet, SafetyMenu
+  AreaSelect.tsx              the search area, which drives Curated and the next question
+  Lantern.tsx                 the lantern mark, beside a count
+  RhythmCharts.tsx            the rhythm's own progress, inline on S14
+  Trust.tsx                   PickCard, SourceLink, LikeButton, SafetyFlag, PersonSheet, SafetyMenu
   States.tsx                  Working, Empty, NotSure, NoLocals, SupportResources, TryAgain
 lib/
   rules.ts                    the fixed rules. Imports nothing from the AI layer
+  auth.ts                     accounts, scrypt passwords, confirm tokens, sessions. No next/headers
+  session.ts                  the cookie and requireUser(), the gate on every signed-in screen
+  mail.ts                     the stubbed mail transport
   store.ts                    the app server: pipeline, matching, chat, moderation
   seed.ts                     Bengaluru: areas, 9 people, 12 places, checked content
   actions.ts                  Server Actions, one per mutation
