@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  askingFromView, landmarksIn, matchHelpers, notifiedFor, publicPerson, requestById, seed, userById,
+  askingFromView, landmarksIn, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
 import { backFromPeopleMap } from "@/lib/map";
@@ -41,8 +41,8 @@ export default async function PeoplePage({
   const areaName = area?.name ?? "your area";
 
   /* Run the matcher so the page shows live rule output rather than a snapshot.
-     filteredOut is what makes a thin result explainable. */
-  const outcome = matchHelpers(req);
+     Every rejection it records stays in the store, asserted by the behaviour
+     tests; none of it reaches the person (2026-12-02 review). */
   const notified = notifiedFor(req.id);
 
   const people = notified
@@ -70,10 +70,9 @@ export default async function PeoplePage({
      that says "no one is here" and shows nothing at all tells them nothing
      about where "here" even is.
 
-     The filter list is NOT shown. "Why these people and not others" explains a
-     thin result; with no result at all it is seven strangers' names and the
-     reasons they were excluded, which is noise at best and uncomfortable at
-     worst. It returns as soon as there is a result to explain. */
+     The filter list is NOT shown, here or anywhere. Rejections are recorded
+     in the store alone: naming who else exists and why they were excluded
+     explains the rules at the cost of the people named (2026-12-02 review). */
   if (people.length === 0) {
     return (
       <div className="wrap">
@@ -155,49 +154,15 @@ export default async function PeoplePage({
         isCompany={req.kind === "company"}
       />
 
-      {/* Only ever shown beside a result it explains (item 34). */}
-      {outcome.filteredOut.length > 0 && (
-        <WhyNobody filtered={outcome.filteredOut} areaName={areaName} />
-      )}
-
+      {/* The people who were filtered out are recorded in the store — every
+          rejection with its reason, which the behaviour tests assert — but
+          they are NEVER shown to the person: naming who else exists and why
+          they were excluded explains the rules at the cost of the people
+          named. The map shows who IS here. */}
       <AskLocalsCta
         question={req.questionText}
         note="Asks the same question again, to whoever has joined since."
       />
     </div>
-  );
-}
-
-/* Showing the rules at work beside a thin result. Not in the PRD's screen
-   spec, and included because it is the clearest way to demonstrate that the
-   hard filters are filters and not ranking penalties.
-
-   NEVER rendered when the result is empty (item 34): with nobody to compare
-   against it stops explaining anything and becomes a list of strangers'
-   names with reasons attached. A production build would move it behind an
-   internal view. */
-function WhyNobody({
-  filtered, areaName,
-}: {
-  filtered: Array<{ name: string; reason: string }>;
-  areaName: string;
-}) {
-  return (
-    <details className="card flat" style={{ fontSize: 13 }}>
-      <summary style={{ cursor: "pointer", minHeight: 44, display: "flex", alignItems: "center" }}>
-        Why these people, and not others ({filtered.length} filtered out)
-      </summary>
-      <ul style={{ margin: "10px 0 0", paddingLeft: 18, lineHeight: 1.7 }} className="muted">
-        {filtered.map((f, i) => (
-          <li key={i}>
-            <strong style={{ color: "var(--ink)" }}>{f.name}</strong> {f.reason}
-          </li>
-        ))}
-      </ul>
-      <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-        Distance, opt-in and each helper&apos;s own limits are hard filters, not preferences. Nobody
-        more than 20 km from {areaName} is notified, and for company nobody outside Bengaluru ever is.
-      </p>
-    </details>
   );
 }

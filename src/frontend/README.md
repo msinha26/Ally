@@ -124,8 +124,8 @@ section 3.5.
   reason says so.
 - **The safety flag counts verified authors only.** Google's rating is rendered beside it and never
   counted into it. Under the minimum sample, no flag renders at all.
-- **Matching**, with every rejection recorded and its reason shown. Open "Why these people, and not
-  others" on the locals map to watch the hard filters work.
+- **Matching**, with every rejection recorded in the store with its reason. None of it is shown: the
+  map shows who is here, never who was excluded and why (2026-12-02 review).
 - **Chat**: persisted before any check runs, then the banned-word list, then the content check. A blocked
   message is visible to its sender alone and never delivered. First block warns, second opens a case.
 - **The distress interrupt**: support resources replace the result, never accompany it.

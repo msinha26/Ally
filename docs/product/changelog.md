@@ -15,6 +15,7 @@ follow them; **the PRD does not yet**, and needs updating.
 
 | Date | Change | Conflicts with |
 | --- | --- | --- |
+| 2026-12-02 | "Why these people, and not others" is removed from the locals map. Who was filtered out and why is recorded in the store only, never shown to the person | Nothing. Supersedes the earlier "shown only beside a result it explains" narrowing; the map shows who is here, never who was excluded |
 | 2026-12-02 | The area select, the nearest landmark and "Where I am now" sit on one row under Curated for you, and the landmark's "Add"/"Update" button is gone: the label saves on Enter or blur | Nothing. The earlier "stack the area controls" change is superseded by this row |
 | 2026-12-02 | Emergency is removed from every chat-adjacent surface: the people map's profile pane keeps Report and Block only. Nobody is in danger mid-chat, and Block is enough there | Nothing. Extends item 11's narrowing of R-27; Emergency stays on the main nav and the Emergency screen |
 | 2026-12-02 | Home's last-question card and history rows go to the conversation when one exists for that question, instead of offering "See who was asked". Once somebody has been talked to, the list of who was notified is not the destination | Nothing. The people map stays reachable while a question is still only notifying |
