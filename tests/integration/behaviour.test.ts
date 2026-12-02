@@ -655,6 +655,24 @@ describe("open to being a helper is one yes/no toggle (R-33)", () => {
     assert.equal(h.weeklyLimit, 7, "the cap survives the stop");
     assert.equal(h.role, "answer", "the kind survives the stop");
   });
+
+  test("the two kind boxes fold into the one stored role", async () => {
+    store.setHelperOpen(true, undefined, "answer");
+    assert.equal(store.meView().helperSettings!.role, "answer");
+    store.setHelperOpen(true, undefined, "company");
+    assert.equal(store.meView().helperSettings!.role, "company");
+    store.setHelperOpen(true, undefined, "both");
+    assert.equal(store.meView().helperSettings!.role, "both");
+  });
+
+  test("saying yes while checking neither kind is the same as saying no", async () => {
+    store.setHelperOpen(true, undefined, "answer");
+    /* What helperOpenAction sends when the kind boxes are both unchecked:
+       open=false, so the store stops the row whatever role rides along. */
+    store.setHelperOpen(false, undefined, "answer");
+    const h = store.meView().helperSettings!;
+    assert.equal(h.stopped, true, "a helper nobody can match is not a helper");
+  });
 });
 
 /* ===========================================================================

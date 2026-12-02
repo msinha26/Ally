@@ -73,18 +73,26 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
   );
 }
 
-/** Open to being a helper, as one small yes/no toggle. The weekly cap and
-    the kind of helping are NOT asked here: a first yes starts at the
-    default cap, a returning yes keeps what the person last chose, and no
-    stops instantly. Stopped rows survive, so coming back is one toggle
+/** Open to being a helper, as one small yes/no toggle. Once they say yes,
+    two checkboxes say what kind of helping: company for men / women, and
+    responding to questions. Checking neither is the same as saying no.
+    The weekly cap is never asked here: a first yes starts at the default
+    cap, a returning yes keeps what the person last chose, and no stops
+    instantly. Stopped rows survive, so coming back is one toggle
     (R-33: opt-in only, revocable, nobody told). */
 export function HelperToggle({
-  weeklyLimit, stopped,
+  weeklyLimit, role, stopped,
 }: {
   weeklyLimit: number | null;
+  role: "answer" | "company" | "both";
   stopped: boolean;
 }) {
   const [on, setOn] = useState(!stopped);
+  /* Which kind boxes are checked, derived from the role the person last
+     chose — the role is the only stored shape, so a returning yes shows
+     what they actually had. */
+  const [company, setCompany] = useState(role === "company" || role === "both");
+  const [questions, setQuestions] = useState(role === "answer" || role === "both");
 
   return (
     <form action={helperOpenAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -106,6 +114,34 @@ export function HelperToggle({
         />
         Yes, Ally can ask me to help
       </label>
+
+      {/* The kind boxes only exist once the person has said yes. Unchecking
+          both is a no: a helper nobody can match is not a helper. */}
+      {on && (
+        <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+          <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>What are you open to?</legend>
+          <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+            <input
+              type="checkbox"
+              name="company"
+              checked={company}
+              onChange={(e) => setCompany(e.target.checked)}
+              style={{ width: 18, height: 18, accentColor: "var(--accent-deep)" }}
+            />
+            Being company for men / women
+          </label>
+          <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+            <input
+              type="checkbox"
+              name="questions"
+              checked={questions}
+              onChange={(e) => setQuestions(e.target.checked)}
+              style={{ width: 18, height: 18, accentColor: "var(--accent-deep)" }}
+            />
+            Responding to questions
+          </label>
+        </fieldset>
+      )}
 
       <button type="submit" className="btn2">Save</button>
 

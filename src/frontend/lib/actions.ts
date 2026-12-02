@@ -508,11 +508,19 @@ export async function publicSummaryAction(formData: FormData) {
     the helper row with the kind chosen beside the slider (PRD Journey 5, R-33). */
 export async function helperOpenAction(formData: FormData) {
   await requireUser();
-  /* The toggle sends only yes/no. The weekly cap and kind are not the
-     person's question here: a returning yes keeps what they last chose,
-     a first yes starts at the default cap (see setHelperOpen). */
-  const open = formData.get("open") === "on" || formData.get("open") === "true";
-  store.setHelperOpen(open);
+  /* The toggle sends yes/no, plus what kind of helping — company for
+     men / women, and responding to questions — but only once they said
+     yes. The two kind boxes fold into the one stored role. Checking
+     neither kind while saying yes is the same as saying no: a helper
+     nobody can match is not a helper. The weekly cap is never asked here:
+     a returning yes keeps what the person last chose (setHelperOpen). */
+  const checked = (name: string) => formData.get(name) === "on" || formData.get(name) === "true";
+  const company = checked("company");
+  const questions = checked("questions");
+  const role: "answer" | "company" | "both" =
+    company && questions ? "both" : questions ? "answer" : "company";
+  const open = checked("open") && (company || questions);
+  store.setHelperOpen(open, undefined, role);
   revalidatePath("/settings");
 }
 

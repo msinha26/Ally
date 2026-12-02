@@ -129,6 +129,7 @@ export default async function SettingsPage({
       {/* ---------- open to being a helper (yes/no toggle) ---------- */}
       <HelperToggle
         weeklyLimit={m.helperSettings?.weeklyLimit ?? null}
+        role={m.helperSettings?.role ?? "both"}
         stopped={m.helperSettings?.stopped ?? false}
       />
 
