@@ -1261,3 +1261,46 @@ describe("an event pick keeps facts out of the writer's words (item 44)", () => 
     assert.equal(request.status, "answered");
   });
 });
+
+describe("the nearest landmark, typed, refines what the area means (item 45)", () => {
+  test("it starts unset and can be set", () => {
+    assert.equal(store.currentUser().searchLandmark, null);
+    store.setSearchLandmark("Agara Lake");
+    assert.equal(store.currentUser().searchLandmark, "Agara Lake");
+  });
+
+  test("whitespace is trimmed and an empty entry clears it", () => {
+    store.setSearchLandmark("   27th Main   ");
+    assert.equal(store.currentUser().searchLandmark, "27th Main");
+    store.setSearchLandmark("   ");
+    assert.equal(store.currentUser().searchLandmark, null);
+  });
+
+  test("it is capped, so it cannot become a free-text address field", () => {
+    store.setSearchLandmark("x".repeat(500));
+    assert.ok((store.currentUser().searchLandmark ?? "").length <= 80);
+  });
+
+  test("changing the area clears a landmark that belonged to the old one", () => {
+    store.setSearchArea("area-hsr");
+    store.setSearchLandmark("Agara Lake");
+    store.setSearchArea("area-kora");
+    assert.equal(store.currentUser().searchLandmark, null);
+  });
+
+  test("it does not change where distances are measured from", async () => {
+    store.setSearchArea("area-hsr");
+    const without = (await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`);
+    store.setSearchLandmark("Agara Lake");
+    store.refreshForYou();
+    const with_ = (await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`);
+    // A typed landmark is a label, not a position: Ally has no coordinate for
+    // it, so it must not silently move a stated distance (PRD 8.1).
+    assert.deepEqual(with_, without);
+  });
+
+  test("the landmarks for an area are offered as suggestions", () => {
+    const names = store.landmarksIn("area-hsr").map((l) => l.name);
+    assert.ok(names.includes("Agara Lake"));
+  });
+});

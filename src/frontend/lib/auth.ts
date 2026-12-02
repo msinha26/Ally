@@ -100,6 +100,7 @@ function newcomerFor(email: string): User {
     homeAreaId: null,
     anchorAreaId: null,
     searchAreaId: null,
+    searchLandmark: null,
     status: "pending_consent",
     memberKind: "newcomer",
     staffRole: null,

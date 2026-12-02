@@ -877,8 +877,28 @@ export function searchAreaId(): string {
   return me.searchAreaId ?? me.homeAreaId ?? seed.areas[0].id;
 }
 
+/** The longest a landmark label may be. Long enough for "Yelahanka New Town
+    bus stand", short enough that it cannot carry an address. */
+export const SEARCH_LANDMARK_MAX = 80;
+
+/**
+ * The nearest landmark, as the person typed it (item 45).
+ *
+ * A LABEL. Ally has no coordinate for free text, so this never moves a stated
+ * distance — distances stay measured from the area's centroid, which is a
+ * figure Ally can actually source (PRD 8.1). It refines what the person means
+ * and is what the map pin is captioned with.
+ */
+export function setSearchLandmark(text: string | null): void {
+  const t = (text ?? "").trim().slice(0, SEARCH_LANDMARK_MAX);
+  currentUser().searchLandmark = t.length > 0 ? t : null;
+}
+
 /** null means "use my home area". */
 export function setSearchArea(areaId: string | null): void {
+  /* A landmark belongs to the area it was typed for. Keeping it across a
+     change would caption the new area with the old one's landmark. */
+  if (currentUser().searchAreaId !== areaId) currentUser().searchLandmark = null;
   currentUser().searchAreaId = areaId;
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found

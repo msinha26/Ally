@@ -233,6 +233,13 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number) 
   revalidatePath("/home");
 }
 
+/** Item 45. A label, capped and trimmed in the store. */
+export async function setSearchLandmarkAction(formData: FormData) {
+  await requireUser();
+  store.setSearchLandmark(String(formData.get("landmark") ?? ""));
+  revalidatePath("/home");
+}
+
 /* -------------------------------------------------------------- feedback --- */
 
 /** Item 6. A like is ordinary feedback: it writes a learned line the person

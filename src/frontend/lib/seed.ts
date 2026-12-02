@@ -82,6 +82,7 @@ const base = {
   staffRole: null as User["staffRole"],
   /** Nobody has moved their search area yet, so everyone searches from home. */
   searchAreaId: null as string | null,
+  searchLandmark: null as string | null,
 };
 
 /* The demo credentials. Shown on the login screen, because a build whose

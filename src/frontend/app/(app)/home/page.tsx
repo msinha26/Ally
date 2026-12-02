@@ -20,8 +20,8 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
-  currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces, meView,
-  myRequests, notifiedFor, planView, profile, searchAreaId, seed,
+  currentUser, dayCount, essentials, forYou, greeting, isLiked, landmarksIn, likedPlaces,
+  meView, myRequests, notifiedFor, planView, profile, searchAreaId, seed,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -90,12 +90,14 @@ export default async function HomePage() {
             <h2 id="curated-heading" className="h2" style={{ fontSize: 19 }}>Curated for you</h2>
             {/* Not a label: the control. Changing it re-measures both panes
                 and sets the area the next question searches (item 5). */}
-            <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>
-              near
+            <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "flex-start", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ paddingTop: 9 }}>near</span>
               <AreaSelect
                 areas={seed.areas.map((a) => ({ id: a.id, name: a.name }))}
                 current={searchAreaId()}
                 homeAreaId={me.homeAreaId}
+                landmark={me.searchLandmark}
+                landmarkSuggestions={landmarksIn(searchAreaId()).map((l) => l.name)}
               />
             </span>
           </div>

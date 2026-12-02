@@ -98,6 +98,10 @@ export interface User {
   /** The area Curated for you, Essentials and the next question all search.
       null means fall back to the home area (item 5). */
   searchAreaId: string | null;
+  /** The nearest landmark, as the person typed it (item 45). A LABEL, not a
+      position: Ally has no coordinate for free text, so this never moves a
+      stated distance. Capped so it cannot become an address field. */
+  searchLandmark: string | null;
   status: UserStatus;
   memberKind: MemberKind;
   staffRole: StaffRole | null;
