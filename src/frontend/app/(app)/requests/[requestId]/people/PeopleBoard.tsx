@@ -3,21 +3,26 @@
 import { useState } from "react";
 import { PersonSheet, SafetyMenu, type PublicPersonView } from "@/components/Trust";
 import { blockAction, openThreadAction, showDifferentAction } from "@/lib/actions";
+import { mapPinFor } from "@/lib/map";
+import { AreaMap } from "./AreaMap";
 
 interface Entry {
   person: PublicPersonView;
   areaName: string;
   plot: { x: number; y: number };
+  /** The AREA's centroid — the only position the page ever holds. */
+  areaCentroid: { lat: number; lng: number };
   replied: boolean;
   matchReason: Record<string, unknown>;
 }
 
 export function PeopleBoard({
-  requestId, areaName, centreName, people, isCompany,
+  requestId, areaName, centreName, centre, people, isCompany,
 }: {
   requestId: string;
   areaName: string;
   centreName: string;
+  centre: { lat: number; lng: number };
   people: Entry[];
   isCompany: boolean;
 }) {
@@ -33,46 +38,62 @@ export function PeopleBoard({
   return (
     <div className="cols">
       <div className="col">
-        <div className="map">
-          {/* A schematic stand-in for the Maps JavaScript API. The real map gets
-              the same payload: an area centroid and nothing else. */}
-          <div className="map-road-h" style={{ top: "28%", height: 10 }} />
-          <div className="map-road-h" style={{ top: "62%", height: 6 }} />
-          <div className="map-road-v" style={{ left: "45%", width: 10 }} />
-          <span style={{ position: "absolute", left: "48%", top: "22%", fontSize: 12, color: "var(--ink-muted)" }}>
-            {centreName}
-          </span>
+        {/* Google when a browser key is set, the schematic otherwise. Both
+            are given the same MapPin objects, so what is disclosed cannot
+            change with the surface (PRD 8.3). */}
+        <AreaMap
+          pins={people.map((e) =>
+            mapPinFor({
+              id: e.person.id,
+              area: { id: "", cityId: "", name: e.areaName, centroid: e.areaCentroid, plot: e.plot },
+              replied: e.replied,
+            }),
+          )}
+          centre={centre}
+          selectedId={current.person.id}
+          onSelect={(id) => {
+            const i = people.findIndex((e) => e.person.id === id);
+            if (i >= 0) { setSel(i); setSheetOpen(true); }
+          }}
+          schematic={
+            <div className="map">
+              {/* A schematic stand-in for the Maps JavaScript API. The real
+                  map gets the same payload: an area centroid and nothing else. */}
+              <div className="map-road-h" style={{ top: "28%", height: 10 }} />
+              <div className="map-road-h" style={{ top: "62%", height: 6 }} />
+              <div className="map-road-v" style={{ left: "45%", width: 10 }} />
+              <span style={{ position: "absolute", left: "48%", top: "22%", fontSize: 12, color: "var(--ink-muted)" }}>
+                {centreName}
+              </span>
 
-          {people.map((e, i) => (
-            <button
-              key={e.person.id}
-              type="button"
-              className="pin"
-              style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
-              aria-label={`Open ${e.person.displayName}, ${e.areaName}`}
-              aria-pressed={i === sel}
-              onClick={() => { setSel(i); setSheetOpen(true); }}
-            >
-              <span
-                style={{
-                  width: i === sel ? 26 : 16,
-                  height: i === sel ? 26 : 16,
-                  background: e.replied ? "var(--accent-deep)" : "var(--accent-mid)",
-                }}
-              />
-            </button>
-          ))}
+              {people.map((e, i) => (
+                <button
+                  key={e.person.id}
+                  type="button"
+                  className="pin"
+                  style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
+                  aria-label={`Open ${e.person.displayName}, ${e.areaName}`}
+                  aria-pressed={i === sel}
+                  onClick={() => { setSel(i); setSheetOpen(true); }}
+                >
+                  <span
+                    style={{
+                      width: i === sel ? 26 : 16,
+                      height: i === sel ? 26 : 16,
+                      background: e.replied ? "var(--accent-deep)" : "var(--accent-mid)",
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+          }
+        />
 
-          <form action={showDifferentAction.bind(null, requestId)}>
-            <button
-              type="submit"
-              className="chip"
-              style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", bottom: 12, minHeight: 40, whiteSpace: "nowrap" }}
-            >
-              Show me different people
-            </button>
-          </form>
-        </div>
+        <form action={showDifferentAction.bind(null, requestId)}>
+          <button type="submit" className="chip" style={{ alignSelf: "center", minHeight: 40 }}>
+            Show me different people
+          </button>
+        </form>
 
         <p style={{ margin: 0, fontSize: 11 }} className="muted">
           Pins show neighbourhoods only, never exact locations. People in the same area share a pin.

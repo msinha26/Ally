@@ -49,6 +49,9 @@ export default async function PeoplePage({
         person: publicPerson(n.helperId)!,
         areaName: pa.name,
         plot: pa.plot,
+        /* The AREA's centroid. The page never holds this person's own
+           position, so the map cannot leak one (PRD 8.3). */
+        areaCentroid: { lat: pa.centroid.lat, lng: pa.centroid.lng },
         replied: n.repliedAt !== null,
         matchReason: n.matchReason as Record<string, unknown>,
       };
@@ -84,6 +87,7 @@ export default async function PeoplePage({
               areaName={from.areaName}
               landmarkName={from.landmarkName}
               plot={from.plot}
+              areaCentroid={seed.areaById(from.areaId)?.centroid ?? seed.areas[0].centroid}
             />
             <p className="muted" style={{ margin: 0, fontSize: 11 }}>
               Pins show neighbourhoods and public landmarks only, never an exact location.
@@ -134,6 +138,7 @@ export default async function PeoplePage({
         requestId={req.id}
         areaName={areaName}
         centreName={area?.name ?? ""}
+        centre={area?.centroid ?? seed.areas[0].centroid}
         people={people}
         isCompany={req.kind === "company"}
       />

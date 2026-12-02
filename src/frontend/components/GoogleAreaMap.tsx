@@ -1,0 +1,144 @@
+"use client";
+
+/* The locals map, on the Maps JavaScript API.
+   external-integrations.md section 4 — the ONE browser-side Google call.
+
+   WHAT THIS COMPONENT IS GIVEN: MapPin objects, and nothing else. An area
+   centroid, an area name, whether that person replied. It is not given, and
+   cannot render, anybody's actual position — see lib/map.ts (PRD 8.3, R-05).
+
+   The key is public by necessity. The control is the restrictions on it:
+   HTTP referrer limited to this app's origin, and API access limited to Maps
+   JavaScript. An unrestricted key is a billing incident waiting to happen.
+
+   If the script fails to load — offline, blocked, referrer refused — the
+   caller's schematic renders instead. A map provider's bad day must not blank
+   the screen (PRD 10.6). */
+
+import { useEffect, useRef, useState } from "react";
+import type { MapPin } from "@/lib/map";
+import { MAP_DEFAULT_ZOOM } from "@/lib/map";
+
+const SCRIPT_ID = "ally-google-maps-js";
+
+/** Loads the API once per page, however many maps ask for it. */
+function loadMapsScript(key: string): Promise<void> {
+  if (typeof window === "undefined") return Promise.reject(new Error("no window"));
+  const w = window as unknown as { google?: { maps?: unknown }; __allyMapsPromise?: Promise<void> };
+  if (w.google?.maps) return Promise.resolve();
+  if (w.__allyMapsPromise) return w.__allyMapsPromise;
+
+  w.__allyMapsPromise = new Promise<void>((resolve, reject) => {
+    const existing = document.getElementById(SCRIPT_ID);
+    if (existing) {
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => reject(new Error("maps script failed")));
+      return;
+    }
+    const s = document.createElement("script");
+    s.id = SCRIPT_ID;
+    /* Maps JavaScript only. No places, no geocoding: those are server-side,
+       on a different, IP-restricted key. */
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly`;
+    s.async = true;
+    s.defer = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error("maps script failed"));
+    document.head.appendChild(s);
+  });
+  return w.__allyMapsPromise;
+}
+
+export function GoogleAreaMap({
+  apiKey, pins, centre, selectedId, onSelect, onUnavailable,
+}: {
+  apiKey: string;
+  pins: MapPin[];
+  centre: { lat: number; lng: number };
+  selectedId?: string;
+  onSelect?: (id: string) => void;
+  /** Called when the API cannot load, so the caller can fall back. */
+  onUnavailable?: () => void;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<unknown>(null);
+  const markersRef = useRef<unknown[]>([]);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    loadMapsScript(apiKey)
+      .then(() => {
+        if (cancelled || !hostRef.current) return;
+        const g = (window as unknown as { google: { maps: Record<string, never> } }).google;
+
+        if (!mapRef.current) {
+          mapRef.current = new (g.maps as unknown as { Map: new (el: Element, o: unknown) => unknown }).Map(
+            hostRef.current,
+            {
+              center: centre,
+              zoom: MAP_DEFAULT_ZOOM,
+              mapTypeControl: false,
+              streetViewControl: false,
+              fullscreenControl: false,
+              clickableIcons: false,
+            },
+          );
+        }
+
+        /* Redraw the pins. Several people in one area share a position, which
+           is the intended behaviour, not a bug to spread out. */
+        for (const m of markersRef.current) {
+          (m as { setMap: (v: null) => void }).setMap(null);
+        }
+        markersRef.current = pins.map((pin) => {
+          const marker = new (g.maps as unknown as {
+            Marker: new (o: unknown) => unknown;
+          }).Marker({
+            position: pin.areaCentroid,
+            map: mapRef.current,
+            title: pin.you ? `You, in ${pin.areaName}` : `${pin.areaName}${pin.replied ? " · replied" : ""}`,
+            icon: {
+              path: (g.maps as unknown as { SymbolPath: { CIRCLE: unknown } }).SymbolPath.CIRCLE,
+              scale: pin.id === selectedId ? 12 : 8,
+              fillColor: pin.you ? "#ffffff" : pin.replied ? "#8c2f4b" : "#d9708c",
+              fillOpacity: 1,
+              strokeColor: pin.you ? "#8c2f4b" : "#ffffff",
+              strokeWeight: pin.you ? 3 : 2,
+            },
+          });
+          if (onSelect && !pin.you) {
+            (marker as { addListener: (e: string, f: () => void) => void }).addListener(
+              "click",
+              () => onSelect(pin.id),
+            );
+          }
+          return marker;
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFailed(true);
+        onUnavailable?.();
+      });
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiKey, pins, centre.lat, centre.lng, selectedId]);
+
+  if (failed) return null;
+
+  return (
+    <div
+      ref={hostRef}
+      className="map"
+      role="img"
+      aria-label={
+        pins.length === 1 && pins[0].you
+          ? `A map of ${pins[0].areaName}, showing where you are asking from`
+          : `A map showing ${pins.length} ${pins.length === 1 ? "neighbourhood" : "neighbourhoods"}`
+      }
+    />
+  );
+}

@@ -1,3 +1,5 @@
+"use client";
+
 /* The map you see when nobody has joined your area yet (item 33).
 
    Before this, "no one has joined" was a paragraph where the map should have
@@ -8,7 +10,35 @@
    Pins here are centroids and public landmarks, exactly as they are when other
    people appear on them (PRD 8.3). */
 
+import { mapPinFor } from "@/lib/map";
+import { AreaMap } from "./AreaMap";
+
 export function YourPinMap({
+  areaName, landmarkName, plot, areaCentroid,
+}: {
+  areaName: string;
+  landmarkName: string | null;
+  plot: { x: number; y: number };
+  areaCentroid: { lat: number; lng: number };
+}) {
+  /* One pin, the person's own, at the centre of their neighbourhood. The
+     landmark names which part of it they mean; it does not move the pin,
+     because Ally has no coordinate for a typed landmark. */
+  const pins = [
+    mapPinFor({
+      id: "you",
+      area: { id: "", cityId: "", name: areaName, centroid: areaCentroid, plot },
+      replied: false,
+      you: true,
+    }),
+  ];
+
+  return (
+    <AreaMap pins={pins} centre={areaCentroid} schematic={<SchematicPinMap areaName={areaName} landmarkName={landmarkName} plot={plot} />} />
+  );
+}
+
+function SchematicPinMap({
   areaName, landmarkName, plot,
 }: {
   areaName: string;

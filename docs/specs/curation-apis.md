@@ -23,7 +23,7 @@ actually calls; the rest of this document describes the design.
 | Geocoding — reverse | yes | yes | yes, both "use my location" paths via `store.resolvePosition()` | **Integrated** |
 | Brave Search — events | yes | yes | yes, `buildPicksAsync` when the question is about something happening | **Integrated** |
 | Places Autocomplete | no | no | no | Not built |
-| Maps JavaScript | no | no | no | The map is a schematic `div`, not Google Maps |
+| Maps JavaScript | yes | yes | yes, both map screens via `AreaMap` | **Integrated** — falls back to the schematic with no browser key, or if the script is blocked |
 | Google Calendar | no | no | no | `connectCalendar()` writes the string `gcal-<slotId>` |
 | Speech to text | no | no | no | The mic is a 900 ms timeout that types a canned phrase |
 | Langfuse | no | no | no | No tracing of any kind |
