@@ -323,6 +323,9 @@ export interface PlanStep {
 export interface RhythmSlot {
   id: string;
   userId: string;
+  /** When the slot was added. The only honest basis for "how long has this
+      rhythm stood" — arrival is not one. */
+  createdAt: string;
   placeId: string | null;
   title: string;
   weekday: number;

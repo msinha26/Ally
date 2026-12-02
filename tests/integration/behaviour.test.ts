@@ -971,3 +971,24 @@ describe("the ID upload is checked on the server, not only in the browser (item 
     assert.equal(store.db().idUploads.length, 0);
   });
 });
+
+describe("weeks with a rhythm counts weeks a rhythm existed (review I6)", () => {
+  test("a rhythm added today is nought weeks old, however long you have been here", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    store.addSlot({ placeId: null, title: "Call mom", weekday: 0, startTime: "19:00", endTime: "19:30" });
+    assert.equal(store.rhythmProgress().streakWeeks, 0);
+  });
+
+  test("it counts from the earliest slot still standing, not from arrival", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    const s = store.addSlot({ placeId: null, title: "Swim", weekday: 2, startTime: "07:00", endTime: "08:00" });
+    store.db().rhythmSlots.find((x) => x.id === s.id)!.createdAt =
+      new Date(Date.now() - 21 * 86_400_000).toISOString();
+    assert.equal(store.rhythmProgress().streakWeeks, 3);
+  });
+
+  test("no slots means no weeks", () => {
+    for (const s of store.rhythm()) store.removeSlot(s.id);
+    assert.equal(store.rhythmProgress().streakWeeks, 0);
+  });
+});

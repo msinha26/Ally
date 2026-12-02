@@ -12,6 +12,7 @@
    Emergency screen and from a chat's Report profile, because filing one is
    something you do about a person, not a report you read about yourself. */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
   IMPACT_MIN_COHORT, impactView, planView, progressView, rhythmProgress,
@@ -22,7 +23,12 @@ import { SettledCard, NpsCard } from "../me/progress/SurveyCards";
 
 export const dynamic = "force-dynamic";
 
-export default function ReportsPage() {
+export default async function ReportsPage() {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const v = progressView();
   const plan = planView();
   const impact = impactView();

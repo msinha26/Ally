@@ -617,13 +617,13 @@ export const planSteps = [
 
 export const rhythmSlots: RhythmSlot[] = [
   {
-    id: "seed-rs-1", userId: "u-aarav", placeId: "gp-reading-cafe", title: "Third Wave, 27th Main",
+    id: "seed-rs-1", userId: "u-aarav", createdAt: daysAgo(24), placeId: "gp-reading-cafe", title: "Third Wave, 27th Main",
     weekday: 5, startTime: "16:00", endTime: "18:00",
     companionUserId: null, companionConsentAt: null,
     calendarEventId: null, calendarConsentAt: null, active: true,
   },
   {
-    id: "seed-rs-2", userId: "u-aarav", placeId: "gp-gym-hsr", title: "Cult Fit, HSR Sector 2",
+    id: "seed-rs-2", userId: "u-aarav", createdAt: daysAgo(17), placeId: "gp-gym-hsr", title: "Cult Fit, HSR Sector 2",
     weekday: 2, startTime: "07:00", endTime: "08:00",
     companionUserId: null, companionConsentAt: null,
     calendarEventId: null, calendarConsentAt: null, active: true,

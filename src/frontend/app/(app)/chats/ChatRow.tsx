@@ -99,9 +99,7 @@ export function ChatRow({
             Started {startedAgo} · last used {lastUsedAgo}
           </span>
 
-          {closed ? (
-            <span className="muted" style={{ fontSize: 12 }}>This conversation is closed.</span>
-          ) : frozen ? (
+          {frozen && !closed && (
             <span className="muted" style={{ fontSize: 12 }}>
               {status === "awaiting"
                 ? "Frozen after seven days with no answer. Ask again and Ally starts a fresh conversation."
@@ -109,9 +107,15 @@ export function ChatRow({
                   ? `You said ${firstName} helped. They earned a Lantern, and this conversation is finished.`
                   : "You said this didn't help. No Lantern was given, and this conversation is finished."}
             </span>
+          )}
+
+          {closed ? (
+            <span className="muted" style={{ fontSize: 12 }}>This conversation is closed.</span>
           ) : (
+            /* A frozen thread is READ-ONLY, not unreachable: the advice in it
+               is often the whole reason it existed. */
             <Link href={`/chats/${threadId}`} className="btn2" style={{ minHeight: 44 }}>
-              Open this conversation
+              {frozen ? "Read this conversation" : "Open this conversation"}
             </Link>
           )}
 

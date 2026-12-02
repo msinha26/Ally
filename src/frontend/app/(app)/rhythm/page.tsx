@@ -8,6 +8,7 @@
      - a calendar write is its own explicit consent, per write. A slot existing
        does not imply it. */
 
+import { requireUser } from "@/lib/session";
 import { rhythm, rhythmProgress, savedPicks, weekdayName } from "@/lib/store";
 import { Empty } from "@/components/States";
 import { RhythmCharts } from "@/components/RhythmCharts";
@@ -15,7 +16,12 @@ import { connectCalendarAction, removeFromCalendarAction, removeSlotAction } fro
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
 
-export default function RhythmPage() {
+export default async function RhythmPage() {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   const saved = savedPicks();
 

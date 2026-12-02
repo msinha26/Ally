@@ -79,7 +79,7 @@ export function SourceLink({ source }: { source: Source }) {
               onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(false); }}
               aria-label="Close"
               style={{
-                flex: "0 0 auto", width: 32, height: 32, marginTop: -4, marginRight: -4,
+                flex: "0 0 auto", width: 44, height: 44, marginTop: -10, marginRight: -10,
                 border: "none", background: "none", cursor: "pointer",
                 fontSize: 18, lineHeight: 1, color: "var(--ink-muted)",
               }}

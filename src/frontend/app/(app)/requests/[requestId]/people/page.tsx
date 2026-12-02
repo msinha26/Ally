@@ -7,6 +7,7 @@
    Pins sit at neighbourhood centroids and nowhere else. Several people in one
    area share an identical pin, which is the intended behaviour. */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { matchHelpers, notifiedFor, publicPerson, requestById, seed, userById } from "@/lib/store";
@@ -18,6 +19,11 @@ export default async function PeoplePage({
 }: {
   params: Promise<{ requestId: string }>;
 }) {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { requestId } = await params;
   const req = requestById(requestId);
   if (!req) notFound();

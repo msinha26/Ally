@@ -11,10 +11,12 @@ import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  accountByEmail, authenticate, confirmAccount, createAccount, endSession,
-  hashPassword, sessionAccount, startSession, verifyPassword,
+  accountByEmail, authenticate, authenticateGoogle, confirmAccount, createAccount,
+  endSession, hashPassword, sessionAccount, startSession, verifyPassword,
 } from "../../src/frontend/lib/auth.ts";
-import { db, outbox, resetStore } from "../../src/frontend/lib/store.ts";
+import {
+  connections, db, meView, outbox, planView, resetStore, setActingUser, settingsAlerts,
+} from "../../src/frontend/lib/store.ts";
 import { DEMO_PASSWORD } from "../../src/frontend/lib/seed.ts";
 
 const GOOD = "a-long-enough-pw";
@@ -138,5 +140,65 @@ describe("sessions", () => {
   test("an absent or unknown token resolves to nobody", () => {
     assert.equal(sessionAccount(undefined), null);
     assert.equal(sessionAccount("made-up"), null);
+  });
+});
+
+describe("a new account is a usable account (review C2)", () => {
+  test("sign-up creates the profile, connections and check-in rows the app reads", () => {
+    const r = createAccount({ email: "fresh@example.in", password: GOOD, via: "email" });
+    assert.ok("account" in r);
+    setActingUser(r.account.userId);
+    // Every tab calls these. Before this fix they returned undefined and the
+    // whole app server-errored for anyone who was not the seeded demo user.
+    assert.ok(db().profiles.some((p) => p.userId === r.account.userId));
+    assert.ok(db().connections.some((c) => c.userId === r.account.userId));
+    assert.ok(db().checkins.some((c) => c.userId === r.account.userId));
+    assert.doesNotThrow(() => settingsAlerts());
+    assert.doesNotThrow(() => meView());
+    assert.doesNotThrow(() => planView());
+  });
+
+  test("the email they signed up with is already a connected channel", () => {
+    const r = createAccount({ email: "reachable@example.in", password: GOOD, via: "email" });
+    assert.ok("account" in r);
+    setActingUser(r.account.userId);
+    assert.equal(connections().email.connected, true);
+    assert.equal(connections().email.address, "reachable@example.in");
+  });
+
+  test("a new person starts with an empty plan rather than someone else's", () => {
+    const r = createAccount({ email: "ownplan@example.in", password: GOOD, via: "email" });
+    assert.ok("account" in r);
+    setActingUser(r.account.userId);
+    assert.equal(planView().progress.done, 0);
+    assert.ok(planView().progress.total > 0);
+  });
+});
+
+describe("a session does not live forever (review I7)", () => {
+  test("a token older than its lifetime stops resolving", () => {
+    const a = accountByEmail("aarav@example.in")!;
+    const tok = startSession(a.id);
+    const row = db().sessions.find((s) => s.token === tok)!;
+    row.createdAt = new Date(Date.now() - 31 * 86_400_000).toISOString();
+    assert.equal(sessionAccount(tok), null);
+  });
+});
+
+describe("a Google account can sign in again (review I2)", () => {
+  test("it has no password, so it is signed in by its address", () => {
+    const r = createAccount({ email: "gsignin@gmail.com", via: "google" });
+    assert.ok("account" in r);
+    confirmAccount(r.token);
+    assert.ok("account" in authenticateGoogle("gsignin@gmail.com"));
+  });
+  test("an address with no Google account is refused", () => {
+    assert.deepEqual(authenticateGoogle("nobody@gmail.com"), { error: "mismatch" });
+  });
+  test("an email account cannot be taken over through the Google path", () => {
+    const r = createAccount({ email: "pw@example.in", password: GOOD, via: "email" });
+    assert.ok("account" in r);
+    confirmAccount(r.token);
+    assert.deepEqual(authenticateGoogle("pw@example.in"), { error: "mismatch" });
   });
 });

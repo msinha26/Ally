@@ -6,6 +6,7 @@
    Four states, each a distinct render: answered with picks, answered with a
    fact, not sure, and awaiting the person's go-ahead to notify locals. */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isLiked, notifiedFor, requestById, seed, sourcesFor } from "@/lib/store";
@@ -18,6 +19,11 @@ export default async function AskResultPage({
 }: {
   params: Promise<{ requestId: string }>;
 }) {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { requestId } = await params;
   const req = requestById(requestId);
   if (!req) notFound();

@@ -9,7 +9,7 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
-import { loginAction, resendAction } from "@/lib/actions";
+import { loginAction, loginGoogleAction, resendAction } from "@/lib/actions";
 import { DEMO_PASSWORD } from "@/lib/seed";
 
 export default async function LoginPage({
@@ -74,26 +74,40 @@ export default async function LoginPage({
             </label>
 
             <button type="submit" className="btn">Log in</button>
-
-            <Link href="/" style={{ fontSize: 13, textAlign: "center" }}>
-              I&apos;m new here — sign up
-            </Link>
           </form>
 
-          {/* A demo seam, and labelled as one. Seeded state nobody can reach is
-              state nobody can review. */}
+          {/* An account created through the Google stub has no password, so
+              this is how it gets back in (review I2). */}
+          <form action={loginGoogleAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+              Signed up with Google?
+            </strong>
+            <label className="field">
+              Your Gmail address
+              <input type="email" name="email" className="input" placeholder="name@gmail.com" autoComplete="email" required />
+            </label>
+            <button type="submit" className="btn2">Continue with Google</button>
+          </form>
+
+          <Link href="/" style={{ fontSize: 13, textAlign: "center" }}>
+            I&apos;m new here — sign up
+          </Link>
+
+          {/* A demo seam, and labelled as one. Only the newcomer account is
+              named: printing the moderator's address and password here would
+              hand the console to every visitor, which defeats item 22 far more
+              cheaply than guessing the URL. The moderator credentials are in
+              src/frontend/README.md, for whoever is running the build. */}
           <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
             <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
-              This build&apos;s demo accounts
+              This build&apos;s demo account
             </strong>
             <span className="muted">
               aarav@example.in — the seeded newcomer, day 12 in Bengaluru.
             </span>
-            <span className="muted">
-              moderator@ally.example.in — opens the moderator console instead of the app.
-            </span>
-            <span className="muted">Password for both: {DEMO_PASSWORD}</span>
+            <span className="muted">Password: {DEMO_PASSWORD}</span>
           </div>
+
         </div>
       </main>
     </div>

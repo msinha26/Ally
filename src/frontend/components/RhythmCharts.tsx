@@ -26,7 +26,7 @@ export function RhythmCharts({
     <div className="card" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div className="row" style={{ alignItems: "baseline" }}>
         <strong className="h2">Your progress</strong>
-        <span className="muted" style={{ fontSize: 12 }}>your rhythm, this month</span>
+        <span className="muted" style={{ fontSize: 12 }}>your week, and how long it has stood</span>
       </div>
 
       {total === 0 ? (
@@ -80,7 +80,7 @@ export function RhythmCharts({
               {withCalendar > 0 && (
                 <rect
                   x="0" y="0" rx="7"
-                  width={Math.max(14, Math.round((withCalendar / total) * 280))}
+                  width={Math.round((withCalendar / total) * 280)}
                   height="14"
                   fill="var(--safe-ink, var(--accent-deep))"
                 />

@@ -15,7 +15,7 @@ import { redirect } from "next/navigation";
 import * as store from "./store";
 import * as auth from "./auth";
 import * as rules from "./rules";
-import { setSessionCookie } from "./session";
+import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 
 /* ------------------------------------------------------------------ auth --- */
@@ -37,13 +37,32 @@ export async function signupAction(formData: FormData) {
     password: via === "email" ? password : undefined,
     via,
   });
-  if ("error" in result) redirect(`/?error=${result.error}&via=${via}`);
+  /* A malformed address or a short password are the person's own input, so
+     they are told. "That address already has an account" is NOT: it would
+     answer, for any address, whether that person is on Ally — the exact
+     question `authenticate` refuses. A taken address lands on the same screen
+     as a fresh one, and the email (unsent here) carries the difference. */
+  if ("error" in result && result.error !== "taken") {
+    redirect(`/?error=${result.error}&via=${via}`);
+  }
   redirect(`/signup/sent?to=${encodeURIComponent(email.trim().toLowerCase())}`);
 }
 
 export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") ?? "");
   const result = auth.authenticate(email, String(formData.get("password") ?? ""));
+  if ("error" in result) {
+    redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
+  }
+  await setSessionCookie(auth.startSession(result.account.id));
+  redirect(rules.postSignInPath(rules.roleForEmail(result.account.email)));
+}
+
+/** Signing back in through the Google stub. An account created that way has
+    no password, so there is nothing else to ask it for (review I2). */
+export async function loginGoogleAction(formData: FormData) {
+  const email = String(formData.get("email") ?? "");
+  const result = auth.authenticateGoogle(email);
   if ("error" in result) {
     redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
   }
@@ -60,6 +79,7 @@ export async function resendAction(formData: FormData) {
 /* ------------------------------------------------------------------- ask --- */
 
 export async function askAction(formData: FormData) {
+  await requireUser();
   const questionText = String(formData.get("question") ?? "").trim();
   if (!questionText) return;
 
@@ -85,6 +105,7 @@ export async function askAction(formData: FormData) {
 }
 
 export async function setModeAction(requestId: string, mode: RequestKind) {
+  await requireUser();
   const req = store.requestById(requestId);
   if (!req) return;
   const { request } = store.createRequest({
@@ -100,6 +121,7 @@ export async function setModeAction(requestId: string, mode: RequestKind) {
 
 /** Notifying locals needs the person's explicit go-ahead (PRD 8.7). */
 export async function askLocalsAction(requestId: string, formData?: FormData) {
+  await requireUser();
   const req = store.requestById(requestId);
   if (!req) return;
 
@@ -124,6 +146,7 @@ export async function askLocalsAction(requestId: string, formData?: FormData) {
  * by a list being displayed (R-03, PRD 8.7).
  */
 export async function askLocalsAboutListAction(formData: FormData) {
+  await requireUser();
   const questionText = String(formData.get("question") ?? "").trim();
   if (!questionText) return;
 
@@ -140,11 +163,13 @@ export async function askLocalsAboutListAction(formData: FormData) {
 }
 
 export async function showDifferentAction(requestId: string) {
+  await requireUser();
   store.showDifferentPeople(requestId);
   revalidatePath(`/requests/${requestId}/people`);
 }
 
 export async function widenAction(requestId: string, radiusKm: number) {
+  await requireUser();
   const req = store.requestById(requestId);
   if (!req) return;
   // Only places may widen. Anything else is a rule violation (R-09).
@@ -162,6 +187,7 @@ export async function widenAction(requestId: string, radiusKm: number) {
 
 /** Item 5. One field drives Curated, Essentials and the next question. */
 export async function setSearchAreaAction(formData: FormData) {
+  await requireUser();
   const areaId = String(formData.get("areaId") ?? "");
   store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId);
   revalidatePath("/home");
@@ -172,6 +198,7 @@ export async function setSearchAreaAction(formData: FormData) {
 /** Item 6. A like is ordinary feedback: it writes a learned line the person
     can read and remove on the Settings screen (R-07). */
 export async function likeAction(formData: FormData) {
+  await requireUser();
   const pickId = String(formData.get("pickId") ?? "");
   if (!pickId) return;
   store.recordFeedback(pickId, "like", null);
@@ -182,6 +209,7 @@ export async function likeAction(formData: FormData) {
 }
 
 export async function feedbackAction(formData: FormData) {
+  await requireUser();
   const pickId = String(formData.get("pickId") ?? "");
   const action = String(formData.get("action") ?? "");
   const reason = String(formData.get("reason") ?? "") || null;
@@ -198,6 +226,7 @@ export async function feedbackAction(formData: FormData) {
 /* ------------------------------------------------------------------ chat --- */
 
 export async function openThreadAction(requestId: string, participantId: string) {
+  await requireUser();
   let threadId: string;
   try {
     threadId = store.openThread(requestId, participantId).id;
@@ -209,6 +238,7 @@ export async function openThreadAction(requestId: string, participantId: string)
 }
 
 export async function sendMessageAction(formData: FormData) {
+  await requireUser();
   const threadId = String(formData.get("threadId") ?? "");
   const body = String(formData.get("body") ?? "").trim();
   if (!threadId || !body) return;
@@ -224,12 +254,14 @@ export async function sendMessageAction(formData: FormData) {
 
 /** Collapses on leaving the thread for another screen (not on leaving the app). */
 export async function collapseThreadAction(threadId: string) {
+  await requireUser();
   store.collapseThread(threadId);
   revalidatePath("/chats");
 }
 
 /** A yes is the only thing that awards a Lantern (R-19). */
 export async function outcomeAction(formData: FormData) {
+  await requireUser();
   const threadId = String(formData.get("threadId") ?? "");
   const helped = String(formData.get("helped") ?? "") === "yes";
   if (!threadId) return;
@@ -246,6 +278,7 @@ export async function outcomeAction(formData: FormData) {
 /* --------------------------------------------------------- block, report --- */
 
 export async function blockAction(formData: FormData) {
+  await requireUser();
   const userId = String(formData.get("userId") ?? "");
   if (!userId) return;
   store.blockUser(userId);
@@ -255,6 +288,7 @@ export async function blockAction(formData: FormData) {
 }
 
 export async function reportAction(formData: FormData) {
+  await requireUser();
   const subjectId = String(formData.get("subjectId") ?? "");
   const reason = String(formData.get("reason") ?? "other") as Report["reason"];
   if (!subjectId) return;
@@ -277,6 +311,7 @@ export async function reportAction(formData: FormData) {
 /* ------------------------------------------------------------------ plan --- */
 
 export async function planStepAction(formData: FormData) {
+  await requireUser();
   const stepId = String(formData.get("stepId") ?? "");
   const status = String(formData.get("status") ?? "todo") as PlanStep["status"];
   if (!stepId) return;
@@ -288,6 +323,7 @@ export async function planStepAction(formData: FormData) {
 /* ---------------------------------------------------------------- rhythm --- */
 
 export async function addSlotAction(formData: FormData) {
+  await requireUser();
   const title = String(formData.get("title") ?? "").trim();
   if (!title) return;
   store.addSlot({
@@ -303,6 +339,7 @@ export async function addSlotAction(formData: FormData) {
 
 /** A calendar write is its own explicit consent, per write (R-25). */
 export async function connectCalendarAction(formData: FormData) {
+  await requireUser();
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;
   store.connectCalendar(slotId);
@@ -312,6 +349,7 @@ export async function connectCalendarAction(formData: FormData) {
 /** The mirror of the calendar write. Clearing the event clears the consent
     with it, so a later write needs its own fresh yes (R-25, item 18). */
 export async function removeFromCalendarAction(formData: FormData) {
+  await requireUser();
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;
   store.removeFromCalendar(slotId);
@@ -319,6 +357,7 @@ export async function removeFromCalendarAction(formData: FormData) {
 }
 
 export async function removeSlotAction(formData: FormData) {
+  await requireUser();
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;
   store.removeSlot(slotId);
@@ -329,6 +368,7 @@ export async function removeSlotAction(formData: FormData) {
 /* -------------------------------------------------------------- progress --- */
 
 export async function surveyAction(formData: FormData) {
+  await requireUser();
   const instrument = String(formData.get("instrument") ?? "settled") as SurveyResponse["instrument"];
   const part = (String(formData.get("part") ?? "") || null) as SurveyResponse["part"];
   const dayIndexRaw = String(formData.get("dayIndex") ?? "");
@@ -346,6 +386,7 @@ export async function surveyAction(formData: FormData) {
 /* -------------------------------------------------------------------- me --- */
 
 export async function removeLearningAction(formData: FormData) {
+  await requireUser();
   const id = String(formData.get("learningId") ?? "");
   if (!id) return;
   store.removeLearning(id);
@@ -354,11 +395,13 @@ export async function removeLearningAction(formData: FormData) {
 }
 
 export async function publicSummaryAction(formData: FormData) {
+  await requireUser();
   store.setPublicSummaryVisible(formData.get("visible") === "on");
   revalidatePath("/me");
 }
 
 export async function checkinsAction(formData: FormData) {
+  await requireUser();
   store.updateCheckins({
     dailyEnabled: formData.get("daily") === "on",
     weeklyEnabled: formData.get("weekly") === "on",
@@ -373,6 +416,7 @@ export async function checkinsAction(formData: FormData) {
 /** Connecting a channel IS the consent to be reached on it. Each is its own
     grant: one never implies another (PRD 8.7). */
 export async function connectChannelAction(formData: FormData) {
+  await requireUser();
   const key = String(formData.get("key") ?? "") as "whatsapp" | "email" | "googleCalendar";
   const value = String(formData.get("value") ?? "");
   if (!key) return;
@@ -387,6 +431,7 @@ export async function connectChannelAction(formData: FormData) {
 }
 
 export async function disconnectChannelAction(formData: FormData) {
+  await requireUser();
   const key = String(formData.get("key") ?? "") as "whatsapp" | "email" | "googleCalendar";
   if (!key) return;
   store.disconnectChannel(key);
@@ -401,6 +446,7 @@ export async function disconnectChannelAction(formData: FormData) {
  * here with anything at all.
  */
 export async function uploadIdAction(formData: FormData) {
+  await requireUser();
   const file = formData.get("idFile");
   if (!(file instanceof File) || file.size === 0) {
     redirect(`/verify?error=${encodeURIComponent("Choose a photo of your ID to upload.")}`);
@@ -420,6 +466,7 @@ export async function uploadIdAction(formData: FormData) {
 }
 
 export async function submitVerificationAction() {
+  await requireUser();
   store.submitVerification();
   revalidatePath("/verify");
   revalidatePath("/me");
@@ -430,6 +477,12 @@ export async function submitVerificationAction() {
 /* -------------------------------------------------------------- moderator -- */
 
 export async function decideCaseAction(formData: FormData) {
+  /* The /moderator layout gates the RENDER. An action is a separate entry
+     point that any signed-in person can reach, so the role is checked here
+     too — this one removes accounts and resets Lanterns (item 22). */
+  const { role } = await requireUser();
+  if (!rules.mayUseModeratorConsole(role)) return;
+
   const caseId = String(formData.get("caseId") ?? "");
   const action = String(formData.get("action") ?? "no_action");
   const rationale = String(formData.get("rationale") ?? "Reviewed.");

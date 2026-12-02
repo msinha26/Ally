@@ -17,12 +17,16 @@
 
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { db } from "./store.ts";
+import * as store from "./store.ts";
 import { sendConfirmationEmail } from "./mail.ts";
 import * as rules from "./rules.ts";
 import type { Account, User } from "./types";
 
 export const MIN_PASSWORD = 12;
 const CONFIRM_TTL_MS = 48 * 3_600_000;
+/** Matches the cookie's own lifetime, so the server does not keep honouring a
+    token the browser was told to forget. */
+export const SESSION_TTL_MS = 30 * 86_400_000;
 
 /* --------------------------------------------------------------- passwords -- */
 
@@ -110,6 +114,9 @@ function newcomerFor(email: string): User {
     publicSummary: { summary: "", visible: false, agreedAt: null },
   };
   db().users.push(u);
+  /* A User on its own is not a usable account: every screen reads a profile,
+     connections, check-in settings and a plan. */
+  store.provisionUser(u.id, email);
   return u;
 }
 
@@ -162,6 +169,24 @@ export function authenticate(email: string, password: string):
   return { account };
 }
 
+/**
+ * Signing in again through the Google stub. An account created that way has
+ * no password by design, so an address is all there is to go on — which is
+ * exactly as strong as the sign-up stub it mirrors, and no stronger. An
+ * account created with a password is NOT reachable this way: that would turn
+ * a known address into a bypass of its password.
+ */
+export function authenticateGoogle(email: string):
+  | { account: Account }
+  | { error: "mismatch" | "unconfirmed" } {
+  const account = accountByEmail(email);
+  if (!account || account.via !== "google" || account.passwordHash !== null) {
+    return { error: "mismatch" };
+  }
+  if (!account.confirmedAt) return { error: "unconfirmed" };
+  return { account };
+}
+
 /* ---------------------------------------------------------------- sessions -- */
 
 export function startSession(accountId: string): string {
@@ -170,10 +195,16 @@ export function startSession(accountId: string): string {
   return token;
 }
 
-export function sessionAccount(token: string | undefined): Account | null {
+export function sessionAccount(token: string | undefined, now = new Date()): Account | null {
   if (!token) return null;
   const s = db().sessions.find((x) => x.token === token);
   if (!s) return null;
+  /* Expiry is enforced here, not only by the cookie's maxAge: a token copied
+     out of a cookie jar must stop working too. */
+  if (now.getTime() - new Date(s.createdAt).getTime() > SESSION_TTL_MS) {
+    endSession(token);
+    return null;
+  }
   return accountById(s.accountId) ?? null;
 }
 

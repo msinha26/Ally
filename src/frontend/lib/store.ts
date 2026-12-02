@@ -23,7 +23,7 @@
 import * as seed from "./seed.ts";
 import * as rules from "./rules.ts";
 import type {
-  Account, AllyRequest, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
+  Account, AllyRequest, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
   PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
@@ -43,6 +43,9 @@ interface State {
 
   users: User[];
   profiles: Profile[];
+  /** Cloned from the seed so a new person can have their own row. Still read
+      by exactly one predicate and the owner's own view (R-05). */
+  privateAttributes: PrivateAttributes[];
   learnings: Learning[];
   helperSettings: HelperSettings[];
   placeFlags: PlaceFlag[];
@@ -138,6 +141,7 @@ function build(): State {
     actingUserId: seed.CURRENT_USER_ID,
     users: structuredClone(seed.users),
     profiles: structuredClone(seed.profiles),
+    privateAttributes: structuredClone(seed.privateAttributes),
     learnings: structuredClone(seed.learnings),
     helperSettings: structuredClone(seed.helperSettings),
     placeFlags: structuredClone(seed.placeFlags),
@@ -212,6 +216,73 @@ export function userById(uid: string): User | undefined {
 
 export function profile(): Profile {
   return db().profiles.find((p) => p.userId === actingUserId())!;
+}
+
+/**
+ * Everything a person needs before any screen can render: a profile, a way to
+ * be reached, check-in settings, their own copy of the plan, and a private
+ * attributes row.
+ *
+ * Without this a newly created account had a User and nothing else, and every
+ * tab server-errored on the first `!` it hit. Called once, at sign-up.
+ */
+export function provisionUser(userId: string, email: string): void {
+  const d = db();
+  if (!d.profiles.some((p) => p.userId === userId)) {
+    d.profiles.push({
+      userId,
+      summaryPrivate:
+        "You have just arrived. Ally doesn't know much about you yet — the questions that come next are how it learns.",
+      personality: { initiative: "medium", socialEnergy: "ambivert", pace: "steady" },
+      budgetDefaultMinor: null,
+      currency: "INR",
+      movedReason: null,
+      stayLength: null,
+      movedWith: null,
+      fromAbroad: false,
+      hasPlace: false,
+      openToPeople: true,
+      food: { vegetarian: null, drinks: "" },
+      absoluteNos: [],
+      confirmedAt: null,
+    });
+  }
+
+  if (!d.privateAttributes.some((p) => p.userId === userId)) {
+    /* Undisclosed until the person says otherwise. Never shown to anyone. */
+    d.privateAttributes.push({ userId, gender: "undisclosed", ageBand: "25_34" });
+  }
+
+  if (!d.connections.some((c) => c.userId === userId)) {
+    /* The address they signed up with is, by definition, a channel they agreed
+       to be reached on: it is how the confirmation link got to them. WhatsApp
+       and the calendar are separate grants and stay off (PRD 8.7). */
+    d.connections.push({
+      userId,
+      whatsapp: { connected: false, numberHint: null, connectedAt: null },
+      email: { connected: true, address: email, connectedAt: nowIso() },
+      googleCalendar: { connected: false, connectedAt: null },
+    });
+  }
+
+  if (!d.checkins.some((c) => c.userId === userId)) {
+    d.checkins.push({
+      userId, dailyEnabled: true, weeklyEnabled: true,
+      preferredTime: null, learnedTime: null, channels: ["email"], pausedUntil: null,
+    });
+  }
+
+  if (!d.planSteps.some((s) => s.userId === userId)) {
+    /* Their own copy of the checked-content plan, all of it still to do. */
+    seed.planSteps.forEach((row, i) => {
+      const ci = seed.contentItems.find((c) => c.id === row.contentItemId);
+      if (!ci) return;
+      d.planSteps.push({
+        id: `ps-${userId}-${i + 1}`, userId, contentItemId: ci.id,
+        group: ci.group, position: i, status: "todo", reorderNote: null,
+      });
+    });
+  }
 }
 
 export function lanternsOf(uid: string): number {
@@ -893,7 +964,7 @@ function reasonText(r: rules.HelperSkipReason, areaName: string): string {
 
 /** The ONLY reader of gender anywhere, and it returns a boolean. */
 function isWoman(uid: string): boolean {
-  return seed.privateAttributes.find((p) => p.userId === uid)?.gender === "woman";
+  return db().privateAttributes.find((p) => p.userId === uid)?.gender === "woman";
 }
 
 function topicOf(question: string): string | null {
@@ -1225,7 +1296,7 @@ export function decideCase(cid: string, action: string, rationale: string): void
 
 export function planView() {
   const p = profile();
-  const steps = db().planSteps;
+  const steps = db().planSteps.filter((s) => s.userId === actingUserId());
 
   const items = steps
     .map((s) => ({ step: s, item: seed.contentItems.find((c) => c.id === s.contentItemId)! }))
@@ -1311,7 +1382,8 @@ export function addSlot(input: {
   endTime: string;
 }): RhythmSlot {
   const s: RhythmSlot = {
-    id: id("rs"), userId: actingUserId(), placeId: input.placeId, title: input.title,
+    id: id("rs"), userId: actingUserId(), createdAt: nowIso(),
+    placeId: input.placeId, title: input.title,
     weekday: input.weekday, startTime: input.startTime, endTime: input.endTime,
     companionUserId: null, companionConsentAt: null,
     calendarEventId: null, calendarConsentAt: null, active: true,
@@ -1357,10 +1429,17 @@ export function rhythmProgress(): {
     perWeekday: Array.from({ length: 7 }, (_, d) => slots.filter((s) => s.weekday === d).length),
     withCalendar: slots.filter((s) => s.calendarEventId !== null).length,
     total: slots.length,
-    /* Weeks since arrival with at least one slot standing. The records hold no
-       per-week attendance, and Ally deliberately never asks "did you go?"
-       (R-25), so this counts weeks the rhythm existed and claims nothing more. */
-    streakWeeks: slots.length === 0 ? 0 : Math.max(1, Math.floor(dayCount() / 7)),
+    /* Whole weeks since the earliest slot still standing was added. NOT weeks
+       attended: the records hold no attendance, and Ally deliberately never
+       asks "did you go?" (R-25). NOT weeks since arrival either, which would
+       credit someone who added their first slot today with every week they
+       have been in the city. */
+    streakWeeks: slots.length === 0
+      ? 0
+      : Math.floor(
+          (Date.now() - Math.min(...slots.map((s) => new Date(s.createdAt).getTime())))
+            / (7 * DAY_MS),
+        ),
   };
 }
 
@@ -1468,7 +1547,8 @@ export function impactView(helperId = "u-priya") {
 export function meView() {
   const me = currentUser();
   const p = profile();
-  const priv = seed.privateAttributes.find((x) => x.userId === me.id)!;
+  const priv = db().privateAttributes.find((x) => x.userId === me.id)
+    ?? { userId: me.id, gender: "undisclosed" as const, ageBand: "25_34" as const };
   const hs = db().helperSettings.find((h) => h.userId === me.id) ?? null;
   const ck = db().checkins.find((c) => c.userId === me.id)!;
 

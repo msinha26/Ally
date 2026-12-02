@@ -5,6 +5,7 @@
    access to the conversation (PRD 9.4). A report with it off is still
    actionable: the moderator sees the reason, the details and both profiles. */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { myReports, publicPerson, threadById } from "@/lib/store";
 import { reportAction } from "@/lib/actions";
@@ -23,6 +24,11 @@ export default async function ReportsPage({
 }: {
   searchParams: Promise<{ subject?: string; thread?: string; filed?: string }>;
 }) {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { subject, thread, filed } = await searchParams;
   const subjectPerson = subject ? publicPerson(subject) : null;
   const hasThread = thread ? Boolean(threadById(thread)) : false;

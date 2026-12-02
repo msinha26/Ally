@@ -6,6 +6,7 @@
    The request stays pinned at the top, numbers are hidden, and a blocked
    message never reaches the other person. */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser, messagesIn, myThreads, publicPerson, requestById, threadById } from "@/lib/store";
@@ -18,6 +19,11 @@ export default async function ChatPage({
 }: {
   params: Promise<{ threadId: string }>;
 }) {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { threadId } = await params;
   const thread = threadById(threadId);
   const me = currentUser();

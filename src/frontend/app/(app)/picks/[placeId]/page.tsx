@@ -1,5 +1,6 @@
 /* S9 — Pick details (Journeys 2, 5, 8) */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { db, forYou, myRequests, profile, seed, weekdayName } from "@/lib/store";
@@ -14,6 +15,11 @@ export default async function PickDetailsPage({
   params: Promise<{ placeId: string }>;
   searchParams: Promise<{ from?: string }>;
 }) {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { placeId } = await params;
   const { from } = await searchParams;
 

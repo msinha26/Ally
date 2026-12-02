@@ -8,6 +8,7 @@
    the only thing that awards a Lantern (R-19). Answering freezes the thread
    (item 13); so does a week of silence (item 14). */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { myThreads } from "@/lib/store";
 import { Empty } from "@/components/States";
@@ -18,6 +19,11 @@ export default async function ChatsPage({
 }: {
   searchParams: Promise<{ filter?: string }>;
 }) {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { filter = "all" } = await searchParams;
   const all = myThreads();
 

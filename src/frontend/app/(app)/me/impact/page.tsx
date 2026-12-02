@@ -9,10 +9,16 @@
    the numbers Ally will actually have at launch, and it is flagged as an added
    engineering decision in docs/specs/progress-metrics-and-surveys.md. */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { IMPACT_MIN_COHORT, impactView } from "@/lib/store";
 
-export default function ImpactPage() {
+export default async function ImpactPage() {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const v = impactView();
 
   return (

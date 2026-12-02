@@ -4,6 +4,7 @@
    suggestion, never a deadline: no overdue state, no red, no missed-step
    count, because it depends on how busy the person is (Journey 6). */
 
+import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { planView } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
@@ -16,7 +17,12 @@ const GROUP_LABEL: Record<string, string> = {
   formalities: "Formalities",
 };
 
-export default function PlanPage() {
+export default async function PlanPage() {
+  /* Identity is established HERE, not only in the layout: a layout and
+     its page render concurrently, so the page must not read the store before
+     it has said who it is reading for. */
+  await requireUser();
+
   const { groups, progress } = planView();
   const pct = Math.round((progress.done / Math.max(1, progress.total)) * 100);
   const allBasicsDone = groups
