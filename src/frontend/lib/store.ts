@@ -1475,6 +1475,10 @@ export function meView() {
   return {
     displayName: me.displayName,
     initials: me.initials,
+    /* The person's own Lanterns, shown with the mark on their profile
+       (item 28). Already public via publicPerson, so nothing new is exposed. */
+    lanterns: lanternsOf(me.id),
+    badge: rules.badgeFor(lanternsOf(me.id)),
     summaryPrivate: p.summaryPrivate,
     learnings: db().learnings.filter((l) => l.userId === me.id && !l.removedByUser),
     publicSummary: me.publicSummary,
@@ -1508,6 +1512,22 @@ export function connections(): Connections {
 }
 
 /** What is still unconnected, in the order Ally should ask for it. */
+/**
+ * What still needs the person (item 29). Surfaced as one dot on the Settings
+ * tab and named on the Settings screen, instead of two standing cards on Home.
+ *
+ * Neither of these blocks anything: verification blocks nothing before day 14
+ * (R-06), and being unreachable blocks nothing at all — it only means Ally
+ * cannot check in first. The calendar is not here: it is optional, and Ally
+ * writes to it only on a per-write yes (R-25).
+ */
+export function settingsAlerts(): { verification: boolean; channels: boolean; count: number } {
+  const verification = currentUser().verificationState !== "verified";
+  const c = connections();
+  const channels = !c.whatsapp.connected && !c.email.connected;
+  return { verification, channels, count: (verification ? 1 : 0) + (channels ? 1 : 0) };
+}
+
 export function missingConnections(): ConnectionKey[] {
   const c = connections();
   const out: ConnectionKey[] = [];

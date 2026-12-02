@@ -30,7 +30,7 @@ export default async function ReportsPage({
 
   return (
     <div className="wrap mid">
-      <Link href="/me" className="back">← Me</Link>
+      <Link href="/settings" className="back">← Settings</Link>
       <h1 className="h1">{subjectPerson ? "Report someone" : "My reports"}</h1>
 
       {filed && (

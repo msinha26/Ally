@@ -34,7 +34,7 @@ export function PickActions({
     return (
       <div className="notice notice-info">
         Noted. Ally will leave places like this out, and you can see what it learned in{" "}
-        <Link href="/me">How Ally sees you</Link>.
+        <Link href="/settings">How Ally sees you</Link>.
       </div>
     );
   }

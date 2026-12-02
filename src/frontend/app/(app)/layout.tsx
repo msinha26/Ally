@@ -1,5 +1,6 @@
 import { SideNav, BottomNav } from "@/components/Nav";
 import { requireUser } from "@/lib/session";
+import { settingsAlerts } from "@/lib/store";
 
 /**
  * The tab shell. Side nav above 860px, bottom bar at or below it, from one
@@ -18,11 +19,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
      which every screen below then reads (lib/store.ts actingUserId). */
   await requireUser();
 
+  /* One call, both navs, so the two badges can never disagree (item 29). */
+  const alerts = { count: settingsAlerts().count };
+
   return (
     <div className="app">
-      <SideNav />
+      <SideNav alerts={alerts} />
       <main className="main">{children}</main>
-      <BottomNav />
+      <BottomNav alerts={alerts} />
     </div>
   );
 }

@@ -1,7 +1,13 @@
 "use client";
 
-/* Five tabs. A left sidebar above 860px, a bottom bar at or below it (PRD 7.1).
-   One component, two rendered forms, so the two can never drift apart. */
+/* Six tabs. A left sidebar above 860px, a bottom bar at or below it (PRD 7.1).
+   One component, two rendered forms, so the two can never drift apart.
+
+   The Settings tab carries a red dot while anything still needs the person —
+   verification, or a way for Ally to reach them (item 29). One dot for any
+   number of tasks, with the count in the accessible name, so the dot is never
+   the only carrier. It reuses .blink, which already degrades to a static
+   outline under prefers-reduced-motion. */
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,14 +18,18 @@ const TABS = [
   { id: "chats", label: "Chats", href: "/chats" },
   { id: "plan", label: "Plan", href: "/plan" },
   { id: "rhythm", label: "Rhythm", href: "/rhythm" },
-  { id: "me", label: "Me", href: "/me" },
+  { id: "reports", label: "Reports", href: "/reports" },
+  { id: "settings", label: "Settings", href: "/settings" },
 ] as const;
+
+export interface NavAlerts { count: number }
 
 function activeTab(pathname: string): string {
   if (pathname.startsWith("/chats")) return "chats";
   if (pathname.startsWith("/plan")) return "plan";
   if (pathname.startsWith("/rhythm")) return "rhythm";
-  if (pathname.startsWith("/me")) return "me";
+  if (pathname.startsWith("/reports")) return "reports";
+  if (pathname.startsWith("/settings") || pathname.startsWith("/me")) return "settings";
   return "home";
 }
 
@@ -28,8 +38,22 @@ const ICONS: Record<string, string> = {
   chats: "M4 5h16v10H9l-5 4z",
   plan: "M5 4h14v16H5zM8 9h8M8 13h6",
   rhythm: "M4 12h4l2-5 3 10 2-5h5",
-  me: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  reports: "M5 20V10M12 20V4M19 20v-6",
+  settings: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
 };
+
+/** The outstanding-task dot. Decorative: the count rides in the link's
+    accessible name beside it. */
+function AlertDot({ count }: { count: number }) {
+  return (
+    <>
+      <span className="alert-dot blink" aria-hidden="true" />
+      <span className="sr-only">
+        , {count} {count === 1 ? "thing needs" : "things need"} you
+      </span>
+    </>
+  );
+}
 
 function Icon({ id }: { id: string }) {
   return (
@@ -40,7 +64,7 @@ function Icon({ id }: { id: string }) {
   );
 }
 
-export function SideNav() {
+export function SideNav({ alerts }: { alerts: NavAlerts }) {
   const pathname = usePathname();
   const active = activeTab(pathname);
 
@@ -54,20 +78,21 @@ export function SideNav() {
         <Link key={t.id} href={t.href} className="side-link" aria-current={active === t.id ? "page" : undefined}>
           <Icon id={t.id} />
           {t.label}
+          {t.id === "settings" && alerts.count > 0 && <AlertDot count={alerts.count} />}
         </Link>
       ))}
 
       <div style={{ flex: 1 }} />
 
       {/* Safety is always one tap away, from the main menu too (R-27). */}
-      <Link href="/danger" className="danger" style={{ justifyContent: "flex-start", fontSize: 14 }}>
-        I&apos;m in danger
+      <Link href="/emergency" className="danger" style={{ justifyContent: "flex-start", fontSize: 14 }}>
+        Emergency
       </Link>
     </nav>
   );
 }
 
-export function BottomNav() {
+export function BottomNav({ alerts }: { alerts: NavAlerts }) {
   const pathname = usePathname();
   const active = activeTab(pathname);
 
@@ -78,6 +103,7 @@ export function BottomNav() {
           <span className="tick" />
           <Icon id={t.id} />
           {t.label}
+          {t.id === "settings" && alerts.count > 0 && <AlertDot count={alerts.count} />}
         </Link>
       ))}
     </nav>

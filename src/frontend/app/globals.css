@@ -455,3 +455,20 @@ a:hover { color: var(--accent-ink); }
     box-shadow: var(--shadow-pop);
   }
 }
+
+/* The outstanding-task dot on the Settings tab (item 29). It reuses .blink,
+   which already degrades to a static high-contrast outline under reduced
+   motion, so nothing depends on the animation. */
+.side-link, .bottom-link { position: relative; }
+.alert-dot {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+@media (max-width: 860px) {
+  .alert-dot { top: 4px; right: calc(50% - 16px); }
+}

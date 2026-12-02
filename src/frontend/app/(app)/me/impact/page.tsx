@@ -17,7 +17,7 @@ export default function ImpactPage() {
 
   return (
     <div className="wrap mid">
-      <Link href="/me" className="back">← Me</Link>
+      <Link href="/reports" className="back">← Reports</Link>
       <h1 className="h1">Your impact</h1>
       <p className="meta" style={{ margin: 0 }}>
         Shown as {v.helperName} would see it. Weekly or monthly, as the helper chooses.

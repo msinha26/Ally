@@ -24,7 +24,6 @@ import {
 } from "@/lib/store";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
-import { ConnectPrompt } from "@/components/Connections";
 import { AreaSelect } from "@/components/AreaSelect";
 import { AskBar } from "./AskBar";
 import { AskLocalsAboutList } from "./AskLocalsAboutList";
@@ -35,7 +34,6 @@ export const dynamic = "force-dynamic";
 export default function HomePage() {
   const me = currentUser();
   const p = profile();
-  const v = meView().verification;
   const day = dayCount();
   const plan = planView();
 
@@ -61,7 +59,7 @@ export default function HomePage() {
           </p>
         </div>
         <Link
-          href="/me"
+          href="/settings"
           aria-label="Me"
           className="show-sm avatar"
           style={{ width: 44, height: 44, textDecoration: "none", fontSize: 15 }}
@@ -70,32 +68,11 @@ export default function HomePage() {
         </Link>
       </div>
 
-      {/* The verification item blinks until done, and blocks nothing
-          (Journey 1 step 4). Under reduced motion it is a static badge. */}
-      {v.state !== "verified" && (
-        <Link
-          href="/verify"
-          className="card flat blink"
-          style={{
-            display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12,
-            textDecoration: "none", color: "var(--ink)", borderColor: "var(--accent)",
-          }}
-        >
-          <span style={{ fontSize: 14 }}>
-            <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-              Your verification isn&apos;t done yet
-            </strong>
-            <span className="muted" style={{ fontSize: 13 }}>
-              Upload a government photo ID, such as Aadhaar. {v.daysLeft} of 14 days left.
-            </span>
-          </span>
-          <span className="pill pill-warn">Verify</span>
-        </Link>
-      )}
-
-      {/* Ally can't check in until it has a channel. Same pattern as the
-          verification item, and it blocks nothing either. */}
-      <ConnectPrompt missing={meView().missingConnections} />
+      {/* The verification prompt and "Ally can't reach you yet" used to sit
+          here. They are now a blinking dot on the Settings tab, with both tasks
+          named and highlighted on that screen (item 29): visible from every
+          screen rather than only this one, and Home stays about what to do
+          next rather than about what is outstanding. */}
 
       <AskBar />
 
@@ -156,7 +133,7 @@ export default function HomePage() {
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="row" style={{ alignItems: "baseline" }}>
               <strong className="h2" style={{ fontSize: 15 }}>Based on what you told us</strong>
-              <Link href="/me" style={{ fontSize: 12 }}>What Ally knows</Link>
+              <Link href="/settings" style={{ fontSize: 12 }}>What Ally knows</Link>
             </div>
 
             <PersonalisationLine />
@@ -229,14 +206,9 @@ export default function HomePage() {
             </span>
           </Link>
 
-          <Link
-            href="/me/progress"
-            className="card flat"
-            style={{ textDecoration: "none", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 6 }}
-          >
-            <strong className="h2" style={{ fontSize: 15 }}>Your progress</strong>
-            <span className="meta">How settling in is going, and help with the gaps.</span>
-          </Link>
+          {/* No second progress card here (item 30): the settle-in card above
+              already shows where this person is up to, and the detail lives in
+              the Reports tab. */}
 
           {/* ---- 2. your last question ---- */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>

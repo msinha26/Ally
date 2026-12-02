@@ -895,3 +895,53 @@ describe("rhythm progress is about the rhythm, not settling in (item 19)", () =>
     assert.equal("planDone" in p, false);
   });
 });
+
+describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)", () => {
+  test("both tasks outstanding counts two", () => {
+    store.currentUser().verificationState = "unverified";
+    store.disconnectChannel("whatsapp");
+    store.disconnectChannel("email");
+    const a = store.settingsAlerts();
+    assert.equal(a.verification, true);
+    assert.equal(a.channels, true);
+    assert.equal(a.count, 2);
+  });
+
+  test("a connected channel clears that one alone", () => {
+    store.currentUser().verificationState = "unverified";
+    store.disconnectChannel("whatsapp");
+    store.connectChannel("email", "aarav@example.in");
+    const a = store.settingsAlerts();
+    assert.equal(a.channels, false);
+    assert.equal(a.verification, true);
+    assert.equal(a.count, 1);
+  });
+
+  test("verified and reachable means no badge at all", () => {
+    store.currentUser().verificationState = "verified";
+    store.connectChannel("email", "aarav@example.in");
+    assert.equal(store.settingsAlerts().count, 0);
+  });
+
+  test("the calendar is not an outstanding task: it is optional", () => {
+    store.currentUser().verificationState = "verified";
+    store.connectChannel("email", "aarav@example.in");
+    store.disconnectChannel("googleCalendar");
+    assert.equal(store.settingsAlerts().count, 0);
+  });
+});
+
+describe("the profile screen shows the Lanterns the person earned (item 28)", () => {
+  test("the owner's own view carries the count and the badge", () => {
+    const m = store.meView();
+    assert.equal(typeof m.lanterns, "number");
+    assert.equal(m.lanterns, store.lanternsOf(store.currentUser().id));
+    assert.equal("badge" in m, true);
+  });
+
+  test("it still carries no field that would leak another person's private data", () => {
+    const m = store.meView() as Record<string, unknown>;
+    assert.equal("gender" in m, false);
+    assert.equal("ageBand" in m, false);
+  });
+});
