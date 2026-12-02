@@ -19,12 +19,13 @@
 
 import Link from "next/link";
 import {
-  currentUser, dayCount, essentials, forYou, greeting, meView, myRequests,
-  notifiedFor, planView, profile, seed,
+  currentUser, dayCount, essentials, forYou, greeting, isLiked, meView, myRequests,
+  notifiedFor, planView, profile, searchAreaId, seed,
 } from "@/lib/store";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
 import { ConnectPrompt } from "@/components/Connections";
+import { AreaSelect } from "@/components/AreaSelect";
 import { AskBar } from "./AskBar";
 
 /* This route reads live application state, so it is rendered per request. */
@@ -101,7 +102,16 @@ export default function HomePage() {
         <section className="col" aria-labelledby="curated-heading">
           <div className="row" style={{ alignItems: "baseline" }}>
             <h2 id="curated-heading" className="h2" style={{ fontSize: 19 }}>Curated for you</h2>
-            <span className="muted" style={{ fontSize: 12 }}>near {seed.areaById(me.homeAreaId ?? "")?.name}</span>
+            {/* Not a label: the control. Changing it re-measures both panes
+                and sets the area the next question searches (item 5). */}
+            <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "center", gap: 4 }}>
+              near
+              <AreaSelect
+                areas={seed.areas.map((a) => ({ id: a.id, name: a.name }))}
+                current={searchAreaId()}
+                homeAreaId={me.homeAreaId}
+              />
+            </span>
           </div>
 
           {/* ---- pane 1: essentials ---- */}
@@ -121,6 +131,8 @@ export default function HomePage() {
               basics.slice(0, 4).map((pk) => (
                 <PickCard
                   key={pk.id}
+                  pickId={pk.id}
+                  liked={isLiked(pk.id)}
                   href={`/picks/${pk.placeId}`}
                   name={pk.name}
                   distanceM={pk.distanceM}
@@ -153,6 +165,8 @@ export default function HomePage() {
               picks.map((pk) => (
                 <PickCard
                   key={pk.id}
+                  pickId={pk.id}
+                  liked={isLiked(pk.id)}
                   href={`/picks/${pk.placeId}`}
                   name={pk.name}
                   distanceM={pk.distanceM}

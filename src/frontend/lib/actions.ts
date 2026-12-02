@@ -137,7 +137,28 @@ export async function widenAction(requestId: string, radiusKm: number) {
   revalidatePath(`/ask/${requestId}`);
 }
 
+/* ------------------------------------------------------------ search area -- */
+
+/** Item 5. One field drives Curated, Essentials and the next question. */
+export async function setSearchAreaAction(formData: FormData) {
+  const areaId = String(formData.get("areaId") ?? "");
+  store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId);
+  revalidatePath("/home");
+}
+
 /* -------------------------------------------------------------- feedback --- */
+
+/** Item 6. A like is ordinary feedback: it writes a learned line the person
+    can read and remove on the Settings screen (R-07). */
+export async function likeAction(formData: FormData) {
+  const pickId = String(formData.get("pickId") ?? "");
+  if (!pickId) return;
+  store.recordFeedback(pickId, "like", null);
+  revalidatePath("/home");
+  revalidatePath("/settings");
+  const back = String(formData.get("back") ?? "");
+  if (back) revalidatePath(back);
+}
 
 export async function feedbackAction(formData: FormData) {
   const pickId = String(formData.get("pickId") ?? "");

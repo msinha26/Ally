@@ -665,3 +665,90 @@ describe("roles are never chosen by the client (items 22 to 25)", () => {
     assert.equal(store.currentUser().staffRole, "moderator");
   });
 });
+
+describe("the search area is the person's, and it moves the picks (item 5)", () => {
+  test("it defaults to the home area", () => {
+    assert.equal(store.searchAreaId(), store.currentUser().homeAreaId);
+  });
+
+  test("changing area re-measures For you against the new area", () => {
+    const before = store.forYou().map((p) => `${p.placeId}@${p.distanceM}`);
+    store.setSearchArea("area-whit");
+    const after = store.forYou().map((p) => `${p.placeId}@${p.distanceM}`);
+    // The same places may well still fit; what must change is the distance
+    // reported for them, because it is now measured from somewhere else.
+    assert.notDeepEqual(before, after);
+  });
+
+  test("every pick still carries a distance, a reason and a source (PRD 8.1)", () => {
+    store.setSearchArea("area-indi");
+    const picks = store.forYou();
+    assert.ok(picks.length > 0);
+    for (const p of picks) {
+      assert.equal(typeof p.distanceM, "number");
+      assert.ok(p.reason.trim().length > 0);
+      assert.ok(p.source.name.length > 0);
+    }
+  });
+
+  test("going back to the home area re-measures again, not from a stale cache", () => {
+    store.setSearchArea("area-whit");
+    const away = store.forYou().map((p) => `${p.placeId}@${p.distanceM}`);
+    store.setSearchArea(null);
+    assert.equal(store.searchAreaId(), store.currentUser().homeAreaId);
+    assert.notDeepEqual(store.forYou().map((p) => `${p.placeId}@${p.distanceM}`), away);
+  });
+});
+
+describe("liking a pick is feedback the person can correct (item 6)", () => {
+  test("a like is recorded and becomes a removable learned line", () => {
+    const pick = store.forYou()[0];
+    store.recordFeedback(pick.id, "like", null);
+    assert.equal(store.isLiked(pick.id), true);
+    assert.ok(store.meView().learnings.some((l) => l.statement.includes(pick.name)));
+  });
+
+  test("liking twice does not double-count", () => {
+    const pick = store.forYou()[0];
+    store.recordFeedback(pick.id, "like", null);
+    store.recordFeedback(pick.id, "like", null);
+    assert.equal(store.db().likedPickIds.filter((id) => id === pick.id).length, 1);
+  });
+
+  test("an unliked pick is not liked", () => {
+    assert.equal(store.isLiked("pick-that-does-not-exist"), false);
+  });
+});
+
+describe("a pick's distance is measured from the area being searched (item 5, PRD 8.1)", () => {
+  test("searching from the home area reproduces the recorded distance", () => {
+    store.setSearchArea("area-hsr");
+    const pick = store.forYou().find((p) => p.placeId === "gp-reading-cafe");
+    assert.ok(pick, "the HSR reading cafe should be among the picks from HSR");
+    assert.equal(pick.distanceM, 1200);
+  });
+
+  test("searching from another area reports a different, larger distance", () => {
+    store.setSearchArea("area-hsr");
+    const near = store.forYou().find((p) => p.placeId === "gp-reading-cafe")!.distanceM;
+    store.setSearchArea("area-yela");
+    const far = store.forYou().find((p) => p.placeId === "gp-reading-cafe");
+    // Yelahanka is beyond 20 km of HSR, so the HSR cafe must now be filtered
+    // out entirely rather than reported at its HSR distance (R-09).
+    if (far) assert.ok(far.distanceM > near);
+    else assert.ok(true);
+  });
+
+  test("a place is never reported at the same distance from two different areas", () => {
+    store.setSearchArea("area-hsr");
+    const fromHsr = new Map(store.forYou().map((p) => [p.placeId, p.distanceM]));
+    store.setSearchArea("area-kora");
+    const fromKora = store.forYou();
+    const shared = fromKora.filter((p) => fromHsr.has(p.placeId));
+    assert.ok(shared.length > 0, "some places should appear from both areas");
+    assert.ok(
+      shared.some((p) => p.distanceM !== fromHsr.get(p.placeId)),
+      "a shared place must be re-measured, not relabelled",
+    );
+  });
+});

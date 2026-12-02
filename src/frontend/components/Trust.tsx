@@ -12,8 +12,9 @@
      PersonSheet   has no field for gender, age, phone or a coordinate
    =========================================================================== */
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { likeAction } from "@/lib/actions";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, languageLine } from "@/lib/format";
 
@@ -21,9 +22,27 @@ import { formatDistance, languageLine } from "@/lib/format";
 
 export function SourceLink({ source }: { source: Source }) {
   const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+
+  /* Three ways out of the popup: the cross, Escape, and a tap outside it
+     (item 7). Before this it could only be closed by tapping Source again,
+     which nobody finds. */
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onDown);
+    };
+  }, [open]);
 
   return (
-    <span style={{ position: "relative", display: "inline-flex" }}>
+    <span ref={wrapRef} style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((v) => !v); }}
@@ -50,9 +69,23 @@ export function SourceLink({ source }: { source: Source }) {
             textAlign: "left", color: "var(--ink)",
           }}
         >
-          <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
-            {source.name}
-          </strong>
+          <span style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+            <strong style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+              {source.name}
+            </strong>
+            <button
+              type="button"
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen(false); }}
+              aria-label="Close"
+              style={{
+                flex: "0 0 auto", width: 32, height: 32, marginTop: -4, marginRight: -4,
+                border: "none", background: "none", cursor: "pointer",
+                fontSize: 18, lineHeight: 1, color: "var(--ink-muted)",
+              }}
+            >
+              ×
+            </button>
+          </span>
           <span className="muted" style={{ fontSize: 12 }}>as of {source.date}</span>
 
           {/* Confidence appears HERE and nowhere else (PRD 8.1). */}
@@ -82,6 +115,32 @@ export function SourceLink({ source }: { source: Source }) {
   );
 }
 
+/* ------------------------------------------------------------------- like -- */
+
+/** Item 6. Ordinary feedback, and it says what it does: a like becomes a line
+    on the Settings screen that the person can remove (R-07). */
+export function LikeButton({ pickId, liked, back }: { pickId: string; liked: boolean; back?: string }) {
+  return (
+    <form action={likeAction} style={{ display: "inline-flex" }}>
+      <input type="hidden" name="pickId" value={pickId} />
+      {back && <input type="hidden" name="back" value={back} />}
+      <button
+        type="submit"
+        aria-pressed={liked}
+        aria-label={liked ? "Liked. Ally is using this." : "Like this, so Ally suggests more like it"}
+        disabled={liked}
+        style={{
+          font: "inherit", fontSize: 12, minHeight: 24, padding: "4px 0", cursor: liked ? "default" : "pointer",
+          border: "none", background: "none",
+          color: liked ? "var(--lantern-ink, var(--accent-deep))" : "var(--accent-deep)",
+        }}
+      >
+        {liked ? "♥ Liked" : "♡ Like"}
+      </button>
+    </form>
+  );
+}
+
 /* -------------------------------------------------------------- safety flag -- */
 
 /** Renders only from verified users' flags, and never without its count. */
@@ -99,6 +158,8 @@ export function SafetyFlag({ flag }: { flag: SafetyFlagView }) {
 
 export interface PickCardProps {
   href: string;
+  /** Required, so a card can always take feedback (item 6). */
+  pickId: string;
   name: string;
   /** Required. A pick never renders without a distance (PRD 8.1). */
   distanceM: number;
@@ -112,10 +173,16 @@ export interface PickCardProps {
   unbacked?: boolean;
   saved?: boolean;
   primary?: boolean;
+  liked?: boolean;
+  /** The path to revalidate after a like, when the card is not on Home. */
+  back?: string;
 }
 
 export function PickCard(props: PickCardProps) {
-  const { href, name, distanceM, reason, source, travelTimeS, safetyFlag, unbacked, saved, primary } = props;
+  const {
+    href, pickId, name, distanceM, reason, source, travelTimeS, safetyFlag,
+    unbacked, saved, primary, liked, back,
+  } = props;
 
   if (!reason.trim()) {
     // The type makes omission impossible; this catches an empty string.
@@ -145,7 +212,10 @@ export function PickCard(props: PickCardProps) {
       )}
 
       <span className="row" style={{ marginTop: 2 }}>
-        <SourceLink source={source} />
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
+          <SourceLink source={source} />
+          <LikeButton pickId={pickId} liked={Boolean(liked)} back={back} />
+        </span>
         {saved && <span className="pill pill-accent">Saved</span>}
       </span>
     </div>

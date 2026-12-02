@@ -13,7 +13,8 @@ import assert from "node:assert/strict";
 import {
   BUDGET_TOLERANCE_PCT, DEMO_MIN_VERIFIED_FLAGS, ID_UPLOAD_FORMATS, ID_UPLOAD_MAX_BYTES,
   RuleViolation, THREAD_FREEZE_DAYS, idUploadRejection, mayUseModeratorConsole,
-  postSignInPath, roleForEmail, shouldFreeze, threadStatus,
+  bearingTo, pointAtDistance, postSignInPath, roleForEmail, scaledTravelTimeS,
+  shouldFreeze, threadStatus,
   accessLevel, assertRadius, badgeFor, bannedWordCheck, computeConfidence,
   daysLeft, distressCheck, helperNotifiable, isNearBreach, labelsFor,
   lanternFor, lanternResetFor, localAskable, mayPromote, mayShareNumber,
@@ -644,5 +645,25 @@ describe("where a sign-in lands, by role (items 22, 25)", () => {
   test("a user may not see the console", () => {
     assert.equal(mayUseModeratorConsole("user"), false);
     assert.equal(mayUseModeratorConsole("moderator"), true);
+  });
+});
+
+describe("a distance is computed for the area being searched (item 5)", () => {
+  test("a derived point sits exactly its distance from where it was derived", () => {
+    const p = pointAtDistance(HSR, 42, 3200);
+    assert.ok(Math.abs(metresBetween(HSR, p) - 3200) < 1);
+  });
+  test("the bearing between two points round-trips through pointAtDistance", () => {
+    const b = bearingTo(HSR, KORA);
+    const p = pointAtDistance(HSR, b, metresBetween(HSR, KORA));
+    assert.ok(Math.abs(p.lat - KORA.lat) < 0.0005);
+    assert.ok(Math.abs(p.lng - KORA.lng) < 0.0005);
+  });
+  test("travel time scales at the speed the record implies", () => {
+    assert.equal(scaledTravelTimeS(1000, 300, 2000), 600);
+  });
+  test("with no recorded time there is no time, never a guessed one", () => {
+    assert.equal(scaledTravelTimeS(1000, null, 2000), null);
+    assert.equal(scaledTravelTimeS(0, 300, 2000), null);
   });
 });

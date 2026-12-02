@@ -26,7 +26,7 @@ export default async function AskEntryPage({
     mode === "company" ? "Someone to go to a café with on Saturday"
     : mode === "housing" ? "A 1 BHK near my office, furnished, up to ₹25,000"
     : mode === "ask_locals" ? "Is 4th Street safe at night?"
-    : "A quiet café to read, Saturday";
+    : "Find a place, sort an errand, or build your routine";
 
   return (
     <div className="wrap mid">

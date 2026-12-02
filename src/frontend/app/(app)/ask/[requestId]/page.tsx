@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { notifiedFor, requestById, seed, sourcesFor } from "@/lib/store";
+import { isLiked, notifiedFor, requestById, seed, sourcesFor } from "@/lib/store";
 import { PickCard, SourceLink } from "@/components/Trust";
 import { NoLocals, NotSure } from "@/components/States";
 import { ModeChips, AskLocalsForm } from "./Controls";
@@ -102,6 +102,9 @@ export default async function AskResultPage({
               {req.picks.map((pk, i) => (
                 <PickCard
                   key={pk.id}
+                  pickId={pk.id}
+                  liked={isLiked(pk.id)}
+                  back={`/ask/${req.id}`}
                   href={`/picks/${pk.placeId}?from=${req.id}`}
                   name={pk.name}
                   distanceM={pk.distanceM}

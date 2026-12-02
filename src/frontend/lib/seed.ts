@@ -18,7 +18,7 @@ import type {
   Message, ModerationCase, Place, PlaceFlag, PrivateAttributes, Profile, Report,
   RhythmSlot, SurveyResponse, Thread, User,
 } from "./types";
-import { verificationDueAt } from "./rules.ts";
+import { bearingTo, pointAtDistance, verificationDueAt } from "./rules.ts";
 
 export const CITY_ID = "city-blr";
 const now = () => new Date();
@@ -44,6 +44,9 @@ export const areas: Area[] = [
 ];
 
 export const areaById = (id: string) => areas.find((a) => a.id === id);
+
+/** The point every recorded place distance is measured from. */
+export const DISTANCE_REFERENCE_AREA_ID = "area-hsr";
 
 /* ------------------------------------------------------------------ users -- */
 
@@ -425,6 +428,44 @@ export const places: Place[] = [
     qualities: ["open late", "quick"],
   },
 ];
+
+/* ---------------------------------------------------------- place position --
+
+   Each place's records hold ONE distance: metres from the HSR Layout
+   reference point. That is enough to answer "how far is this from HSR" and
+   nothing else, so a person searching from another area would otherwise be
+   shown HSR's distance under their own area's name — a stated fact that is
+   not true (PRD 8.1).
+
+   So a position is derived, once, from the two things the records do hold:
+   the recorded distance, and the direction of the place's own neighbourhood.
+   Searching from HSR reproduces every recorded distance exactly; searching
+   from anywhere else measures from that area's centroid to this point.
+
+   This is the seam where the real system reads a Google Places geometry
+   instead, and then this block disappears. */
+
+const REFERENCE_CENTROID = areaById(DISTANCE_REFERENCE_AREA_ID)!.centroid;
+
+/** A stable bearing for a place that sits in the reference area itself, so
+    its derived position is deterministic rather than random. */
+function bearingWithinReferenceArea(googlePlaceId: string): number {
+  let h = 0;
+  for (const ch of googlePlaceId) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+
+export const placePosition: Record<string, { lat: number; lng: number }> = Object.fromEntries(
+  places.map((pl) => {
+    const own = areaById(pl.areaId)?.centroid;
+    const bearing =
+      own && pl.areaId !== DISTANCE_REFERENCE_AREA_ID
+        ? bearingTo(REFERENCE_CENTROID, own)
+        : bearingWithinReferenceArea(pl.googlePlaceId);
+    return [pl.googlePlaceId, pointAtDistance(REFERENCE_CENTROID, bearing, pl.distanceM)];
+  }),
+);
+
 
 export const placeById = (id: string) => places.find((p) => p.googlePlaceId === id);
 

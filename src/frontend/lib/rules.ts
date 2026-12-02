@@ -570,3 +570,55 @@ export function idUploadRejection(file: { type: string; size: number }): string 
   }
   return null;
 }
+/* -------------------------------------------------------------- geometry --- */
+
+/**
+ * A point at `distanceM` from `from`, on `bearingDeg`. Used to derive a
+ * place's coordinates from the one distance the records actually hold, so a
+ * distance can then be computed for ANY search area rather than only the one
+ * the figure was measured from (item 5, PRD 8.1).
+ */
+export function pointAtDistance(
+  from: { lat: number; lng: number },
+  bearingDeg: number,
+  distanceM: number,
+): { lat: number; lng: number } {
+  const d = distanceM / EARTH_M;
+  const b = (bearingDeg * Math.PI) / 180;
+  const lat1 = (from.lat * Math.PI) / 180;
+  const lng1 = (from.lng * Math.PI) / 180;
+  const lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(b));
+  const lng2 = lng1 + Math.atan2(
+    Math.sin(b) * Math.sin(d) * Math.cos(lat1),
+    Math.cos(d) - Math.sin(lat1) * Math.sin(lat2),
+  );
+  return { lat: (lat2 * 180) / Math.PI, lng: (lng2 * 180) / Math.PI };
+}
+
+/** The bearing from one point to another, in degrees. */
+export function bearingTo(
+  from: { lat: number; lng: number },
+  to: { lat: number; lng: number },
+): number {
+  const lat1 = (from.lat * Math.PI) / 180;
+  const lat2 = (to.lat * Math.PI) / 180;
+  const dLng = ((to.lng - from.lng) * Math.PI) / 180;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/**
+ * Travel time for a distance other than the one on record, at the speed the
+ * recorded pair implies. Never invents a speed of its own: with nothing on
+ * record it returns null, and the card then shows a distance with no time
+ * rather than a guess.
+ */
+export function scaledTravelTimeS(
+  recordedDistanceM: number,
+  recordedTravelTimeS: number | null,
+  actualDistanceM: number,
+): number | null {
+  if (recordedTravelTimeS === null || recordedDistanceM <= 0) return null;
+  return Math.round((recordedTravelTimeS / recordedDistanceM) * actualDistanceM);
+}

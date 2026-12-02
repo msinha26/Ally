@@ -536,6 +536,11 @@ function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
   const learned = db().learnings.filter((l) => !l.removedByUser).map((l) => l.statement);
   const wantedCats = categoriesFor(req.questionText);
   const area = seed.areaById(req.areaId ?? "")!;
+
+  /* Distance is measured from the area being searched, not from the one the
+     records happen to be measured from (item 5, PRD 8.1). */
+  const distanceFrom = (pl: Place) =>
+    Math.round(rules.metresBetween(area.centroid, seed.placePosition[pl.googlePlaceId]));
   const wantsQuiet = /\b(quiet|calm|read|work|peaceful)\b/.test(req.questionText.toLowerCase()) ||
     learned.some((l) => /quiet/i.test(l));
 
@@ -555,7 +560,7 @@ function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
   candidates = rules.stripAbsoluteNos(candidates, p.absoluteNos);
 
   const weekday = new Date().getDay();
-  const kept: Array<{ place: Place; fit: number; note?: string }> = [];
+  const kept: Array<{ place: Place; fit: number; note?: string; distanceM: number }> = [];
   for (const pl of candidates) {
     const fit = rules.practicalFit({
       hours: pl.hours[weekday] ?? null,
@@ -563,15 +568,18 @@ function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
       minStayMinutes: null, // UNSET. See rules.practicalFit.
       priceMinor: pl.priceMinor,
       budgetMinor: req.budgetMinor,
-      distanceM: pl.distanceM,
+      distanceM: distanceFrom(pl),
       radiusKm: req.radiusKm,
     });
     if (!fit.ok) continue;
-    kept.push({ place: pl, fit: fitScore(pl, req.questionText, p, learned), note: fit.note });
+    kept.push({
+      place: pl, fit: fitScore(pl, req.questionText, p, learned), note: fit.note,
+      distanceM: distanceFrom(pl),
+    });
   }
 
   /* 3. Rank, then take at most five (R-11: 5 per category at first). */
-  kept.sort((a, b) => b.fit - a.fit || a.place.distanceM - b.place.distanceM);
+  kept.sort((a, b) => b.fit - a.fit || a.distanceM - b.distanceM);
   const top = kept.slice(0, 5);
 
   /* 4. Build each pick. The reason is the only thing the writer produces;
@@ -613,8 +621,8 @@ function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
       name: k.place.name,
       placeId: k.place.googlePlaceId,
       eventId: null,
-      distanceM: k.place.distanceM,
-      travelTimeS: k.place.travelTimeS,
+      distanceM: k.distanceM,
+      travelTimeS: rules.scaledTravelTimeS(k.place.distanceM, k.place.travelTimeS, k.distanceM),
       reason,
       source,
       safetyFlag: rules.safetyFlagFor(flags),
@@ -647,6 +655,29 @@ export function myRequests(): AllyRequest[] {
 
 /* ----------------------------------------------------- For you, and Home --- */
 
+/**
+ * The area Curated for you, Essentials and the next question all search
+ * (item 5). One field, so the label the person changed and the area the next
+ * question searches can never disagree.
+ */
+export function searchAreaId(): string {
+  const me = currentUser();
+  return me.searchAreaId ?? me.homeAreaId ?? seed.areas[0].id;
+}
+
+/** null means "use my home area". */
+export function setSearchArea(areaId: string | null): void {
+  currentUser().searchAreaId = areaId;
+  /* The two home lists are area-scoped, so they are rebuilt rather than
+     relabelled: a pick's distance has to stay true to the area it was found
+     in (PRD 8.1). */
+  db().requests = db().requests.filter((r) => r.id !== "r-foryou" && r.id !== "r-essentials");
+}
+
+export function isLiked(pickId: string): boolean {
+  return db().likedPickIds.includes(pickId);
+}
+
 export function forYou(): Pick[] {
   const cached = db().requests.find((r) => r.id === "r-foryou");
   if (cached) return cached.picks;
@@ -654,7 +685,7 @@ export function forYou(): Pick[] {
   const req: AllyRequest = {
     id: "r-foryou", userId: actingUserId(), kind: "places",
     questionText: "quiet places near me to read, walk or work",
-    areaId: currentUser().homeAreaId, radiusKm: 20,
+    areaId: searchAreaId(), radiusKm: 20,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -671,7 +702,7 @@ export function essentials(): Pick[] {
   const req: AllyRequest = {
     id: "r-essentials", userId: actingUserId(), kind: "places",
     questionText: "groceries, pharmacy, salon and transport near me",
-    areaId: currentUser().homeAreaId, radiusKm: 20,
+    areaId: searchAreaId(), radiusKm: 20,
     budgetMinor: null, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -718,6 +749,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     });
   }
   if (action === "like" && pk) {
+    if (!db().likedPickIds.includes(pickId)) db().likedPickIds.push(pickId);
     db().learnings.unshift({
       id: id("l"), userId: actingUserId(),
       statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,

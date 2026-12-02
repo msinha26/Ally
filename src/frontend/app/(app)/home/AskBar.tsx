@@ -1,17 +1,15 @@
 "use client";
 
 /* The Ask bar. Sits at the top of Home, never in a tab of its own (PRD 7.1).
-   Text or voice; the transcript is shown as editable text before it is sent. */
+   Text or voice; the transcript is shown as editable text before it is sent.
+
+   No suggestion chips (item 3), and the placeholder names what Ally actually
+   does rather than inviting anything at all (item 4). Ally settles you into a
+   city: it finds places, it gets errands done, it builds a routine. A bar that
+   says "Ask anything" promises the rest of the internet. */
 
 import { useState } from "react";
 import { askAction } from "@/lib/actions";
-
-const SUGGESTIONS = [
-  "A quiet café to read, Saturday",
-  "Is 4th Street safe at night?",
-  "Where can I get a SIM card?",
-  "Someone to go to a café with",
-];
 
 export function AskBar() {
   const [value, setValue] = useState("");
@@ -30,13 +28,15 @@ export function AskBar() {
           border: "1px solid var(--border)", boxShadow: "var(--shadow)",
         }}
       >
-        <label className="sr-only" htmlFor="ask-input">Ask Ally anything</label>
+        <label className="sr-only" htmlFor="ask-input">
+          Find a place, sort an errand, or build your routine
+        </label>
         <input
           id="ask-input"
           name="question"
           value={listening ? "Listening…" : value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="Ask anything, or tap the mic"
+          placeholder="Find a place, sort an errand, or build your routine"
           autoComplete="off"
           style={{
             flex: 1, minWidth: 0, font: "inherit", fontSize: 16, border: "none",
@@ -52,7 +52,7 @@ export function AskBar() {
             setListening(true);
             setTimeout(() => {
               setListening(false);
-              setValue("A quiet café to read, Saturday");
+              setValue("A quiet place to work nearby");
             }, 900);
           }}
           style={{
@@ -71,14 +71,6 @@ export function AskBar() {
         >
           {busy ? "…" : "Ask"}
         </button>
-      </div>
-
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {SUGGESTIONS.map((s) => (
-          <button key={s} type="button" className="chip" onClick={() => setValue(s)} style={{ minHeight: 34, fontSize: 12 }}>
-            {s}
-          </button>
-        ))}
       </div>
     </form>
   );
