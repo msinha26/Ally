@@ -181,8 +181,11 @@ export async function setAskingFromAction(formData: FormData) {
 export async function shareNearestAreaAction(requestId: string, lat: number, lng: number) {
   await requireUser();
   if (!requestId || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
-  const area = store.areaNearest({ lat, lng });
-  store.setAskingFrom(requestId, { areaId: area.id, landmarkId: null });
+  /* Through the geocoding client: with a key this is Google's reverse
+     geocode, without one it is the nearest seeded centroid. Either way what
+     comes back is an area, and the point goes no further. */
+  const { areaId } = await store.resolvePosition({ lat, lng });
+  store.setAskingFrom(requestId, { areaId, landmarkId: null });
   revalidatePath(`/requests/${requestId}/people`);
 }
 
@@ -225,7 +228,8 @@ export async function setSearchAreaAction(formData: FormData) {
 export async function setSearchAreaFromPositionAction(lat: number, lng: number) {
   await requireUser();
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-  store.setSearchArea(store.areaNearest({ lat, lng }).id);
+  const { areaId } = await store.resolvePosition({ lat, lng });
+  store.setSearchArea(areaId);
   revalidatePath("/home");
 }
 

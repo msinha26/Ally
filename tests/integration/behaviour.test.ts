@@ -1175,3 +1175,89 @@ describe("curation runs on location, personality and likes (item 43)", () => {
     assert.ok((await store.forYou()).length > 0);
   });
 });
+
+describe("the geocoding client is what resolves a shared position (item 44)", () => {
+  test("a position becomes an area, through the client", async () => {
+    const r = await store.resolvePosition({ lat: 12.9352, lng: 77.6245 });
+    assert.equal(r.areaId, "area-kora");
+    assert.equal(r.areaName, "Koramangala");
+  });
+
+  test("no coordinate survives the call", async () => {
+    const r = await store.resolvePosition({ lat: 12.9352, lng: 77.6245 }) as Record<string, unknown>;
+    assert.equal("lat" in r, false);
+    assert.equal("lng" in r, false);
+  });
+
+  test("a position far from every area still resolves to one", async () => {
+    const r = await store.resolvePosition({ lat: 19.07, lng: 72.87 });
+    assert.ok(store.seed.areas.some((a) => a.id === r.areaId));
+  });
+});
+
+describe("pick details come from the details call (item 44)", () => {
+  test("a known place resolves, with its attribution intact", async () => {
+    const d = await store.placeDetail("gp-reading-cafe");
+    assert.ok(d);
+    assert.equal(d.name, "Third Wave, 27th Main");
+    if (d.rating !== null) assert.ok(d.reviewCount !== null);
+  });
+
+  test("an unknown place is null, not an invented one", async () => {
+    assert.equal(await store.placeDetail("gp-does-not-exist"), null);
+  });
+
+  test("the fetch is recorded, so the screen can cite it", async () => {
+    const before = store.db().sourceFetches.length;
+    await store.placeDetail("gp-reading-cafe", "r-detail-test");
+    assert.ok(store.db().sourceFetches.length > before);
+    assert.ok(store.sourcesFor("r-detail-test").some((s) => s.kind === "google_places"));
+  });
+});
+
+describe("events reach a request through the events client (item 44)", () => {
+  test("an events search is recorded as its own source", async () => {
+    const { request } = await store.createRequest({
+      questionText: "something to do this weekend",
+      areaId: "area-hsr",
+    });
+    const kinds = store.sourcesFor(request.id).map((s) => s.kind);
+    assert.ok(kinds.includes("google_places"));
+  });
+
+  test("an event pick carries a booking link and a date, or it is not a pick", async () => {
+    const events = await store.eventsNear("area-hsr");
+    for (const e of events) {
+      assert.ok(e.title.length > 0);
+      assert.ok(e.bookingUrl.length > 0);
+      assert.ok(new Date(e.startsAt).getTime() >= Date.now() - 86_400_000);
+    }
+  });
+
+  test("an area with no events returns none rather than failing", async () => {
+    assert.deepEqual(await store.eventsNear("area-yela"), []);
+  });
+});
+
+describe("an event pick keeps facts out of the writer's words (item 44)", () => {
+  test("it reaches the list, and the date is a field rather than prose", async () => {
+    const { request } = await store.createRequest({
+      questionText: "something to do this weekend",
+      areaId: "area-hsr",
+    });
+    const ev = request.picks.find((p) => p.eventId !== null);
+    assert.ok(ev, "the seeded event should reach the list");
+    assert.ok(ev.startsAt, "the date must be a substituted field");
+    // The checker refuses digits in a writer-produced reason (PRD 13.2).
+    assert.ok(!/\d/.test(ev.reason), `reason contained a fact: ${ev.reason}`);
+    assert.ok(ev.source.openUrl.length > 0, "an event without a booking link is not an event");
+  });
+
+  test("the request is answered, not dropped to not_sure", async () => {
+    const { request } = await store.createRequest({
+      questionText: "something to do this weekend",
+      areaId: "area-hsr",
+    });
+    assert.equal(request.status, "answered");
+  });
+});

@@ -12,17 +12,16 @@ stand-in. `integrationModes()` reports which mode each one is in.
 
 ## 0. What is actually wired, as of 2026-12-02
 
-**A client existing is not an integration.** Three of the clients below are written, with their live
-HTTP calls, and are never called by the application — for those, setting the key changes nothing
-today. This table is the truth; the rest of this document describes the design.
+**A client existing is not an integration.** This table is the truth about what the application
+actually calls; the rest of this document describes the design.
 
 | API | Client written | Live call coded | **Called by the app** | Status |
 | --- | --- | --- | --- | --- |
 | Places — Nearby Search | yes | yes | yes, `store.ts` `buildPicksAsync` | **Integrated** |
 | Routes — Compute Route Matrix | yes | yes | yes, `store.ts` `buildPicksAsync` | **Integrated** |
-| Places — Place Details | yes | yes | **no** — the pick screen reads `seed.placeById()` | Client only |
-| Geocoding — reverse | yes | yes | **no** — "Where I am now" calls `store.areaNearest()` | Client only |
-| Brave Search — events | yes | yes | **no** — imported, never invoked | Client only |
+| Places — Place Details | yes | yes | yes, `picks/[placeId]` via `store.placeDetail()` | **Integrated** |
+| Geocoding — reverse | yes | yes | yes, both "use my location" paths via `store.resolvePosition()` | **Integrated** |
+| Brave Search — events | yes | yes | yes, `buildPicksAsync` when the question is about something happening | **Integrated** |
 | Places Autocomplete | no | no | no | Not built |
 | Maps JavaScript | no | no | no | The map is a schematic `div`, not Google Maps |
 | Google Calendar | no | no | no | `connectCalendar()` writes the string `gcal-<slotId>` |

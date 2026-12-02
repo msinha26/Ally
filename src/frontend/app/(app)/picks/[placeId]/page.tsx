@@ -3,7 +3,7 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { db, forYou, myRequests, profile, seed, weekdayName } from "@/lib/store";
+import { db, forYou, myRequests, placeDetail, profile, seed, weekdayName } from "@/lib/store";
 import { safetyFlagFor, withinBudget, BUDGET_TOLERANCE_PCT } from "@/lib/rules";
 import { SafetyFlag, SourceLink } from "@/components/Trust";
 import { formatDistance } from "@/lib/format";
@@ -23,8 +23,12 @@ export default async function PickDetailsPage({
   const { placeId } = await params;
   const { from } = await searchParams;
 
+  /* Through the Place Details call (item 44), which is the costlier SKU tier
+     and so is used HERE and never for a list. The seed record supplies the
+     qualities the API does not carry. */
+  const detail = await placeDetail(placeId, from);
   const place = seed.placeById(placeId);
-  if (!place) notFound();
+  if (!detail || !place) notFound();
 
   // Find the pick that produced this view, so feedback attaches to a real
   // impression rather than to a bare place id.
@@ -35,12 +39,12 @@ export default async function PickDetailsPage({
 
   const p = profile();
   const weekday = new Date().getDay();
-  const hours = place.hours[weekday];
+  const hours = detail.hours[weekday] ?? place.hours[weekday];
   const flags = db().placeFlags.filter((f) => f.googlePlaceId === placeId);
   const flag = safetyFlagFor(flags);
   const areaName = seed.areaById(place.areaId)?.name ?? "";
 
-  const inBudget = withinBudget(place.priceMinor, p.budgetDefaultMinor);
+  const inBudget = withinBudget(detail.priceMinor ?? place.priceMinor, p.budgetDefaultMinor);
   const localSaid = db().messages.find((m) => /quiet|calm|front room|well lit/i.test(m.body));
 
   return (

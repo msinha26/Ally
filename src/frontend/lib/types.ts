@@ -258,6 +258,10 @@ export interface Pick {
   /** True when the travel time came from straight-line distance rather than
       the Routes API, so the Source popover can say it is an estimate. */
   travelTimeEstimated: boolean;
+  /** For an event pick: when it happens. A FACT, so it is substituted here in
+      code and never written into `reason` — the checker refuses digits in a
+      writer-produced reason (PRD 13.2). */
+  startsAt: string | null;
 }
 
 export interface AllyRequest {

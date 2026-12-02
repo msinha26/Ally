@@ -24,7 +24,8 @@ import * as seed from "./seed.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import {
-  PLACES_ATTRIBUTION_URL, PLACES_SOURCE_NAME, eventsClient, placesClient, routesClient,
+  EVENTS_SOURCE_NAME, PLACES_ATTRIBUTION_URL, PLACES_SOURCE_NAME,
+  eventsClient, geocodingClient, placesClient, routesClient,
 } from "./integrations/index.ts";
 import type {
   Account, AllyRequest, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
@@ -655,6 +656,23 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   ]);
   const placesSource = sources[0];
 
+  /* Events, when the question is about something happening rather than
+     somewhere to be. A separate source, recorded separately, and dropped
+     entirely when the provider has no key — the product runs with places
+     only, which is the PRD's own fallback (PRD 5.7). */
+  const wantsEvents = /\b(event|gig|show|concert|this weekend|happening|to do)\b/
+    .test(req.questionText.toLowerCase());
+  let eventPicks: Array<{ title: string; startsAt: string; bookingUrl: string }> = [];
+  if (wantsEvents) {
+    const found = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
+    if (found.events.length > 0) {
+      collectSources(req.id, [
+        { kind: "web_search", name: EVENTS_SOURCE_NAME, url: null },
+      ]);
+      eventPicks = found.events.slice(0, 2);
+    }
+  }
+
   const nearby = await placesClient().searchNearby({
     centre: area.centroid,
     radiusM: req.radiusKm * 1000,
@@ -788,10 +806,43 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       safetyFlag: rules.safetyFlagFor(flags),
       unbacked: false,
       saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
+      startsAt: null,
       categories: k.place.categories,
       whyItFits: k.because.length > 0 ? k.because : ["near the area you're searching"],
     };
   });
+
+  /* Events sit at the top when they were asked for: something happening on a
+     date beats somewhere that is merely open. Each carries its own booking
+     link on the original site — Ally copies no listing (PRD 6.4). */
+  for (const [i, e] of eventPicks.entries()) {
+    picks.unshift({
+      id: `pk-${req.id}-ev${i}`,
+      rank: 0,
+      name: e.title,
+      placeId: null,
+      eventId: `ev-${i}`,
+      distanceM: 0,
+      travelTimeS: null,
+      travelTimeEstimated: false,
+      /* Words only. The date is a field, below. */
+      reason: "happening near you this week",
+      startsAt: e.startsAt,
+      source: {
+        name: EVENTS_SOURCE_NAME,
+        date: seed.TODAY(),
+        confidence: "medium",
+        confidenceReason: "found by search and confirmed against its own booking link",
+        openUrl: e.bookingUrl,
+      },
+      safetyFlag: null,
+      unbacked: false,
+      saved: false,
+      categories: ["event"],
+      whyItFits: [`happening near ${area.name} this week`],
+    });
+  }
+  picks.forEach((pk, i) => (pk.rank = i));
 
   /* 5. The checker runs before anything is shown. */
   const verdict = check(picks, sources, p.absoluteNos);
@@ -968,9 +1019,24 @@ export function landmarksIn(areaId: string) {
 }
 
 /**
- * The area whose centroid is nearest a position. "Share my location" resolves
- * through here and the raw position is then thrown away: Ally plots the
- * neighbourhood, never the point someone is standing on (R-05, PRD 8.3).
+ * Resolves a shared position to a neighbourhood, THROUGH THE GEOCODING CLIENT
+ * (item 44). Everything that takes a position from a person goes through here.
+ *
+ * The return type carries no coordinate, which is the control: there is no
+ * field for a point to survive in (R-08, R-05, PRD 10.3). With a key set this
+ * is Google's reverse geocode, matched against Ally's own areas; without one
+ * it is the nearest seeded centroid. Either way only an area id is kept.
+ */
+export async function resolvePosition(
+  point: { lat: number; lng: number },
+): Promise<{ areaId: string; areaName: string }> {
+  return geocodingClient().reverseToArea(point);
+}
+
+/**
+ * The nearest area by straight-line distance. Used as the geocoding stub's
+ * own fallback and by anything that already has an area rather than a point;
+ * prefer resolvePosition() for anything that starts from a person.
  */
 export function areaNearest(point: { lat: number; lng: number }): Area {
   let best = seed.areas[0];
@@ -1012,6 +1078,65 @@ export function askingFromView(requestId: string): {
     landmarkName: lm?.name ?? null,
     plot: lm?.plot ?? area.plot,
   };
+}
+
+/**
+ * One place in full, through the Place Details call (item 44). The costlier
+ * SKU tier, so this is the pick-details screen only, never a list.
+ *
+ * Pass a requestId and the fetch is recorded in the grounding ledger, so the
+ * screen can cite it (PRD 13.2).
+ */
+export async function placeDetail(
+  placeId: string,
+  requestId?: string,
+): Promise<{
+  id: string;
+  name: string;
+  rating: number | null;
+  reviewCount: number | null;
+  reviewSummary: string | null;
+  priceMinor: number | null;
+  hours: Record<number, [string, string] | null>;
+  qualities: string[];
+  categories: string[];
+} | null> {
+  const d = await placesClient().placeDetails(placeId);
+  if (!d) return null;
+
+  if (requestId) {
+    collectSources(requestId, [
+      { kind: "google_places", name: PLACES_SOURCE_NAME, url: PLACES_ATTRIBUTION_URL },
+    ]);
+  }
+
+  return {
+    id: d.id,
+    name: d.displayName,
+    rating: d.rating,
+    reviewCount: d.userRatingCount,
+    reviewSummary: d.reviewSummary,
+    priceMinor: d.priceLevelMinor,
+    hours: d.openingHours,
+    qualities: d.qualities,
+    categories: d.categories,
+  };
+}
+
+/**
+ * Events in an area for the week ahead, through the events client (item 44).
+ *
+ * Every one carries a title, a date, a place and a WORKING booking link, or
+ * the client drops it: a date with nowhere to book is not an event. Ally
+ * never copies a listing (PRD 6.4) — these link out to the original.
+ */
+export async function eventsNear(areaId: string): Promise<
+  Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>
+> {
+  const area = seed.areaById(areaId);
+  if (!area) return [];
+  const { events } = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
+  return events;
 }
 
 /* -------------------------------------------------------------- matching --- */

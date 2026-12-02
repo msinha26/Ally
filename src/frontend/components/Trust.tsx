@@ -19,6 +19,14 @@ import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, languageLine } from "@/lib/format";
 
+/** An event's date, substituted in code. A fact never reaches a card through
+    a writer-produced string (PRD 13.2). */
+function formatEventDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "date to confirm";
+  return d.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+}
+
 /* ------------------------------------------------------------------ source -- */
 
 export function SourceLink({ source }: { source: Source }) {
@@ -180,6 +188,8 @@ export interface PickCardProps {
   whyItFits?: string[];
   /** The travel time came from straight-line distance, not the Routes API. */
   travelTimeEstimated?: boolean;
+  /** An event pick's date. A fact, substituted here, never in `reason`. */
+  startsAt?: string | null;
   /** The path to revalidate after a like, when the card is not on Home. */
   back?: string;
 }
@@ -187,7 +197,7 @@ export interface PickCardProps {
 export function PickCard(props: PickCardProps) {
   const {
     href, pickId, name, distanceM, reason, source, travelTimeS, safetyFlag,
-    unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated,
+    unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated, startsAt,
   } = props;
 
   if (!reason.trim()) {
@@ -203,8 +213,8 @@ export function PickCard(props: PickCardProps) {
           {safetyFlag && <SafetyFlag flag={safetyFlag} />}
         </span>
         <span className="meta" style={{ display: "block", marginTop: 4 }}>
-          {formatDistance(distanceM)}
-          {travelTimeS
+          {startsAt ? formatEventDate(startsAt) : formatDistance(distanceM)}
+          {!startsAt && travelTimeS
             ? ` · ${Math.round(travelTimeS / 60)} min${travelTimeEstimated ? " (estimated)" : ""} away`
             : ""}
           {" · "}
