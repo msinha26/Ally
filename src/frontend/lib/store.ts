@@ -30,7 +30,7 @@ import {
 } from "./integrations/index.ts";
 import type {
   Account, AllyRequest, CalendarGrant, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
-  ContentItem, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
+  ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
   PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
@@ -2185,6 +2185,49 @@ export function setPublicSummaryVisible(visible: boolean): void {
   const me = currentUser();
   me.publicSummary.visible = visible;
   me.publicSummary.agreedAt = visible ? nowIso() : me.publicSummary.agreedAt;
+}
+
+/** The person's own words for what others see. They may edit the summary
+    itself on Settings, not only hide it: it is their statement, and Ally
+    does not rewrite it. Capped, because it is shown beside a pin. */
+export function setPublicSummaryText(text: string): void {
+  const me = currentUser();
+  me.publicSummary.summary = text.trim().slice(0, 300);
+}
+
+/** Open to being a helper, as a slider: the weekly limit IS the opt-in.
+    A limit of 0 stops; anything above it opens (or re-opens) the helper
+    row with the kind they chose. No default limit: null means "no limit",
+    which is not zero (R-33), and the slider always sends a number, so
+    null stays reserved for a helper who deliberately clears the cap. */
+export function setHelperOpen(open: boolean, weeklyLimit: number, role: HelperRole): void {
+  const meId = actingUserId();
+  const existing = db().helperSettings.find((h) => h.userId === meId);
+  if (!open) {
+    /* Stopped, not deleted: their areas, topics and hours survive, so coming
+       back is one slider move, not onboarding again. */
+    if (existing) existing.stopped = true;
+    return;
+  }
+  if (existing) {
+    existing.stopped = false;
+    existing.role = role;
+    existing.weeklyLimit = Math.max(1, weeklyLimit);
+    return;
+  }
+  const u = currentUser();
+  db().helperSettings.push({
+    userId: meId,
+    role,
+    areas: u.homeAreaId ? [u.homeAreaId] : [],
+    topics: [],
+    languages: u.languages.map((l) => l.code),
+    hours: {},
+    channels: ["app"],
+    weeklyLimit: Math.max(1, weeklyLimit),
+    pausedUntil: null,
+    stopped: false,
+  });
 }
 
 export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings {

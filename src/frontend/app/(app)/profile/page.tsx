@@ -14,6 +14,7 @@ import Link from "next/link";
 import { currentUser, meView, profile, seed } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
 import { LanternIcon } from "@/components/Lantern";
+import { LearningRow } from "../me/Controls";
 
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", ur: "Urdu" };
 const GENDER: Record<string, string> = { woman: "Woman", man: "Man", other: "Other", undisclosed: "Prefer not to say" };
@@ -124,12 +125,12 @@ export default async function ProfilePage() {
           </span>
         ) : (
           m.learnings.map((l) => (
-            <span key={l.id} style={{ fontSize: 14, lineHeight: 1.6 }}>{l.statement}</span>
+            <LearningRow key={l.id} id={l.id} statement={l.statement} source={l.source} />
           ))
         )}
         <span className="muted" style={{ fontSize: 12 }}>
-          Remove any line on Settings and Ally stops using it, and will not work it out again
-          from the same evidence.
+          Remove any line here and Ally stops using it, and will not work it out again from the same
+          evidence (R-07).
         </span>
       </div>
 

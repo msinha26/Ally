@@ -65,7 +65,7 @@ export function ConnectPrompt({ missing }: { missing: ConnectionKey[] }) {
 
   return (
     <Link
-      href="/me#connections"
+      href="/settings#connections"
       className="card flat"
       style={{
         display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12,

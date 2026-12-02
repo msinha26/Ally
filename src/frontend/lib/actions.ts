@@ -494,8 +494,27 @@ export async function removeLearningAction(formData: FormData) {
 
 export async function publicSummaryAction(formData: FormData) {
   await requireUser();
+  /* The summary is the person's own words: they may EDIT it, not only hide
+     it. An empty edit is refused server-side — the summary never renders as
+     an empty statement. */
+  const edited = String(formData.get("summary") ?? "").trim();
+  if (edited.length > 0) store.setPublicSummaryText(edited);
   store.setPublicSummaryVisible(formData.get("visible") === "on");
-  revalidatePath("/me");
+  revalidatePath("/settings");
+  revalidatePath("/profile");
+}
+
+/** The helper slider: the weekly limit IS the opt-in. 0 stops; above it opens
+    the helper row with the kind chosen beside the slider (PRD Journey 5, R-33). */
+export async function helperOpenAction(formData: FormData) {
+  await requireUser();
+  const limit = Number(formData.get("limit") ?? 0);
+  const roleRaw = String(formData.get("role") ?? "both");
+  const role = (["answer", "company", "both"] as const).includes(roleRaw as never)
+    ? (roleRaw as "answer" | "company" | "both")
+    : "both";
+  store.setHelperOpen(Number.isFinite(limit) && limit > 0, limit, role);
+  revalidatePath("/settings");
 }
 
 export async function checkinsAction(formData: FormData) {
@@ -506,7 +525,7 @@ export async function checkinsAction(formData: FormData) {
     preferredTime: String(formData.get("preferredTime") ?? "") || null,
     channels: formData.getAll("channels").map(String) as ("app" | "whatsapp" | "email")[],
   });
-  revalidatePath("/me");
+  revalidatePath("/settings");
 }
 
 /* --------------------------------------------------- connections ---------- */
