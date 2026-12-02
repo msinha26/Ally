@@ -43,7 +43,16 @@ export default async function ChatsPage({
 
   return (
     <div className="wrap mid">
-      <h1 className="h1">Chats</h1>
+      <div className="page-head">
+        <div>
+          <h1 className="h1">Chats</h1>
+          <p className="meta" style={{ margin: 0 }}>
+            {threads.length === 0
+              ? "Conversations with locals appear here"
+              : `${threads.length} ${threads.length === 1 ? "conversation" : "conversations"}`}
+          </p>
+        </div>
+      </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {FILTERS.map((f) => (

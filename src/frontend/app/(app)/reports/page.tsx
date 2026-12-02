@@ -36,11 +36,17 @@ export default async function ReportsPage() {
 
   return (
     <div className="wrap mid">
-      <h1 className="h1">Reports</h1>
-      <p className="meta" style={{ margin: 0 }}>Day {v.dayCount} in Bengaluru</p>
+      <div className="page-head">
+        <div>
+          <h1 className="h1">Reports</h1>
+          <p className="meta" style={{ margin: 0 }}>Day {v.dayCount} in Bengaluru</p>
+        </div>
+      </div>
 
       {/* ═══════════ 1. helping others, and its impact ═══════════ */}
-      <h2 className="h2" style={{ fontSize: 20, marginBottom: -4 }}>Helping others</h2>
+      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "8px 0 -8px" }}>
+        Helping others
+      </p>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div className="row" style={{ alignItems: "flex-start" }}>
@@ -77,7 +83,9 @@ export default async function ReportsPage() {
       </div>
 
       {/* ═══════════ 2. settle-in progress ═══════════ */}
-      <h2 className="h2" style={{ fontSize: 20, marginBottom: -4 }}>Settle-in progress</h2>
+      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
+        Settle-in progress
+      </p>
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="row">
@@ -147,7 +155,9 @@ export default async function ReportsPage() {
       )}
 
       {/* ═══════════ 3. rhythm report ═══════════ */}
-      <h2 className="h2" style={{ fontSize: 20, marginBottom: -4 }}>Rhythm</h2>
+      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
+        Rhythm
+      </p>
       <RhythmCharts {...rhythmProgress()} />
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>

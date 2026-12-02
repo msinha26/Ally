@@ -108,7 +108,7 @@ export function PickActions({
           Not for me
         </button>
         <Link href={`/ask?mode=ask_locals&area=${areaId}`} className="btn2" style={{ flex: 1.4, minWidth: 180 }}>
-          Ask locals about this place
+          Ask locals instead
         </Link>
       </div>
 

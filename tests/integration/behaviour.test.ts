@@ -992,3 +992,53 @@ describe("weeks with a rhythm counts weeks a rhythm existed (review I6)", () => 
     assert.equal(store.rhythmProgress().streakWeeks, 0);
   });
 });
+
+describe("you can always see where you are asking from (item 33)", () => {
+  test("every area offers landmarks to pick from", () => {
+    for (const a of store.seed.areas) {
+      assert.ok(store.landmarksIn(a.id).length > 0, `${a.name} has no landmarks`);
+    }
+  });
+
+  test("a landmark pins inside its own area, never at a person's address", () => {
+    const l = store.landmarksIn("area-hsr")[0];
+    assert.equal(l.areaId, "area-hsr");
+    assert.ok(typeof l.plot.x === "number" && typeof l.plot.y === "number");
+  });
+
+  test("sharing a current position snaps to the nearest area, not to the point", () => {
+    // A point a few hundred metres from the Koramangala centroid.
+    const near = store.areaNearest({ lat: 12.9361, lng: 77.6251 });
+    assert.equal(near.id, "area-kora");
+  });
+
+  test("a point outside every area still resolves to the closest one", () => {
+    const near = store.areaNearest({ lat: 13.9, lng: 78.9 });
+    assert.ok(store.seed.areas.some((a) => a.id === near.id));
+  });
+
+  test("the map view exists even when nobody was notified", () => {
+    const { request } = store.createRequest({
+      questionText: "Is 4th Street safe at night?",
+      kindOverride: "ask_locals",
+      areaId: "area-yela",
+    });
+    const view = store.askingFromView(request.id);
+    assert.equal(view.areaName, "Yelahanka");
+    assert.ok(view.plot);
+    assert.equal(view.landmarkName, null);
+  });
+
+  test("choosing a landmark moves the pin and names it", () => {
+    const { request } = store.createRequest({
+      questionText: "Anything open late?",
+      kindOverride: "ask_locals",
+      areaId: "area-hsr",
+    });
+    const l = store.landmarksIn("area-hsr")[0];
+    store.setAskingFrom(request.id, { areaId: "area-hsr", landmarkId: l.id });
+    const view = store.askingFromView(request.id);
+    assert.equal(view.landmarkName, l.name);
+    assert.deepEqual(view.plot, l.plot);
+  });
+});

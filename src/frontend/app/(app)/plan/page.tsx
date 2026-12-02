@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { planView } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
+import { AskLocalsCta } from "@/components/AskLocals";
 
 const GROUP_LABEL: Record<string, string> = {
   area: "Area",
@@ -31,14 +32,19 @@ export default async function PlanPage() {
 
   return (
     <div className="wrap mid">
-      <h1 className="h1">Your settle-in plan</h1>
-      <p className="meta" style={{ margin: 0 }}>
-        {progress.done} of {progress.total} done · most urgent first
-      </p>
+      <div className="page-head">
+        <div>
+          <h1 className="h1">Your settle-in plan</h1>
+          <p className="meta" style={{ margin: 0 }}>
+            {progress.done} of {progress.total} done · most urgent first
+          </p>
+        </div>
+        <span className="pill pill-accent" style={{ fontSize: 13, padding: "6px 12px" }}>{pct}%</span>
+      </div>
       <span className="bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
 
       {groups.map((g) => (
-        <div key={g.group} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div key={g.group} className="section">
           <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
           {g.steps.map((s) => (
             <PlanStepRow key={s.id} step={s} />
@@ -63,9 +69,10 @@ export default async function PlanPage() {
       {/* ONE ask-locals, for the plan (item 17). It used to sit on every step,
           which made the same offer five times over and read as a dead end
           rather than an option. */}
-      <Link href="/ask?mode=ask_locals" className="btn2" style={{ alignSelf: "flex-start", minHeight: 44 }}>
-        Ask locals instead
-      </Link>
+      <AskLocalsCta
+        question="I have questions about my settle-in plan"
+        note="People who live near you see your question. Nobody is contacted until you tap."
+      />
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         Every step here comes from Ally&apos;s own checked content for Bengaluru, with a named owner

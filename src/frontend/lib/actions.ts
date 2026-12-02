@@ -162,6 +162,30 @@ export async function askLocalsAboutListAction(formData: FormData) {
   redirect(`/requests/${request.id}/people`);
 }
 
+/** Item 33. A landmark id or nothing — never a coordinate. */
+export async function setAskingFromAction(formData: FormData) {
+  await requireUser();
+  const requestId = String(formData.get("requestId") ?? "");
+  const areaId = String(formData.get("areaId") ?? "");
+  const landmarkId = String(formData.get("landmarkId") ?? "") || null;
+  if (!requestId || !areaId) return;
+  store.setAskingFrom(requestId, { areaId, landmarkId });
+  revalidatePath(`/requests/${requestId}/people`);
+}
+
+/**
+ * Item 33, the "use my location" path. The coordinate arrives, is resolved to
+ * a neighbourhood, and is then gone: `areaNearest` returns an area and only
+ * the area id is written. Nothing stores the point (PRD 8.3, R-05).
+ */
+export async function shareNearestAreaAction(requestId: string, lat: number, lng: number) {
+  await requireUser();
+  if (!requestId || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const area = store.areaNearest({ lat, lng });
+  store.setAskingFrom(requestId, { areaId: area.id, landmarkId: null });
+  revalidatePath(`/requests/${requestId}/people`);
+}
+
 export async function showDifferentAction(requestId: string) {
   await requireUser();
   store.showDifferentPeople(requestId);

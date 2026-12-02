@@ -1,6 +1,6 @@
 /* S8 — Ask, entry form.
 
-   Reached from a chip on Home, or from a plan step's "Ask locals in this area".
+   Reached from Home, or from the Plan screen’s "Ask locals instead".
    Once a question exists it gets its own URL at /ask/[requestId], because a
    request is the spine of the product and everything else hangs off its id. */
 

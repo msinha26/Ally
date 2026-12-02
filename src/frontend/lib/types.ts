@@ -50,6 +50,20 @@ export interface Area {
   plot: { x: number; y: number };
 }
 
+/**
+ * A well-known public place inside an area, offered so a person can say where
+ * they are asking from without giving an address. A landmark is a PLACE, not a
+ * position: it is public, it is not where anyone lives, and it is the finest
+ * granularity Ally will ever plot (PRD 8.3, R-05).
+ */
+export interface Landmark {
+  id: string;
+  areaId: string;
+  name: string;
+  /** Percentage position on the schematic map surface. */
+  plot: { x: number; y: number };
+}
+
 /** Gender and age band live apart from the user, and are never serialised into
     any response about another person (PRD R-05, 8.3). */
 export interface PrivateAttributes {

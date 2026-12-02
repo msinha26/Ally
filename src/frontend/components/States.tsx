@@ -51,7 +51,7 @@ export function NotSure({ askLocalsHref }: { askLocalsHref: string }) {
         I couldn&apos;t find anything I can back with a source I trust, so I&apos;d rather not guess.
         People who live there will know.
       </p>
-      <Link href={askLocalsHref} className="btn">Ask locals</Link>
+      <Link href={askLocalsHref} className="btn">Ask locals instead</Link>
     </div>
   );
 }

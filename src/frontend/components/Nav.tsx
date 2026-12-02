@@ -55,6 +55,24 @@ function AlertDot({ count }: { count: number }) {
   );
 }
 
+/* Emergency is always the last thing in the side nav, set apart by a rule so
+   it never reads as a sixth destination (R-27). */
+function EmergencyLink() {
+  return (
+    <Link
+      href="/emergency"
+      className="danger"
+      style={{ justifyContent: "flex-start", fontSize: 14, gap: 10 }}
+    >
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+      </svg>
+      Emergency
+    </Link>
+  );
+}
+
 function Icon({ id }: { id: string }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -70,7 +88,7 @@ export function SideNav({ alerts }: { alerts: NavAlerts }) {
 
   return (
     <nav aria-label="Main" className="side">
-      <Link href="/home" style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 10px 20px", textDecoration: "none" }}>
+      <Link href="/home" style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 10px 24px", textDecoration: "none" }}>
         <Logo width={72} label="ally home" />
       </Link>
 
@@ -85,9 +103,8 @@ export function SideNav({ alerts }: { alerts: NavAlerts }) {
       <div style={{ flex: 1 }} />
 
       {/* Safety is always one tap away, from the main menu too (R-27). */}
-      <Link href="/emergency" className="danger" style={{ justifyContent: "flex-start", fontSize: 14 }}>
-        Emergency
-      </Link>
+      <hr className="divider" style={{ margin: "8px 2px 10px" }} />
+      <EmergencyLink />
     </nav>
   );
 }

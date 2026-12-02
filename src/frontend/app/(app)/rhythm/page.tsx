@@ -27,10 +27,14 @@ export default async function RhythmPage() {
 
   return (
     <div className="wrap mid">
-      <h1 className="h1">Your rhythm</h1>
-      <p className="meta" style={{ margin: 0 }}>
-        Regular places in your week. {slots.length} {slots.length === 1 ? "slot" : "slots"} active.
-      </p>
+      <div className="page-head">
+        <div>
+          <h1 className="h1">Your rhythm</h1>
+          <p className="meta" style={{ margin: 0 }}>
+            What your week looks like · {slots.length} {slots.length === 1 ? "slot" : "slots"}
+          </p>
+        </div>
+      </div>
 
       {slots.length === 0 ? (
         <Empty

@@ -54,23 +54,23 @@ export default async function SettingsPage({
 
   return (
     <div className="wrap mid">
-      <div className="row">
-        <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-          <Avatar initials={m.initials} size={52} />
-          <div>
+      <div className="page-head">
+        <div style={{ display: "flex", gap: 14, alignItems: "center", flexDirection: "row" }}>
+          <Avatar initials={m.initials} size={56} />
+          <div style={{ minWidth: 0 }}>
             <h1 className="h1" style={{ fontSize: 26 }}>{m.displayName}</h1>
-            <span className="meta">
-              {m.basics.areaName}
-              {m.verification.state === "verified" ? " · Verified" : " · Unverified"}
-            </span>
-            {/* Lanterns, with the mark, on the profile itself (item 28). */}
+            {/* Area, verification and Lanterns on ONE line (item 35): they are
+                three facts about the same person, not three sections. */}
             <span
-              style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 4, fontSize: 14 }}
+              className="meta"
+              style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}
             >
-              <LanternIcon size={18} />
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
-                {m.lanterns} {m.lanterns === 1 ? "Lantern" : "Lanterns"}
-              </strong>
+              {m.basics.areaName && <span>{m.basics.areaName}</span>}
+              {m.basics.areaName && <span aria-hidden="true">·</span>}
+              <span>{m.verification.state === "verified" ? "Verified" : "Unverified"}</span>
+              <span aria-hidden="true">·</span>
+              <LanternIcon size={15} />
+              <span>{m.lanterns} {m.lanterns === 1 ? "Lantern" : "Lanterns"}</span>
               {m.badge && <span className="pill pill-accent">{m.badge}</span>}
             </span>
           </div>

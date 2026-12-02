@@ -10,9 +10,13 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { matchHelpers, notifiedFor, publicPerson, requestById, seed, userById } from "@/lib/store";
-import { NoLocals } from "@/components/States";
+import {
+  askingFromView, landmarksIn, matchHelpers, notifiedFor, publicPerson, requestById, seed, userById,
+} from "@/lib/store";
+import { AskLocalsCta } from "@/components/AskLocals";
 import { PeopleBoard } from "./PeopleBoard";
+import { YourPinMap } from "./YourPinMap";
+import { LocationPicker } from "./LocationPicker";
 
 export default async function PeoplePage({
   params,
@@ -50,20 +54,64 @@ export default async function PeoplePage({
       };
     });
 
+  const from = askingFromView(req.id);
+
+  /* NOBODY HAS JOINED YET (items 33, 34).
+
+     The map still renders, with the person's own pin on it, because a screen
+     that says "no one is here" and shows nothing at all tells them nothing
+     about where "here" even is.
+
+     The filter list is NOT shown. "Why these people and not others" explains a
+     thin result; with no result at all it is seven strangers' names and the
+     reasons they were excluded, which is noise at best and uncomfortable at
+     worst. It returns as soon as there is a result to explain. */
   if (people.length === 0) {
     return (
-      <div className="wrap mid">
+      <div className="wrap">
         <Link href={`/ask/${req.id}`} className="back">← Back</Link>
-        <h1 className="h1">Locals near {areaName}</h1>
-        <p className="meta" style={{ margin: 0 }}>{req.questionText}</p>
-        <NoLocals
-          areaName={areaName}
-          housing={req.kind === "housing"}
-          ownAnswerHref={req.picks.length > 0 || req.answer ? `/ask/${req.id}` : undefined}
-        />
-        {outcome.filteredOut.length > 0 && (
-          <WhyNobody filtered={outcome.filteredOut} areaName={areaName} />
-        )}
+
+        <div className="page-head">
+          <div>
+            <h1 className="h1" style={{ fontSize: 26 }}>{req.questionText}</h1>
+            <span className="meta">Near {areaName}</span>
+          </div>
+        </div>
+
+        <div className="cols">
+          <div className="col">
+            <YourPinMap
+              areaName={from.areaName}
+              landmarkName={from.landmarkName}
+              plot={from.plot}
+            />
+            <p className="muted" style={{ margin: 0, fontSize: 11 }}>
+              Pins show neighbourhoods and public landmarks only, never an exact location.
+            </p>
+          </div>
+
+          <div className="col">
+            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <strong className="h2">No one near {areaName} has joined yet</strong>
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
+                Ally is new in this area. Your question is saved, and the moment someone nearby joins
+                and chooses to answer questions, Ally can ask them.
+              </p>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <Link href={`/ask?area=${req.areaId}`} className="btn2">Try a wider area</Link>
+                <Link href={`/ask/${req.id}`} className="btn2">See what Ally found itself</Link>
+              </div>
+            </div>
+
+            <LocationPicker
+              requestId={req.id}
+              areas={seed.areas.map((a) => ({ id: a.id, name: a.name }))}
+              landmarks={landmarksIn(from.areaId).map((l) => ({ id: l.id, name: l.name }))}
+              areaId={from.areaId}
+              landmarkName={from.landmarkName}
+            />
+          </div>
+        </div>
       </div>
     );
   }
@@ -71,11 +119,16 @@ export default async function PeoplePage({
   return (
     <div className="wrap">
       <Link href={`/ask/${req.id}`} className="back">← Back</Link>
-      <h1 className="h1">Locals near {areaName}</h1>
 
-      <p style={{ margin: 0, fontSize: 14, color: "var(--accent-ink)" }}>
-        {req.questionText} · <strong>{people.length} {people.length === 1 ? "person" : "people"} were notified</strong>
-      </p>
+      <div className="page-head">
+        <div>
+          <h1 className="h1" style={{ fontSize: 26 }}>{req.questionText}</h1>
+          <span className="meta">
+            {people.length} {people.length === 1 ? "person" : "people"} near {areaName}{" "}
+            {people.length === 1 ? "was" : "were"} asked
+          </span>
+        </div>
+      </div>
 
       <PeopleBoard
         requestId={req.id}
@@ -85,17 +138,27 @@ export default async function PeoplePage({
         isCompany={req.kind === "company"}
       />
 
+      {/* Only ever shown beside a result it explains (item 34). */}
       {outcome.filteredOut.length > 0 && (
         <WhyNobody filtered={outcome.filteredOut} areaName={areaName} />
       )}
+
+      <AskLocalsCta
+        question={req.questionText}
+        note="Asks the same question again, to whoever has joined since."
+      />
     </div>
   );
 }
 
-/* Showing the rules at work. Not in the PRD's screen spec, and included
-   because it is the clearest way to demonstrate that the hard filters are
-   filters and not ranking penalties. A production build would move this behind
-   an internal view. */
+/* Showing the rules at work beside a thin result. Not in the PRD's screen
+   spec, and included because it is the clearest way to demonstrate that the
+   hard filters are filters and not ranking penalties.
+
+   NEVER rendered when the result is empty (item 34): with nobody to compare
+   against it stops explaining anything and becomes a list of strangers'
+   names with reasons attached. A production build would move it behind an
+   internal view. */
 function WhyNobody({
   filtered, areaName,
 }: {

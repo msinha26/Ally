@@ -27,7 +27,7 @@ import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
 import { AreaSelect } from "@/components/AreaSelect";
 import { AskBar } from "./AskBar";
-import { AskLocalsAboutList } from "./AskLocalsAboutList";
+import { AskLocalsCta } from "@/components/AskLocals";
 
 /* This route reads live application state, so it is rendered per request. */
 export const dynamic = "force-dynamic";
@@ -57,10 +57,10 @@ export default async function HomePage() {
 
   return (
     <div className="wrap">
-      <div className="row">
+      <div className="page-head">
         <div>
           <h1 className="h1">{greeting()}</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 14 }} className="muted">
+          <p className="meta" style={{ margin: 0 }}>
             Day {day} in {seed.cities[0].name}
           </p>
         </div>
@@ -85,7 +85,7 @@ export default async function HomePage() {
       <div className="cols">
         {/* ═══════════════ LEFT: curated for you ═══════════════ */}
         <section className="col" aria-labelledby="curated-heading">
-          <div className="row" style={{ alignItems: "baseline" }}>
+          <div className="row" style={{ alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
             <h2 id="curated-heading" className="h2" style={{ fontSize: 19 }}>Curated for you</h2>
             {/* Not a label: the control. Changing it re-measures both panes
                 and sets the area the next question searches (item 5). */}
@@ -110,7 +110,7 @@ export default async function HomePage() {
               <Empty
                 title="Nothing nearby that fits yet"
                 body="Ally couldn't find the basics close to you."
-                action={{ label: "Ask locals", href: "/ask?mode=ask_locals" }}
+                action={{ label: "Ask locals instead", href: "/ask?mode=ask_locals" }}
               />
             ) : (
               basics.slice(0, 4).map((pk) => (
@@ -129,10 +129,6 @@ export default async function HomePage() {
                 />
               ))
             )}
-
-            <AskLocalsAboutList
-              question={`Questions about the essentials near ${areaName}`}
-            />
           </div>
 
           {/* ---- pane 2: the personalised half, and it says why ---- */}
@@ -148,7 +144,7 @@ export default async function HomePage() {
               <Empty
                 title="Nothing here fits you yet"
                 body="Rather than show you something that doesn't, Ally would ask people who live here."
-                action={{ label: "Ask locals", href: "/ask?mode=ask_locals" }}
+                action={{ label: "Ask locals instead", href: "/ask?mode=ask_locals" }}
               />
             ) : (
               picks.map((pk) => (
@@ -167,11 +163,13 @@ export default async function HomePage() {
                 />
               ))
             )}
-
-            <AskLocalsAboutList
-              question={`Questions about these suggestions near ${areaName}`}
-            />
           </div>
+
+          {/* ONE for the section, not one per pane (item 32). */}
+          <AskLocalsCta
+            question={`I have questions about what Ally suggested near ${areaName}`}
+            note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
+          />
 
           {/* ---- housing, only while they are looking ---- */}
           {!p.hasPlace && p.stayLength !== "short" && (
@@ -183,7 +181,7 @@ export default async function HomePage() {
               {["HSR Layout", "Koramangala", "Jayanagar"].map((a) => (
                 <div key={a} className="row" style={{ fontSize: 14 }}>
                   <span>{a}</span>
-                  <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
+                  <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals instead</Link>
                 </div>
               ))}
               <span className="muted" style={{ fontSize: 12 }}>

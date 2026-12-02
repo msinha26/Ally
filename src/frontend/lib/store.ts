@@ -40,6 +40,9 @@ interface State {
   outbox: OutboxMessage[];
   /** Who the store is acting for. See actingUserId(). */
   actingUserId: string;
+  /** Per request: the landmark the person said they are asking from, if any.
+      Never a coordinate — a landmark id or nothing (item 33). */
+  askingFrom: Record<string, string | null>;
 
   users: User[];
   profiles: Profile[];
@@ -139,6 +142,7 @@ function build(): State {
     confirmTokens: [],
     outbox: [],
     actingUserId: seed.CURRENT_USER_ID,
+    askingFrom: {},
     users: structuredClone(seed.users),
     profiles: structuredClone(seed.profiles),
     privateAttributes: structuredClone(seed.privateAttributes),
@@ -841,6 +845,63 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
 export function savedPicks(): Pick[] {
   const ids = new Set(db().savedPickIds);
   return db().requests.flatMap((r) => r.picks).filter((p) => ids.has(p.id));
+}
+
+/* -------------------------------------------------- where you are asking -- */
+
+/**
+ * Landmarks a person can name instead of an address (item 33). Public places
+ * only: the finest granularity Ally ever plots (PRD 8.3).
+ */
+export function landmarksIn(areaId: string) {
+  return seed.landmarksIn(areaId);
+}
+
+/**
+ * The area whose centroid is nearest a position. "Share my location" resolves
+ * through here and the raw position is then thrown away: Ally plots the
+ * neighbourhood, never the point someone is standing on (R-05, PRD 8.3).
+ */
+export function areaNearest(point: { lat: number; lng: number }): Area {
+  let best = seed.areas[0];
+  let bestM = Infinity;
+  for (const a of seed.areas) {
+    const m = rules.metresBetween(point, a.centroid);
+    if (m < bestM) { bestM = m; best = a; }
+  }
+  return best;
+}
+
+/** Where a request is being asked from, and how precise that is. */
+export function setAskingFrom(
+  requestId: string,
+  from: { areaId: string; landmarkId?: string | null },
+): void {
+  const req = requestById(requestId);
+  if (!req) return;
+  if (!seed.areaById(from.areaId)) return;
+  req.areaId = from.areaId;
+  const lm = from.landmarkId ? seed.landmarkById(from.landmarkId) : null;
+  /* A landmark only counts if it is actually in the area being asked about. */
+  db().askingFrom[requestId] = lm && lm.areaId === from.areaId ? lm.id : null;
+}
+
+export function askingFromView(requestId: string): {
+  areaId: string;
+  areaName: string;
+  landmarkName: string | null;
+  plot: { x: number; y: number };
+} {
+  const req = requestById(requestId);
+  const area = seed.areaById(req?.areaId ?? "") ?? seed.areas[0];
+  const lmId = db().askingFrom[requestId] ?? null;
+  const lm = lmId ? seed.landmarkById(lmId) : null;
+  return {
+    areaId: area.id,
+    areaName: area.name,
+    landmarkName: lm?.name ?? null,
+    plot: lm?.plot ?? area.plot,
+  };
 }
 
 /* -------------------------------------------------------------- matching --- */

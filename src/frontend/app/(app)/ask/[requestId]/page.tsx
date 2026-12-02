@@ -1,7 +1,8 @@
 /* S8 — Ask, results (Journeys 2, 4, 9)
 
    The three mode chips are pre-selected from the question and switchable.
-   "Ask locals anyway" is ALWAYS present, even on a good answer (R-10).
+   "Ask locals instead" is ALWAYS present, even on a good answer (R-10), and is
+   worded and shaped the same on every screen (item 32).
 
    Four states, each a distinct render: answered with picks, answered with a
    fact, not sure, and awaiting the person's go-ahead to notify locals. */
@@ -13,6 +14,7 @@ import { isLiked, notifiedFor, requestById, seed, sourcesFor } from "@/lib/store
 import { PickCard, SourceLink } from "@/components/Trust";
 import { NoLocals, NotSure } from "@/components/States";
 import { ModeChips, AskLocalsForm } from "./Controls";
+import { ASK_LOCALS_LABEL } from "@/components/AskLocals";
 
 export default async function AskResultPage({
   params,
@@ -34,33 +36,37 @@ export default async function AskResultPage({
   return (
     <div className="wrap">
       <Link href="/home" className="back">← Home</Link>
-      <h1 className="h1">Ask</h1>
+
+      {/* The question IS the page title. It used to be a chat bubble floating
+          above a generic "Ask" heading, which left the eye nowhere to land. */}
+      <div className="page-head">
+        <div>
+          <h1 className="h1" style={{ fontSize: 26 }}>{req.questionText}</h1>
+          <span className="meta">
+            Near {areaName}
+            {req.budgetMinor !== null && ` · up to ₹${(req.budgetMinor / 100).toFixed(0)}`}
+          </span>
+        </div>
+      </div>
 
       <div className="cols-r">
         <div className="col">
-          {/* the question, as the person asked it */}
-          <div
-            style={{
-              alignSelf: "flex-end", maxWidth: 320, background: "var(--surface)",
-              borderRadius: "18px 18px 4px 18px", padding: "12px 14px", fontSize: 15,
-              boxShadow: "var(--shadow)", lineHeight: 1.45,
-            }}
-          >
-            {req.questionText}
-          </div>
-
           <ModeChips requestId={req.id} current={req.kind} />
 
-          <div className="card flat" style={{ padding: "4px 14px", fontSize: 14 }}>
-            <div className="row" style={{ padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
-              <span>Where: {areaName}</span>
-              <Link href={`/ask?area=${req.areaId}`} style={{ fontSize: 13 }}>Change</Link>
-            </div>
-            <div className="row" style={{ padding: "10px 0" }}>
-              <span>
-                Budget: {req.budgetMinor !== null ? `₹${(req.budgetMinor / 100).toFixed(0)}` : "no limit set"}
+          <div className="card flat" style={{ padding: "6px 16px", fontSize: 14 }}>
+            <div className="row" style={{ padding: "12px 0", borderBottom: "1px solid var(--border)", gap: 16 }}>
+              <span className="muted">Where</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                {areaName}
+                <Link href={`/ask?area=${req.areaId}`} style={{ fontSize: 13 }}>Change</Link>
               </span>
-              <Link href="/ask" style={{ fontSize: 13 }}>Change for this time</Link>
+            </div>
+            <div className="row" style={{ padding: "12px 0", gap: 16 }}>
+              <span className="muted">Budget</span>
+              <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                {req.budgetMinor !== null ? `₹${(req.budgetMinor / 100).toFixed(0)}` : "no limit"}
+                <Link href="/ask" style={{ fontSize: 13 }}>Change</Link>
+              </span>
             </div>
           </div>
 
@@ -93,16 +99,18 @@ export default async function AskResultPage({
                   </div>
                 ))}
               </div>
-              <AskLocalsForm requestId={req.id} areaId={req.areaId} label="Ask locals anyway" />
+              <AskLocalsForm requestId={req.id} areaId={req.areaId} label={ASK_LOCALS_LABEL} />
             </>
           )}
 
           {/* ---------- ranked picks ---------- */}
           {req.picks.length > 0 && (
             <>
-              <div className="row" style={{ fontSize: 12 }}>
-                <span className="muted">Best fit first</span>
-                <span className="muted">{req.picks.length} of what fits</span>
+              <div className="row" style={{ alignItems: "baseline" }}>
+                <h2 className="h2" style={{ fontSize: 19 }}>What fits</h2>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {req.picks.length} {req.picks.length === 1 ? "pick" : "picks"} · best fit first
+                </span>
               </div>
 
               {req.picks.map((pk, i) => (
@@ -133,7 +141,7 @@ export default async function AskResultPage({
                   model (item 8). */}
 
               {/* Always available, even when Ally answered well (R-10). */}
-              <AskLocalsForm requestId={req.id} areaId={req.areaId} label="Ask locals anyway" />
+              <AskLocalsForm requestId={req.id} areaId={req.areaId} label={ASK_LOCALS_LABEL} />
             </>
           )}
 
@@ -195,7 +203,7 @@ export default async function AskResultPage({
               <AskLocalsForm
                 requestId={req.id}
                 areaId={req.areaId}
-                label={req.kind === "company" ? "See who's free on the map" : "Ask locals and see them on the map"}
+                label={req.kind === "company" ? "See who’s free on the map" : ASK_LOCALS_LABEL}
                 showAudience
                 showBrokers={req.kind === "housing"}
                 primary

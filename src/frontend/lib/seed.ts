@@ -14,7 +14,7 @@
    =========================================================================== */
 
 import type {
-  Area, CheckinSettings, City, Connections, ContentItem, EventItem, HelperSettings, Learning,
+  Area, CheckinSettings, City, Connections, ContentItem, EventItem, HelperSettings, Landmark, Learning,
   Message, ModerationCase, Place, PlaceFlag, PrivateAttributes, Profile, Report,
   RhythmSlot, SurveyResponse, Thread, User,
 } from "./types";
@@ -44,6 +44,32 @@ export const areas: Area[] = [
 ];
 
 export const areaById = (id: string) => areas.find((a) => a.id === id);
+
+/* Landmarks, so a person can say where they are asking from without giving an
+   address. Each is a public place anyone could name, plotted near its area's
+   own position on the schematic map. Never a home, never a workplace. */
+export const landmarks: Landmark[] = [
+  { id: "lm-hsr-club",   areaId: "area-hsr",   name: "HSR BDA Complex",        plot: { x: 47, y: 59 } },
+  { id: "lm-hsr-park",   areaId: "area-hsr",   name: "Agara Lake",             plot: { x: 54, y: 65 } },
+  { id: "lm-hsr-27th",   areaId: "area-hsr",   name: "27th Main",              plot: { x: 50, y: 62 } },
+  { id: "lm-kora-forum", areaId: "area-kora",  name: "The Forum Mall",         plot: { x: 36, y: 42 } },
+  { id: "lm-kora-80ft",  areaId: "area-kora",  name: "80 Feet Road",           plot: { x: 40, y: 46 } },
+  { id: "lm-indi-metro", areaId: "area-indi",  name: "Indiranagar Metro",      plot: { x: 58, y: 20 } },
+  { id: "lm-indi-100ft", areaId: "area-indi",  name: "100 Feet Road",          plot: { x: 61, y: 23 } },
+  { id: "lm-jaya-4th",   areaId: "area-jaya",  name: "Jayanagar 4th Block",    plot: { x: 18, y: 52 } },
+  { id: "lm-jaya-lb",    areaId: "area-jaya",  name: "Lalbagh South Gate",     plot: { x: 22, y: 48 } },
+  { id: "lm-mara-brook", areaId: "area-mara",  name: "Brookefield Mall",       plot: { x: 80, y: 30 } },
+  { id: "lm-mara-outer", areaId: "area-mara",  name: "Outer Ring Road junction", plot: { x: 77, y: 33 } },
+  { id: "lm-whit-forum", areaId: "area-whit",  name: "Phoenix Marketcity",     plot: { x: 92, y: 24 } },
+  { id: "lm-whit-rail",  areaId: "area-whit",  name: "Whitefield Railway Station", plot: { x: 89, y: 27 } },
+  { id: "lm-ecity-gate", areaId: "area-ecity", name: "Electronic City Phase 1 gate", plot: { x: 62, y: 90 } },
+  { id: "lm-ecity-flyo", areaId: "area-ecity", name: "Hosur Road flyover",     plot: { x: 59, y: 86 } },
+  { id: "lm-yela-air",   areaId: "area-yela",  name: "Yelahanka New Town bus stand", plot: { x: 24, y: 4 } },
+  { id: "lm-yela-lake",  areaId: "area-yela",  name: "Yelahanka Lake",         plot: { x: 27, y: 7 } },
+];
+
+export const landmarksIn = (areaId: string) => landmarks.filter((l) => l.areaId === areaId);
+export const landmarkById = (id: string) => landmarks.find((l) => l.id === id);
 
 /** The point every recorded place distance is measured from. */
 export const DISTANCE_REFERENCE_AREA_ID = "area-hsr";
