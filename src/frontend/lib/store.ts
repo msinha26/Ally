@@ -939,7 +939,21 @@ export function showDifferentPeople(rid: string): MatchOutcome {
 
 /* -------------------------------------------------------------------- chat -- */
 
+/**
+ * Freezes every unanswered thread past its 7 days (item 14).
+ *
+ * Lazy, at read time: this build has no scheduler. The real system runs the
+ * same rule on a BullMQ timer, which is why the decision lives in rules.ts and
+ * only the sweep lives here.
+ */
+export function freezeStaleThreads(now = new Date()): void {
+  for (const t of db().threads) {
+    if (rules.shouldFreeze(t, now)) t.state = "frozen";
+  }
+}
+
 export function myThreads() {
+  freezeStaleThreads();
   return db().threads
     .filter((t) => t.participantIds.includes(actingUserId()))
     .sort((a, b) => (b.lastUsedAt ?? b.startedAt).localeCompare(a.lastUsedAt ?? a.startedAt))
@@ -952,12 +966,16 @@ export function myThreads() {
         person: publicPerson(otherId)!,
         requestSummary: req?.questionText ?? "A conversation on Ally",
         lastMessage: msgs.length ? msgs[msgs.length - 1].body : null,
+        /* One status per thread, and one place that decides it (item 12). */
+        status: rules.threadStatus(t),
+        frozen: t.state === "frozen",
         unread: 0,
       };
     });
 }
 
 export function threadById(tid: string): Thread | undefined {
+  freezeStaleThreads();
   return db().threads.find((t) => t.id === tid);
 }
 
@@ -979,6 +997,9 @@ export function sendMessage(tid: string, body: string): {
 } {
   const t = threadById(tid);
   if (!t || !t.participantIds.includes(actingUserId())) throw new Error("forbidden");
+  /* The missing composer is not the enforcement: a replayed form has to be
+     refused here (items 13, 14). */
+  if (t.state === "frozen") throw new Error("thread is frozen");
 
   const msg: Message = {
     id: id("m"), threadId: tid, senderId: actingUserId(),
@@ -1031,6 +1052,9 @@ export function recordOutcome(tid: string, helped: boolean): void {
   const t = threadById(tid);
   if (!t || t.outcome) return;
   t.outcome = { helped, answeredAt: nowIso() };
+  /* The question has been answered, so the thread is done (item 13). Asking
+     again creates a new request, and a new thread with it. */
+  t.state = "frozen";
 
   const award = rules.lanternFor({ helped });
   if (!award) return;
@@ -1041,8 +1065,11 @@ export function recordOutcome(tid: string, helped: boolean): void {
 }
 
 export function openThread(requestId: string, participantId: string): Thread {
+  /* A frozen or closed thread is never revived: a later question gets a new
+     one (item 13). */
   const existing = db().threads.find(
-    (t) => t.requestId === requestId && t.participantIds.includes(participantId),
+    (t) => t.requestId === requestId && t.participantIds.includes(participantId)
+      && t.state !== "frozen" && t.state !== "closed",
   );
   if (existing) return existing;
 

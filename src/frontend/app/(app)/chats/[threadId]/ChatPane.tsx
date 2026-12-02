@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { blockAction, collapseThreadAction, sendMessageAction, shareNumberAction } from "@/lib/actions";
+import { blockAction, collapseThreadAction, sendMessageAction } from "@/lib/actions";
 import type { PublicPersonView } from "@/components/Trust";
 
 interface Msg {
@@ -15,7 +15,7 @@ interface Msg {
 }
 
 export function ChatPane({
-  threadId, person, pinnedQuestion, messages, header, closed,
+  threadId, person, pinnedQuestion, messages, header, closed, frozen, frozenReason,
 }: {
   threadId: string;
   person: PublicPersonView;
@@ -23,11 +23,17 @@ export function ChatPane({
   messages: Msg[];
   header: React.ReactNode;
   closed: boolean;
+  /** Answered, or seven days silent. Either way nothing more can be sent. */
+  frozen: boolean;
+  frozenReason: string | null;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLInputElement>(null);
   const pathname = usePathname();
+  const readOnly = closed || frozen;
+  const firstName = person.displayName.split(" ")[0];
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -42,12 +48,13 @@ export function ChatPane({
    */
   useEffect(() => {
     const path = pathname;
+    if (readOnly) return;
     return () => {
       if (path.startsWith(`/chats/${threadId}`)) {
         void collapseThreadAction(threadId);
       }
     };
-  }, [pathname, threadId]);
+  }, [pathname, threadId, readOnly]);
 
   const lastBlocked = [...messages].reverse().find((m) => m.status === "blocked");
 
@@ -72,7 +79,10 @@ export function ChatPane({
         </button>
       </div>
 
-      {/* Report, Block and I'm in danger, from every chat (R-27). */}
+      {/* Three options, and only three (item 11). "I'm in danger" is not among
+          them: nobody is in danger mid-chat, and Emergency is still one tap
+          away from the main menu, every map pin and every profile. The
+          narrowing of R-27 is recorded in docs/product/changelog.md. */}
       {menuOpen && (
         <div
           style={{
@@ -81,20 +91,24 @@ export function ChatPane({
             padding: 6, display: "flex", flexDirection: "column", zIndex: 3,
           }}
         >
-          <form action={shareNumberAction}>
-            <input type="hidden" name="threadId" value={threadId} />
-            <button
-              type="submit"
-              style={{ font: "inherit", textAlign: "left", fontSize: 14, minHeight: 44, padding: "0 12px", border: "none", background: "none", color: "var(--ink)", cursor: "pointer", width: "100%" }}
-            >
-              Share my number
-            </button>
-          </form>
+          <button
+            type="button"
+            disabled={readOnly}
+            onClick={() => { setMenuOpen(false); composerRef.current?.focus(); }}
+            style={{
+              font: "inherit", textAlign: "left", fontSize: 14, minHeight: 44, padding: "0 12px",
+              border: "none", background: "none", cursor: readOnly ? "default" : "pointer",
+              color: readOnly ? "var(--ink-muted)" : "var(--ink)", width: "100%",
+            }}
+          >
+            Chat with {firstName}
+          </button>
           <Link
             href={`/me/reports?subject=${person.id}&thread=${threadId}`}
+            onClick={() => setMenuOpen(false)}
             style={{ display: "flex", alignItems: "center", fontSize: 14, minHeight: 44, padding: "0 12px", color: "var(--ink)", textDecoration: "none" }}
           >
-            Report
+            Report profile
           </Link>
           <form action={blockAction}>
             <input type="hidden" name="userId" value={person.id} />
@@ -106,12 +120,6 @@ export function ChatPane({
               Block
             </button>
           </form>
-          <Link
-            href="/danger"
-            style={{ display: "flex", alignItems: "center", fontSize: 14, minHeight: 44, padding: "0 12px", color: "var(--danger)", textDecoration: "none" }}
-          >
-            I&apos;m in danger
-          </Link>
         </div>
       )}
 
@@ -152,10 +160,16 @@ export function ChatPane({
           <div className="notice notice-info">This conversation is closed.</div>
         )}
 
+        {frozen && !closed && (
+          <div className="notice notice-info">
+            {frozenReason ?? "This conversation is frozen."}
+          </div>
+        )}
+
         <div ref={endRef} />
       </div>
 
-      {!closed && (
+      {!readOnly && (
         <form
           action={async (fd) => { setDraft(""); await sendMessageAction(fd); }}
           style={{ display: "flex", gap: 8, padding: "10px 16px 16px", background: "var(--surface)", borderTop: "1px solid var(--border)" }}
@@ -163,6 +177,7 @@ export function ChatPane({
           <input type="hidden" name="threadId" value={threadId} />
           <label className="sr-only" htmlFor="chat-body">Message</label>
           <input
+            ref={composerRef}
             id="chat-body"
             name="body"
             className="input"

@@ -787,3 +787,68 @@ describe("asking locals about a displayed list (item 8)", () => {
     assert.equal(request.areaId, "area-kora");
   });
 });
+
+describe("a thread freezes once its outcome is answered (item 13)", () => {
+  test("answering freezes it and refuses any further message", () => {
+    const t = store.myThreads().find((x) => x.thread.state !== "closed")!.thread;
+    store.recordOutcome(t.id, true);
+    assert.equal(store.threadById(t.id)!.state, "frozen");
+    assert.throws(() => store.sendMessage(t.id, "one more thing"), /frozen/);
+  });
+
+  test("the status it froze with is the status it keeps", () => {
+    const t = store.myThreads().find((x) => x.thread.state !== "closed")!.thread;
+    store.recordOutcome(t.id, true);
+    assert.equal(store.myThreads().find((x) => x.thread.id === t.id)!.status, "helped");
+  });
+
+  test("a no freezes it too, and awards no Lantern (R-19)", () => {
+    const row = store.myThreads().find((x) => x.thread.state !== "closed")!;
+    const other = row.thread.participantIds.find((p) => p !== store.currentUser().id)!;
+    const before = store.lanternsOf(other);
+    store.recordOutcome(row.thread.id, false);
+    assert.equal(store.threadById(row.thread.id)!.state, "frozen");
+    assert.equal(store.lanternsOf(other), before);
+    assert.equal(store.myThreads().find((x) => x.thread.id === row.thread.id)!.status, "didnt_help");
+  });
+
+  test("asking again opens a NEW thread rather than reviving the frozen one", () => {
+    const row = store.myThreads().find((x) => x.thread.requestId !== null)!;
+    const other = row.thread.participantIds.find((p) => p !== store.currentUser().id)!;
+    const requestId = row.thread.requestId!;
+    store.recordOutcome(row.thread.id, true);
+    const fresh = store.openThread(requestId, other);
+    assert.notEqual(fresh.id, row.thread.id);
+    assert.equal(fresh.state, "open");
+  });
+});
+
+describe("an unanswered thread freezes after 7 days (item 14)", () => {
+  test("it freezes on read and still reads as awaiting, never as a yes", () => {
+    const t = store.threadById(store.myThreads()[0].thread.id)!;
+    t.outcome = null;
+    t.state = "collapsed";
+    t.lastUsedAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
+
+    const row = store.myThreads().find((x) => x.thread.id === t.id)!;
+    assert.equal(row.thread.state, "frozen");
+    assert.equal(row.status, "awaiting");
+    assert.equal(row.thread.outcome, null);
+  });
+
+  test("six days later it is still open for a reply", () => {
+    const t = store.threadById(store.myThreads()[0].thread.id)!;
+    t.outcome = null;
+    t.state = "collapsed";
+    t.lastUsedAt = new Date(Date.now() - 6 * 86_400_000).toISOString();
+    assert.notEqual(store.myThreads().find((x) => x.thread.id === t.id)!.thread.state, "frozen");
+  });
+
+  test("a frozen thread exposes that it is frozen to the screen", () => {
+    const t = store.threadById(store.myThreads()[0].thread.id)!;
+    t.outcome = null;
+    t.state = "collapsed";
+    t.lastUsedAt = new Date(Date.now() - 9 * 86_400_000).toISOString();
+    assert.equal(store.myThreads().find((x) => x.thread.id === t.id)!.frozen, true);
+  });
+});

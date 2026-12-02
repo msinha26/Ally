@@ -238,17 +238,10 @@ export async function outcomeAction(formData: FormData) {
   revalidatePath("/me/progress");
 }
 
-export async function shareNumberAction(formData: FormData) {
-  const threadId = String(formData.get("threadId") ?? "");
-  if (!threadId) return;
-  // Inserted as a message FROM ITS OWNER. The system never shares a number.
-  try {
-    store.sendMessage(threadId, "You can reach me on +91 98xxx xxxxx.");
-  } catch {
-    return;
-  }
-  revalidatePath(`/chats/${threadId}`);
-}
+/* "Share my number" was removed from the chat menu with item 11: the three
+   options that remain are Chat, Report profile and Block. Disclosing your own
+   number by typing it as chat text still works, which is the only mechanism
+   R-23 ever allowed — the system never shares a number on anyone's behalf. */
 
 /* --------------------------------------------------------- block, report --- */
 

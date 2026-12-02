@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { currentUser, messagesIn, myThreads, publicPerson, requestById, threadById } from "@/lib/store";
+import { threadStatus } from "@/lib/rules";
 import { Avatar } from "@/components/Trust";
 import { ChatPane } from "./ChatPane";
 
@@ -27,6 +28,15 @@ export default async function ChatPage({
   const req = thread.requestId ? requestById(thread.requestId) : undefined;
   const msgs = messagesIn(threadId);
   const list = myThreads();
+  const status = threadStatus(thread);
+  const frozen = thread.state === "frozen";
+  const frozenReason = !frozen
+    ? null
+    : status === "awaiting"
+      ? "This conversation froze after seven days with no answer. Ask again and Ally starts a fresh one."
+      : status === "helped"
+        ? "You said this helped, so the conversation is finished. Ask again and Ally starts a fresh one."
+        : "You said this didn't help, so the conversation is finished. Ask again and Ally starts a fresh one.";
 
   return (
     <div className="wrap">
@@ -52,7 +62,7 @@ export default async function ChatPage({
                 }}
               >
                 {requestSummary}
-                {t.state === "collapsed" && " · collapsed"}
+                {t.state === "frozen" && " · finished"}
               </span>
             </Link>
           ))}
@@ -61,6 +71,8 @@ export default async function ChatPage({
         <ChatPane
           threadId={threadId}
           closed={thread.state === "closed"}
+          frozen={frozen}
+          frozenReason={frozenReason}
           person={person}
           pinnedQuestion={req?.questionText ?? null}
           messages={msgs.map((m) => ({

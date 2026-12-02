@@ -3,14 +3,15 @@
    Every row shows THE REQUEST it came from, because a conversation with a
    stranger is only legible with the question that produced it (PRD 7.2 S12).
 
-   A collapsed row carries "Did this help you?" — the only thing that awards a
-   Lantern (R-19). */
+   Every row is COLLAPSED and carries exactly one status: Helped, Didn't help,
+   or Awaiting your answer (item 12). Expanding offers "Did this help you?",
+   the only thing that awards a Lantern (R-19). Answering freezes the thread
+   (item 13); so does a week of silence (item 14). */
 
 import Link from "next/link";
 import { myThreads } from "@/lib/store";
 import { Empty } from "@/components/States";
-import { Avatar } from "@/components/Trust";
-import { OutcomeButtons } from "./OutcomeButtons";
+import { ChatRow } from "./ChatRow";
 
 export default async function ChatsPage({
   searchParams,
@@ -61,72 +62,29 @@ export default async function ChatsPage({
           action={{ label: "Ask Ally", href: "/home" }}
         />
       ) : (
-        threads.map(({ thread, person, requestSummary, lastMessage }) => (
-          <div
+        threads.map(({ thread, person, requestSummary, lastMessage, status, frozen }) => (
+          <ChatRow
             key={thread.id}
-            className={thread.state === "open" ? "card" : "card flat"}
-            style={{
-              display: "flex", flexDirection: "column", gap: 8,
-              borderColor: thread.state === "open" ? "var(--accent)" : "var(--border)",
-              opacity: thread.state === "closed" ? 0.6 : 1,
-            }}
-          >
-            <Link
-              href={`/chats/${thread.id}`}
-              style={{ textDecoration: "none", color: "var(--ink)", display: "flex", gap: 12, alignItems: "flex-start" }}
-            >
-              <Avatar initials={person.initials} size={40} />
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <span className="row" style={{ gap: 8 }}>
-                  <strong className="h2" style={{ fontSize: 15 }}>{person.displayName}</strong>
-                  <span className={person.verified ? "pill pill-safe" : "pill pill-warn"}>
-                    {person.verified ? "Verified" : "Unverified"}
-                  </span>
-                  {person.labels.map((l) => (
-                    <span key={l.code} className="pill pill-neutral">{l.text}</span>
-                  ))}
-                </span>
-                <span style={{ display: "block", fontSize: 12, color: "var(--accent-deep)", marginTop: 2 }}>
-                  {requestSummary}
-                </span>
-                {lastMessage && (
-                  <span className="meta" style={{ display: "block", marginTop: 4 }}>
-                    {lastMessage.length > 70 ? `${lastMessage.slice(0, 70)}…` : lastMessage}
-                  </span>
-                )}
-                {thread.state === "collapsed" && (
-                  <span className="muted" style={{ display: "block", fontSize: 11, marginTop: 4 }}>
-                    Started {short(thread.startedAt)} · last used {short(thread.lastUsedAt ?? thread.startedAt)} · collapsed
-                  </span>
-                )}
-                {thread.state === "closed" && (
-                  <span className="muted" style={{ display: "block", fontSize: 11, marginTop: 4 }}>
-                    This conversation is closed.
-                  </span>
-                )}
-              </span>
-            </Link>
-
-            {/* The outcome question appears on a collapsed thread, and a yes is
-                the only thing that awards a Lantern. */}
-            {thread.state === "collapsed" && !thread.outcome && (
-              <OutcomeButtons threadId={thread.id} name={person.displayName.split(" ")[0]} />
-            )}
-
-            {thread.outcome && (
-              <span className="muted" style={{ fontSize: 12 }}>
-                {thread.outcome.helped
-                  ? `You said ${person.displayName.split(" ")[0]} helped. They earned a Lantern.`
-                  : "You said this didn't help. No Lantern was given."}
-              </span>
-            )}
-          </div>
+            threadId={thread.id}
+            name={person.displayName}
+            initials={person.initials}
+            verified={person.verified}
+            labels={person.labels}
+            requestSummary={requestSummary}
+            lastMessage={lastMessage}
+            status={status}
+            frozen={frozen}
+            closed={thread.state === "closed"}
+            startedAgo={short(thread.startedAt)}
+            lastUsedAgo={short(thread.lastUsedAt ?? thread.startedAt)}
+          />
         ))
       )}
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-        A conversation collapses when you leave it for another screen, so you can say whether it
-        helped. If you leave the app with a chat open, it stays open.
+        Say whether a conversation helped and it finishes: a yes gives that person a Lantern, and
+        either answer closes the thread. One that goes seven days without an answer closes itself.
+        Asking again always starts a fresh conversation.
       </p>
     </div>
   );
