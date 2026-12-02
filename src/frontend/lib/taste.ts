@@ -1,0 +1,231 @@
+/* ===========================================================================
+   Curation signals — who the person is, and what they have told Ally.
+
+   Three inputs become one ranked list:
+
+     LOCATION     the area they are searching, handled upstream: distance and
+                  travel time are measured from it (lib/store.ts buildPicks).
+     PERSONALITY  the profile builder's output — initiative, socialEnergy,
+                  pace — mapped to preferences here.
+     LIKES        the places they liked, plus the lines Ally has learned and
+                  they can delete.
+
+   TWO RULES SHAPE THIS FILE.
+
+   A signal RANKS, it never FILTERS. The only hard filters in the product are
+   the person's absolute nos (R-13) and practical fit — open, affordable,
+   reachable. A place that matches nothing about someone still appears, lower
+   down, because the alternative is a product that quietly narrows until it
+   only ever offers one kind of thing.
+
+   Every lift carries a sentence saying why. Personalisation that cannot be
+   seen is indistinguishable from a popularity list (PRD 4.7), and the person
+   can delete any learned line that produced one (R-07).
+
+   Pure functions, no I/O: every input is an argument, so every test is
+   deterministic. Imports nothing from the AI layer (ADR-0005).
+   =========================================================================== */
+
+import type { Profile } from "./types";
+
+export interface TasteSignals {
+  /** quality name -> 0..1 weight, from likes and learned lines. */
+  qualities: Record<string, number>;
+  /** category name -> 0..1 weight. */
+  categories: Record<string, number>;
+  prefersQuiet: boolean;
+  prefersLively: boolean;
+  prefersClose: boolean;
+  prefersWellKnown: boolean;
+  /** One line per active signal, in the person's own terms. */
+  because: string[];
+}
+
+export interface LikedPlace {
+  name: string;
+  categories: string[];
+  qualities: string[];
+}
+
+/** A like is worth this much, and four of the same thing saturate it. */
+const PER_LIKE = 0.25;
+
+export function tasteSignals(input: {
+  personality: Profile["personality"];
+  interests: string[];
+  learnings: string[];
+  likedPlaces: LikedPlace[];
+}): TasteSignals {
+  const { personality, interests, learnings, likedPlaces } = input;
+  const qualities: Record<string, number> = {};
+  const categories: Record<string, number> = {};
+  const because: string[] = [];
+
+  /* ---- personality ----
+     The profile builder produces these three from the person's own answers
+     and nothing else (ai-calls.md section 4). They are soft nudges: an
+     introvert is offered the quiet end of a list first, not a shorter list. */
+  const prefersQuiet = personality.socialEnergy === "introvert";
+  const prefersLively = personality.socialEnergy === "extrovert";
+  let prefersClose = personality.pace === "slow";
+  const prefersWellKnown = personality.initiative === "low";
+
+  if (prefersQuiet) because.push("you said you prefer your own company");
+  if (prefersLively) because.push("you said you like being around people");
+  if (personality.pace === "slow") because.push("you take things at your own pace");
+  if (prefersWellKnown) because.push("somewhere easy to walk into the first time");
+
+  /* ---- likes ----
+     A like is the clearest thing a person ever says about their taste, so it
+     weighs more than anything inferred. */
+  const liked = likedPlaces.slice(0, 40);
+  for (const p of liked) {
+    for (const q of p.qualities) qualities[q] = Math.min(1, (qualities[q] ?? 0) + PER_LIKE);
+    for (const c of p.categories) categories[c] = Math.min(1, (categories[c] ?? 0) + PER_LIKE);
+  }
+  if (liked.length > 0) {
+    const names = liked.slice(0, 2).map((p) => p.name).join(" and ");
+    because.push(`you liked ${names}`);
+  }
+
+  /* ---- what Ally has learned ----
+     Each of these is a line the person can read on Settings and delete, and
+     deleting it removes the signal (R-07). */
+  for (const line of learnings) {
+    const l = line.toLowerCase();
+    if (/too far|far away/.test(l)) {
+      prefersClose = true;
+      because.push("you found earlier suggestions too far away");
+    }
+    if (/quiet|calm/.test(l)) qualities.quiet = Math.min(1, (qualities.quiet ?? 0) + PER_LIKE);
+    if (/loud/.test(l)) qualities.quiet = Math.min(1, (qualities.quiet ?? 0) + PER_LIKE);
+    if (/outdoor|green|garden/.test(l)) qualities.outdoor = Math.min(1, (qualities.outdoor ?? 0) + PER_LIKE);
+    if (/expensive|costly/.test(l)) because.push("you found earlier suggestions too expensive");
+  }
+
+  /* ---- interests ----
+     Stated at onboarding, weaker than a like because nobody chooses an
+     interest with a particular place in mind. */
+  for (const i of interests) {
+    const k = i.toLowerCase();
+    categories[k] = Math.min(1, (categories[k] ?? 0) + 0.15);
+  }
+
+  return { qualities, categories, prefersQuiet, prefersLively, prefersClose, prefersWellKnown, because };
+}
+
+export interface FitInput {
+  question: string;
+  signals: TasteSignals;
+  budgetMinor: number | null;
+}
+
+export interface FitOutput {
+  /** 0..1. An input to computeConfidence, never a confidence itself. */
+  score: number;
+  /** Why this place scored what it did, for the Source popover. */
+  because: string[];
+}
+
+/**
+ * How well one place fits one person asking one question.
+ *
+ * WHAT THEY ASKED FOR OUTWEIGHS WHAT ALLY INFERRED. Someone who asks for
+ * somewhere lively gets somewhere lively, whatever their profile says: a
+ * profile is a prior, a question is a statement.
+ */
+export function fitFor(
+  place: {
+    name: string;
+    categories: string[];
+    qualities: string[];
+    distanceM: number;
+    priceMinor: number | null;
+    rating: number | null;
+    reviewCount: number | null;
+  },
+  { question, signals, budgetMinor }: FitInput,
+): FitOutput {
+  const q = question.toLowerCase();
+  const has = (re: RegExp) => place.qualities.some((x) => re.test(x));
+  const because: string[] = [];
+  let score = 0.3;
+
+  /* ---- 1. what they asked for, this time ---- */
+  const asked: Array<[RegExp, RegExp, string]> = [
+    [/\b(quiet|calm|peaceful|read|work)\b/, /quiet|calm/, "quiet, which is what you asked for"],
+    [/\b(lively|busy|buzzing|social)\b/, /lively|busy/, "lively, which is what you asked for"],
+    [/\b(outdoor|green|garden|park)\b/, /outdoor|green/, "outdoors, which is what you asked for"],
+    [/\b(early|morning)\b/, /early|morning/, "open early, which is what you asked for"],
+    [/\b(late|night)\b/, /late/, "open late, which is what you asked for"],
+  ];
+  for (const [inQuestion, inPlace, line] of asked) {
+    if (inQuestion.test(q) && has(inPlace)) { score += 0.3; because.push(line); }
+  }
+
+  /* ---- 2. what they have liked before ---- */
+  let likedLift = 0;
+  for (const qual of place.qualities) likedLift += (signals.qualities[qual] ?? 0) * 0.12;
+  for (const cat of place.categories) likedLift += (signals.categories[cat] ?? 0) * 0.08;
+  if (likedLift > 0) {
+    score += Math.min(0.2, likedLift);
+    because.push("like the places you've liked before");
+  }
+
+  /* ---- 3. who they are ----
+     Half the weight of an explicit ask, deliberately. */
+  if (signals.prefersQuiet && has(/quiet|calm/)) { score += 0.12; because.push("quiet, which suits you"); }
+  if (signals.prefersLively && has(/lively|busy/)) { score += 0.12; because.push("lively, which suits you"); }
+  if (signals.prefersWellKnown && (place.reviewCount ?? 0) >= 500) {
+    score += 0.08;
+    because.push("somewhere plenty of people already go");
+  }
+
+  /* ---- 4. where they are ----
+     Distance is measured from the area being searched, upstream. */
+  const closeM = signals.prefersClose ? 1200 : 1500;
+  if (place.distanceM <= closeM) { score += 0.15; because.push("a short walk away"); }
+  else if (place.distanceM <= closeM * 2) score += 0.08;
+  else if (signals.prefersClose) score -= 0.05;
+
+  /* ---- 5. what it costs, and what others make of it ---- */
+  if (budgetMinor !== null && place.priceMinor !== null && place.priceMinor <= budgetMinor) {
+    score += 0.08;
+  }
+  if ((place.rating ?? 0) >= 4.3) score += 0.06;
+
+  /* A signal reorders; it never removes. The floor keeps a place that fits
+     nothing about this person in the list, lower down (R-13). */
+  return { score: Math.max(0.05, Math.min(1, score)), because };
+}
+
+/**
+ * Which KINDS of place to look at when the question names none — the For-you
+ * rail, mostly.
+ *
+ * This used to be a fixed list of café, park and library for everyone, which
+ * decided the answer before any ranking ran: no sociable place was ever a
+ * candidate, so an extrovert's profile could not change anything. The
+ * candidate set has to come from the person too, or personalisation is only
+ * reordering a list someone else chose.
+ *
+ * Widens, never narrows: everybody gets the everyday kinds, and who they are
+ * adds to that.
+ */
+export function defaultCategories(signals: TasteSignals): string[] {
+  const out = new Set<string>(["cafe", "park"]);
+
+  if (signals.prefersQuiet) { out.add("library"); out.add("bookshop"); }
+  if (signals.prefersLively) { out.add("restaurant"); out.add("late night"); }
+  if (!signals.prefersQuiet && !signals.prefersLively) {
+    out.add("library");
+    out.add("restaurant");
+  }
+
+  /* Anything they have actually liked is always worth looking at again. */
+  for (const [cat, weight] of Object.entries(signals.categories)) {
+    if (weight > 0) out.add(cat);
+  }
+
+  return [...out];
+}

@@ -22,6 +22,10 @@
 
 import * as seed from "./seed.ts";
 import * as rules from "./rules.ts";
+import * as taste from "./taste.ts";
+import {
+  PLACES_ATTRIBUTION_URL, PLACES_SOURCE_NAME, eventsClient, placesClient, routesClient,
+} from "./integrations/index.ts";
 import type {
   Account, AllyRequest, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
@@ -417,8 +421,10 @@ function categoriesFor(question: string): string[] {
     [/\b(transport|bus|metro|auto)\b/, ["transport"]],
     [/\b(dinner|lunch|eat|restaurant|food)\b/, ["restaurant", "late night"]],
   ];
-  const hits = map.filter(([re]) => re.test(q)).flatMap(([, c]) => c);
-  return hits.length ? hits : ["cafe", "park", "library"];
+  /* Empty when the question names no kind of place. The caller then asks the
+     person's own profile which kinds to look at (taste.defaultCategories),
+     rather than everybody getting the same three. */
+  return map.filter(([re]) => re.test(q)).flatMap(([, c]) => c);
 }
 
 /** How well a place matches the request and the profile. Feeds confidence. */
@@ -496,7 +502,7 @@ export interface AskResult {
   support?: SupportResourcesResult;
 }
 
-export function createRequest(input: {
+export async function createRequest(input: {
   questionText: string;
   kindOverride?: RequestKind;
   areaId?: string | null;
@@ -505,7 +511,7 @@ export function createRequest(input: {
   audienceText?: string | null;
   includeBrokers?: boolean;
   arriveAtMinutes?: number;
-}): AskResult {
+}): Promise<AskResult> {
   const me = currentUser();
   const p = profile();
   const areaId = input.areaId ?? me.homeAreaId ?? "area-hsr";
@@ -566,7 +572,7 @@ export function createRequest(input: {
     return { request: req };
   }
 
-  buildPicks(req, input.arriveAtMinutes ?? nowMinutesIst());
+  await buildPicksAsync(req, input.arriveAtMinutes ?? nowMinutesIst());
   return { request: req };
 }
 
@@ -608,66 +614,141 @@ function answerFromCheckedContent(req: AllyRequest): void {
   req.status = "answered";
 }
 
-function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
+/**
+ * Curation: location, personality and likes, in that order of authority.
+ *
+ *   1. LOCATION  the places client is asked for candidates around the area
+ *                being searched, within the radius. Travel time comes from
+ *                the routes client, from that same area (PRD 4.3).
+ *   2. RULES     absolute nos and practical fit remove candidates. These are
+ *                the ONLY things that remove anything (R-13).
+ *   3. TASTE     personality, likes and learned lines rank what is left, and
+ *                each lift records the sentence that explains it.
+ *   4. WORDS     the writer composes a reason from the place's own recorded
+ *                qualities. Every number is substituted here, in code.
+ *
+ * Sources are fetched and recorded BEFORE any of it (PRD 13.2).
+ */
+async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promise<void> {
   const p = profile();
   const learned = db().learnings.filter((l) => !l.removedByUser).map((l) => l.statement);
-  const wantedCats = categoriesFor(req.questionText);
   const area = seed.areaById(req.areaId ?? "")!;
 
-  /* Distance is measured from the area being searched, not from the one the
-     records happen to be measured from (item 5, PRD 8.1). */
-  const distanceFrom = (pl: Place) =>
-    Math.round(rules.metresBetween(area.centroid, seed.placePosition[pl.googlePlaceId]));
-  const wantsQuiet = /\b(quiet|calm|read|work|peaceful)\b/.test(req.questionText.toLowerCase()) ||
-    learned.some((l) => /quiet/i.test(l));
+  /* Who this person is, from their own profile and their own feedback. It is
+     needed BEFORE the fetch, because it decides which kinds of place are
+     worth asking about at all. */
+  const signals = taste.tasteSignals({
+    personality: p.personality,
+    interests: currentUser().interests,
+    learnings: learned,
+    likedPlaces: likedPlaces(),
+  });
 
-  /* 1. Fetch sources and record them BEFORE anything is written. */
+  const asked = categoriesFor(req.questionText);
+  const wantedCats = asked.length > 0 ? asked : taste.defaultCategories(signals);
+
+  /* 1. Fetch, and record every source BEFORE anything is written. */
   const sources = collectSources(req.id, [
-    { kind: "google_places", name: "Google Places", url: "https://maps.google.com" },
+    { kind: "google_places", name: PLACES_SOURCE_NAME, url: PLACES_ATTRIBUTION_URL },
     { kind: "ally_records", name: "Ally: what people here said", url: "https://example.in/ally/records" },
-    { kind: "profile", name: "How Ally sees you", url: "/me" },
+    { kind: "profile", name: "How Ally sees you", url: "/settings" },
   ]);
   const placesSource = sources[0];
 
-  /* 2. Candidates, then the HARD filters. */
-  let candidates = seed.places.filter((pl) => pl.categories.some((c) => wantedCats.includes(c)));
-  if (candidates.length === 0) candidates = seed.places.filter((pl) => pl.categories.includes("cafe"));
+  const nearby = await placesClient().searchNearby({
+    centre: area.centroid,
+    radiusM: req.radiusKm * 1000,
+    includedTypes: wantedCats,
+    maxResultCount: 20,
+  });
 
-  // Absolute-nos are a hard filter, never a ranking penalty (R-13).
-  candidates = rules.stripAbsoluteNos(candidates, p.absoluteNos);
+  /* The seed's own record of each place, for qualities the API does not
+     carry. A candidate Ally has no record of is still a candidate. */
+  const recorded = (id: string) => seed.places.find((x) => x.googlePlaceId === id);
+
+  let candidates = nearby.places;
+  if (candidates.length === 0) {
+    candidates = (await placesClient().searchNearby({
+      centre: area.centroid, radiusM: req.radiusKm * 1000, includedTypes: ["cafe"], maxResultCount: 20,
+    })).places;
+  }
+
+  /* 2. The hard filters, and only these (R-13). */
+  candidates = rules.stripAbsoluteNos(
+    candidates.map((c) => ({ ...c, name: c.displayName })),
+    p.absoluteNos,
+  ) as typeof candidates;
 
   const weekday = new Date().getDay();
-  const kept: Array<{ place: Place; fit: number; note?: string; distanceM: number }> = [];
-  for (const pl of candidates) {
+  const kept: Array<{ place: Place; result: (typeof candidates)[number]; note?: string; distanceM: number }> = [];
+  for (const c of candidates) {
+    const rec = recorded(c.id);
+    if (!rec) continue;
     const fit = rules.practicalFit({
-      hours: pl.hours[weekday] ?? null,
+      hours: c.openingHours[weekday] ?? null,
       arriveAtMinutes,
       minStayMinutes: null, // UNSET. See rules.practicalFit.
-      priceMinor: pl.priceMinor,
+      priceMinor: c.priceLevelMinor,
       budgetMinor: req.budgetMinor,
-      distanceM: distanceFrom(pl),
+      distanceM: c.distanceM,
       radiusKm: req.radiusKm,
     });
     if (!fit.ok) continue;
-    kept.push({
-      place: pl, fit: fitScore(pl, req.questionText, p, learned), note: fit.note,
-      distanceM: distanceFrom(pl),
-    });
+    kept.push({ place: rec, result: c, note: fit.note, distanceM: c.distanceM });
   }
 
-  /* 3. Rank, then take at most five (R-11: 5 per category at first). */
-  kept.sort((a, b) => b.fit - a.fit || a.distanceM - b.distanceM);
-  const top = kept.slice(0, 5);
+  /* 3. Travel time from the area being searched, one batched call. */
+  const travel = await routesClient().travelTimes({
+    origin: area.centroid,
+    destinations: kept.map((k) => ({
+      id: k.place.googlePlaceId,
+      lat: k.result.location.lat,
+      lng: k.result.location.lng,
+      straightLineM: k.distanceM,
+    })),
+  });
+  const secondsFor = new Map(travel.results.map((r) => [r.id, r.seconds]));
 
-  /* 4. Build each pick. The reason is the only thing the writer produces;
+  /* 4. Rank on who this person is and what they have liked. */
+  const scored = kept.map((k) => {
+    const fit = taste.fitFor(
+      {
+        name: k.place.name,
+        categories: k.place.categories,
+        qualities: k.place.qualities,
+        distanceM: k.distanceM,
+        priceMinor: k.result.priceLevelMinor,
+        rating: k.result.rating,
+        reviewCount: k.result.userRatingCount,
+      },
+      { question: req.questionText, signals, budgetMinor: req.budgetMinor },
+    );
+    return { ...k, fit: fit.score, because: fit.because };
+  });
+
+  /* Ranked by fit, then by how long it actually takes to get there. */
+  scored.sort(
+    (a, b) =>
+      b.fit - a.fit ||
+      (secondsFor.get(a.place.googlePlaceId) ?? a.distanceM) -
+        (secondsFor.get(b.place.googlePlaceId) ?? b.distanceM),
+  );
+  const top = scored.slice(0, 5);
+
+  /* 5. Build each pick. The reason is the only thing the writer produces;
         every number comes from the payload, substituted here in code. */
+  const wantsQuiet =
+    /\b(quiet|calm|read|work|peaceful)\b/.test(req.questionText.toLowerCase()) ||
+    signals.prefersQuiet ||
+    (signals.qualities.quiet ?? 0) > 0;
+
   const picks: Pick[] = top.map((k, i) => {
     const flags = db().placeFlags.filter((f) => f.googlePlaceId === k.place.googlePlaceId);
     const verifiedFlagCount = flags.filter((f) => f.authorVerified).length;
     const conf = rules.computeConfidence({
       fitScore: k.fit,
       sourceCount: verifiedFlagCount > 0 ? 2 : 1,
-      reviewCount: k.place.reviewCount,
+      reviewCount: k.result.userRatingCount,
       verifiedFlagCount,
       unbacked: false,
     });
@@ -682,14 +763,15 @@ function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
       confidence: conf.level,
       confidenceReason: conf.reason,
       openUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
-      googleAttribution: k.place.rating !== null && k.place.reviewCount !== null && k.place.reviewSummary !== null
-        ? {
-            rating: k.place.rating,
-            reviewCount: k.place.reviewCount,
-            summary: k.place.reviewSummary,
-            reviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
-          }
-        : undefined,
+      googleAttribution:
+        k.result.rating !== null && k.result.userRatingCount !== null && k.result.reviewSummary !== null
+          ? {
+              rating: k.result.rating,
+              reviewCount: k.result.userRatingCount,
+              summary: k.result.reviewSummary,
+              reviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
+            }
+          : undefined,
     };
 
     return {
@@ -699,13 +781,15 @@ function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
       placeId: k.place.googlePlaceId,
       eventId: null,
       distanceM: k.distanceM,
-      travelTimeS: rules.scaledTravelTimeS(k.place.distanceM, k.place.travelTimeS, k.distanceM),
+      travelTimeS: secondsFor.get(k.place.googlePlaceId) ?? null,
+      travelTimeEstimated: travel.estimated,
       reason,
       source,
       safetyFlag: rules.safetyFlagFor(flags),
       unbacked: false,
       saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
       categories: k.place.categories,
+      whyItFits: k.because.length > 0 ? k.because : ["near the area you're searching"],
     };
   });
 
@@ -748,31 +832,53 @@ export function setSearchArea(areaId: string | null): void {
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */
-  db().requests = db().requests.filter((r) => r.id !== "r-foryou" && r.id !== "r-essentials");
+  refreshForYou();
 }
 
 export function isLiked(pickId: string): boolean {
   return db().likedPickIds.includes(pickId);
 }
 
-export function forYou(): Pick[] {
+/** The places behind the likes, for the taste signals. */
+export function likedPlaces(): taste.LikedPlace[] {
+  const ids = new Set(db().likedPickIds);
+  const placeIds = new Set(
+    db().requests.flatMap((r) => r.picks).filter((p) => ids.has(p.id)).map((p) => p.placeId),
+  );
+  return seed.places
+    .filter((pl) => placeIds.has(pl.googlePlaceId))
+    .map((pl) => ({ name: pl.name, categories: pl.categories, qualities: pl.qualities }));
+}
+
+/** Drops the cached home lists so the next read re-runs the pipeline. Called
+    after anything that changes what should be suggested. */
+export function refreshForYou(): void {
+  db().requests = db().requests.filter((r) => r.id !== "r-foryou" && r.id !== "r-essentials");
+}
+
+export async function forYou(): Promise<Pick[]> {
   const cached = db().requests.find((r) => r.id === "r-foryou");
   if (cached) return cached.picks;
 
   const req: AllyRequest = {
     id: "r-foryou", userId: actingUserId(), kind: "places",
-    questionText: "quiet places near me to read, walk or work",
+    /* NEUTRAL ON PURPOSE. This used to read "quiet places near me to read,
+       walk or work", which baked one person's taste into everybody's Home:
+       an explicit ask outranks an inferred preference, so that wording
+       silently overrode the profile for every user. With nothing asked for,
+       personality, likes and learned lines are what rank the list. */
+    questionText: "places near me that suit how I like to spend time",
     areaId: searchAreaId(), radiusKm: 20,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
   };
   db().requests.push(req);
-  buildPicks(req, 11 * 60);
+  await buildPicksAsync(req, 11 * 60);
   return req.picks;
 }
 
-export function essentials(): Pick[] {
+export async function essentials(): Promise<Pick[]> {
   const cached = db().requests.find((r) => r.id === "r-essentials");
   if (cached) return cached.picks;
 
@@ -785,7 +891,7 @@ export function essentials(): Pick[] {
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
   };
   db().requests.push(req);
-  buildPicks(req, 11 * 60);
+  await buildPicksAsync(req, 11 * 60);
   return req.picks;
 }
 
@@ -827,6 +933,8 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   }
   if (action === "like" && pk) {
     if (!db().likedPickIds.includes(pickId)) db().likedPickIds.push(pickId);
+    /* A like is a taste signal, so the next list is built with it. */
+    refreshForYou();
     db().learnings.unshift({
       id: id("l"), userId: actingUserId(),
       statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,

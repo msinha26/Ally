@@ -386,7 +386,7 @@ export const places: Place[] = [
     categories: ["cafe", "outdoor"], distanceM: 3100, travelTimeS: 780,
     rating: 4.1, reviewCount: 412, reviewSummary: "Outdoor seats, green, can get loud at weekends.",
     priceMinor: 32000, hours: allWeek("09:00", "22:30"),
-    qualities: ["outdoor seats", "green"],
+    qualities: ["outdoor seats", "green", "lively"],
   },
   {
     googlePlaceId: "gp-cubbon", name: "Cubbon Park", areaId: "area-indi",
@@ -414,7 +414,7 @@ export const places: Place[] = [
     categories: ["grocery", "supermarket", "essentials"], distanceM: 600, travelTimeS: 240,
     rating: 4.0, reviewCount: 980, reviewSummary: "Everyday groceries, open late, short queues before noon.",
     priceMinor: null, hours: allWeek("07:00", "23:00"),
-    qualities: ["close by", "open late"],
+    qualities: ["close by", "open late", "lively"],
   },
   {
     googlePlaceId: "gp-pharmacy", name: "Apollo Pharmacy, 27th Main", areaId: "area-hsr",
@@ -444,7 +444,7 @@ export const places: Place[] = [
     priceMinor: 50000, hours: allWeek("10:00", "22:00"),
     // Present on purpose: Aarav's absolute-no list contains "malls", so this
     // must never appear in his picks. It is the fixture for that rule.
-    qualities: ["shops", "food court"],
+    qualities: ["shops", "food court", "busy", "lively"],
   },
   {
     googlePlaceId: "gp-latenight", name: "Empire, Koramangala", areaId: "area-kora",

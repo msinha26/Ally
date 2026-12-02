@@ -117,6 +117,8 @@ export default async function AskResultPage({
                   key={pk.id}
                   pickId={pk.id}
                   liked={isLiked(pk.id)}
+                  whyItFits={pk.whyItFits}
+                  travelTimeEstimated={pk.travelTimeEstimated}
                   back={`/ask/${req.id}`}
                   href={`/picks/${pk.placeId}?from=${req.id}`}
                   name={pk.name}

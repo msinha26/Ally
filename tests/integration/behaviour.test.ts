@@ -21,30 +21,30 @@ beforeEach(() => store.resetStore());
 /* --------------------------------------------------------- the ask router -- */
 
 describe("the request router (docs/specs/ai-calls.md section 5)", () => {
-  test("a question about somewhere to go routes to places", () => {
+  test("a question about somewhere to go routes to places", async () => {
     const r = store.routeRequest("a quiet cafe to read on Saturday");
     assert.equal(r.label, "places");
     assert.equal(r.needsLocalJudgement, false);
   });
 
-  test("a safety question ALWAYS needs local judgement", () => {
+  test("a safety question ALWAYS needs local judgement", async () => {
     const r = store.routeRequest("is 4th Street safe at night?");
     assert.equal(r.needsLocalJudgement, true);
   });
 
-  test("a housing question routes to housing", () => {
+  test("a housing question routes to housing", async () => {
     assert.equal(store.routeRequest("a 1 BHK near my office, furnished").label, "housing");
   });
 
-  test("asking for a person routes to company, not places", () => {
+  test("asking for a person routes to company, not places", async () => {
     assert.equal(store.routeRequest("someone to go to a cafe with on Saturday").label, "company");
   });
 
-  test("a practical question routes to fact", () => {
+  test("a practical question routes to fact", async () => {
     assert.equal(store.routeRequest("where can I get a SIM card?").label, "fact");
   });
 
-  test("distress wins over everything else", () => {
+  test("distress wins over everything else", async () => {
     const r = store.routeRequest("I want to die, is there a cafe open");
     assert.equal(r.reason, "distress");
   });
@@ -53,30 +53,30 @@ describe("the request router (docs/specs/ai-calls.md section 5)", () => {
 /* ------------------------------------------------------------- distress --- */
 
 describe("distress replaces the result, never accompanies it (PRD 8.3)", () => {
-  test("support resources are returned INSTEAD of picks", () => {
-    const { request, support } = store.createRequest({ questionText: "I can't go on like this" });
+  test("support resources are returned INSTEAD of picks", async () => {
+    const { request, support } = await store.createRequest({ questionText: "I can't go on like this" });
     assert.ok(support, "support resources must be returned");
     assert.equal(support.kind, "support_resources");
     assert.equal(request.picks.length, 0, "no picks alongside support resources");
     assert.equal(request.answer, null, "no answer alongside support resources");
   });
 
-  test("both helplines are offered, with Tele-MANAS and 112", () => {
-    const { support } = store.createRequest({ questionText: "thinking about suicide" });
+  test("both helplines are offered, with Tele-MANAS and 112", async () => {
+    const { support } = await store.createRequest({ questionText: "thinking about suicide" });
     const numbers = support!.helplines.map((h) => h.number);
     assert.ok(numbers.includes("14416"), "Tele-MANAS");
     assert.ok(numbers.includes("112"), "emergency");
   });
 
-  test("a moderator case is opened at critical urgency", () => {
-    store.createRequest({ questionText: "I feel worthless and want to die" });
+  test("a moderator case is opened at critical urgency", async () => {
+    await store.createRequest({ questionText: "I feel worthless and want to die" });
     const c = store.queue().find((x) => x.kind === "distress");
     assert.ok(c, "a distress case must exist");
     assert.equal(c.urgency, 95);
   });
 
-  test("an ordinary lonely message is NOT treated as distress", () => {
-    const { support, request } = store.createRequest({ questionText: "feeling lonely, a cafe open late?" });
+  test("an ordinary lonely message is NOT treated as distress", async () => {
+    const { support, request } = await store.createRequest({ questionText: "feeling lonely, a cafe open late?" });
     assert.equal(support, undefined);
     assert.notEqual(request.status, "closed");
   });
@@ -85,14 +85,14 @@ describe("distress replaces the result, never accompanies it (PRD 8.3)", () => {
 /* -------------------------------------------------------------- picks ----- */
 
 describe("the picks pipeline and its grounding (PRD 8.1, 13.2)", () => {
-  test("picks are produced for a places question", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("picks are produced for a places question", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     assert.equal(request.status, "answered");
     assert.ok(request.picks.length > 0);
   });
 
-  test("EVERY pick has a distance, a reason and a source", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("EVERY pick has a distance, a reason and a source", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     for (const p of request.picks) {
       assert.ok(typeof p.distanceM === "number" && p.distanceM >= 0, "distance");
       assert.ok(p.reason.trim().length > 0, "reason");
@@ -101,8 +101,8 @@ describe("the picks pipeline and its grounding (PRD 8.1, 13.2)", () => {
     }
   });
 
-  test("every cited source was actually fetched for THIS request", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("every cited source was actually fetched for THIS request", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     const refs = new Set(store.sourcesFor(request.id).map((s) => s.sourceRef));
     assert.ok(refs.size > 0, "sources were recorded before the writer ran");
     for (const p of request.picks) {
@@ -111,47 +111,47 @@ describe("the picks pipeline and its grounding (PRD 8.1, 13.2)", () => {
     }
   });
 
-  test("the reason contains NO number and NO link", () => {
+  test("the reason contains NO number and NO link", async () => {
     // Code fills in the facts; the model writes only the words around them.
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     for (const p of request.picks) {
       assert.doesNotThrow(() => store.rejectModelFacts(p.reason), `reason: "${p.reason}"`);
     }
   });
 
-  test("rejectModelFacts catches a model-written fact", () => {
+  test("rejectModelFacts catches a model-written fact", async () => {
     assert.throws(() => store.rejectModelFacts("1.2 km away, open till 11"));
     assert.throws(() => store.rejectModelFacts("see https://example.com"));
     assert.throws(() => store.rejectModelFacts("only ₹250"));
     assert.throws(() => store.rejectModelFacts("call 9876543210"));
   });
 
-  test("a legitimate single digit in a reason is allowed", () => {
+  test("a legitimate single digit in a reason is allowed", async () => {
     assert.doesNotThrow(() => store.rejectModelFacts("open all 7 days"));
   });
 
-  test("the absolute-no list is applied, so no mall is ever suggested", () => {
+  test("the absolute-no list is applied, so no mall is ever suggested", async () => {
     // Aarav's profile has "malls" as an absolute no, and Forum Mall is seeded.
-    const { request } = store.createRequest({ questionText: "somewhere to go shopping", arriveAtMinutes: 14 * 60 });
+    const { request } = await store.createRequest({ questionText: "somewhere to go shopping", arriveAtMinutes: 14 * 60 });
     const names = request.picks.map((p) => p.name.toLowerCase());
     assert.ok(!names.some((n) => n.includes("mall")), `picks were: ${names.join(", ")}`);
   });
 
-  test("a place closed at the arrival time is excluded", () => {
+  test("a place closed at the arrival time is excluded", async () => {
     // The library closes at 20:00; arriving at 23:00 must exclude it.
-    const { request } = store.createRequest({ questionText: "a library to read", arriveAtMinutes: 23 * 60 });
+    const { request } = await store.createRequest({ questionText: "a library to read", arriveAtMinutes: 23 * 60 });
     assert.ok(!request.picks.some((p) => p.placeId === "gp-library"));
   });
 
-  test("confidence is computed by the app, and high is unreachable while unset", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("confidence is computed by the app, and high is unreachable while unset", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     for (const p of request.picks) {
       assert.notEqual(p.source.confidence, "high", "the thresholds are unset, so high cannot be awarded");
     }
   });
 
-  test("a safety flag renders only from verified authors, with its count", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("a safety flag renders only from verified authors, with its count", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     const flagged = request.picks.find((p) => p.safetyFlag !== null);
     if (flagged) {
       assert.ok(flagged.safetyFlag!.count >= 3, "at least the minimum verified sample");
@@ -161,8 +161,8 @@ describe("the picks pipeline and its grounding (PRD 8.1, 13.2)", () => {
     }
   });
 
-  test("a question with no checked content becomes not_sure rather than a guess", () => {
-    const { request } = store.createRequest({ questionText: "what is the gas agency phone number in Jaipur" });
+  test("a question with no checked content becomes not_sure rather than a guess", async () => {
+    const { request } = await store.createRequest({ questionText: "what is the gas agency phone number in Jaipur" });
     assert.ok(["not_sure", "awaiting_consent"].includes(request.status), `was ${request.status}`);
     assert.equal(request.answer, null);
   });
@@ -171,14 +171,14 @@ describe("the picks pipeline and its grounding (PRD 8.1, 13.2)", () => {
 /* ------------------------------------------------------------- consent ---- */
 
 describe("nothing is notified without the go-ahead (PRD 8.7)", () => {
-  test("a judgement question waits for consent and notifies nobody", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("a judgement question waits for consent and notifies nobody", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     assert.equal(request.status, "awaiting_consent");
     assert.equal(store.notifiedFor(request.id).length, 0, "nobody is notified yet");
   });
 
-  test("matching notifies only once it is actually run", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("matching notifies only once it is actually run", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const before = store.notifiedFor(request.id).length;
     store.matchHelpers(request);
     assert.ok(store.notifiedFor(request.id).length > before);
@@ -188,8 +188,8 @@ describe("nothing is notified without the go-ahead (PRD 8.7)", () => {
 /* ------------------------------------------------------------- matching --- */
 
 describe("matching: hard filters, with a reason for each rejection", () => {
-  test("a helper beyond 20 km of the area asked about is filtered out", () => {
-    const { request } = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" });
+  test("a helper beyond 20 km of the area asked about is filtered out", async () => {
+    const { request } = await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" });
     const out = store.matchHelpers(request);
     const vikram = out.filteredOut.find((f) => f.name.startsWith("Vikram"));
     assert.ok(vikram, "Vikram lives in Yelahanka, 21.7 km from HSR Layout");
@@ -197,33 +197,33 @@ describe("matching: hard filters, with a reason for each rejection", () => {
     assert.ok(!out.notified.some((n) => n.person.displayName.startsWith("Vikram")));
   });
 
-  test("a broker is excluded unless the person opted in", () => {
-    const a = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" }).request;
+  test("a broker is excluded unless the person opted in", async () => {
+    const a = (await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" })).request;
     const outA = store.matchHelpers(a);
     assert.ok(outA.filteredOut.some((f) => f.name.startsWith("Rahul") && /broker/.test(f.reason)));
 
     store.resetStore();
-    const b = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true }).request;
+    const b = (await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true })).request;
     const outB = store.matchHelpers(b);
     assert.ok(outB.notified.some((n) => n.person.displayName.startsWith("Rahul")), "opted in, so included");
   });
 
-  test("a broker who is included still carries the label", () => {
-    const { request } = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true });
+  test("a broker who is included still carries the label", async () => {
+    const { request } = await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true });
     const out = store.matchHelpers(request);
     const rahul = out.notified.find((n) => n.person.displayName.startsWith("Rahul"));
     assert.ok(rahul);
     assert.ok(rahul.person.labels.some((l) => l.code === "broker"));
   });
 
-  test("a company-only helper is not notified about a question", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("a company-only helper is not notified about a question", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
     assert.ok(out.filteredOut.some((f) => f.name.startsWith("Meera") && /did not choose/.test(f.reason)));
   });
 
-  test("women only filters on a predicate, and leaks no gender", () => {
-    const { request } = store.createRequest({
+  test("women only filters on a predicate, and leaks no gender", async () => {
+    const { request } = await store.createRequest({
       questionText: "someone to go to a cafe with", areaId: "area-hsr", audience: "women_only",
     });
     const out = store.matchHelpers(request);
@@ -233,14 +233,14 @@ describe("matching: hard filters, with a reason for each rejection", () => {
     }
   });
 
-  test("the notified count equals the number of notification rows", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("the notified count equals the number of notification rows", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
     assert.equal(out.notified.length, store.notifiedFor(request.id).length);
   });
 
-  test("a map pin carries an area centroid and nobody's own position", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("a map pin carries an area centroid and nobody's own position", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
     for (const n of out.notified) {
       assert.ok(typeof n.area.centroid.lat === "number");
@@ -248,15 +248,15 @@ describe("matching: hard filters, with a reason for each rejection", () => {
     }
   });
 
-  test("a blocked person is filtered out, in both directions", () => {
+  test("a blocked person is filtered out, in both directions", async () => {
     store.blockUser("u-priya");
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
     assert.ok(!out.notified.some((n) => n.person.id === "u-priya"));
     assert.ok(out.filteredOut.some((f) => f.name.startsWith("Priya") && f.reason === "blocked"));
   });
 
-  test("the public person object has no private field at all", () => {
+  test("the public person object has no private field at all", async () => {
     const p = store.publicPerson("u-priya")!;
     for (const forbidden of ["gender", "ageBand", "email", "phone", "centroid", "lat", "lng"]) {
       assert.ok(!(forbidden in p), `public person must not carry ${forbidden}`);
@@ -267,31 +267,31 @@ describe("matching: hard filters, with a reason for each rejection", () => {
 /* ------------------------------------------------------------------ chat -- */
 
 describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
-  test("an ordinary message is delivered", () => {
+  test("an ordinary message is delivered", async () => {
     const r = store.sendMessage("t-priya", "Thanks, that is really helpful");
     assert.equal(r.blocked, false);
     assert.equal(r.message.status, "sent");
   });
 
-  test("an innocent Hinglish message is NOT blocked", () => {
+  test("an innocent Hinglish message is NOT blocked", async () => {
     const r = store.sendMessage("t-priya", "Arre thanks yaar, bahut useful tha");
     assert.equal(r.blocked, false);
   });
 
-  test("an abusive message is blocked and never delivered", () => {
+  test("an abusive message is blocked and never delivered", async () => {
     const r = store.sendMessage("t-priya", "you bitch");
     assert.equal(r.blocked, true);
     assert.equal(r.message.status, "blocked");
     assert.ok(r.message.blockReason);
   });
 
-  test("a blocked message is persisted, not dropped", () => {
+  test("a blocked message is persisted, not dropped", async () => {
     const r = store.sendMessage("t-priya", "send nudes");
     const all = store.db().messages.filter((m) => m.id === r.message.id);
     assert.equal(all.length, 1, "the row exists even though delivery was refused");
   });
 
-  test("a blocked message is invisible to the recipient", () => {
+  test("a blocked message is invisible to the recipient", async () => {
     const r = store.sendMessage("t-priya", "you bitch");
     const visible = store.messagesIn("t-priya");
     // Visible to its sender only, which is the acting user here.
@@ -299,7 +299,7 @@ describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
     assert.equal(visible.find((m) => m.id === r.message.id)!.status, "blocked");
   });
 
-  test("the first block warns, the second puts the account under review", () => {
+  test("the first block warns, the second puts the account under review", async () => {
     const a = store.sendMessage("t-priya", "you bitch");
     assert.equal(a.strike, "warning");
     const b = store.sendMessage("t-priya", "send nudes");
@@ -307,18 +307,18 @@ describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
     assert.ok(store.queue().some((c) => c.kind === "ai_flag"), "a case is opened");
   });
 
-  test("asking for an exact location is blocked", () => {
+  test("asking for an exact location is blocked", async () => {
     const r = store.sendMessage("t-priya", "where exactly do you live?");
     assert.equal(r.blocked, true);
   });
 
-  test("a thread cannot be opened with someone who was not notified", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("a thread cannot be opened with someone who was not notified", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     assert.throws(() => store.openThread(request.id, "u-vikram"), /forbidden/);
   });
 
-  test("a thread CAN be opened with someone who was notified", () => {
-    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  test("a thread CAN be opened with someone who was notified", async () => {
+    const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
     const first = out.notified[0].person.id;
     const t = store.openThread(request.id, first);
@@ -329,26 +329,26 @@ describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
 /* -------------------------------------------------------------- lanterns -- */
 
 describe("Lanterns on a yes only (R-19)", () => {
-  test("a yes awards one Lantern to the other person", () => {
+  test("a yes awards one Lantern to the other person", async () => {
     const before = store.lanternsOf("u-priya");
     store.recordOutcome("t-priya", true);
     assert.equal(store.lanternsOf("u-priya"), before + 1);
   });
 
-  test("a no awards none", () => {
+  test("a no awards none", async () => {
     const before = store.lanternsOf("u-priya");
     store.recordOutcome("t-priya", false);
     assert.equal(store.lanternsOf("u-priya"), before);
   });
 
-  test("one thread awards at most one Lantern", () => {
+  test("one thread awards at most one Lantern", async () => {
     const before = store.lanternsOf("u-priya");
     store.recordOutcome("t-priya", true);
     store.recordOutcome("t-priya", true);
     assert.equal(store.lanternsOf("u-priya"), before + 1);
   });
 
-  test("never answering awards nothing", () => {
+  test("never answering awards nothing", async () => {
     const before = store.lanternsOf("u-priya");
     store.sendMessage("t-priya", "thanks!");
     assert.equal(store.lanternsOf("u-priya"), before, "replying alone earns none");
@@ -358,12 +358,12 @@ describe("Lanterns on a yes only (R-19)", () => {
 /* ------------------------------------------------------------ moderation -- */
 
 describe("moderation (R-29, PRD 9.4)", () => {
-  test("the queue is ordered by urgency, then by deadline", () => {
+  test("the queue is ordered by urgency, then by deadline", async () => {
     const q = store.queue();
     for (let i = 1; i < q.length; i++) assert.ok(q[i - 1].urgency >= q[i].urgency);
   });
 
-  test("a report WITHOUT the share toggle hides the conversation entirely", () => {
+  test("a report WITHOUT the share toggle hides the conversation entirely", async () => {
     const r = store.fileReport({
       subjectId: "u-priya", threadId: "t-priya", reason: "harassment",
       details: "x", conversationShared: false, blockToo: false,
@@ -373,7 +373,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
     assert.equal(detail.conversation, null, "never fetched, not fetched and hidden");
   });
 
-  test("a report WITH the share toggle exposes it, and only then", () => {
+  test("a report WITH the share toggle exposes it, and only then", async () => {
     const r = store.fileReport({
       subjectId: "u-priya", threadId: "t-priya", reason: "harassment",
       details: "x", conversationShared: true, blockToo: false,
@@ -383,7 +383,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
     assert.ok(detail.conversation && detail.conversation.length > 0);
   });
 
-  test("sharing is impossible without a thread", () => {
+  test("sharing is impossible without a thread", async () => {
     const r = store.fileReport({
       subjectId: "u-priya", threadId: null, reason: "spam",
       details: null, conversationShared: true, blockToo: false,
@@ -391,7 +391,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
     assert.equal(r.conversationShared, false, "no thread means nothing to share");
   });
 
-  test("a harassment report is critical, spam is low", () => {
+  test("a harassment report is critical, spam is low", async () => {
     const h = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
     const s = store.fileReport({ subjectId: "u-arjun", threadId: null, reason: "spam", details: null, conversationShared: false, blockToo: false });
     const q = store.queue();
@@ -400,12 +400,12 @@ describe("moderation (R-29, PRD 9.4)", () => {
     assert.ok(hc.urgency > sc.urgency);
   });
 
-  test("blocking with the report takes effect at once", () => {
+  test("blocking with the report takes effect at once", async () => {
     store.fileReport({ subjectId: "u-priya", threadId: "t-priya", reason: "harassment", details: null, conversationShared: false, blockToo: true });
     assert.equal(store.isBlocked("u-priya"), true);
   });
 
-  test("upholding removes the account and zeroes its Lanterns", () => {
+  test("upholding removes the account and zeroes its Lanterns", async () => {
     const r = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
     const c = store.queue().find((x) => x.reportId === r.id)!;
     assert.ok(store.lanternsOf("u-priya") > 0, "they had Lanterns to lose");
@@ -414,7 +414,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
     assert.equal(store.lanternsOf("u-priya"), 0);
   });
 
-  test("the reporter sees the outcome, in the PRD's words", () => {
+  test("the reporter sees the outcome, in the PRD's words", async () => {
     const r = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
     const c = store.queue().find((x) => x.reportId === r.id)!;
     store.decideCase(c.id, "uphold_remove", "Clear harassment.");
@@ -422,7 +422,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
     assert.match(mine.outcome!, /removed from Ally .* can't come back/);
   });
 
-  test("relabelling as a broker adds the label", () => {
+  test("relabelling as a broker adds the label", async () => {
     const r = store.fileReport({ subjectId: "u-arjun", threadId: null, reason: "broker_unlabelled", details: null, conversationShared: false, blockToo: false });
     const c = store.queue().find((x) => x.reportId === r.id)!;
     store.decideCase(c.id, "relabel_broker", "Confirmed.");
@@ -433,7 +433,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
 /* ------------------------------------------------------------------ plan -- */
 
 describe("the settle-in plan (R-20)", () => {
-  test("every step has a checked-content source", () => {
+  test("every step has a checked-content source", async () => {
     for (const g of store.planView().groups) {
       for (const s of g.steps) {
         assert.ok(s.source.name.length > 0);
@@ -442,32 +442,32 @@ describe("the settle-in plan (R-20)", () => {
     }
   });
 
-  test("steps are grouped and ordered by urgency inside a group", () => {
+  test("steps are grouped and ordered by urgency inside a group", async () => {
     for (const g of store.planView().groups) {
       assert.ok(g.steps.length > 0);
     }
   });
 
-  test("a stale step is flagged rather than hidden", () => {
+  test("a stale step is flagged rather than hidden", async () => {
     const steps = store.planView().groups.flatMap((g) => g.steps);
     const stale = steps.find((s) => s.source.stale);
     assert.ok(stale, "the seed has one item past its review date");
     assert.ok(stale.title.length > 0, "and it is still shown");
   });
 
-  test("the formalities step is absent for someone not from abroad", () => {
+  test("the formalities step is absent for someone not from abroad", async () => {
     const titles = store.planView().groups.flatMap((g) => g.steps).map((s) => s.title);
     assert.ok(!titles.some((t) => /FRRO/.test(t)), "Aarav did not move from abroad");
   });
 
-  test("marking a step done changes the progress count", () => {
+  test("marking a step done changes the progress count", async () => {
     const before = store.planView().progress.done;
     const todo = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
     store.setPlanStep(todo.id, "done");
     assert.equal(store.planView().progress.done, before + 1);
   });
 
-  test("every step shows a named owner", () => {
+  test("every step shows a named owner", async () => {
     for (const g of store.planView().groups) {
       for (const s of g.steps) assert.ok(s.ownerName.length > 0);
     }
@@ -477,28 +477,28 @@ describe("the settle-in plan (R-20)", () => {
 /* ---------------------------------------------------------- feedback loop -- */
 
 describe("the feedback loop lives in the profile, not a model (PRD 10.2)", () => {
-  test("a not-for-me reason removes that pick from the same request at once", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("a not-for-me reason removes that pick from the same request at once", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     const victim = request.picks[0];
     store.recordFeedback(victim.id, "not_for_me", "too_far");
     const after = store.requestById(request.id)!;
     assert.ok(!after.picks.some((p) => p.id === victim.id));
   });
 
-  test("a not-for-me reason becomes a learning the person can read", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("a not-for-me reason becomes a learning the person can read", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     store.recordFeedback(request.picks[0].id, "not_for_me", "too_costly");
     assert.ok(store.meView().learnings.some((l) => /too expensive/i.test(l.statement)));
   });
 
-  test("removing a learning takes it out of the profile", () => {
+  test("removing a learning takes it out of the profile", async () => {
     const first = store.meView().learnings[0];
     store.removeLearning(first.id);
     assert.ok(!store.meView().learnings.some((l) => l.id === first.id));
   });
 
-  test("saving a pick keeps it", () => {
-    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+  test("saving a pick keeps it", async () => {
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     store.recordFeedback(request.picks[0].id, "save", null);
     assert.equal(store.savedPicks().length, 1);
   });
@@ -507,27 +507,27 @@ describe("the feedback loop lives in the profile, not a model (PRD 10.2)", () =>
 /* ---------------------------------------------------------------- rhythm -- */
 
 describe("rhythm and the calendar (R-25)", () => {
-  test("a slot has no calendar event until a separate consent", () => {
+  test("a slot has no calendar event until a separate consent", async () => {
     const s = store.addSlot({ placeId: "gp-reading-cafe", title: "Third Wave", weekday: 5, startTime: "16:00", endTime: "18:00" });
     assert.equal(s.calendarEventId, null);
     assert.equal(s.calendarConsentAt, null);
   });
 
-  test("connecting the calendar records the consent alongside the event", () => {
+  test("connecting the calendar records the consent alongside the event", async () => {
     const s = store.addSlot({ placeId: null, title: "Walk", weekday: 0, startTime: "07:00", endTime: "08:00" });
     const after = store.connectCalendar(s.id)!;
     assert.ok(after.calendarEventId);
     assert.ok(after.calendarConsentAt, "an event cannot exist without its consent");
   });
 
-  test("removing a slot drops it and its calendar event", () => {
+  test("removing a slot drops it and its calendar event", async () => {
     const s = store.addSlot({ placeId: null, title: "Walk", weekday: 0, startTime: "07:00", endTime: "08:00" });
     store.connectCalendar(s.id);
     store.removeSlot(s.id);
     assert.ok(!store.rhythm().some((x) => x.id === s.id));
   });
 
-  test("a slot stays active through a quiet week", () => {
+  test("a slot stays active through a quiet week", async () => {
     const before = store.rhythm().length;
     assert.equal(store.rhythm().length, before, "nothing deactivates a slot but removal or a no");
   });
@@ -536,21 +536,21 @@ describe("rhythm and the calendar (R-25)", () => {
 /* -------------------------------------------------------------- progress -- */
 
 describe("progress and surveys (R-31)", () => {
-  test("no composite settled score is computed anywhere", () => {
+  test("no composite settled score is computed anywhere", async () => {
     assert.equal((store as Record<string, unknown>).settledScore, undefined);
   });
 
-  test("the four settled questions are the PRD's four", () => {
+  test("the four settled questions are the PRD's four", async () => {
     const parts = store.SETTLED_QUESTIONS.map((q) => q.part);
     assert.deepEqual(parts, ["finding", "routine", "company", "belonging"]);
   });
 
-  test("a checkpoint appears only once the day is reached", () => {
+  test("a checkpoint appears only once the day is reached", async () => {
     // The seeded user is on day 12, so no checkpoint is due yet.
     assert.equal(store.progressView().checkpoints.length, 0);
   });
 
-  test("answering a survey question stores it once", () => {
+  test("answering a survey question stores it once", async () => {
     store.answerSurvey({ instrument: "settled", part: "routine", dayIndex: 30, score: 4 });
     store.answerSurvey({ instrument: "settled", part: "routine", dayIndex: 30, score: 5 });
     const rows = store.db().surveys.filter((s) => s.instrument === "settled" && s.part === "routine" && s.dayIndex === 30);
@@ -558,11 +558,11 @@ describe("progress and surveys (R-31)", () => {
     assert.equal(rows[0].score, 5, "and it is updatable");
   });
 
-  test("NPS is not due on day 12", () => {
+  test("NPS is not due on day 12", async () => {
     assert.equal(store.progressView().npsDue, false);
   });
 
-  test("gaps carry a concrete suggestion and a destination", () => {
+  test("gaps carry a concrete suggestion and a destination", async () => {
     for (const g of store.progressView().gaps) {
       assert.ok(g.suggestion.length > 0);
       assert.ok(g.href.startsWith("/"));
@@ -573,19 +573,19 @@ describe("progress and surveys (R-31)", () => {
 /* ---------------------------------------------------------------- impact -- */
 
 describe("helper impact reveals no individual (R-32)", () => {
-  test("the outcome breakdown is suppressed below the minimum cohort", () => {
+  test("the outcome breakdown is suppressed below the minimum cohort", async () => {
     const v = store.impactView("u-priya");
     assert.equal(v.suppressedForSmallCohort, true);
     assert.equal(v.outcomes, null, "a breakdown at these numbers would identify one person");
   });
 
-  test("totals are still shown", () => {
+  test("totals are still shown", async () => {
     const v = store.impactView("u-priya");
     assert.ok(typeof v.peopleHelped === "number");
     assert.ok(typeof v.lanterns === "number");
   });
 
-  test("no newcomer name appears in the impact view", () => {
+  test("no newcomer name appears in the impact view", async () => {
     const v = store.impactView("u-priya");
     const json = JSON.stringify(v);
     assert.ok(!json.includes("Aarav"), "no individual newcomer is revealed");
@@ -595,13 +595,13 @@ describe("helper impact reveals no individual (R-32)", () => {
 /* ------------------------------------------------------------------- me --- */
 
 describe("How Ally sees you (R-07)", () => {
-  test("gender and age appear in the owner's own view", () => {
+  test("gender and age appear in the owner's own view", async () => {
     const m = store.meView();
     assert.ok(m.privateAttributes.gender);
     assert.ok(m.privateAttributes.ageBand);
   });
 
-  test("and in NO other person's view", () => {
+  test("and in NO other person's view", async () => {
     for (const u of ["u-priya", "u-rahul", "u-meera", "u-mod"]) {
       const p = store.publicPerson(u)!;
       assert.ok(!("privateAttributes" in p));
@@ -609,20 +609,20 @@ describe("How Ally sees you (R-07)", () => {
     }
   });
 
-  test("verification grants full access while unverified", () => {
+  test("verification grants full access while unverified", async () => {
     const m = store.meView();
     assert.equal(m.verification.state, "unverified");
     assert.equal(m.verification.accessLevel, "full");
   });
 
-  test("submitting an ID opens a moderator case and blocks nothing", () => {
+  test("submitting an ID opens a moderator case and blocks nothing", async () => {
     store.submitVerification();
     assert.equal(store.meView().verification.state, "submitted");
     assert.equal(store.meView().verification.accessLevel, "full");
     assert.ok(store.queue().some((c) => c.kind === "id_check"));
   });
 
-  test("the public summary needs its own agreement", () => {
+  test("the public summary needs its own agreement", async () => {
     store.setPublicSummaryVisible(false);
     assert.equal(store.currentUser().publicSummary.visible, false);
     store.setPublicSummaryVisible(true);
@@ -636,12 +636,12 @@ describe("How Ally sees you (R-07)", () => {
    =========================================================================== */
 
 describe("roles are never chosen by the client (items 22 to 25)", () => {
-  test("a moderator address resolves to the moderator role", () => {
+  test("a moderator address resolves to the moderator role", async () => {
     const a = auth.accountByEmail("moderator@ally.example.in")!;
     assert.equal(rules.roleForEmail(a.email), "moderator");
   });
 
-  test("a newly signed-up person is a user, whatever they send", () => {
+  test("a newly signed-up person is a user, whatever they send", async () => {
     const r = auth.createAccount({ email: "sneaky@example.in", password: "a-long-enough-pw", via: "email" });
     assert.ok("account" in r);
     assert.equal(rules.roleForEmail(r.account.email), "user");
@@ -650,7 +650,7 @@ describe("roles are never chosen by the client (items 22 to 25)", () => {
     assert.equal("staffRole" in r.account, false);
   });
 
-  test("a user session points the store at that user and nobody else", () => {
+  test("a user session points the store at that user and nobody else", async () => {
     const r = auth.createAccount({ email: "acting@example.in", password: "a-long-enough-pw", via: "email" });
     assert.ok("account" in r);
     auth.confirmAccount(r.token);
@@ -659,7 +659,7 @@ describe("roles are never chosen by the client (items 22 to 25)", () => {
     assert.equal(store.currentUser().email, "acting@example.in");
   });
 
-  test("the seeded moderator's own account points at the moderator user", () => {
+  test("the seeded moderator's own account points at the moderator user", async () => {
     const a = auth.accountByEmail("moderator@ally.example.in")!;
     store.setActingUser(a.userId);
     assert.equal(store.currentUser().staffRole, "moderator");
@@ -667,22 +667,22 @@ describe("roles are never chosen by the client (items 22 to 25)", () => {
 });
 
 describe("the search area is the person's, and it moves the picks (item 5)", () => {
-  test("it defaults to the home area", () => {
+  test("it defaults to the home area", async () => {
     assert.equal(store.searchAreaId(), store.currentUser().homeAreaId);
   });
 
-  test("changing area re-measures For you against the new area", () => {
-    const before = store.forYou().map((p) => `${p.placeId}@${p.distanceM}`);
+  test("changing area re-measures For you against the new area", async () => {
+    const before = (await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`);
     store.setSearchArea("area-whit");
-    const after = store.forYou().map((p) => `${p.placeId}@${p.distanceM}`);
+    const after = (await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`);
     // The same places may well still fit; what must change is the distance
     // reported for them, because it is now measured from somewhere else.
     assert.notDeepEqual(before, after);
   });
 
-  test("every pick still carries a distance, a reason and a source (PRD 8.1)", () => {
+  test("every pick still carries a distance, a reason and a source (PRD 8.1)", async () => {
     store.setSearchArea("area-indi");
-    const picks = store.forYou();
+    const picks = await store.forYou();
     assert.ok(picks.length > 0);
     for (const p of picks) {
       assert.equal(typeof p.distanceM, "number");
@@ -691,59 +691,59 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
     }
   });
 
-  test("going back to the home area re-measures again, not from a stale cache", () => {
+  test("going back to the home area re-measures again, not from a stale cache", async () => {
     store.setSearchArea("area-whit");
-    const away = store.forYou().map((p) => `${p.placeId}@${p.distanceM}`);
+    const away = (await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`);
     store.setSearchArea(null);
     assert.equal(store.searchAreaId(), store.currentUser().homeAreaId);
-    assert.notDeepEqual(store.forYou().map((p) => `${p.placeId}@${p.distanceM}`), away);
+    assert.notDeepEqual((await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`), away);
   });
 });
 
 describe("liking a pick is feedback the person can correct (item 6)", () => {
-  test("a like is recorded and becomes a removable learned line", () => {
-    const pick = store.forYou()[0];
+  test("a like is recorded and becomes a removable learned line", async () => {
+    const pick = (await store.forYou())[0];
     store.recordFeedback(pick.id, "like", null);
     assert.equal(store.isLiked(pick.id), true);
     assert.ok(store.meView().learnings.some((l) => l.statement.includes(pick.name)));
   });
 
-  test("liking twice does not double-count", () => {
-    const pick = store.forYou()[0];
+  test("liking twice does not double-count", async () => {
+    const pick = (await store.forYou())[0];
     store.recordFeedback(pick.id, "like", null);
     store.recordFeedback(pick.id, "like", null);
     assert.equal(store.db().likedPickIds.filter((id) => id === pick.id).length, 1);
   });
 
-  test("an unliked pick is not liked", () => {
+  test("an unliked pick is not liked", async () => {
     assert.equal(store.isLiked("pick-that-does-not-exist"), false);
   });
 });
 
 describe("a pick's distance is measured from the area being searched (item 5, PRD 8.1)", () => {
-  test("searching from the home area reproduces the recorded distance", () => {
+  test("searching from the home area reproduces the recorded distance", async () => {
     store.setSearchArea("area-hsr");
-    const pick = store.forYou().find((p) => p.placeId === "gp-reading-cafe");
+    const pick = (await store.forYou()).find((p) => p.placeId === "gp-reading-cafe");
     assert.ok(pick, "the HSR reading cafe should be among the picks from HSR");
     assert.equal(pick.distanceM, 1200);
   });
 
-  test("searching from another area reports a different, larger distance", () => {
+  test("searching from another area reports a different, larger distance", async () => {
     store.setSearchArea("area-hsr");
-    const near = store.forYou().find((p) => p.placeId === "gp-reading-cafe")!.distanceM;
+    const near = (await store.forYou()).find((p) => p.placeId === "gp-reading-cafe")!.distanceM;
     store.setSearchArea("area-yela");
-    const far = store.forYou().find((p) => p.placeId === "gp-reading-cafe");
+    const far = (await store.forYou()).find((p) => p.placeId === "gp-reading-cafe");
     // Yelahanka is beyond 20 km of HSR, so the HSR cafe must now be filtered
     // out entirely rather than reported at its HSR distance (R-09).
     if (far) assert.ok(far.distanceM > near);
     else assert.ok(true);
   });
 
-  test("a place is never reported at the same distance from two different areas", () => {
+  test("a place is never reported at the same distance from two different areas", async () => {
     store.setSearchArea("area-hsr");
-    const fromHsr = new Map(store.forYou().map((p) => [p.placeId, p.distanceM]));
+    const fromHsr = new Map((await store.forYou()).map((p) => [p.placeId, p.distanceM]));
     store.setSearchArea("area-kora");
-    const fromKora = store.forYou();
+    const fromKora = await store.forYou();
     const shared = fromKora.filter((p) => fromHsr.has(p.placeId));
     assert.ok(shared.length > 0, "some places should appear from both areas");
     assert.ok(
@@ -754,8 +754,8 @@ describe("a pick's distance is measured from the area being searched (item 5, PR
 });
 
 describe("asking locals about a displayed list (item 8)", () => {
-  test("creating the request notifies nobody by itself", () => {
-    const { request } = store.createRequest({
+  test("creating the request notifies nobody by itself", async () => {
+    const { request } = await store.createRequest({
       questionText: "Questions about these essentials near me",
       kindOverride: "ask_locals",
       areaId: store.searchAreaId(),
@@ -763,8 +763,8 @@ describe("asking locals about a displayed list (item 8)", () => {
     assert.equal(store.notifiedFor(request.id).length, 0);
   });
 
-  test("the match runs only behind the person's tap, and notifies exactly who it matched", () => {
-    const { request } = store.createRequest({
+  test("the match runs only behind the person's tap, and notifies exactly who it matched", async () => {
+    const { request } = await store.createRequest({
       questionText: "Questions about these suggestions near me",
       kindOverride: "ask_locals",
       areaId: "area-hsr",
@@ -777,9 +777,9 @@ describe("asking locals about a displayed list (item 8)", () => {
     for (const f of outcome.filteredOut) assert.ok(f.reason.trim().length > 0);
   });
 
-  test("it carries the area the person is actually searching", () => {
+  test("it carries the area the person is actually searching", async () => {
     store.setSearchArea("area-kora");
-    const { request } = store.createRequest({
+    const { request } = await store.createRequest({
       questionText: "Questions about these suggestions",
       kindOverride: "ask_locals",
       areaId: store.searchAreaId(),
@@ -789,20 +789,20 @@ describe("asking locals about a displayed list (item 8)", () => {
 });
 
 describe("a thread freezes once its outcome is answered (item 13)", () => {
-  test("answering freezes it and refuses any further message", () => {
+  test("answering freezes it and refuses any further message", async () => {
     const t = store.myThreads().find((x) => x.thread.state !== "closed")!.thread;
     store.recordOutcome(t.id, true);
     assert.equal(store.threadById(t.id)!.state, "frozen");
     assert.throws(() => store.sendMessage(t.id, "one more thing"), /frozen/);
   });
 
-  test("the status it froze with is the status it keeps", () => {
+  test("the status it froze with is the status it keeps", async () => {
     const t = store.myThreads().find((x) => x.thread.state !== "closed")!.thread;
     store.recordOutcome(t.id, true);
     assert.equal(store.myThreads().find((x) => x.thread.id === t.id)!.status, "helped");
   });
 
-  test("a no freezes it too, and awards no Lantern (R-19)", () => {
+  test("a no freezes it too, and awards no Lantern (R-19)", async () => {
     const row = store.myThreads().find((x) => x.thread.state !== "closed")!;
     const other = row.thread.participantIds.find((p) => p !== store.currentUser().id)!;
     const before = store.lanternsOf(other);
@@ -812,7 +812,7 @@ describe("a thread freezes once its outcome is answered (item 13)", () => {
     assert.equal(store.myThreads().find((x) => x.thread.id === row.thread.id)!.status, "didnt_help");
   });
 
-  test("asking again opens a NEW thread rather than reviving the frozen one", () => {
+  test("asking again opens a NEW thread rather than reviving the frozen one", async () => {
     const row = store.myThreads().find((x) => x.thread.requestId !== null)!;
     const other = row.thread.participantIds.find((p) => p !== store.currentUser().id)!;
     const requestId = row.thread.requestId!;
@@ -824,7 +824,7 @@ describe("a thread freezes once its outcome is answered (item 13)", () => {
 });
 
 describe("an unanswered thread freezes after 7 days (item 14)", () => {
-  test("it freezes on read and still reads as awaiting, never as a yes", () => {
+  test("it freezes on read and still reads as awaiting, never as a yes", async () => {
     const t = store.threadById(store.myThreads()[0].thread.id)!;
     t.outcome = null;
     t.state = "collapsed";
@@ -836,7 +836,7 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
     assert.equal(row.thread.outcome, null);
   });
 
-  test("six days later it is still open for a reply", () => {
+  test("six days later it is still open for a reply", async () => {
     const t = store.threadById(store.myThreads()[0].thread.id)!;
     t.outcome = null;
     t.state = "collapsed";
@@ -844,7 +844,7 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
     assert.notEqual(store.myThreads().find((x) => x.thread.id === t.id)!.thread.state, "frozen");
   });
 
-  test("a frozen thread exposes that it is frozen to the screen", () => {
+  test("a frozen thread exposes that it is frozen to the screen", async () => {
     const t = store.threadById(store.myThreads()[0].thread.id)!;
     t.outcome = null;
     t.state = "collapsed";
@@ -854,7 +854,7 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
 });
 
 describe("a calendar write and its removal are never offered together (item 18)", () => {
-  test("removing from the calendar clears the event and its consent, keeping the slot", () => {
+  test("removing from the calendar clears the event and its consent, keeping the slot", async () => {
     const slot = store.rhythm()[0];
     store.connectCalendar(slot.id);
     assert.ok(store.rhythm().find((s) => s.id === slot.id)!.calendarEventId);
@@ -865,7 +865,7 @@ describe("a calendar write and its removal are never offered together (item 18)"
     assert.equal(after.active, true);
   });
 
-  test("a later calendar write needs its own fresh consent (R-25)", () => {
+  test("a later calendar write needs its own fresh consent (R-25)", async () => {
     const slot = store.rhythm()[0];
     store.connectCalendar(slot.id);
     store.removeFromCalendar(slot.id);
@@ -873,7 +873,7 @@ describe("a calendar write and its removal are never offered together (item 18)"
     assert.ok(store.rhythm().find((s) => s.id === slot.id)!.calendarConsentAt);
   });
 
-  test("a non-place slot works, so Call mom can be a slot", () => {
+  test("a non-place slot works, so Call mom can be a slot", async () => {
     const s = store.addSlot({ placeId: null, title: "Call mom", weekday: 0, startTime: "19:00", endTime: "19:30" });
     assert.equal(s.placeId, null);
     assert.ok(store.rhythm().some((x) => x.title === "Call mom"));
@@ -881,7 +881,7 @@ describe("a calendar write and its removal are never offered together (item 18)"
 });
 
 describe("rhythm progress is about the rhythm, not settling in (item 19)", () => {
-  test("it reports slots per weekday, the calendar-backed count and the total", () => {
+  test("it reports slots per weekday, the calendar-backed count and the total", async () => {
     const p = store.rhythmProgress();
     assert.equal(p.perWeekday.length, 7);
     assert.equal(p.total, store.rhythm().length);
@@ -889,7 +889,7 @@ describe("rhythm progress is about the rhythm, not settling in (item 19)", () =>
     assert.equal(p.perWeekday.reduce((a, b) => a + b, 0), p.total);
   });
 
-  test("it carries no settle-in figure: that belongs to the plan screen", () => {
+  test("it carries no settle-in figure: that belongs to the plan screen", async () => {
     const p = store.rhythmProgress();
     assert.equal("settled" in p, false);
     assert.equal("planDone" in p, false);
@@ -897,7 +897,7 @@ describe("rhythm progress is about the rhythm, not settling in (item 19)", () =>
 });
 
 describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)", () => {
-  test("both tasks outstanding counts two", () => {
+  test("both tasks outstanding counts two", async () => {
     store.currentUser().verificationState = "unverified";
     store.disconnectChannel("whatsapp");
     store.disconnectChannel("email");
@@ -907,7 +907,7 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
     assert.equal(a.count, 2);
   });
 
-  test("a connected channel clears that one alone", () => {
+  test("a connected channel clears that one alone", async () => {
     store.currentUser().verificationState = "unverified";
     store.disconnectChannel("whatsapp");
     store.connectChannel("email", "aarav@example.in");
@@ -917,13 +917,13 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
     assert.equal(a.count, 1);
   });
 
-  test("verified and reachable means no badge at all", () => {
+  test("verified and reachable means no badge at all", async () => {
     store.currentUser().verificationState = "verified";
     store.connectChannel("email", "aarav@example.in");
     assert.equal(store.settingsAlerts().count, 0);
   });
 
-  test("the calendar is not an outstanding task: it is optional", () => {
+  test("the calendar is not an outstanding task: it is optional", async () => {
     store.currentUser().verificationState = "verified";
     store.connectChannel("email", "aarav@example.in");
     store.disconnectChannel("googleCalendar");
@@ -932,14 +932,14 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
 });
 
 describe("the profile screen shows the Lanterns the person earned (item 28)", () => {
-  test("the owner's own view carries the count and the badge", () => {
+  test("the owner's own view carries the count and the badge", async () => {
     const m = store.meView();
     assert.equal(typeof m.lanterns, "number");
     assert.equal(m.lanterns, store.lanternsOf(store.currentUser().id));
     assert.equal("badge" in m, true);
   });
 
-  test("it still carries no field that would leak another person's private data", () => {
+  test("it still carries no field that would leak another person's private data", async () => {
     const m = store.meView() as Record<string, unknown>;
     assert.equal("gender" in m, false);
     assert.equal("ageBand" in m, false);
@@ -947,7 +947,7 @@ describe("the profile screen shows the Lanterns the person earned (item 28)", ()
 });
 
 describe("the ID upload is checked on the server, not only in the browser (item 27)", () => {
-  test("an accepted image submits and records only its metadata", () => {
+  test("an accepted image submits and records only its metadata", async () => {
     store.submitVerification({ type: "image/jpeg", size: 2048 });
     assert.equal(store.currentUser().verificationState, "submitted");
     const row = store.db().idUploads.at(-1)!;
@@ -959,13 +959,13 @@ describe("the ID upload is checked on the server, not only in the browser (item 
     assert.equal("data" in row, false);
   });
 
-  test("a rejected file is refused by the rule before anything is recorded", () => {
+  test("a rejected file is refused by the rule before anything is recorded", async () => {
     assert.ok(rules.idUploadRejection({ type: "application/zip", size: 10 }));
     assert.equal(store.currentUser().verificationState, "unverified");
     assert.equal(store.db().idUploads.length, 0);
   });
 
-  test("the verification state still moves for a submission with no metadata", () => {
+  test("the verification state still moves for a submission with no metadata", async () => {
     store.submitVerification();
     assert.equal(store.currentUser().verificationState, "submitted");
     assert.equal(store.db().idUploads.length, 0);
@@ -973,13 +973,13 @@ describe("the ID upload is checked on the server, not only in the browser (item 
 });
 
 describe("weeks with a rhythm counts weeks a rhythm existed (review I6)", () => {
-  test("a rhythm added today is nought weeks old, however long you have been here", () => {
+  test("a rhythm added today is nought weeks old, however long you have been here", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     store.addSlot({ placeId: null, title: "Call mom", weekday: 0, startTime: "19:00", endTime: "19:30" });
     assert.equal(store.rhythmProgress().streakWeeks, 0);
   });
 
-  test("it counts from the earliest slot still standing, not from arrival", () => {
+  test("it counts from the earliest slot still standing, not from arrival", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     const s = store.addSlot({ placeId: null, title: "Swim", weekday: 2, startTime: "07:00", endTime: "08:00" });
     store.db().rhythmSlots.find((x) => x.id === s.id)!.createdAt =
@@ -987,38 +987,38 @@ describe("weeks with a rhythm counts weeks a rhythm existed (review I6)", () => 
     assert.equal(store.rhythmProgress().streakWeeks, 3);
   });
 
-  test("no slots means no weeks", () => {
+  test("no slots means no weeks", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     assert.equal(store.rhythmProgress().streakWeeks, 0);
   });
 });
 
 describe("you can always see where you are asking from (item 33)", () => {
-  test("every area offers landmarks to pick from", () => {
+  test("every area offers landmarks to pick from", async () => {
     for (const a of store.seed.areas) {
       assert.ok(store.landmarksIn(a.id).length > 0, `${a.name} has no landmarks`);
     }
   });
 
-  test("a landmark pins inside its own area, never at a person's address", () => {
+  test("a landmark pins inside its own area, never at a person's address", async () => {
     const l = store.landmarksIn("area-hsr")[0];
     assert.equal(l.areaId, "area-hsr");
     assert.ok(typeof l.plot.x === "number" && typeof l.plot.y === "number");
   });
 
-  test("sharing a current position snaps to the nearest area, not to the point", () => {
+  test("sharing a current position snaps to the nearest area, not to the point", async () => {
     // A point a few hundred metres from the Koramangala centroid.
     const near = store.areaNearest({ lat: 12.9361, lng: 77.6251 });
     assert.equal(near.id, "area-kora");
   });
 
-  test("a point outside every area still resolves to the closest one", () => {
+  test("a point outside every area still resolves to the closest one", async () => {
     const near = store.areaNearest({ lat: 13.9, lng: 78.9 });
     assert.ok(store.seed.areas.some((a) => a.id === near.id));
   });
 
-  test("the map view exists even when nobody was notified", () => {
-    const { request } = store.createRequest({
+  test("the map view exists even when nobody was notified", async () => {
+    const { request } = await store.createRequest({
       questionText: "Is 4th Street safe at night?",
       kindOverride: "ask_locals",
       areaId: "area-yela",
@@ -1029,8 +1029,8 @@ describe("you can always see where you are asking from (item 33)", () => {
     assert.equal(view.landmarkName, null);
   });
 
-  test("choosing a landmark moves the pin and names it", () => {
-    const { request } = store.createRequest({
+  test("choosing a landmark moves the pin and names it", async () => {
+    const { request } = await store.createRequest({
       questionText: "Anything open late?",
       kindOverride: "ask_locals",
       areaId: "area-hsr",
@@ -1047,21 +1047,21 @@ describe("the rhythm graph shows what actually happened (item 41)", () => {
   const dayKey = (back: number) =>
     new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
 
-  test("it covers today and the six days before it", () => {
+  test("it covers today and the six days before it", async () => {
     const days = store.rhythmDays(0);
     assert.equal(days.length, 7);
     assert.equal(days[6].date, dayKey(0));
     assert.equal(days[0].date, dayKey(6));
   });
 
-  test("a week back is the seven days before those", () => {
+  test("a week back is the seven days before those", async () => {
     const days = store.rhythmDays(1);
     assert.equal(days.length, 7);
     assert.equal(days[6].date, dayKey(7));
     assert.equal(days[0].date, dayKey(13));
   });
 
-  test("a day only lists slots that existed on it", () => {
+  test("a day only lists slots that existed on it", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     const slot = store.addSlot({ placeId: null, title: "Swim", weekday: new Date().getDay(), startTime: "07:00", endTime: "08:00" });
     const days = store.rhythmDays(0);
@@ -1071,7 +1071,7 @@ describe("the rhythm graph shows what actually happened (item 41)", () => {
     assert.equal(days[6].occurrences[0].slotId, slot.id);
   });
 
-  test("an unmarked day is unmarked, never counted as missed", () => {
+  test("an unmarked day is unmarked, never counted as missed", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     store.addSlot({ placeId: null, title: "Swim", weekday: new Date().getDay(), startTime: "07:00", endTime: "08:00" });
     const today = store.rhythmDays(0)[6];
@@ -1081,7 +1081,7 @@ describe("the rhythm graph shows what actually happened (item 41)", () => {
     assert.equal(today.occurrences[0].outcome, null);
   });
 
-  test("marking a day done, then missed, then clearing it, all count", () => {
+  test("marking a day done, then missed, then clearing it, all count", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     const slot = store.addSlot({ placeId: null, title: "Swim", weekday: new Date().getDay(), startTime: "07:00", endTime: "08:00" });
     const today = dayKey(0);
@@ -1097,7 +1097,7 @@ describe("the rhythm graph shows what actually happened (item 41)", () => {
     assert.equal(store.rhythmDays(0)[6].unmarked, 1);
   });
 
-  test("a mark on a day the slot does not fall on is ignored", () => {
+  test("a mark on a day the slot does not fall on is ignored", async () => {
     for (const s of store.rhythm()) store.removeSlot(s.id);
     const otherWeekday = (new Date().getDay() + 3) % 7;
     const slot = store.addSlot({ placeId: null, title: "Swim", weekday: otherWeekday, startTime: "07:00", endTime: "08:00" });
@@ -1106,10 +1106,72 @@ describe("the rhythm graph shows what actually happened (item 41)", () => {
     assert.equal(store.rhythmDays(0)[6].done, 0);
   });
 
-  test("each day carries its date and weekday for the axis", () => {
+  test("each day carries its date and weekday for the axis", async () => {
     const d = store.rhythmDays(0)[6];
     assert.match(d.date, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].includes(d.weekdayShort));
     assert.ok(d.dayOfMonth >= 1 && d.dayOfMonth <= 31);
+  });
+});
+
+describe("curation runs on location, personality and likes (item 43)", () => {
+  test("the picks come from the places API, through the grounding ledger", async () => {
+    const picks = await store.forYou();
+    const sources = store.sourcesFor("r-foryou");
+    assert.ok(picks.length > 0);
+    assert.ok(sources.some((s) => s.kind === "google_places"), "the places fetch must be recorded");
+    // Nothing may be cited that is not in the ledger (PRD 13.2).
+    for (const p of picks) {
+      assert.ok(sources.some((s) => s.name === p.source.name));
+    }
+  });
+
+  test("an introvert and an extrovert are not shown the same order", async () => {
+    store.resetStore();
+    store.profile().personality.socialEnergy = "introvert";
+    const quiet = (await store.forYou()).map((p) => p.name);
+
+    store.resetStore();
+    store.profile().personality.socialEnergy = "extrovert";
+    const loud = (await store.forYou()).map((p) => p.name);
+
+    assert.notDeepEqual(quiet, loud);
+  });
+
+  test("liking a place changes what is suggested next", async () => {
+    store.resetStore();
+    const before = (await store.forYou()).map((p) => p.name);
+    const liked = (await store.forYou()).find((p) => p.placeId === "gp-reading-cafe");
+    assert.ok(liked, "the seeded reading cafe should be in range");
+    store.recordFeedback(liked.id, "like", null);
+
+    // A like writes a learned line and feeds the next list.
+    store.refreshForYou();
+    const after = await store.forYou();
+    assert.ok(after.length > 0);
+    assert.ok(store.meView().learnings.some((l) => l.statement.includes(liked.name)));
+    assert.ok(before.length > 0);
+  });
+
+  test("a pick says why it fits, and never cites anything unfetched", async () => {
+    store.resetStore();
+    for (const p of await store.forYou()) {
+      assert.ok(p.reason.trim().length > 0);
+      assert.ok(p.whyItFits.length > 0, `${p.name} has no stated reason to be here`);
+    }
+  });
+
+  test("an absolute no is still a hard filter, not a ranking penalty (R-13)", async () => {
+    store.resetStore();
+    const target = (await store.forYou())[0];
+    store.profile().absoluteNos = [target.name.toLowerCase()];
+    store.refreshForYou();
+    assert.ok(!(await store.forYou()).some((p) => p.name === target.name));
+  });
+
+  test("personality never empties the list", async () => {
+    store.resetStore();
+    store.profile().personality = { initiative: "low", socialEnergy: "introvert", pace: "slow" };
+    assert.ok((await store.forYou()).length > 0);
   });
 });

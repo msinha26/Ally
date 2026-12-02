@@ -20,9 +20,10 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
-  currentUser, dayCount, essentials, forYou, greeting, isLiked, meView, myRequests,
-  notifiedFor, planView, profile, searchAreaId, seed,
+  currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces, meView,
+  myRequests, notifiedFor, planView, profile, searchAreaId, seed,
 } from "@/lib/store";
+import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
 import { AreaSelect } from "@/components/AreaSelect";
@@ -49,8 +50,8 @@ export default async function HomePage() {
   const latest = requests[0];
   const history = requests.slice(latest ? 1 : 0, 7);
 
-  const picks = forYou();
-  const basics = essentials();
+  const picks = await forYou();
+  const basics = await essentials();
 
   const areaName = seed.areaById(searchAreaId())?.name ?? "your area";
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
@@ -118,6 +119,8 @@ export default async function HomePage() {
                   key={pk.id}
                   pickId={pk.id}
                   liked={isLiked(pk.id)}
+                  whyItFits={pk.whyItFits}
+                  travelTimeEstimated={pk.travelTimeEstimated}
                   href={`/picks/${pk.placeId}`}
                   name={pk.name}
                   distanceM={pk.distanceM}
@@ -152,6 +155,8 @@ export default async function HomePage() {
                   key={pk.id}
                   pickId={pk.id}
                   liked={isLiked(pk.id)}
+                  whyItFits={pk.whyItFits}
+                  travelTimeEstimated={pk.travelTimeEstimated}
                   href={`/picks/${pk.placeId}`}
                   name={pk.name}
                   distanceM={pk.distanceM}
@@ -284,11 +289,20 @@ export default async function HomePage() {
 /* One line naming what Ally is actually personalising on, drawn from the
    person's own profile. Personalisation that cannot be seen is indistinguishable
    from a popularity list. */
+/* The signals actually driving the list, named. Drawn from the same
+   tasteSignals() call the ranking uses, so the line cannot drift from the
+   behaviour it describes. */
 function PersonalisationLine() {
-  const learned = meView().learnings.slice(0, 2).map((l) => l.statement.toLowerCase());
-  const nos = profile().absoluteNos;
+  const p = profile();
+  const signals = tasteSignals({
+    personality: p.personality,
+    interests: currentUser().interests,
+    learnings: meView().learnings.map((l) => l.statement),
+    likedPlaces: likedPlaces(),
+  });
+  const nos = p.absoluteNos;
 
-  if (learned.length === 0 && nos.length === 0) {
+  if (signals.because.length === 0 && nos.length === 0) {
     return (
       <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
         These come from your profile. The more you tell Ally, the better they get.
@@ -298,12 +312,17 @@ function PersonalisationLine() {
 
   // Composed as one string: JSX text nodes would put a space before the stop.
   const line =
-    `Because ${learned.join(", and ").replace(/\.$/, "")}` +
+    (signals.because.length > 0
+      ? `Because ${signals.because.slice(0, 3).join(", and ").replace(/\.$/, "")}`
+      : "From your profile") +
     (nos.length > 0 ? `. Never ${nos.join(" or ")}` : "") +
     ".";
 
   return (
-    <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>{line}</span>
+    <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
+      {line}{" "}
+      <Link href="/settings" style={{ fontSize: 12 }}>Change any of this</Link>
+    </span>
   );
 }
 

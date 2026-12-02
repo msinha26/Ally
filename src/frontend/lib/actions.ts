@@ -91,7 +91,7 @@ export async function askAction(formData: FormData) {
   const budgetRaw = String(formData.get("budgetMinor") ?? "");
   const audience = String(formData.get("audience") ?? "anyone") as "anyone" | "women_only" | "custom";
 
-  const { request } = store.createRequest({
+  const { request } = await store.createRequest({
     questionText,
     kindOverride,
     areaId,
@@ -108,7 +108,7 @@ export async function setModeAction(requestId: string, mode: RequestKind) {
   await requireUser();
   const req = store.requestById(requestId);
   if (!req) return;
-  const { request } = store.createRequest({
+  const { request } = await store.createRequest({
     questionText: req.questionText,
     kindOverride: mode,
     areaId: req.areaId,
@@ -150,7 +150,7 @@ export async function askLocalsAboutListAction(formData: FormData) {
   const questionText = String(formData.get("question") ?? "").trim();
   if (!questionText) return;
 
-  const { request } = store.createRequest({
+  const { request } = await store.createRequest({
     questionText,
     kindOverride: "ask_locals",
     areaId: store.searchAreaId(),

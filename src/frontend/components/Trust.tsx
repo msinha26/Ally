@@ -175,6 +175,11 @@ export interface PickCardProps {
   saved?: boolean;
   primary?: boolean;
   liked?: boolean;
+  /** Why this is in the list: one line per signal that lifted it. Shown so
+      personalisation is visible rather than asserted (PRD 4.7). */
+  whyItFits?: string[];
+  /** The travel time came from straight-line distance, not the Routes API. */
+  travelTimeEstimated?: boolean;
   /** The path to revalidate after a like, when the card is not on Home. */
   back?: string;
 }
@@ -182,7 +187,7 @@ export interface PickCardProps {
 export function PickCard(props: PickCardProps) {
   const {
     href, pickId, name, distanceM, reason, source, travelTimeS, safetyFlag,
-    unbacked, saved, primary, liked, back,
+    unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated,
   } = props;
 
   if (!reason.trim()) {
@@ -199,11 +204,21 @@ export function PickCard(props: PickCardProps) {
         </span>
         <span className="meta" style={{ display: "block", marginTop: 4 }}>
           {formatDistance(distanceM)}
-          {travelTimeS ? ` · ${Math.round(travelTimeS / 60)} min away` : ""}
+          {travelTimeS
+            ? ` · ${Math.round(travelTimeS / 60)} min${travelTimeEstimated ? " (estimated)" : ""} away`
+            : ""}
           {" · "}
           {reason}
         </span>
       </Link>
+
+      {/* Why this one, for this person. Each line comes from a signal the
+          person can see and change on Settings (R-07). */}
+      {whyItFits && whyItFits.length > 0 && (
+        <span className="meta" style={{ fontSize: 12, color: "var(--accent-deep)" }}>
+          {whyItFits.slice(0, 2).join(" · ")}
+        </span>
+      )}
 
       {unbacked && (
         <span className="notice notice-warn" style={{ fontSize: 12 }}>

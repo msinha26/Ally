@@ -28,7 +28,7 @@ export default async function PickDetailsPage({
 
   // Find the pick that produced this view, so feedback attaches to a real
   // impression rather than to a bare place id.
-  forYou();
+  await forYou();
   const pick =
     myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId && (!from || p.id.includes(from))) ??
     myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId);
