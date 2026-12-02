@@ -1,0 +1,221 @@
+name: CI
+
+# Gate order matches HLD section 13.4: typecheck -> lint -> unit -> component ->
+# integration -> build -> e2e -> accessibility.
+#
+# Nothing is implemented yet, so every job guards on the existence of a manifest and
+# skips cleanly on an empty repository rather than failing red. Remove the guards as
+# each tier lands.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  docs:
+    name: Docs and links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Required documents are present
+        run: |
+          set -euo pipefail
+          required=(
+            CLAUDE.md
+            README.md
+            docs/product/prd.md
+            docs/engineering/hld/engineering-doc.md
+            docs/design/design-spec.md
+            docs/design/design-guidelines.md
+          )
+          missing=0
+          for f in "${required[@]}"; do
+            if [ ! -f "$f" ]; then echo "::error file=$f::required document is missing"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Relative links in docs resolve
+        run: |
+          set -uo pipefail
+          fail=0
+          while IFS= read -r -d '' doc; do
+            dir=$(dirname "$doc")
+            grep -oE '\]\([^)#:]+\)' "$doc" 2>/dev/null \
+              | sed -E 's/^\]\(//; s/\)$//' \
+              | while IFS= read -r link; do
+                  case "$link" in http*|mailto:*|"") continue ;; esac
+                  target="${link%%#*}"
+                  [ -z "$target" ] && continue
+                  if [ ! -e "$dir/$target" ]; then
+                    echo "::error file=$doc::broken relative link -> $target"
+                    exit 1
+                  fi
+                done || fail=1
+          done < <(find . -name '*.md' -not -path './node_modules/*' -print0)
+          exit $fail
+
+  verify:
+    name: Typecheck, lint, test, build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ally_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is there anything to build yet?
+        id: present
+        run: |
+          if [ -f package.json ]; then echo "yes=true" >> "$GITHUB_OUTPUT";
+          else echo "yes=false" >> "$GITHUB_OUTPUT";
+            echo "::notice::No package.json yet — src/ is still scaffolding. Skipping build and test jobs.";
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.present.outputs.yes == 'true'
+        with: { version: 9 }
+
+      - uses: actions/setup-node@v4
+        if: steps.present.outputs.yes == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm -r typecheck
+
+      - name: Lint
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm -r lint
+
+      # HLD section 13 and ADR-0005: rules/ and the grounding verifier carry
+      # 100% branch coverage, and a gap fails the build rather than the review.
+      - name: Unit and component tests
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm -r test:unit -- --coverage
+
+      - name: Integration tests
+        if: steps.present.outputs.yes == 'true'
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/ally_test
+          REDIS_URL: redis://localhost:6379
+        run: pnpm -r test:integration
+
+      - name: Build
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm -r build
+
+  e2e:
+    name: End to end and accessibility
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Is there an e2e suite yet?
+        id: present
+        run: |
+          if [ -f package.json ] && [ -n "$(find tests/e2e -name '*.e2e.ts' -print -quit 2>/dev/null)" ]; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No end-to-end specs yet. Skipping."
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.present.outputs.yes == 'true'
+        with: { version: 9 }
+
+      - uses: actions/setup-node@v4
+        if: steps.present.outputs.yes == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Install and browsers
+        if: steps.present.outputs.yes == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium webkit firefox
+
+      # The 16 PRD journeys, at 390px and 1280px, with the model layer stubbed
+      # by the recorded source corpus.
+      - name: Playwright
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm test:e2e
+
+      # NFR 9.6: WCAG 2.1 AA. Zero serious or critical violations, merge-blocking.
+      - name: Accessibility
+        if: steps.present.outputs.yes == 'true'
+        run: pnpm test:a11y
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.present.outputs.yes == 'true'
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+
+  ai-evals:
+    name: AI evals — grounding, HHH, traps, red team
+    runs-on: ubuntu-latest
+    # Runs on a PR that touches prompts, AI code or a model id, and nightly on main.
+    # A failing trap or red-team case blocks the merge (HLD 13.3).
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Did this change touch the AI layer?
+        id: touched
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.sha }}"
+          if [ -z "$base" ]; then echo "yes=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "$base" "$head" | grep -qE '(ai/|prompts/|models?\.(ts|json)|rules/)'; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "yes=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No change under ai/, prompts/ or rules/. Skipping evals."
+          fi
+
+      - name: Suite present?
+        id: present
+        if: steps.touched.outputs.yes == 'true'
+        run: |
+          if [ -f promptfooconfig.yaml ]; then echo "yes=true" >> "$GITHUB_OUTPUT";
+          else echo "yes=false" >> "$GITHUB_OUTPUT"; echo "::notice::No promptfoo config yet. Skipping."; fi
+
+      - name: promptfoo
+        if: steps.present.outputs.yes == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CHECKER_API_KEY: ${{ secrets.CHECKER_API_KEY }}
+        run: pnpm exec promptfoo eval --no-cache --fail-on-error
