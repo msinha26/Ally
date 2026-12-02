@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { signupAction } from "@/lib/actions";
+import { googleOAuthConfigured } from "@/lib/google-oauth";
 
 const SIGNUP_ERROR: Record<string, string> = {
   taken: "There's already an account for that address. Try logging in instead.",
@@ -94,9 +95,20 @@ export default async function WelcomePage({
               </div>
             )}
 
-            {/* Google is a stub: it asks for the address rather than running
-                OAuth, and then takes the same path as email — including the
-                confirmation link, which both routes send (item 1). */}
+            {/* With the OAuth key pair set this is the real flow: the
+                round trip to Google, with Ally never seeing a password.
+                Without it, the stub asks for the address and takes the same
+                path as email — including the confirmation link, which both
+                routes send (item 1). */}
+            {googleOAuthConfigured() ? (
+              <a
+                href="/api/auth/google/start"
+                className="btn2"
+                style={{ textAlign: "center", display: "block" }}
+              >
+                Continue with Google
+              </a>
+            ) : (
             <form action={signupAction} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <input type="hidden" name="via" value="google" />
               <label className="field">
@@ -112,6 +124,7 @@ export default async function WelcomePage({
               </label>
               <button type="submit" className="btn2">Continue with Google</button>
             </form>
+            )}
 
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--ink-muted)", fontSize: 12 }}>
               <span style={{ flex: 1, height: 1, background: "var(--border)" }} />

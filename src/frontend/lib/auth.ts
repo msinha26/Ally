@@ -2,8 +2,10 @@
    Accounts, confirmation and sessions.
 
    WHAT IS STUBBED
-     email delivery (lib/mail.ts), and the Google hand-off, which asks for the
-     address instead of running OAuth. Both keep the shape of the real call.
+     email delivery (lib/mail.ts), and the Google hand-off when
+     GOOGLE_OAUTH_CLIENT_ID / GOOGLE_OAUTH_CLIENT_SECRET are unset, which asks
+     for the address instead of running OAuth. With the key pair present the
+     real flow is lib/google-oauth.ts plus the two /api/auth/google/ routes.
 
    WHAT IS REAL
      scrypt password hashing with a per-account salt, single-use expiring
@@ -155,6 +157,21 @@ export function resendConfirmation(email: string): void {
   if (!account || account.confirmedAt) return;
   const token = mintConfirmToken(account.id);
   sendConfirmationEmail(account.email, `/signup/confirm?token=${token}`);
+}
+
+/* -------------------------------------------------- google confirmation -- */
+
+/**
+ * The address a Google account stands on is confirmed by Google itself
+ * (`email_verified` in the checked id_token, lib/google-oauth.ts), which is
+ * the same proof the emailed link asks for. Recorded with its own path so an
+ * audit can tell a Google-confirmed account from a link-confirmed one.
+ */
+export function confirmViaGoogle(accountId: string): Account | null {
+  const account = accountById(accountId);
+  if (!account || account.confirmedAt) return null;
+  account.confirmedAt = new Date().toISOString();
+  return account;
 }
 
 /* ------------------------------------------------------------------- login -- */

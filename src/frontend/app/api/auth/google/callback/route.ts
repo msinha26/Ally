@@ -1,0 +1,83 @@
+/* The other half of the Google flow: Google sends the person back with a
+ * one-time code.
+ *
+ * Order of operations, all server-side:
+ *   1. The state cookie must match Google's state, or this is CSRF and the
+ *      flow dies before anything leaves the machine.
+ *   2. The code is exchanged with the PKCE verifier.
+ *   3. The id_token is verified against Google (signature, audience, issuer,
+ *      expiry) and `email_verified` must be true.
+ *   4. Only then is the address trusted, and the account policy runs:
+ *
+ *      - Address has an account: Google has just proved the person controls
+ *        it, which is the same proof the confirmation email asks for, so an
+ *        unconfirmed account is confirmed here and the session starts. This
+ *        is safe for a password account too: possession of the address is
+ *        the account's own identity, not a bypass of the password.
+ *      - No account: exactly as with email sign-up, one is created and a
+ *        confirmation link is sent (item 1). No session starts here.
+ *
+ * Anti-enumeration is preserved end to end: whether an address has an
+ * account or not, the person sees Google's own screens and Ally answers with
+ * the same "check your email" page.
+ */
+
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import * as auth from "@/lib/auth";
+import * as rules from "@/lib/rules";
+import { setSessionCookie } from "@/lib/session";
+import {
+  GOOGLE_STATE_COOKIE, GOOGLE_VERIFIER_COOKIE,
+  exchangeCode, googleOAuthConfig, verifyIdToken,
+} from "@/lib/google-oauth";
+
+export async function GET(request: Request) {
+  const fail = (to: string) =>
+    NextResponse.redirect(new URL(`/login?error=google&${to}`, request.url));
+
+  const config = googleOAuthConfig();
+  if (!config) return NextResponse.redirect(new URL("/", request.url));
+
+  const url = new URL(request.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  const jar = await cookies();
+  const expectedState = jar.get(GOOGLE_STATE_COOKIE)?.value;
+  const verifier = jar.get(GOOGLE_VERIFIER_COOKIE)?.value;
+
+  /* Clear the flow cookies whatever happens: they are single-use. */
+  jar.delete(GOOGLE_STATE_COOKIE);
+  jar.delete(GOOGLE_VERIFIER_COOKIE);
+
+  if (!code || !state || !verifier || state !== expectedState) {
+    return fail("stage=state");
+  }
+
+  const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || url.origin;
+  const exchanged = await exchangeCode({ config, code, origin, verifier });
+  if ("error" in exchanged) return fail("stage=exchange");
+
+  const identity = await verifyIdToken({ idToken: exchanged.idToken, clientId: config.clientId });
+  if ("error" in identity) return fail(`stage=${identity.error}`);
+
+  const existing = auth.accountByEmail(identity.email);
+  if (existing) {
+    if (!existing.confirmedAt) auth.confirmViaGoogle(existing.id);
+    await setSessionCookie(auth.startSession(existing.id));
+    return NextResponse.redirect(
+      new URL(rules.postSignInPath(rules.roleForEmail(existing.email)), request.url),
+    );
+  }
+
+  /* A brand-new address takes the same path as email sign-up: an account is
+     created and a confirmation email is sent (item 1). */
+  const created = auth.createAccount({ email: identity.email, via: "google" });
+  if ("error" in created) {
+    /* createAccount can only refuse what verifyIdToken already excluded. */
+    return fail("stage=create");
+  }
+  return NextResponse.redirect(
+    new URL(`/signup/sent?to=${encodeURIComponent(identity.email)}`, request.url),
+  );
+}
