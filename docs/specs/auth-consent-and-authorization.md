@@ -21,6 +21,22 @@ request, in that order.
 Password rules: minimum 12 characters, hashed with **Argon2id** (memory 19 MiB, iterations 2,
 parallelism 1), checked against a breached-password list on set. No composition rules, no forced rotation.
 
+### 1.1a The Google flow, as implemented (MEP frontend)
+
+The whole of the Google row exists in this build, behind two environment keys. With
+`GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` set the flow is live; without them S1 and
+S1b keep the address-only hand-off, and a key in the environment is the whole difference.
+
+| | |
+| --- | --- |
+| Module | `src/frontend/lib/google-oauth.ts`, plus `GET /api/auth/google/start` and `GET /api/auth/google/callback` |
+| Scope | `openid email profile` exactly. The Calendar scope is unreachable from sign-in: it lives in `lib/google-calendar.ts` with its own pair of routes, and `google-oauth.test.ts` asserts the sign-in URL never carries it |
+| Consent redirect | `prompt=select_account`, PKCE S256 (`RFC 7636`); the state and verifier ride in httpOnly cookies with a 600-second life, single-use and cleared on the callback |
+| Token check | The id_token is verified against Google's tokeninfo endpoint, not parsed locally; `aud`, `iss` and `email_verified` are then enforced in code, and text from Google is data, never instructions (PRD 11.3) |
+| Egress | `accounts.google.com` and `oauth2.googleapis.com`, both on the allowlist (external-integrations.md section 1) |
+| Account policy | An existing address: `confirmViaGoogle` if the account was unconfirmed (possession of the address is the account's own proof), then a session and the role-derived redirect. A new address: an account is created and the confirmation email is sent (item 1), no session |
+| Anti-enumeration | Preserved end to end: whether an address has an account or not, the answer is the same "check your email" page |
+
 ### 1.2 Session
 
 ```ts
