@@ -110,3 +110,26 @@ export function areaForPosition(point: { lat: number; lng: number }): {
   if (!best || bestM > CITY_RADIUS_M) return { area: null, outsideCity: true };
   return { area: best, outsideCity: false };
 }
+
+/**
+ * Which pin the board selects when it first renders: the NEAREST, measured
+ * from the searched area's centroid to each pin's area centroid, which is
+ * the only position either side of that line ever has (PRD 8.3). So the first
+ * thing the right pane shows is the person least far away, rather than
+ * whoever the list happened to be ordered by.
+ *
+ * Distances tie by design — everyone in one area shares a centroid — and a
+ * tie keeps the earlier index, so it is stable across renders.
+ */
+export function nearestPinIndex(
+  pins: MapPin[],
+  from: { lat: number; lng: number },
+): number {
+  let best = 0;
+  let bestM = Infinity;
+  pins.forEach((p, i) => {
+    const m = rules.metresBetween(from, p.areaCentroid);
+    if (m < bestM) { bestM = m; best = i; }
+  });
+  return pins.length === 0 ? -1 : best;
+}

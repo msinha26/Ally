@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { PersonSheet, SafetyMenu, type PublicPersonView } from "@/components/Trust";
-import { blockAction, openThreadAction, showDifferentAction } from "@/lib/actions";
-import { mapPinFor } from "@/lib/map";
+import { blockAction, openThreadAction } from "@/lib/actions";
+import { mapPinFor, nearestPinIndex } from "@/lib/map";
 import { AreaMap } from "./AreaMap";
 
 interface Entry {
@@ -26,7 +26,15 @@ export function PeopleBoard({
   people: Entry[];
   isCompany: boolean;
 }) {
-  const [sel, setSel] = useState(0);
+  /* Everyone who opted into being contacted for this request is a pin from
+     the start, and the NEAREST pin opens selected: the person least far away
+     is on the right before the first tap, so the pane is never empty. */
+  const [sel, setSel] = useState(() =>
+    nearestPinIndex(
+      people.map((e) => ({ id: e.person.id, areaCentroid: e.areaCentroid, areaName: e.areaName, replied: e.replied })),
+      centre,
+    ),
+  );
   const [blocked, setBlocked] = useState<string[]>([]);
   /* On a phone the detail pane sits below the map, past the fold, so a pin tap
      would look like it did nothing. Opening it as a sheet makes
@@ -89,14 +97,9 @@ export function PeopleBoard({
           }
         />
 
-        <form action={showDifferentAction.bind(null, requestId)}>
-          <button type="submit" className="chip" style={{ alignSelf: "center", minHeight: 40 }}>
-            Show me different people
-          </button>
-        </form>
-
         <p style={{ margin: 0, fontSize: 11 }} className="muted">
-          Pins show neighbourhoods only, never exact locations. People in the same area share a pin.
+          Tap any pin to see and contact other people in the area. Pins show neighbourhoods only,
+          never exact locations, and people in the same area share a pin.
         </p>
 
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -155,7 +158,10 @@ export function PeopleBoard({
                 </button>
               </form>
 
-              {/* One Block, inside the safety menu. There used to be two. */}
+              {/* One Block, inside the safety menu. There used to be two.
+                  Emergency is NOT here: this pane is the way to a chat, and
+                  Emergency stays on the main nav and the Emergency screen
+                  rather than beside a conversation (item 11). */}
               <form
                 action={blockAction}
                 onSubmit={() => setBlocked((b) => [...b, current.person.id])}
@@ -163,7 +169,7 @@ export function PeopleBoard({
               >
                 <input type="hidden" name="userId" value={current.person.id} />
                 <input type="hidden" name="back" value={`/requests/${requestId}/people`} />
-                <SafetyMenu subjectId={current.person.id} blockButton />
+                <SafetyMenu subjectId={current.person.id} blockButton showEmergency={false} />
               </form>
             </>
           )}

@@ -15,6 +15,8 @@ follow them; **the PRD does not yet**, and needs updating.
 
 | Date | Change | Conflicts with |
 | --- | --- | --- |
+| 2026-12-02 | Emergency is removed from every chat-adjacent surface: the people map's profile pane keeps Report and Block only. Nobody is in danger mid-chat, and Block is enough there | Nothing. Extends item 11's narrowing of R-27; Emergency stays on the main nav and the Emergency screen |
+| 2026-12-02 | "Show me different people" is removed from the locals map. Everyone who opted into being contacted is on the map from the start; the nearest pin opens selected, and the subtext says pins are tappable | Nothing. The matcher's ordering is unchanged |
 | 2026-12-01 | Five onboarding questions are mandatory: name, new-or-settled, where from, when arrived, tell us about yourself | **R-03**, "every question skippable". See [`../specs/onboarding-and-profile.md`](../specs/onboarding-and-profile.md) section 0.1 |
 | 2026-12-01 | "Tell us something about yourself" moves to question 3 and its answer suppresses up to seven later questions | Nothing. Extends Journey 1 step 8 |
 | 2026-12-01 | "How easily do you talk to new people" becomes four labels instead of a 1-to-5 scale | Nothing |

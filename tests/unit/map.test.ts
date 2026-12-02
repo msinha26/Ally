@@ -16,7 +16,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  CITY_RADIUS_M, areaForPosition, backFromPeopleMap, mapPinFor, mapsMode,
+  CITY_RADIUS_M, areaForPosition, backFromPeopleMap, mapPinFor, mapsMode, nearestPinIndex,
 } from "../../src/frontend/lib/map.ts";
 import * as seed from "../../src/frontend/lib/seed.ts";
 
@@ -109,5 +109,32 @@ describe("the way back from the locals map", () => {
     assert.equal(backFromPeopleMap("https://evil.example", "r-9"), "/ask/r-9");
     assert.equal(backFromPeopleMap("//evil.example", "r-9"), "/ask/r-9");
     assert.equal(backFromPeopleMap("/anything", "r-9"), "/ask/r-9");
+  });
+});
+
+describe("the pin the board opens with", () => {
+  test("the nearest pin is selected before the first tap", () => {
+    const hsrPin = mapPinFor({ id: "u-a", area: seed.areaById("area-hsr")!, replied: false });
+    const koraPin = mapPinFor({ id: "u-b", area: seed.areaById("area-kora")!, replied: false });
+    // Searching from HSR: the HSR pin is nearer than Koramangala's.
+    assert.equal(nearestPinIndex([koraPin, hsrPin], seed.areaById("area-hsr")!.centroid), 1);
+  });
+
+  test("a tie keeps the earlier index, so it is stable across renders", () => {
+    const a = mapPinFor({ id: "u-a", area: hsr, replied: false });
+    const b = mapPinFor({ id: "u-b", area: hsr, replied: false });
+    assert.equal(nearestPinIndex([a, b], hsr.centroid), 0);
+  });
+
+  test("no pins at all selects nothing, and the pane says why", () => {
+    assert.equal(nearestPinIndex([], hsr.centroid), -1);
+  });
+
+  test("the measurement is between centroids only, never a person's own position", () => {
+    const pin = mapPinFor({ id: "u-a", area: hsr, replied: false });
+    // The MapPin type has no other position field; the function only reads
+    // areaCentroid. Asserting the pin's shape keeps it that way.
+    assert.deepEqual(Object.keys(pin).sort(), ["areaCentroid", "areaName", "id", "replied"]);
+    assert.equal(nearestPinIndex([pin], hsr.centroid), 0);
   });
 });

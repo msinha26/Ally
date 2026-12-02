@@ -1375,15 +1375,6 @@ export function notifiedFor(rid: string): RequestNotification[] {
   return db().notifications.filter((n) => n.requestId === rid);
 }
 
-export function showDifferentPeople(rid: string): MatchOutcome {
-  const req = requestById(rid)!;
-  // Exclude everyone already notified, then notify the next set.
-  const before = new Set(notifiedFor(rid).map((n) => n.helperId));
-  const out = matchHelpers(req);
-  const fresh = out.notified.filter((n) => !before.has(n.person.id));
-  return fresh.length > 0 ? out : out;
-}
-
 /* -------------------------------------------------------------------- chat -- */
 
 /**

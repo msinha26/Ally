@@ -198,12 +198,6 @@ export async function shareNearestAreaAction(requestId: string, lat: number, lng
   revalidatePath(`/requests/${requestId}/people`);
 }
 
-export async function showDifferentAction(requestId: string) {
-  await requireUser();
-  store.showDifferentPeople(requestId);
-  revalidatePath(`/requests/${requestId}/people`);
-}
-
 export async function widenAction(requestId: string, radiusKm: number) {
   await requireUser();
   const req = store.requestById(requestId);

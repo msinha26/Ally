@@ -324,7 +324,7 @@ export function PersonSheet({
 /* ------------------------------------------------------------- safety menu -- */
 
 /** Report, Block and Emergency, from every profile and pin (R-27, narrowed by
-    item 11: not from a chat menu — see docs/product/changelog.md). */
+    item 11 and the 2026-12-02 review — never on a chat surface). */
 export function SafetyMenu({
   subjectId, threadId, onBlock, compact, blockButton, showEmergency,
 }: {
@@ -335,8 +335,9 @@ export function SafetyMenu({
   /** Renders Block as a submit for the enclosing form, so a profile has one
       Block rather than two. */
   blockButton?: boolean;
-  /** Emergency is on by default, for pins and profiles. The chat menu is the
-      one place it is not offered (item 11). */
+  /** Emergency is on by default. It is OFF wherever the surface leads into a
+      conversation — the people map's profile pane and the chat menu — because
+      nobody is in danger mid-chat and Block is enough there (item 11). */
   showEmergency?: boolean;
 }) {
   const reportHref = `/me/reports?subject=${subjectId}${threadId ? `&thread=${threadId}` : ""}`;
