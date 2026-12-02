@@ -75,6 +75,10 @@ export interface PrivateAttributes {
 export interface HelperSettings {
   userId: string;
   role: HelperRole;
+  /** Who the helper is company for, asked only when the role includes
+      company, as ONE row with a choice — not three separate rows.
+      Optional: absent means "men / women", the existing behaviour. */
+  companyFor?: "any" | "men" | "women";
   areas: string[];
   topics: string[];
   languages: string[];

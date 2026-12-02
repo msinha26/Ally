@@ -673,6 +673,14 @@ describe("open to being a helper is one yes/no toggle (R-33)", () => {
     const h = store.meView().helperSettings!;
     assert.equal(h.stopped, true, "a helper nobody can match is not a helper");
   });
+
+  test("who the company is for is one choice beside the row, kept on re-open", async () => {
+    store.setHelperOpen(true, undefined, "company", "women");
+    assert.equal(store.meView().helperSettings!.companyFor, "women");
+    store.setHelperOpen(false);
+    store.setHelperOpen(true);
+    assert.equal(store.meView().helperSettings!.companyFor, "women", "the choice survives the stop");
+  });
 });
 
 /* ===========================================================================

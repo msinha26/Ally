@@ -508,8 +508,9 @@ export async function publicSummaryAction(formData: FormData) {
     the helper row with the kind chosen beside the slider (PRD Journey 5, R-33). */
 export async function helperOpenAction(formData: FormData) {
   await requireUser();
-  /* The toggle sends yes/no, plus what kind of helping — company for
-     men / women, and responding to questions — but only once they said
+  /* The toggle sends yes/no, plus what kind of helping — one row of
+     company with WHO beside it (any / men / women), and responding to
+     questions — but only once they said
      yes. The two kind boxes fold into the one stored role. Checking
      neither kind while saying yes is the same as saying no: a helper
      nobody can match is not a helper. The weekly cap is never asked here:
@@ -517,10 +518,14 @@ export async function helperOpenAction(formData: FormData) {
   const checked = (name: string) => formData.get(name) === "on" || formData.get(name) === "true";
   const company = checked("company");
   const questions = checked("questions");
+  const companyForRaw = String(formData.get("companyFor") ?? "any");
+  const companyFor = (["any", "men", "women"] as const).includes(companyForRaw as never)
+    ? (companyForRaw as "any" | "men" | "women")
+    : "any";
   const role: "answer" | "company" | "both" =
     company && questions ? "both" : questions ? "answer" : "company";
   const open = checked("open") && (company || questions);
-  store.setHelperOpen(open, undefined, role);
+  store.setHelperOpen(open, undefined, role, companyFor);
   revalidatePath("/settings");
 }
 

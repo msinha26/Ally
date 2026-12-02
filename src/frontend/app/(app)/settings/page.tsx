@@ -130,6 +130,7 @@ export default async function SettingsPage({
       <HelperToggle
         weeklyLimit={m.helperSettings?.weeklyLimit ?? null}
         role={m.helperSettings?.role ?? "both"}
+        companyFor={m.helperSettings?.companyFor ?? "any"}
         stopped={m.helperSettings?.stopped ?? false}
       />
 

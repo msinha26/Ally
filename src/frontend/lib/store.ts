@@ -2206,6 +2206,7 @@ export function setHelperOpen(
   open: boolean,
   weeklyLimit?: number | null,
   role?: HelperRole,
+  companyFor?: "any" | "men" | "women",
 ): void {
   const meId = actingUserId();
   const existing = db().helperSettings.find((h) => h.userId === meId);
@@ -2219,12 +2220,14 @@ export function setHelperOpen(
     existing.stopped = false;
     if (role) existing.role = role;
     if (typeof weeklyLimit === "number") existing.weeklyLimit = Math.max(1, weeklyLimit);
+    if (companyFor) existing.companyFor = companyFor;
     return;
   }
   const u = currentUser();
   db().helperSettings.push({
     userId: meId,
     role: role ?? "both",
+    companyFor: companyFor ?? "any",
     areas: u.homeAreaId ? [u.homeAreaId] : [],
     topics: [],
     languages: u.languages.map((l) => l.code),
