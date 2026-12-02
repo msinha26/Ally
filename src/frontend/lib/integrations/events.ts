@@ -27,6 +27,49 @@ function complete(e: Partial<EventResult>): e is EventResult {
   return Boolean(e.title?.trim() && e.startsAt?.trim() && e.placeName?.trim() && e.bookingUrl?.trim());
 }
 
+/**
+ * One search result to an event, or null.
+ *
+ * VERIFIED AGAINST LIVE BRAVE, 2026-12-02. A web search for "events in HSR
+ * Layout this week" returns web pages ABOUT events — listing sites, city
+ * guides, and in one case a news story about an assault. Not one carried a
+ * venue or a booking link, and `age` / `page_age` is when the PAGE was
+ * published, not when anything happens.
+ *
+ * So a bare search result can never become an event. It is promoted only
+ * when the result carries STRUCTURED event data — a real start time and a
+ * real venue — which in practice means schema.org `Event` markup read from
+ * the page itself. Until that extraction step exists this returns null for
+ * everything a plain web search produces, which is the correct answer: an
+ * invented date on a page Ally has not read is exactly the kind of fact the
+ * grounding rule exists to prevent (PRD 11.5, 13.2).
+ */
+export function eventFromSearchResult(raw: {
+  title?: string;
+  url?: string;
+  age?: string;
+  page_age?: string;
+  /** Structured event data, when a later extraction step has supplied it. */
+  event?: { startsAt?: string; placeName?: string };
+}): EventResult | null {
+  const title = raw.title?.trim();
+  const bookingUrl = raw.url?.trim();
+  const startsAt = raw.event?.startsAt?.trim();
+  const placeName = raw.event?.placeName?.trim();
+
+  /* All four, or nothing. A date with nowhere to book is not an event, and
+     `age` is explicitly NOT a substitute for a start time. */
+  if (!title || !bookingUrl || !startsAt || !placeName) return null;
+
+  const t = new Date(startsAt).getTime();
+  if (!Number.isFinite(t)) return null;
+  /* Already over is not an event, whatever the search window is. The day of
+     grace covers an event running this evening (PRD 11.5). */
+  if (t < Date.now() - 86_400_000) return null;
+
+  return { title, startsAt, placeName, bookingUrl };
+}
+
 const stub: EventsClient = {
   async search({ areaName, lookaheadDays }) {
     const area = seed.areas.find((a) => a.name.toLowerCase() === areaName.toLowerCase());
@@ -50,17 +93,17 @@ function live(key: string): EventsClient {
         );
         if (!res.ok) throw new Error(`brave ${res.status}`);
 
-        const body = (await res.json()) as { web?: { results?: Array<{ title?: string; url?: string; age?: string }> } };
-        const candidates = (body.web?.results ?? []).map((r) => ({
-          title: r.title?.trim(),
-          startsAt: r.age ?? "",
-          placeName: args.areaName,
-          bookingUrl: r.url ?? "",
-        }));
+        const body = (await res.json()) as {
+          web?: { results?: Array<{ title?: string; url?: string; age?: string; page_age?: string }> };
+        };
 
-        /* Incomplete is dropped, not patched. The answer checker confirms each
-           survivor against its own link downstream. */
-        const events = candidates.filter(complete).filter((e) => withinWindow(e.startsAt, args.lookaheadDays));
+        /* Incomplete is dropped, never patched. Today this drops everything a
+           plain web search returns — see eventFromSearchResult. */
+        const events = (body.web?.results ?? [])
+          .map(eventFromSearchResult)
+          .filter((e): e is EventResult => e !== null)
+          .filter((e) => withinWindow(e.startsAt, args.lookaheadDays));
+
         return { events, sourceName: EVENTS_SOURCE_NAME };
       } catch {
         return { events: [], sourceName: EVENTS_SOURCE_NAME };

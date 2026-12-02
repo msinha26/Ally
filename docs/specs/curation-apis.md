@@ -160,7 +160,20 @@ Geocoding and Routes enabled. Four things only live traffic revealed, all fixed:
 | `results[0].address_components[0]` for a Koramangala point is **"4th Block"**, not "Koramangala". Every area match silently missed | `matchAreaName()` scans every component of every result |
 | Live places have no entry in Ally's editorial records, so every reason read "close to you" | `qualitiesFromSummary()` reads character out of **Google's own review summary**, which is fetched, cited and shown verbatim in the Source popover |
 
-The Brave events path is still unexercised — no key.
+**The Brave events path has now been run live too, and it does not work as specified.** A search for
+"events in HSR Layout this week" returned 20 results: city listing pages, an events guide, and a
+news story about an assault in HSR Layout. Not one was an event. None carried a venue or a booking
+link, and `age` / `page_age` is when the **page** was published, not when anything happens.
+
+The client therefore returns **zero events** against live Brave, which is the correct answer — the
+spec requires a title, a date, a place and a working booking link, or the event is dropped. What it
+does not do is pretend: `eventFromSearchResult()` promotes a result only when it carries structured
+event data, and a bare search result never does.
+
+**To make this feature real** the search needs a second step: fetch each candidate page and read
+schema.org `Event` markup (`startDate`, `location`, `offers.url`) out of it. The spec already implies
+this — "the answer checker confirms each event against its link" — but it is not built. It must also
+respect PRD 6.4: read structured markup the publisher chose to expose, never scrape a listing.
 
 And see section 0: for Place Details, Geocoding and events, a key changes nothing until the
 application actually calls those clients.

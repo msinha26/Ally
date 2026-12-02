@@ -12,7 +12,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  CURATION_APIS, integrationModes, matchAreaName, qualitiesFromSummary, toGoogleTypes,
+  CURATION_APIS, eventFromSearchResult, integrationModes, matchAreaName,
+  qualitiesFromSummary, toGoogleTypes,
   placesClient, geocodingClient,
   routesClient, eventsClient,
 } from "../../src/frontend/lib/integrations/index.ts";
@@ -271,5 +272,45 @@ describe("qualities for a live place come from Google's own review summary", () 
       "People say this art cafe offers a unique experience where visitors can paint " +
       "various ceramic items, including mugs and plates, while enjoying coffee in a calm space.";
     assert.ok(qualitiesFromSummary(real).length > 0);
+  });
+});
+
+describe("a web search result is not an event (verified against live Brave)", () => {
+  /* Real Brave results for "events in HSR Layout Bengaluru this week":
+       "Tech Events in Bengaluru 2026: Meetups, Workshops & AI"  — a listing page
+       "Bengaluru police arrest four for HSR Layout auto driver assault" — news
+       "Events in Bangalore, Today, This Weekend and Upcoming"   — a listing page
+     None is an event. None carries a venue or a booking link, and `age` is
+     when the PAGE was published, not when anything happens. */
+
+  test("a page-publication date is never read as an event date", () => {
+    assert.equal(eventFromSearchResult({ title: "Events in Bangalore", url: "https://x.test", age: "13 hours ago" }), null);
+    assert.equal(eventFromSearchResult({ title: "Events in Bangalore", url: "https://x.test", page_age: "2026-12-02T00:00:00" }), null);
+  });
+
+  test("a result with no start time is dropped, not dated from the page", () => {
+    assert.equal(eventFromSearchResult({ title: "What's on in Bengaluru", url: "https://x.test" }), null);
+  });
+
+  test("a result carrying real structured event data is accepted", () => {
+    const e = eventFromSearchResult({
+      title: "Jazz at the Humming Tree",
+      url: "https://tickets.test/jazz",
+      event: { startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), placeName: "The Humming Tree" },
+    });
+    assert.ok(e);
+    assert.equal(e.placeName, "The Humming Tree");
+    assert.equal(e.bookingUrl, "https://tickets.test/jazz");
+  });
+
+  test("structured data missing a venue or a link is still dropped", () => {
+    const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    assert.equal(eventFromSearchResult({ title: "X", url: "", event: { startsAt: soon, placeName: "Y" } }), null);
+    assert.equal(eventFromSearchResult({ title: "X", url: "https://x.test", event: { startsAt: soon, placeName: "" } }), null);
+  });
+
+  test("an event already past is dropped", () => {
+    const past = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    assert.equal(eventFromSearchResult({ title: "X", url: "https://x.test", event: { startsAt: past, placeName: "Y" } }), null);
   });
 });

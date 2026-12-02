@@ -25,7 +25,7 @@ export * from "./types.ts";
 export { placesClient, qualitiesFromSummary, toGoogleTypes } from "./places.ts";
 export { geocodingClient, matchAreaName } from "./geocoding.ts";
 export { routesClient } from "./routes.ts";
-export { eventsClient } from "./events.ts";
+export { eventsClient, eventFromSearchResult } from "./events.ts";
 export { PLACES_SOURCE_NAME, PLACES_ATTRIBUTION_URL } from "./places.ts";
 export { EVENTS_SOURCE_NAME } from "./events.ts";
 
