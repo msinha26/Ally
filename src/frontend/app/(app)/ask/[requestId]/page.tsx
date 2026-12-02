@@ -99,7 +99,6 @@ export default async function AskResultPage({
                   </div>
                 ))}
               </div>
-              <AskLocalsForm requestId={req.id} areaId={req.areaId} label={ASK_LOCALS_LABEL} />
             </>
           )}
 
@@ -139,10 +138,15 @@ export default async function AskResultPage({
 
               {/* Questions about the list itself go to people, not back to the
                   model (item 8). */}
-
-              {/* Always available, even when Ally answered well (R-10). */}
-              <AskLocalsForm requestId={req.id} areaId={req.areaId} label={ASK_LOCALS_LABEL} />
             </>
+          )}
+
+          {/* ONE "Ask locals instead" for the screen (item 32), and it is here
+              whether Ally answered well or not (R-10). It used to appear once
+              per result block, so a request with both an answer and picks
+              offered the same thing twice. */}
+          {(req.answer || req.picks.length > 0) && req.status !== "awaiting_consent" && (
+            <AskLocalsForm requestId={req.id} areaId={req.areaId} label={ASK_LOCALS_LABEL} />
           )}
 
           {/* ---------- already notifying: point at the map ----------
