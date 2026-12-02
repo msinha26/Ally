@@ -12,6 +12,7 @@ import assert from "node:assert/strict";
 
 import {
   BUDGET_TOLERANCE_PCT, DEMO_MIN_VERIFIED_FLAGS, ID_UPLOAD_FORMATS, ID_UPLOAD_MAX_BYTES,
+  NEARBY_RADIUS_KM, PLACE_RADIUS_KM,
   RuleViolation, THREAD_FREEZE_DAYS, idUploadRejection, mayUseModeratorConsole,
   bearingTo, pointAtDistance, postSignInPath, roleForEmail, scaledTravelTimeS,
   shouldFreeze, threadStatus,
@@ -665,5 +666,27 @@ describe("a distance is computed for the area being searched (item 5)", () => {
   test("with no recorded time there is no time, never a guessed one", () => {
     assert.equal(scaledTravelTimeS(1000, null, 2000), null);
     assert.equal(scaledTravelTimeS(0, 300, 2000), null);
+  });
+});
+
+describe("a neighbourhood rail searches a neighbourhood (found with live data)", () => {
+  /* 20 km is R-09's CEILING, not a sensible default. From any central
+     Bengaluru area a 20 km circle covers most of the city, so every area in
+     the picker returned 3-4 of the same 5 places and changing it looked like
+     it did nothing. */
+
+  test("the default for a near-me rail is a neighbourhood, not the ceiling", () => {
+    assert.ok(NEARBY_RADIUS_KM < PLACE_RADIUS_KM);
+    assert.ok(NEARBY_RADIUS_KM >= 3, "too tight and a sparse area returns nothing");
+    assert.ok(NEARBY_RADIUS_KM <= 8, "too wide and every area looks the same");
+  });
+
+  test("the ceiling is unchanged: nothing may exceed 20 km without widening", () => {
+    assert.equal(PLACE_RADIUS_KM, 20);
+    assert.throws(() => assertRadius(25, "company"), RuleViolation);
+  });
+
+  test("the rail's radius is always allowed", () => {
+    assert.doesNotThrow(() => assertRadius(NEARBY_RADIUS_KM, "places"));
   });
 });

@@ -24,8 +24,22 @@ export class RuleViolation extends Error {
 
 /* ------------------------------------------------------------- distance --- */
 
+/** The CEILING. Nothing may search further without widening (R-09). */
 export const PLACE_RADIUS_KM = 20;
 export const PEOPLE_RADIUS_KM = 20;
+
+/**
+ * What "near me" means on the For-you rail.
+ *
+ * Not the ceiling. From any central Bengaluru area a 20 km circle covers most
+ * of the city, so every area in the picker returned three or four of the same
+ * five places and changing it looked like it did nothing. A rail that says
+ * "near me" has to search a neighbourhood.
+ *
+ * An explicit question may still widen to PLACE_RADIUS_KM: this is the
+ * default for a browse, not a limit on an ask.
+ */
+export const NEARBY_RADIUS_KM = 5;
 
 const EARTH_M = 6_371_008.8;
 

@@ -955,7 +955,8 @@ export async function forYou(): Promise<Pick[]> {
        silently overrode the profile for every user. With nothing asked for,
        personality, likes and learned lines are what rank the list. */
     questionText: "places near me that suit how I like to spend time",
-    areaId: searchAreaId(), radiusKm: 20,
+    /* A neighbourhood, not the 20 km ceiling — see rules.NEARBY_RADIUS_KM. */
+    areaId: searchAreaId(), radiusKm: rules.NEARBY_RADIUS_KM,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -972,7 +973,7 @@ export async function essentials(): Promise<Pick[]> {
   const req: AllyRequest = {
     id: "r-essentials", userId: actingUserId(), kind: "places",
     questionText: "groceries, pharmacy, salon and transport near me",
-    areaId: searchAreaId(), radiusKm: 20,
+    areaId: searchAreaId(), radiusKm: rules.NEARBY_RADIUS_KM,
     budgetMinor: null, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
