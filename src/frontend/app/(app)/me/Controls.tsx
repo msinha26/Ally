@@ -73,66 +73,39 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
   );
 }
 
-/** Open to being a helper, as one slider: the weekly limit IS the opt-in.
-    Zero is off. Above it, the person picks what kind, and the row is created
-    or re-opened — stopped rows survive, so coming back is one move. */
-export function HelperSlider({
-  weeklyLimit, role, stopped,
+/** Open to being a helper, as one small yes/no toggle. The weekly cap and
+    the kind of helping are NOT asked here: a first yes starts at the
+    default cap, a returning yes keeps what the person last chose, and no
+    stops instantly. Stopped rows survive, so coming back is one toggle
+    (R-33: opt-in only, revocable, nobody told). */
+export function HelperToggle({
+  weeklyLimit, stopped,
 }: {
   weeklyLimit: number | null;
-  role: "answer" | "company" | "both";
   stopped: boolean;
 }) {
-  const [limit, setLimit] = useState(stopped ? 0 : (weeklyLimit ?? 4));
-  const [kind, setKind] = useState<"answer" | "company" | "both">(role);
+  const [on, setOn] = useState(!stopped);
 
   return (
-    <form action={helperOpenAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <form action={helperOpenAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="row">
         <strong className="h2">Open to being a helper</strong>
-        <span className={limit > 0 ? "pill pill-safe" : "pill pill-neutral"}>
-          {limit > 0 ? `up to ${limit} a week` : "Off"}
+        <span className={on ? "pill pill-safe" : "pill pill-neutral"}>
+          {on ? (weeklyLimit ? `On · up to ${weeklyLimit} a week` : "On") : "Not right now"}
         </span>
       </div>
 
-      <label className="field">
-        How many a week, at most
+      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
         <input
-          type="range"
-          name="limit"
-          min={0}
-          max={14}
-          step={1}
-          value={limit}
-          onChange={(e) => setLimit(Number(e.target.value))}
-          style={{ width: "100%", accentColor: "var(--accent-deep)" }}
-          aria-label="Weekly helper limit, zero for off"
+          type="checkbox"
+          name="open"
+          checked={on}
+          onChange={(e) => setOn(e.target.checked)}
+          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }}
+          aria-label="Open to being a helper"
         />
-        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-          {limit === 0
-            ? "Not right now. Ally will not ask you anything, and nothing is lost if you move it later."
-            : `Ally caps what it sends you at ${limit} ${limit === 1 ? "request" : "requests"} a week. Your own limits still apply, always.`}
-        </span>
+        Yes, Ally can ask me to help
       </label>
-
-      {limit > 0 && (
-        <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>What kind?</legend>
-          {[["answer", "Answer questions about your area"], ["company", "Be company for someone"], ["both", "Both"]].map(([v, label]) => (
-            <label key={v} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
-              <input
-                type="radio"
-                name="role"
-                value={v}
-                checked={kind === v}
-                onChange={() => setKind(v as "answer" | "company" | "both")}
-                style={{ width: 18, height: 18, accentColor: "var(--accent-deep)" }}
-              />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-      )}
 
       <button type="submit" className="btn2">Save</button>
 

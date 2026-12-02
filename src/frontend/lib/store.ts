@@ -2195,36 +2195,42 @@ export function setPublicSummaryText(text: string): void {
   me.publicSummary.summary = text.trim().slice(0, 300);
 }
 
-/** Open to being a helper, as a slider: the weekly limit IS the opt-in.
-    A limit of 0 stops; anything above it opens (or re-opens) the helper
-    row with the kind they chose. No default limit: null means "no limit",
-    which is not zero (R-33), and the slider always sends a number, so
-    null stays reserved for a helper who deliberately clears the cap. */
-export function setHelperOpen(open: boolean, weeklyLimit: number, role: HelperRole): void {
+/** Open to being a helper, as one yes/no toggle (R-33).
+    Yes opens (or re-opens) the helper row; no stops it. The weekly limit
+    and kind are NOT asked at the toggle: a first yes starts at the default
+    cap of 4 a week as a "both" helper, and a returning yes keeps whatever
+    limit and kind the person last had — stopped rows survive, so coming
+    back is one move. null stays reserved for "no limit", which only a
+    deliberate edit sets; the toggle never touches it. */
+export function setHelperOpen(
+  open: boolean,
+  weeklyLimit?: number | null,
+  role?: HelperRole,
+): void {
   const meId = actingUserId();
   const existing = db().helperSettings.find((h) => h.userId === meId);
   if (!open) {
     /* Stopped, not deleted: their areas, topics and hours survive, so coming
-       back is one slider move, not onboarding again. */
+       back is one toggle, not onboarding again. */
     if (existing) existing.stopped = true;
     return;
   }
   if (existing) {
     existing.stopped = false;
-    existing.role = role;
-    existing.weeklyLimit = Math.max(1, weeklyLimit);
+    if (role) existing.role = role;
+    if (typeof weeklyLimit === "number") existing.weeklyLimit = Math.max(1, weeklyLimit);
     return;
   }
   const u = currentUser();
   db().helperSettings.push({
     userId: meId,
-    role,
+    role: role ?? "both",
     areas: u.homeAreaId ? [u.homeAreaId] : [],
     topics: [],
     languages: u.languages.map((l) => l.code),
     hours: {},
     channels: ["app"],
-    weeklyLimit: Math.max(1, weeklyLimit),
+    weeklyLimit: typeof weeklyLimit === "number" ? Math.max(1, weeklyLimit) : 4,
     pausedUntil: null,
     stopped: false,
   });

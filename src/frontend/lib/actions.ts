@@ -508,12 +508,11 @@ export async function publicSummaryAction(formData: FormData) {
     the helper row with the kind chosen beside the slider (PRD Journey 5, R-33). */
 export async function helperOpenAction(formData: FormData) {
   await requireUser();
-  const limit = Number(formData.get("limit") ?? 0);
-  const roleRaw = String(formData.get("role") ?? "both");
-  const role = (["answer", "company", "both"] as const).includes(roleRaw as never)
-    ? (roleRaw as "answer" | "company" | "both")
-    : "both";
-  store.setHelperOpen(Number.isFinite(limit) && limit > 0, limit, role);
+  /* The toggle sends only yes/no. The weekly cap and kind are not the
+     person's question here: a returning yes keeps what they last chose,
+     a first yes starts at the default cap (see setHelperOpen). */
+  const open = formData.get("open") === "on" || formData.get("open") === "true";
+  store.setHelperOpen(open);
   revalidatePath("/settings");
 }
 

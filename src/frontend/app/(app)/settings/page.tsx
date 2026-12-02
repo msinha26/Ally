@@ -22,7 +22,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { meView, settingsAlerts } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
-import { PublicSummaryToggle, CheckinSettingsForm, HelperSlider } from "../me/Controls";
+import { PublicSummaryToggle, CheckinSettingsForm, HelperToggle } from "../me/Controls";
 import { ConnectionsSection } from "@/components/Connections";
 
 export const dynamic = "force-dynamic";
@@ -126,10 +126,9 @@ export default async function SettingsPage({
         channels={m.checkins.channels}
       />
 
-      {/* ---------- open to being a helper (slider) ---------- */}
-      <HelperSlider
+      {/* ---------- open to being a helper (yes/no toggle) ---------- */}
+      <HelperToggle
         weeklyLimit={m.helperSettings?.weeklyLimit ?? null}
-        role={m.helperSettings?.role ?? "both"}
         stopped={m.helperSettings?.stopped ?? false}
       />
 

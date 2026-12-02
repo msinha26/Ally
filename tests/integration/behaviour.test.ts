@@ -630,6 +630,33 @@ describe("How Ally sees you (R-07)", () => {
   });
 });
 
+describe("open to being a helper is one yes/no toggle (R-33)", () => {
+  test("a first yes opens the row at the default cap, as a both-kind helper", async () => {
+    store.setHelperOpen(true);
+    const h = store.meView().helperSettings!;
+    assert.equal(h.stopped, false);
+    assert.equal(h.role, "both");
+    assert.equal(h.weeklyLimit, 4);
+  });
+
+  test("no stops the row without deleting it", async () => {
+    store.setHelperOpen(true);
+    store.setHelperOpen(false);
+    const h = store.meView().helperSettings!;
+    assert.equal(h.stopped, true, "stopped, not deleted: nothing is lost");
+  });
+
+  test("a returning yes keeps the limit and kind the person last chose", async () => {
+    store.setHelperOpen(true, 7, "answer");
+    store.setHelperOpen(false);
+    store.setHelperOpen(true);
+    const h = store.meView().helperSettings!;
+    assert.equal(h.stopped, false);
+    assert.equal(h.weeklyLimit, 7, "the cap survives the stop");
+    assert.equal(h.role, "answer", "the kind survives the stop");
+  });
+});
+
 /* ===========================================================================
    Added 2026-12-02 — auth, roles and screen changes.
    docs/superpowers/specs/2026-12-02-ally-auth-roles-and-screen-changes-design.md
