@@ -81,6 +81,9 @@ export interface User {
   cityId: string;
   homeAreaId: string | null;
   anchorAreaId: string | null;
+  /** The area Curated for you, Essentials and the next question all search.
+      null means fall back to the home area (item 5). */
+  searchAreaId: string | null;
   status: UserStatus;
   memberKind: MemberKind;
   staffRole: StaffRole | null;
@@ -93,6 +96,40 @@ export interface User {
   languages: Array<{ code: string; level: "basic" | "conversational" | "fluent" }>;
   interests: string[];
   publicSummary: { summary: string; visible: boolean; agreedAt: string | null };
+}
+
+/** A way in. The role is derived from the email (rules.roleForEmail) and is
+    deliberately NOT a field here: there is nothing for a form to set (item 24). */
+export interface Account {
+  id: string;
+  /** Lowercased and unique. */
+  email: string;
+  /** scrypt, salted per account. null for an account created through Google. */
+  passwordHash: string | null;
+  via: "email" | "google";
+  confirmedAt: string | null;
+  userId: string;
+  createdAt: string;
+}
+
+export interface Session { token: string; accountId: string; createdAt: string; }
+
+export interface ConfirmToken {
+  token: string;
+  accountId: string;
+  expiresAt: string;
+  /** Single use. A second click on the same link is refused. */
+  usedAt: string | null;
+}
+
+/** The stubbed mail transport, rendered at /dev/mail. Nothing leaves the machine. */
+export interface OutboxMessage {
+  id: string;
+  to: string;
+  subject: string;
+  body: string;
+  link: string | null;
+  sentAt: string;
 }
 
 export interface Profile {

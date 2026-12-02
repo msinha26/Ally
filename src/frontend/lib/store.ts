@@ -23,15 +23,24 @@
 import * as seed from "./seed.ts";
 import * as rules from "./rules.ts";
 import type {
-  AllyRequest, Area, CheckinSettings, Confidence, ConnectionKey, Connections, ContentItem, HelperSettings,
-  Learning, Message, ModerationCase, Pick, Place, PlaceFlag, PlanStep, Profile, Report,
-  RequestKind, RequestNotification, RhythmSlot, Source, SourceFetch,
-  SupportResourcesResult, SurveyResponse, Thread, User,
+  Account, AllyRequest, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
+  ContentItem, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
+  PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmSlot, Session,
+  Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 
 /* ------------------------------------------------------------------ state -- */
 
 interface State {
+  /* ---- ways in. A role is never stored: it is derived from the email. ---- */
+  accounts: Account[];
+  sessions: Session[];
+  confirmTokens: ConfirmToken[];
+  /** The stubbed mail transport, rendered at /dev/mail. */
+  outbox: OutboxMessage[];
+  /** Who the store is acting for. See actingUserId(). */
+  actingUserId: string;
+
   users: User[];
   profiles: Profile[];
   learnings: Learning[];
@@ -50,6 +59,10 @@ interface State {
   reports: Report[];
   cases: ModerationCase[];
   savedPickIds: string[];
+  likedPickIds: string[];
+  /** Type and size only. The bytes of an ID are never kept — see
+      submitVerification(). */
+  idUploads: Array<{ type: string; size: number; at: string }>;
   blocks: Array<{ blockerId: string; blockedId: string }>;
   lanternEvents: Array<{ userId: string; delta: number; reason: string; threadId: string | null }>;
   feedback: Array<{ pickId: string; placeId: string | null; action: string; reason: string | null; at: string }>;
@@ -102,7 +115,27 @@ function build(): State {
     });
   }
 
+  const stamp = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
+
+  /* The two seeded ways in. Both use the demo password, which the login screen
+     shows: seeded state that cannot be reached is state nobody can review. */
+  const accounts: Account[] = [
+    {
+      id: "acc-demo", email: "aarav@example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
+      via: "email", confirmedAt: stamp(12), userId: seed.CURRENT_USER_ID, createdAt: stamp(12),
+    },
+    {
+      id: "acc-mod", email: "moderator@ally.example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
+      via: "email", confirmedAt: stamp(60), userId: "u-moderator", createdAt: stamp(60),
+    },
+  ];
+
   return {
+    accounts,
+    sessions: [],
+    confirmTokens: [],
+    outbox: [],
+    actingUserId: seed.CURRENT_USER_ID,
     users: structuredClone(seed.users),
     profiles: structuredClone(seed.profiles),
     learnings: structuredClone(seed.learnings),
@@ -121,6 +154,8 @@ function build(): State {
     reports: structuredClone(seed.reports),
     cases: structuredClone(seed.moderationCases),
     savedPickIds: [],
+    likedPickIds: [],
+    idUploads: [],
     blocks: [],
     lanternEvents: [],
     feedback: [],
@@ -145,8 +180,30 @@ const nowIso = () => new Date().toISOString();
 
 /* ------------------------------------------------------------------ people -- */
 
+/**
+ * Who the store is acting for, set once per request by requireUser() in the
+ * protected layouts (lib/session.ts).
+ *
+ * SINGLE PROCESS ONLY. Two concurrent requests from different people would
+ * race on this one field. It is the same compromise as the module-level store
+ * above, for the same reason, and it goes away with the real app server, which
+ * resolves the session per request (HLD section 4).
+ */
+export function actingUserId(): string {
+  return db().actingUserId;
+}
+
+export function setActingUser(userId: string): void {
+  db().actingUserId = userId;
+}
+
+/** Newest first, for /dev/mail. */
+export function outbox(): OutboxMessage[] {
+  return [...db().outbox].reverse();
+}
+
 export function currentUser(): User {
-  return db().users.find((u) => u.id === seed.CURRENT_USER_ID)!;
+  return db().users.find((u) => u.id === actingUserId()) ?? db().users.find((u) => u.id === seed.CURRENT_USER_ID)!;
 }
 
 export function userById(uid: string): User | undefined {
@@ -154,7 +211,7 @@ export function userById(uid: string): User | undefined {
 }
 
 export function profile(): Profile {
-  return db().profiles.find((p) => p.userId === seed.CURRENT_USER_ID)!;
+  return db().profiles.find((p) => p.userId === actingUserId())!;
 }
 
 export function lanternsOf(uid: string): number {
@@ -585,7 +642,7 @@ export function requestById(rid: string): AllyRequest | undefined {
 }
 
 export function myRequests(): AllyRequest[] {
-  return db().requests.filter((r) => r.userId === seed.CURRENT_USER_ID);
+  return db().requests.filter((r) => r.userId === actingUserId());
 }
 
 /* ----------------------------------------------------- For you, and Home --- */
@@ -595,7 +652,7 @@ export function forYou(): Pick[] {
   if (cached) return cached.picks;
 
   const req: AllyRequest = {
-    id: "r-foryou", userId: seed.CURRENT_USER_ID, kind: "places",
+    id: "r-foryou", userId: actingUserId(), kind: "places",
     questionText: "quiet places near me to read, walk or work",
     areaId: currentUser().homeAreaId, radiusKm: 20,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
@@ -612,7 +669,7 @@ export function essentials(): Pick[] {
   if (cached) return cached.picks;
 
   const req: AllyRequest = {
-    id: "r-essentials", userId: seed.CURRENT_USER_ID, kind: "places",
+    id: "r-essentials", userId: actingUserId(), kind: "places",
     questionText: "groceries, pharmacy, salon and transport near me",
     areaId: currentUser().homeAreaId, radiusKm: 20,
     budgetMinor: null, audience: "anyone", audienceText: null,
@@ -656,13 +713,13 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       other: "Turned down a suggestion",
     };
     db().learnings.unshift({
-      id: id("l"), userId: seed.CURRENT_USER_ID,
+      id: id("l"), userId: actingUserId(),
       statement: text[reason] ?? text.other, source: "feedback", removedByUser: false,
     });
   }
   if (action === "like" && pk) {
     db().learnings.unshift({
-      id: id("l"), userId: seed.CURRENT_USER_ID,
+      id: id("l"), userId: actingUserId(),
       statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,
     });
   }
@@ -852,10 +909,10 @@ export function showDifferentPeople(rid: string): MatchOutcome {
 
 export function myThreads() {
   return db().threads
-    .filter((t) => t.participantIds.includes(seed.CURRENT_USER_ID))
+    .filter((t) => t.participantIds.includes(actingUserId()))
     .sort((a, b) => (b.lastUsedAt ?? b.startedAt).localeCompare(a.lastUsedAt ?? a.startedAt))
     .map((t) => {
-      const otherId = t.participantIds.find((p) => p !== seed.CURRENT_USER_ID)!;
+      const otherId = t.participantIds.find((p) => p !== actingUserId())!;
       const msgs = db().messages.filter((m) => m.threadId === t.id && m.status !== "blocked");
       const req = t.requestId ? requestById(t.requestId) : undefined;
       return {
@@ -875,7 +932,7 @@ export function threadById(tid: string): Thread | undefined {
 export function messagesIn(tid: string): Message[] {
   return db().messages
     .filter((m) => m.threadId === tid)
-    .filter((m) => m.status !== "blocked" || m.senderId === seed.CURRENT_USER_ID)
+    .filter((m) => m.status !== "blocked" || m.senderId === actingUserId())
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
@@ -889,10 +946,10 @@ export function sendMessage(tid: string, body: string): {
   strike?: "warning" | "under_review";
 } {
   const t = threadById(tid);
-  if (!t || !t.participantIds.includes(seed.CURRENT_USER_ID)) throw new Error("forbidden");
+  if (!t || !t.participantIds.includes(actingUserId())) throw new Error("forbidden");
 
   const msg: Message = {
-    id: id("m"), threadId: tid, senderId: seed.CURRENT_USER_ID,
+    id: id("m"), threadId: tid, senderId: actingUserId(),
     body: body.trim(), status: "pending", blockReason: null, createdAt: nowIso(),
   };
   db().messages.push(msg);
@@ -911,12 +968,12 @@ export function sendMessage(tid: string, body: string): {
   if (verdict.decision === "block") {
     msg.status = "blocked";
     msg.blockReason = verdict.reason;
-    const prior = db().strikes.filter((s) => s.userId === seed.CURRENT_USER_ID).length;
+    const prior = db().strikes.filter((s) => s.userId === actingUserId()).length;
     const kind = prior === 0 ? "warning" : "under_review";
-    db().strikes.push({ userId: seed.CURRENT_USER_ID, messageId: msg.id, kind });
+    db().strikes.push({ userId: actingUserId(), messageId: msg.id, kind });
     if (kind === "under_review") {
       db().cases.unshift({
-        id: id("case"), kind: "ai_flag", subjectId: seed.CURRENT_USER_ID, reportId: null,
+        id: id("case"), kind: "ai_flag", subjectId: actingUserId(), reportId: null,
         urgency: rules.urgencyFor({ kind: "ai_flag", priorUpheld: 0 }),
         triageReason: "Second blocked message. The account is under review.",
         slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
@@ -945,7 +1002,7 @@ export function recordOutcome(tid: string, helped: boolean): void {
 
   const award = rules.lanternFor({ helped });
   if (!award) return;
-  const otherId = t.participantIds.find((p) => p !== seed.CURRENT_USER_ID)!;
+  const otherId = t.participantIds.find((p) => p !== actingUserId())!;
   const already = db().lanternEvents.some((e) => e.threadId === tid && e.reason === "helped");
   if (already) return;
   db().lanternEvents.push({ userId: otherId, delta: award.delta, reason: award.reason, threadId: tid });
@@ -966,7 +1023,7 @@ export function openThread(requestId: string, participantId: string): Thread {
   const t: Thread = {
     id: id("t"), requestId,
     kind: req.kind === "housing" ? "housing" : req.kind === "company" ? "company" : "locals",
-    state: "open", participantIds: [seed.CURRENT_USER_ID, participantId],
+    state: "open", participantIds: [actingUserId(), participantId],
     startedAt: nowIso(), lastUsedAt: nowIso(), outcome: null,
   };
   db().threads.unshift(t);
@@ -994,15 +1051,15 @@ function openingLine(req: AllyRequest, p: PublicPerson): string {
 /* ---------------------------------------------------------- block, report -- */
 
 export function blockUser(uid: string): void {
-  if (db().blocks.some((b) => b.blockerId === seed.CURRENT_USER_ID && b.blockedId === uid)) return;
-  db().blocks.push({ blockerId: seed.CURRENT_USER_ID, blockedId: uid });
+  if (db().blocks.some((b) => b.blockerId === actingUserId() && b.blockedId === uid)) return;
+  db().blocks.push({ blockerId: actingUserId(), blockedId: uid });
   for (const t of db().threads) {
-    if (t.participantIds.includes(uid) && t.participantIds.includes(seed.CURRENT_USER_ID)) t.state = "closed";
+    if (t.participantIds.includes(uid) && t.participantIds.includes(actingUserId())) t.state = "closed";
   }
 }
 
 export function isBlocked(uid: string): boolean {
-  return db().blocks.some((b) => b.blockerId === seed.CURRENT_USER_ID && b.blockedId === uid);
+  return db().blocks.some((b) => b.blockerId === actingUserId() && b.blockedId === uid);
 }
 
 export function fileReport(input: {
@@ -1014,7 +1071,7 @@ export function fileReport(input: {
   blockToo: boolean;
 }): Report {
   const r: Report = {
-    id: id("rep"), reporterId: seed.CURRENT_USER_ID, subjectId: input.subjectId,
+    id: id("rep"), reporterId: actingUserId(), subjectId: input.subjectId,
     threadId: input.threadId, reason: input.reason, details: input.details,
     conversationShared: input.conversationShared && input.threadId !== null,
     createdAt: nowIso(), status: "received", outcome: null,
@@ -1034,7 +1091,7 @@ export function fileReport(input: {
 }
 
 export function myReports(): Report[] {
-  return db().reports.filter((r) => r.reporterId === seed.CURRENT_USER_ID);
+  return db().reports.filter((r) => r.reporterId === actingUserId());
 }
 
 /* ------------------------------------------------------------- moderation -- */
@@ -1184,7 +1241,7 @@ export function setPlanStep(stepId: string, status: PlanStep["status"]): { note:
 /* ------------------------------------------------------------------ rhythm -- */
 
 export function rhythm(): RhythmSlot[] {
-  return db().rhythmSlots.filter((s) => s.userId === seed.CURRENT_USER_ID && s.active);
+  return db().rhythmSlots.filter((s) => s.userId === actingUserId() && s.active);
 }
 
 export function addSlot(input: {
@@ -1195,7 +1252,7 @@ export function addSlot(input: {
   endTime: string;
 }): RhythmSlot {
   const s: RhythmSlot = {
-    id: id("rs"), userId: seed.CURRENT_USER_ID, placeId: input.placeId, title: input.title,
+    id: id("rs"), userId: actingUserId(), placeId: input.placeId, title: input.title,
     weekday: input.weekday, startTime: input.startTime, endTime: input.endTime,
     companionUserId: null, companionConsentAt: null,
     calendarEventId: null, calendarConsentAt: null, active: true,
@@ -1265,8 +1322,8 @@ export function progressView() {
     report: {
       regularPlaces: rhythm().map((s) => s.title),
       peopleMet: db().threads
-        .filter((t) => t.participantIds.includes(seed.CURRENT_USER_ID))
-        .map((t) => publicPerson(t.participantIds.find((p) => p !== seed.CURRENT_USER_ID)!)!.displayName),
+        .filter((t) => t.participantIds.includes(actingUserId()))
+        .map((t) => publicPerson(t.participantIds.find((p) => p !== actingUserId())!)!.displayName),
       helped: db().threads.filter((t) => t.outcome?.helped).length,
     },
   };
@@ -1283,7 +1340,7 @@ export function answerSurvey(input: {
     (s) => s.instrument === input.instrument && s.part === input.part && s.dayIndex === input.dayIndex,
   );
   if (existing) { existing.score = input.score; return; }
-  db().surveys.push({ id: id("sv"), userId: seed.CURRENT_USER_ID, ...input, note: null });
+  db().surveys.push({ id: id("sv"), userId: actingUserId(), ...input, note: null });
 }
 
 export function weekdayName(d: number): string {
@@ -1353,7 +1410,7 @@ export function meView() {
 /* ------------------------------------------------------------ connections -- */
 
 export function connections(): Connections {
-  return db().connections.find((c) => c.userId === seed.CURRENT_USER_ID)!;
+  return db().connections.find((c) => c.userId === actingUserId())!;
 }
 
 /** What is still unconnected, in the order Ally should ask for it. */
@@ -1408,19 +1465,19 @@ export function disconnectChannel(key: ConnectionKey): Connections {
        the person's events now, not Ally's. */
     c.googleCalendar = { connected: false, connectedAt: null };
     for (const slot of db().rhythmSlots) {
-      if (slot.userId === seed.CURRENT_USER_ID) slot.calendarEventId = null;
+      if (slot.userId === actingUserId()) slot.calendarEventId = null;
     }
   }
   return c;
 }
 
 function addChannel(ch: "whatsapp" | "email"): void {
-  const ck = db().checkins.find((x) => x.userId === seed.CURRENT_USER_ID)!;
+  const ck = db().checkins.find((x) => x.userId === actingUserId())!;
   if (!ck.channels.includes(ch)) ck.channels.push(ch);
 }
 
 function removeChannel(ch: "whatsapp" | "email"): void {
-  const ck = db().checkins.find((x) => x.userId === seed.CURRENT_USER_ID)!;
+  const ck = db().checkins.find((x) => x.userId === actingUserId())!;
   ck.channels = ck.channels.filter((c) => c !== ch);
   // Never leave someone unreachable: the in-app surface always exists.
   if (ck.channels.length === 0) ck.channels = ["app"];
@@ -1438,7 +1495,7 @@ export function setPublicSummaryVisible(visible: boolean): void {
 }
 
 export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings {
-  const ck = db().checkins.find((c) => c.userId === seed.CURRENT_USER_ID)!;
+  const ck = db().checkins.find((c) => c.userId === actingUserId())!;
   Object.assign(ck, patch);
   return ck;
 }
@@ -1446,7 +1503,7 @@ export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings
 export function submitVerification(): void {
   currentUser().verificationState = "submitted";
   db().cases.unshift({
-    id: id("case"), kind: "id_check", subjectId: seed.CURRENT_USER_ID, reportId: null,
+    id: id("case"), kind: "id_check", subjectId: actingUserId(), reportId: null,
     urgency: 25, triageReason: "ID submitted, awaiting review.",
     slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
   });

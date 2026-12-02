@@ -51,7 +51,16 @@ const base = {
   cityId: CITY_ID,
   accountFlags: [] as User["accountFlags"],
   staffRole: null as User["staffRole"],
+  /** Nobody has moved their search area yet, so everyone searches from home. */
+  searchAreaId: null as string | null,
 };
+
+/* The demo credentials. Shown on the login screen, because a build whose
+   seeded state cannot be reached is a build nobody can review. Both seeded
+   accounts use it; the real system has no such thing. */
+export const DEMO_PASSWORD = "ally-demo-password";
+export const DEMO_PASSWORD_HASH =
+  "scrypt:a5343aabf4cc37ddfdfad173b615469c:68070a092c8455fab864e8e91483e75d2727b5a0419f323b106376249a6fcd2144580c06458b57ad33c2e6e7e6d1d4ddfbf819f90b10a98c35b91408827211c2";
 
 export const users: User[] = [
   /* --- the signed-in newcomer. The Home mockup is this person. --- */
