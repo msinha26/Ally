@@ -23,6 +23,11 @@ export function PeopleBoard({
 }) {
   const [sel, setSel] = useState(0);
   const [blocked, setBlocked] = useState<string[]>([]);
+  /* On a phone the detail pane sits below the map, past the fold, so a pin tap
+     would look like it did nothing. Opening it as a sheet makes
+     pin -> profile -> chat one gesture (item 10). Above 860px the pane is
+     already beside the map and the sheet never applies. */
+  const [sheetOpen, setSheetOpen] = useState(false);
   const current = people[Math.min(sel, people.length - 1)];
 
   return (
@@ -46,7 +51,7 @@ export function PeopleBoard({
               style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
               aria-label={`Open ${e.person.displayName}, ${e.areaName}`}
               aria-pressed={i === sel}
-              onClick={() => setSel(i)}
+              onClick={() => { setSel(i); setSheetOpen(true); }}
             >
               <span
                 style={{
@@ -88,7 +93,21 @@ export function PeopleBoard({
         </div>
       </div>
 
-      <div className="col">
+      <div className={sheetOpen ? "col people-sheet-open" : "col"}>
+        {sheetOpen && (
+          <button
+            type="button"
+            className="show-sm"
+            onClick={() => setSheetOpen(false)}
+            style={{
+              alignSelf: "flex-end", minHeight: 44, minWidth: 44, border: "none",
+              background: "none", fontSize: 20, color: "var(--ink-muted)", cursor: "pointer",
+            }}
+            aria-label="Close this profile"
+          >
+            ×
+          </button>
+        )}
         <PersonSheet person={current.person}>
           {typeof current.matchReason.score === "number" && (
             <span className="muted" style={{ fontSize: 12 }}>
@@ -115,18 +134,15 @@ export function PeopleBoard({
                 </button>
               </form>
 
-              <SafetyMenu
-                subjectId={current.person.id}
-                onBlock={undefined}
-              />
-
+              {/* One Block, inside the safety menu. There used to be two. */}
               <form
                 action={blockAction}
                 onSubmit={() => setBlocked((b) => [...b, current.person.id])}
+                style={{ display: "contents" }}
               >
                 <input type="hidden" name="userId" value={current.person.id} />
                 <input type="hidden" name="back" value={`/requests/${requestId}/people`} />
-                <button type="submit" className="btn2" style={{ width: "100%" }}>Block</button>
+                <SafetyMenu subjectId={current.person.id} blockButton />
               </form>
             </>
           )}

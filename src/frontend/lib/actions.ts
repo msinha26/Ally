@@ -118,6 +118,27 @@ export async function askLocalsAction(requestId: string, formData?: FormData) {
   redirect(`/requests/${requestId}/people`);
 }
 
+/**
+ * Item 8. A Curated pane has no request of its own, so one is created here
+ * and matched behind the person's tap — never before it. Nobody is notified
+ * by a list being displayed (R-03, PRD 8.7).
+ */
+export async function askLocalsAboutListAction(formData: FormData) {
+  const questionText = String(formData.get("question") ?? "").trim();
+  if (!questionText) return;
+
+  const { request } = store.createRequest({
+    questionText,
+    kindOverride: "ask_locals",
+    areaId: store.searchAreaId(),
+  });
+  const outcome = store.matchHelpers(request);
+  request.status = outcome.notified.length > 0 ? "notifying" : "no_match";
+
+  revalidatePath(`/requests/${request.id}/people`);
+  redirect(`/requests/${request.id}/people`);
+}
+
 export async function showDifferentAction(requestId: string) {
   store.showDifferentPeople(requestId);
   revalidatePath(`/requests/${requestId}/people`);

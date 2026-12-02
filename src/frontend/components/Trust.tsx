@@ -295,12 +295,15 @@ export function PersonSheet({
 
 /** Report, Block and I'm in danger, from every chat, profile and pin (R-27). */
 export function SafetyMenu({
-  subjectId, threadId, onBlock, compact,
+  subjectId, threadId, onBlock, compact, blockButton,
 }: {
   subjectId: string;
   threadId?: string | null;
   onBlock?: () => void;
   compact?: boolean;
+  /** Renders Block as a submit for the enclosing form, so a profile has one
+      Block rather than two. */
+  blockButton?: boolean;
 }) {
   const reportHref = `/me/reports?subject=${subjectId}${threadId ? `&thread=${threadId}` : ""}`;
 
@@ -309,6 +312,11 @@ export function SafetyMenu({
       <Link href={reportHref} className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>Report</Link>
       {onBlock && (
         <button type="button" onClick={onBlock} className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>
+          Block
+        </button>
+      )}
+      {blockButton && (
+        <button type="submit" className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>
           Block
         </button>
       )}

@@ -752,3 +752,38 @@ describe("a pick's distance is measured from the area being searched (item 5, PR
     );
   });
 });
+
+describe("asking locals about a displayed list (item 8)", () => {
+  test("creating the request notifies nobody by itself", () => {
+    const { request } = store.createRequest({
+      questionText: "Questions about these essentials near me",
+      kindOverride: "ask_locals",
+      areaId: store.searchAreaId(),
+    });
+    assert.equal(store.notifiedFor(request.id).length, 0);
+  });
+
+  test("the match runs only behind the person's tap, and notifies exactly who it matched", () => {
+    const { request } = store.createRequest({
+      questionText: "Questions about these suggestions near me",
+      kindOverride: "ask_locals",
+      areaId: "area-hsr",
+    });
+    assert.equal(store.notifiedFor(request.id).length, 0);
+    // Who matches depends on the hour, each helper's own limits and their
+    // chosen areas, so this asserts the invariant rather than a head count.
+    const outcome = store.matchHelpers(request);
+    assert.equal(store.notifiedFor(request.id).length, outcome.notified.length);
+    for (const f of outcome.filteredOut) assert.ok(f.reason.trim().length > 0);
+  });
+
+  test("it carries the area the person is actually searching", () => {
+    store.setSearchArea("area-kora");
+    const { request } = store.createRequest({
+      questionText: "Questions about these suggestions",
+      kindOverride: "ask_locals",
+      areaId: store.searchAreaId(),
+    });
+    assert.equal(request.areaId, "area-kora");
+  });
+});

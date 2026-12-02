@@ -436,3 +436,22 @@ a:hover { color: var(--accent-ink); }
 @media (max-width: 860px) { .bubble { max-width: 78%; } }
 
 .print-only { display: none; }
+
+/* The pin's profile, as a sheet on phones (item 10). Above 860px the detail
+   pane already sits beside the map, so this does nothing there. */
+@media (max-width: 860px) {
+  .people-sheet-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    max-height: 78vh;
+    overflow-y: auto;
+    padding: 10px 14px 20px;
+    background: var(--bg-to, #fff);
+    border-top: 1px solid var(--border);
+    border-radius: 20px 20px 0 0;
+    box-shadow: var(--shadow-pop);
+  }
+}

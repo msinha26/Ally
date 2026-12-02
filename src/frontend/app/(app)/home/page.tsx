@@ -27,6 +27,7 @@ import { Empty } from "@/components/States";
 import { ConnectPrompt } from "@/components/Connections";
 import { AreaSelect } from "@/components/AreaSelect";
 import { AskBar } from "./AskBar";
+import { AskLocalsAboutList } from "./AskLocalsAboutList";
 
 /* This route reads live application state, so it is rendered per request. */
 export const dynamic = "force-dynamic";
@@ -47,6 +48,7 @@ export default function HomePage() {
   const picks = forYou();
   const basics = essentials();
 
+  const areaName = seed.areaById(searchAreaId())?.name ?? "your area";
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
 
   return (
@@ -144,6 +146,10 @@ export default function HomePage() {
                 />
               ))
             )}
+
+            <AskLocalsAboutList
+              question={`Questions about the essentials near ${areaName}`}
+            />
           </div>
 
           {/* ---- pane 2: the personalised half, and it says why ---- */}
@@ -178,6 +184,10 @@ export default function HomePage() {
                 />
               ))
             )}
+
+            <AskLocalsAboutList
+              question={`Questions about these suggestions near ${areaName}`}
+            />
           </div>
 
           {/* ---- housing, only while they are looking ---- */}

@@ -123,6 +123,9 @@ export default async function AskResultPage({
                 from and how confident Ally is.
               </p>
 
+              {/* Questions about the list itself go to people, not back to the
+                  model (item 8). */}
+
               {/* Always available, even when Ally answered well (R-10). */}
               <AskLocalsForm requestId={req.id} areaId={req.areaId} label="Ask locals anyway" />
             </>
