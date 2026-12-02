@@ -2094,16 +2094,40 @@ export function connections(): Connections {
  * What still needs the person (item 29). Surfaced as one dot on the Settings
  * tab and named on the Settings screen, instead of two standing cards on Home.
  *
- * Neither of these blocks anything: verification blocks nothing before day 14
- * (R-06), and being unreachable blocks nothing at all — it only means Ally
- * cannot check in first. The calendar is not here: it is optional, and Ally
- * writes to it only on a per-write yes (R-25).
+ * The dot clears ONLY when every one of these is done: ID verification,
+ * WhatsApp, Gmail and Google Calendar all connected. Each missing connection
+ * is its own outstanding task — connecting WhatsApp alone never counts as
+ * "reachable enough" — and the count says how many are left, so the person
+ * is never left guessing what the dot still wants.
+ *
+ * None of these blocks anything: verification blocks nothing before day 14
+ * (R-06), being unreachable blocks nothing at all — it only means Ally
+ * cannot check in first — and the calendar is still a per-write yes (R-25).
+ * The dot prompts; it never locks.
  */
-export function settingsAlerts(): { verification: boolean; channels: boolean; count: number } {
+export function settingsAlerts(): {
+  verification: boolean;
+  whatsapp: boolean;
+  gmail: boolean;
+  calendar: boolean;
+  count: number;
+} {
   const verification = currentUser().verificationState !== "verified";
   const c = connections();
-  const channels = !c.whatsapp.connected && !c.email.connected;
-  return { verification, channels, count: (verification ? 1 : 0) + (channels ? 1 : 0) };
+  const whatsapp = !c.whatsapp.connected;
+  const gmail = !c.email.connected;
+  const calendar = !c.googleCalendar.connected;
+  return {
+    verification,
+    whatsapp,
+    gmail,
+    calendar,
+    count:
+      (verification ? 1 : 0) +
+      (whatsapp ? 1 : 0) +
+      (gmail ? 1 : 0) +
+      (calendar ? 1 : 0),
+  };
 }
 
 export function missingConnections(): ConnectionKey[] {

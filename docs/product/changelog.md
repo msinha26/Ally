@@ -15,6 +15,7 @@ follow them; **the PRD does not yet**, and needs updating.
 
 | Date | Change | Conflicts with |
 | --- | --- | --- |
+| 2026-12-02 | The Settings dot clears only when ALL four are done: ID verification, WhatsApp, Gmail and Google Calendar connected. Each missing one is named as its own row in the Settings "Needs you" prompt, and the count beside the dot says how many are left. Connecting WhatsApp alone no longer counts as reachable enough; the calendar is no longer exempt | Extends item 29. The calendar stays a per-write yes (R-25) and nothing is locked (R-06); the dot prompts, it never blocks |
 | 2026-12-02 | The company kind is ONE row: a checkbox with the who beside it — men / women, men only, women only — not three separate rows. The choice is kept on the helper row and survives stopping | Nothing. Stored as the optional `companyFor` beside the role; absent means men / women, the previous behaviour |
 | 2026-12-02 | Sign out moves from Settings to the Profile tab: signing out is about the person's identity, not a control | Nothing. Settings keeps the controls; the Profile tab keeps the person |
 | 2026-12-02 | Once a person says yes to being a helper, two checkboxes say what kind: "Being company for men / women" and "Responding to questions". Checking neither while saying yes is the same as saying no | Nothing. The two boxes fold into the one stored role (answer / company / both); R-33 is unchanged |

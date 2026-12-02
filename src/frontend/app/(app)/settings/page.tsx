@@ -75,14 +75,26 @@ export default async function SettingsPage({
               Verify your ID · {m.verification.daysLeft} of 14 days left
             </Link>
           )}
-          {alerts.channels && (
+          {/* Each missing connection is named, in the same order as the
+              channels section, so the dot and the fix never disagree. */}
+          {alerts.whatsapp && (
             <Link href="/settings?task=channels#channels" style={{ fontSize: 14 }}>
-              Tool connect not done — Ally can&apos;t reach you yet
+              Connect WhatsApp — check-ins and reminders can&apos;t reach you without it
+            </Link>
+          )}
+          {alerts.gmail && (
+            <Link href="/settings?task=channels#channels" style={{ fontSize: 14 }}>
+              Connect Gmail — the fallback when WhatsApp can&apos;t deliver
+            </Link>
+          )}
+          {alerts.calendar && (
+            <Link href="/settings?task=channels#channels" style={{ fontSize: 14 }}>
+              Connect Google Calendar — for rhythm slots, written only when you say so
             </Link>
           )}
           <span className="muted" style={{ fontSize: 12 }}>
-            Neither of these locks anything. You can ask, get picks, chat and follow your plan right
-            now.
+            None of these locks anything. You can ask, get picks, chat and follow your plan right
+            now. The dot on the Settings tab clears once all four are done.
           </span>
         </div>
       )}

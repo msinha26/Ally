@@ -950,36 +950,47 @@ describe("rhythm progress is about the rhythm, not settling in (item 19)", () =>
 });
 
 describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)", () => {
-  test("both tasks outstanding counts two", async () => {
+  test("each missing thing is its own outstanding task, in a fixed order", async () => {
     store.currentUser().verificationState = "unverified";
     store.disconnectChannel("whatsapp");
     store.disconnectChannel("email");
+    store.disconnectChannel("googleCalendar");
     const a = store.settingsAlerts();
     assert.equal(a.verification, true);
-    assert.equal(a.channels, true);
-    assert.equal(a.count, 2);
+    assert.equal(a.whatsapp, true);
+    assert.equal(a.gmail, true);
+    assert.equal(a.calendar, true);
+    assert.equal(a.count, 4);
   });
 
-  test("a connected channel clears that one alone", async () => {
+  test("connecting one channel clears that one alone", async () => {
     store.currentUser().verificationState = "unverified";
     store.disconnectChannel("whatsapp");
     store.connectChannel("email", "aarav@example.in");
     const a = store.settingsAlerts();
-    assert.equal(a.channels, false);
+    assert.equal(a.whatsapp, true);
+    assert.equal(a.gmail, false);
     assert.equal(a.verification, true);
-    assert.equal(a.count, 1);
+    assert.equal(a.count, 3, "verification + WhatsApp + calendar still outstanding");
   });
 
-  test("verified and reachable means no badge at all", async () => {
+  test("the dot clears ONLY when all four are done", async () => {
     store.currentUser().verificationState = "verified";
     store.connectChannel("email", "aarav@example.in");
+    store.disconnectChannel("whatsapp");
+    store.disconnectChannel("googleCalendar");
+    assert.ok(store.settingsAlerts().count > 0, "email alone is not enough");
+    store.connectChannel("whatsapp", "+919845000000");
+    assert.equal(store.settingsAlerts().count, 1, "calendar missing keeps the dot on");
+    store.connectChannel("googleCalendar");
     assert.equal(store.settingsAlerts().count, 0);
   });
 
-  test("the calendar is not an outstanding task: it is optional", async () => {
+  test("a verified, fully connected person has no badge at all", async () => {
     store.currentUser().verificationState = "verified";
     store.connectChannel("email", "aarav@example.in");
-    store.disconnectChannel("googleCalendar");
+    store.connectChannel("whatsapp", "+919845000000");
+    store.connectChannel("googleCalendar");
     assert.equal(store.settingsAlerts().count, 0);
   });
 });
