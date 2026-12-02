@@ -1329,6 +1329,41 @@ export function connectCalendar(slotId: string): RhythmSlot | null {
   return s;
 }
 
+/**
+ * The mirror of connectCalendar (item 18). The slot survives; the calendar
+ * event and the consent that authorised it are both cleared, so a later write
+ * needs its own fresh yes (R-25).
+ */
+export function removeFromCalendar(slotId: string): void {
+  const s = db().rhythmSlots.find((x) => x.id === slotId);
+  if (!s) return;
+  s.calendarEventId = null;
+  s.calendarConsentAt = null;
+}
+
+/**
+ * Item 19. The rhythm's own progress, and nothing about settling in: that is
+ * the plan screen's progress bar, and showing it twice would make two
+ * different numbers for one thing.
+ */
+export function rhythmProgress(): {
+  perWeekday: number[];
+  withCalendar: number;
+  total: number;
+  streakWeeks: number;
+} {
+  const slots = rhythm();
+  return {
+    perWeekday: Array.from({ length: 7 }, (_, d) => slots.filter((s) => s.weekday === d).length),
+    withCalendar: slots.filter((s) => s.calendarEventId !== null).length,
+    total: slots.length,
+    /* Weeks since arrival with at least one slot standing. The records hold no
+       per-week attendance, and Ally deliberately never asks "did you go?"
+       (R-25), so this counts weeks the rhythm existed and claims nothing more. */
+    streakWeeks: slots.length === 0 ? 0 : Math.max(1, Math.floor(dayCount() / 7)),
+  };
+}
+
 export function removeSlot(slotId: string): void {
   const s = db().rhythmSlots.find((x) => x.id === slotId);
   if (s) { s.active = false; s.calendarEventId = null; }

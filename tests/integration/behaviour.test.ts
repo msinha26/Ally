@@ -852,3 +852,46 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
     assert.equal(store.myThreads().find((x) => x.thread.id === t.id)!.frozen, true);
   });
 });
+
+describe("a calendar write and its removal are never offered together (item 18)", () => {
+  test("removing from the calendar clears the event and its consent, keeping the slot", () => {
+    const slot = store.rhythm()[0];
+    store.connectCalendar(slot.id);
+    assert.ok(store.rhythm().find((s) => s.id === slot.id)!.calendarEventId);
+    store.removeFromCalendar(slot.id);
+    const after = store.rhythm().find((s) => s.id === slot.id)!;
+    assert.equal(after.calendarEventId, null);
+    assert.equal(after.calendarConsentAt, null);
+    assert.equal(after.active, true);
+  });
+
+  test("a later calendar write needs its own fresh consent (R-25)", () => {
+    const slot = store.rhythm()[0];
+    store.connectCalendar(slot.id);
+    store.removeFromCalendar(slot.id);
+    store.connectCalendar(slot.id);
+    assert.ok(store.rhythm().find((s) => s.id === slot.id)!.calendarConsentAt);
+  });
+
+  test("a non-place slot works, so Call mom can be a slot", () => {
+    const s = store.addSlot({ placeId: null, title: "Call mom", weekday: 0, startTime: "19:00", endTime: "19:30" });
+    assert.equal(s.placeId, null);
+    assert.ok(store.rhythm().some((x) => x.title === "Call mom"));
+  });
+});
+
+describe("rhythm progress is about the rhythm, not settling in (item 19)", () => {
+  test("it reports slots per weekday, the calendar-backed count and the total", () => {
+    const p = store.rhythmProgress();
+    assert.equal(p.perWeekday.length, 7);
+    assert.equal(p.total, store.rhythm().length);
+    assert.ok(p.withCalendar <= p.total);
+    assert.equal(p.perWeekday.reduce((a, b) => a + b, 0), p.total);
+  });
+
+  test("it carries no settle-in figure: that belongs to the plan screen", () => {
+    const p = store.rhythmProgress();
+    assert.equal("settled" in p, false);
+    assert.equal("planDone" in p, false);
+  });
+});

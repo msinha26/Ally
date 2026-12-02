@@ -309,6 +309,15 @@ export async function connectCalendarAction(formData: FormData) {
   revalidatePath("/rhythm");
 }
 
+/** The mirror of the calendar write. Clearing the event clears the consent
+    with it, so a later write needs its own fresh yes (R-25, item 18). */
+export async function removeFromCalendarAction(formData: FormData) {
+  const slotId = String(formData.get("slotId") ?? "");
+  if (!slotId) return;
+  store.removeFromCalendar(slotId);
+  revalidatePath("/rhythm");
+}
+
 export async function removeSlotAction(formData: FormData) {
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;

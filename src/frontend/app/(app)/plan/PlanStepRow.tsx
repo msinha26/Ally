@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { planStepAction } from "@/lib/actions";
 
 interface Step {
@@ -17,11 +16,13 @@ interface Step {
   ownerName: string;
 }
 
+/* "not_relevant" is still in the type, because rows already hold it, but
+   nothing writes it any more: a step is Done or Skipped (item 16). */
 const STATUS_TEXT: Record<Step["status"], string> = {
   todo: "To do",
   done: "Done",
   skipped: "Skipped",
-  not_relevant: "Not for me",
+  not_relevant: "Skipped",
 };
 
 export function PlanStepRow({ step }: { step: Step }) {
@@ -44,10 +45,12 @@ export function PlanStepRow({ step }: { step: Step }) {
         }}
       >
         <span style={{ minWidth: 0 }}>
+          {/* No strikethrough on a done step (item 15): the status text on the
+              right says it, and striking a step through reads as cancelled
+              rather than finished. */}
           <strong
             style={{
               display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
-              textDecoration: isDone ? "line-through" : "none",
               color: isDone ? "var(--ink-muted)" : "var(--ink)",
             }}
           >
@@ -104,8 +107,10 @@ export function PlanStepRow({ step }: { step: Step }) {
             </span>
           )}
 
+          {/* Two CTAs, not three (item 16). "Not for me" and "Skip" were the
+              same decision wearing two labels. */}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {(["done", "skipped", "not_relevant"] as const).map((s) => (
+            {(["done", "skipped"] as const).map((s) => (
               <form key={s} action={planStepAction} style={{ flex: 1, minWidth: 96 }}>
                 <input type="hidden" name="stepId" value={step.id} />
                 <input type="hidden" name="status" value={s} />
@@ -115,15 +120,11 @@ export function PlanStepRow({ step }: { step: Step }) {
                   style={{ width: "100%", minHeight: 40, fontSize: 13 }}
                   disabled={step.status === s}
                 >
-                  {s === "done" ? "Done" : s === "skipped" ? "Skip" : "Not for me"}
+                  {s === "done" ? "Done" : "Skip"}
                 </button>
               </form>
             ))}
           </div>
-
-          <Link href="/ask?mode=ask_locals" style={{ fontSize: 13 }}>
-            Ask locals in this area
-          </Link>
         </div>
       )}
     </div>

@@ -8,11 +8,12 @@
      - a calendar write is its own explicit consent, per write. A slot existing
        does not imply it. */
 
-import Link from "next/link";
-import { rhythm, savedPicks, weekdayName } from "@/lib/store";
+import { rhythm, rhythmProgress, savedPicks, weekdayName } from "@/lib/store";
 import { Empty } from "@/components/States";
-import { connectCalendarAction, removeSlotAction } from "@/lib/actions";
+import { RhythmCharts } from "@/components/RhythmCharts";
+import { connectCalendarAction, removeFromCalendarAction, removeSlotAction } from "@/lib/actions";
 import { AddSlot } from "./AddSlot";
+import { AddAnything } from "./AddAnything";
 
 export default function RhythmPage() {
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
@@ -52,8 +53,18 @@ export default function RhythmPage() {
               <span className="meta">With someone you met on Ally. Both of you agreed to this.</span>
             )}
 
+            {/* ONE calendar control, never both at once (item 18): add when
+                there is no event, remove when there is. The slot's own removal
+                is a separate, differently-named thing. */}
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {!s.calendarEventId && (
+              {s.calendarEventId ? (
+                <form action={removeFromCalendarAction} style={{ flex: 1, minWidth: 180 }}>
+                  <input type="hidden" name="slotId" value={s.id} />
+                  <button type="submit" className="btn2" style={{ width: "100%" }}>
+                    Remove from calendar
+                  </button>
+                </form>
+              ) : (
                 <form action={connectCalendarAction} style={{ flex: 1, minWidth: 180 }}>
                   <input type="hidden" name="slotId" value={s.id} />
                   <button type="submit" className="btn2" style={{ width: "100%" }}>
@@ -61,9 +72,11 @@ export default function RhythmPage() {
                   </button>
                 </form>
               )}
-              <form action={removeSlotAction} style={{ flex: 1, minWidth: 120 }}>
+              <form action={removeSlotAction} style={{ flex: 1, minWidth: 140 }}>
                 <input type="hidden" name="slotId" value={s.id} />
-                <button type="submit" className="btn2" style={{ width: "100%" }}>Remove</button>
+                <button type="submit" className="btn2" style={{ width: "100%" }}>
+                  Remove from rhythm
+                </button>
               </form>
             </div>
 
@@ -76,6 +89,9 @@ export default function RhythmPage() {
           </div>
         ))
       )}
+
+      {/* A rhythm is not only places: "Call mom" is a slot (item 18). */}
+      <AddAnything />
 
       {saved.length > 0 && (
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -93,8 +109,9 @@ export default function RhythmPage() {
           every week: once a place is in your rhythm it is yours. Once a month, inside your weekly
           check-in, it asks lightly whether you&apos;re still going.
         </span>
-        <Link href="/me/progress" style={{ fontSize: 13 }}>See your progress</Link>
       </div>
+
+      <RhythmCharts {...rhythmProgress()} />
     </div>
   );
 }

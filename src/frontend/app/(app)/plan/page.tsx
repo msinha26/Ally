@@ -54,9 +54,17 @@ export default function PlanPage() {
         </div>
       )}
 
+      {/* ONE ask-locals, for the plan (item 17). It used to sit on every step,
+          which made the same offer five times over and read as a dead end
+          rather than an option. */}
+      <Link href="/ask?mode=ask_locals" className="btn2" style={{ alignSelf: "flex-start", minHeight: 44 }}>
+        Ask locals instead
+      </Link>
+
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         Every step here comes from Ally&apos;s own checked content for Bengaluru, with a named owner
-        and a review date. Timings are suggestions, not deadlines.
+        and a review date. Timings are suggestions, not deadlines. Anything here you would rather ask
+        a person about, you can.
       </p>
     </div>
   );
