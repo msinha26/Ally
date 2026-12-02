@@ -1,0 +1,250 @@
+"use client";
+
+/* ===========================================================================
+   Trust components — docs/specs/frontend-implementation.md section 3
+
+   These are not style helpers. Each makes a product rule impossible to break
+   by making the illegal state unrepresentable:
+
+     PickCard      cannot render without distance, reason and source
+     SourcePopover is the ONLY place confidence appears
+     SafetyFlag    requires its count, and absence means no flag
+     PersonSheet   has no field for gender, age, phone or a coordinate
+   =========================================================================== */
+
+import { useState } from "react";
+import Link from "next/link";
+import type { Source, SafetyFlagView } from "@/lib/types";
+import { formatDistance, languageLine } from "@/lib/format";
+
+/* ------------------------------------------------------------------ source -- */
+
+export function SourceLink({ source }: { source: Source }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <span style={{ position: "relative", display: "inline-flex" }}>
+      <button
+        type="button"
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((v) => !v); }}
+        aria-expanded={open}
+        style={{
+          font: "inherit", fontSize: 12, color: "var(--accent-deep)", background: "none",
+          border: "none", padding: "4px 0", cursor: "pointer", textDecoration: "underline",
+          minHeight: 24,
+        }}
+      >
+        Source
+      </button>
+
+      {open && (
+        <span
+          role="dialog"
+          aria-label="Where this came from"
+          style={{
+            position: "absolute", zIndex: 5, bottom: "100%", left: 0, marginBottom: 8,
+            width: "min(320px, 78vw)", background: "var(--surface)",
+            border: "1px solid var(--border)", borderRadius: 16,
+            boxShadow: "var(--shadow-pop)", padding: 14,
+            display: "flex", flexDirection: "column", gap: 8, fontSize: 13, lineHeight: 1.5,
+            textAlign: "left", color: "var(--ink)",
+          }}
+        >
+          <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+            {source.name}
+          </strong>
+          <span className="muted" style={{ fontSize: 12 }}>as of {source.date}</span>
+
+          {/* Confidence appears HERE and nowhere else (PRD 8.1). */}
+          <span>
+            <strong style={{ textTransform: "capitalize" }}>{source.confidence} confidence</strong>
+            {" — "}
+            {source.confidenceReason}
+          </span>
+
+          {source.googleAttribution && (
+            <span className="muted" style={{ fontSize: 12 }}>
+              Google rating {source.googleAttribution.rating} from{" "}
+              {source.googleAttribution.reviewCount.toLocaleString("en-IN")} reviews.{" "}
+              &ldquo;{source.googleAttribution.summary}&rdquo;{" "}
+              <a href={source.googleAttribution.reviewsUrl} target="_blank" rel="noreferrer">
+                Reviews on Google
+              </a>
+            </span>
+          )}
+
+          <a href={source.openUrl} target="_blank" rel="noreferrer" className="btn2" style={{ minHeight: 40, fontSize: 14 }}>
+            Open the source
+          </a>
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------- safety flag -- */
+
+/** Renders only from verified users' flags, and never without its count. */
+export function SafetyFlag({ flag }: { flag: SafetyFlagView }) {
+  return (
+    <span className={flag.kind === "safe" ? "pill pill-safe" : "pill pill-warn"}>
+      {flag.kind === "safe"
+        ? `${flag.percent}% of ${flag.count} say safe`
+        : `${flag.percent}% of ${flag.count} say take care`}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------- pick --- */
+
+export interface PickCardProps {
+  href: string;
+  name: string;
+  /** Required. A pick never renders without a distance (PRD 8.1). */
+  distanceM: number;
+  /** Required. One line on why it fits. */
+  reason: string;
+  /** Required. There is no way to omit it. */
+  source: Source;
+  travelTimeS?: number | null;
+  /** Optional ONLY because absence is meaningful: no flag is not a bad sign. */
+  safetyFlag?: SafetyFlagView | null;
+  unbacked?: boolean;
+  saved?: boolean;
+  primary?: boolean;
+}
+
+export function PickCard(props: PickCardProps) {
+  const { href, name, distanceM, reason, source, travelTimeS, safetyFlag, unbacked, saved, primary } = props;
+
+  if (!reason.trim()) {
+    // The type makes omission impossible; this catches an empty string.
+    throw new Error("PickCard: reason must not be empty (PRD 8.1)");
+  }
+
+  return (
+    <div className={primary ? "card" : "card flat"} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <Link href={href} style={{ textDecoration: "none", color: "var(--ink)" }}>
+        <span className="row" style={{ alignItems: "flex-start", gap: 10 }}>
+          <strong className="h2" style={{ fontSize: 15 }}>{name}</strong>
+          {safetyFlag && <SafetyFlag flag={safetyFlag} />}
+        </span>
+        <span className="meta" style={{ display: "block", marginTop: 4 }}>
+          {formatDistance(distanceM)}
+          {travelTimeS ? ` · ${Math.round(travelTimeS / 60)} min away` : ""}
+          {" · "}
+          {reason}
+        </span>
+      </Link>
+
+      {unbacked && (
+        <span className="notice notice-warn" style={{ fontSize: 12 }}>
+          I don&apos;t have credible sources to back this up. You can check it yourself, or I suggest
+          you talk to locals.
+        </span>
+      )}
+
+      <span className="row" style={{ marginTop: 2 }}>
+        <SourceLink source={source} />
+        {saved && <span className="pill pill-accent">Saved</span>}
+      </span>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ person sheet -- */
+
+export interface PublicPersonView {
+  id: string;
+  displayName: string;
+  initials: string;
+  verified: boolean;
+  labels: Array<{ code: string; text: string }>;
+  lanterns: number;
+  badge: string | null;
+  yearsInCity: number;
+  areaName: string;
+  languages: Array<{ code: string; level: string }>;
+  interests: string[];
+  topics: string[];
+  summary: string | null;
+  /* NO gender. NO ageBand. NO phone. NO email. NO coordinate.
+     Adding any of them is a privacy review, and the type makes it visible in
+     the diff (PRD 8.3, R-05). */
+}
+
+export function Avatar({ initials, size = 48 }: { initials: string; size?: number }) {
+  return (
+    <span className="avatar" style={{ width: size, height: size, fontSize: Math.round(size / 3.2) }} aria-hidden="true">
+      {initials}
+    </span>
+  );
+}
+
+export function PersonSheet({
+  person, children,
+}: { person: PublicPersonView; children?: React.ReactNode }) {
+  return (
+    <div className="card" style={{ padding: 20, display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+        <Avatar initials={person.initials} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <strong className="h2" style={{ fontSize: 17 }}>{person.displayName}</strong>
+            <span className={person.verified ? "pill pill-safe" : "pill pill-warn"}>
+              {person.verified ? "Verified" : "Unverified"}
+            </span>
+            {person.labels.map((l) => (
+              <span key={l.code} className="pill pill-neutral">{l.text}</span>
+            ))}
+          </div>
+          <span className="meta">
+            {person.areaName}
+            {person.yearsInCity > 0 && ` · ${person.yearsInCity} ${person.yearsInCity === 1 ? "year" : "years"} in the city`}
+          </span>
+        </div>
+      </div>
+
+      {person.summary && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>{person.summary}</p>}
+
+      <span style={{ fontSize: 14 }}>Languages: {languageLine(person.languages)}</span>
+      <span style={{ fontSize: 14 }}>
+        Lanterns: {person.lanterns}
+        {person.badge && ` · ${person.badge} badge`}
+      </span>
+      {person.topics.length > 0 && (
+        <span style={{ fontSize: 14 }}>Knows: {person.topics.join(", ")}</span>
+      )}
+
+      {children}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- safety menu -- */
+
+/** Report, Block and I'm in danger, from every chat, profile and pin (R-27). */
+export function SafetyMenu({
+  subjectId, threadId, onBlock, compact,
+}: {
+  subjectId: string;
+  threadId?: string | null;
+  onBlock?: () => void;
+  compact?: boolean;
+}) {
+  const reportHref = `/me/reports?subject=${subjectId}${threadId ? `&thread=${threadId}` : ""}`;
+
+  return (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <Link href={reportHref} className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>Report</Link>
+      {onBlock && (
+        <button type="button" onClick={onBlock} className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>
+          Block
+        </button>
+      )}
+      <Link href="/danger" className="danger" style={{ flex: compact ? 1 : undefined, minWidth: 120 }}>
+        I&apos;m in danger
+      </Link>
+    </div>
+  );
+}

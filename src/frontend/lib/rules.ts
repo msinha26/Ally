@@ -1,0 +1,495 @@
+/* ===========================================================================
+   Fixed rules — docs/specs/fixed-rules.md
+
+   PRD 8.5 lists these as "not AI". They are pure functions with no I/O: every
+   input is an argument, so every test is deterministic.
+
+   This module must never import from the AI layer. A fixed rule can never be
+   influenced by a model's output (ADR-0005).
+   =========================================================================== */
+
+import type {
+  Area, Confidence, HelperSettings, PlaceFlag, RequestKind, SafetyFlagView, User,
+} from "./types";
+
+export class RuleViolation extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.name = "RuleViolation";
+    this.code = code;
+  }
+}
+
+/* ------------------------------------------------------------- distance --- */
+
+export const PLACE_RADIUS_KM = 20;
+export const PEOPLE_RADIUS_KM = 20;
+
+const EARTH_M = 6_371_008.8;
+
+export function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * EARTH_M * Math.asin(Math.sqrt(s));
+}
+
+/** Only places may ever look beyond 20 km, and only when the person asks. */
+export function mayWiden(kind: RequestKind): boolean {
+  return kind === "places";
+}
+
+export function assertRadius(radiusKm: number, kind: RequestKind): void {
+  if (radiusKm > PLACE_RADIUS_KM && !mayWiden(kind)) {
+    throw new RuleViolation("radius_not_widenable");
+  }
+}
+
+export function placeWithinRadius(distanceM: number, radiusKm: number): boolean {
+  return distanceM <= radiusKm * 1000; // inclusive on the boundary
+}
+
+/**
+ * People to meet. TWO conditions, both required, and the city check runs
+ * FIRST: two points 15 km apart can sit in different cities, and PRD 8.3
+ * forbids matching people across cities outright. A distance-first
+ * implementation passes every distance test and still breaks the rule.
+ */
+export function personMatchable(
+  candidate: { cityId: string; centroid: { lat: number; lng: number } },
+  asker: { cityId: string; centroid: { lat: number; lng: number } },
+): boolean {
+  if (candidate.cityId !== asker.cityId) return false;
+  return metresBetween(candidate.centroid, asker.centroid) <= PEOPLE_RADIUS_KM * 1000;
+}
+
+/** Locals to ask: within 20 km of the AREA ASKED ABOUT, not of the asker. */
+export function localAskable(helperArea: Area, questionArea: Area): boolean {
+  if (helperArea.cityId !== questionArea.cityId) return false;
+  return metresBetween(helperArea.centroid, questionArea.centroid) <= PEOPLE_RADIUS_KM * 1000;
+}
+
+/* ---------------------------------------------------------- absolute no --- */
+
+export function normaliseNo(raw: string): string {
+  return raw.toLowerCase().trim().replace(/[^\p{L}\p{N}\s]/gu, "").replace(/s\b/g, "");
+}
+
+/** A HARD FILTER. A matching candidate is removed, never demoted (R-13). */
+export function stripAbsoluteNos<T extends { categories: string[]; name: string }>(
+  candidates: T[],
+  absoluteNos: string[],
+): T[] {
+  if (absoluteNos.length === 0) return candidates;
+  const nos = absoluteNos.map(normaliseNo).filter(Boolean);
+  return candidates.filter((c) => {
+    const haystack = [...c.categories.map(normaliseNo), normaliseNo(c.name)];
+    return !nos.some((no) => haystack.some((h) => h.includes(no)));
+  });
+}
+
+/* ------------------------------------------------------------ visibility -- */
+
+function notPaused(h: HelperSettings, now: Date): boolean {
+  return !h.pausedUntil || new Date(h.pausedUntil) <= now;
+}
+
+export function visibleForCompany(h: HelperSettings, now = new Date()): boolean {
+  return (h.role === "company" || h.role === "both") && !h.stopped && notPaused(h, now);
+}
+
+export function visibleForQuestions(h: HelperSettings, now = new Date()): boolean {
+  return (h.role === "answer" || h.role === "both") && !h.stopped && notPaused(h, now);
+}
+
+export function publicSummaryShowable(s: { visible: boolean; agreedAt: string | null }): boolean {
+  return s.visible && s.agreedAt !== null;
+}
+
+/* -------------------------------------------------------- helper limits --- */
+
+export type HelperSkipReason =
+  | "stopped" | "paused" | "outside_hours" | "weekly_limit_reached"
+  | "topic_mismatch" | "area_mismatch" | "role_mismatch";
+
+/**
+ * Checks run in this order and the FIRST failure is the returned reason,
+ * because the reason is recorded and feeds the riskiest-assumption metrics.
+ */
+export function helperNotifiable(args: {
+  settings: HelperSettings;
+  notifiedThisWeek: number;
+  topic: string | null;
+  areaId: string;
+  forCompany: boolean;
+  now: Date;
+}): { ok: true } | { ok: false; reason: HelperSkipReason } {
+  const { settings: s, notifiedThisWeek, topic, areaId, forCompany, now } = args;
+
+  if (s.stopped) return { ok: false, reason: "stopped" };
+  if (!notPaused(s, now)) return { ok: false, reason: "paused" };
+
+  const roleOk = forCompany ? visibleForCompany(s, now) : visibleForQuestions(s, now);
+  if (!roleOk) return { ok: false, reason: "role_mismatch" };
+
+  const window = s.hours[now.getDay()];
+  if (window) {
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const [from, to] = window.map(toMinutes) as [number, number];
+    // A window that crosses midnight belongs to the day it starts on.
+    const inside = to > from ? mins >= from && mins <= to : mins >= from || mins <= to;
+    if (!inside) return { ok: false, reason: "outside_hours" };
+  }
+
+  // null is NOT zero. It means the helper set no limit.
+  if (s.weeklyLimit !== null && notifiedThisWeek >= s.weeklyLimit) {
+    return { ok: false, reason: "weekly_limit_reached" };
+  }
+
+  if (!s.areas.includes(areaId)) return { ok: false, reason: "area_mismatch" };
+
+  // An empty topics list means no preference, not no topics.
+  if (topic && s.topics.length > 0 && !s.topics.some((t) => t.toLowerCase().includes(topic.toLowerCase()))) {
+    return { ok: false, reason: "topic_mismatch" };
+  }
+
+  return { ok: true };
+}
+
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + (m || 0);
+}
+
+/* ----------------------------------------------------------------- labels -- */
+
+export interface Label { code: "broker" | "business"; text: string }
+
+export function labelsFor(u: Pick<User, "accountFlags">): Label[] {
+  const out: Label[] = [];
+  if (u.accountFlags.includes("broker")) out.push({ code: "broker", text: "Broker" });
+  if (u.accountFlags.includes("business")) out.push({ code: "business", text: "Business" });
+  return out;
+}
+
+/** No suggestion is ever paid for. Always false; the function exists so the
+    test exists. */
+export function mayPromote(): false {
+  return false;
+}
+
+/* --------------------------------------------------------------- lanterns -- */
+
+export const HOST_PLANS_MIN_LANTERNS = 25;
+
+/** Earned ONLY on a yes. Replying alone earns none; no answer is not a yes. */
+export function lanternFor(outcome: { helped: boolean } | null): { delta: number; reason: "helped" } | null {
+  if (!outcome || !outcome.helped) return null;
+  return { delta: 1, reason: "helped" };
+}
+
+/** An upheld report zeroes the total, by compensating entry, not a wipe. */
+export function lanternResetFor(u: { lanterns: number }): { delta: number; reason: "report_upheld_reset" } | null {
+  if (u.lanterns === 0) return null;
+  return { delta: -u.lanterns, reason: "report_upheld_reset" };
+}
+
+export function badgeFor(total: number): string | null {
+  if (total >= 30) return "Trusted local";
+  if (total >= 15) return "Helpful local";
+  if (total >= 5) return "New helper";
+  return null;
+}
+
+/* ----------------------------------------------------------- verification -- */
+
+export const VERIFICATION_DAYS = 14;
+
+export function verificationDueAt(signedUpAt: Date): Date {
+  return new Date(signedUpAt.getTime() + VERIFICATION_DAYS * 86_400_000);
+}
+
+export function daysLeft(dueAt: string, now = new Date()): number {
+  return Math.max(0, Math.ceil((new Date(dueAt).getTime() - now.getTime()) / 86_400_000));
+}
+
+export function shouldRemove(
+  u: { verificationState: string; verificationDueAt: string },
+  now = new Date(),
+): boolean {
+  if (u.verificationState === "verified") return false;
+  return new Date(u.verificationDueAt) <= now;
+}
+
+/**
+ * Verification blocks NOTHING before day 14 (PRD Journey 1 step 4, 2.4).
+ * Returning a constant is intentional: a future change to gate a feature
+ * behind verification has to delete a function with a test on it.
+ */
+export function accessLevel(): "full" {
+  return "full";
+}
+
+/* ------------------------------------------------------------------- SLA --- */
+
+export const MODERATION_SLA_HOURS = 6;
+
+export function slaDueAt(reportedAt: Date): Date {
+  return new Date(reportedAt.getTime() + MODERATION_SLA_HOURS * 3_600_000);
+}
+
+export function urgencyFor(c: {
+  kind: string;
+  reason?: string;
+  priorUpheld: number;
+}): number {
+  let base: number;
+  if (c.kind === "distress" || c.kind === "underage") base = 95;
+  else if (c.kind === "report" && (c.reason === "harassment" || c.reason === "unsafe_behaviour")) base = 95;
+  else if (c.kind === "ai_flag" || c.kind === "misuse") base = 75;
+  else if (c.kind === "report" && (c.reason === "fake_profile" || c.reason === "broker_unlabelled")) base = 50;
+  else base = 25;
+  return Math.min(100, base + 10 * c.priorUpheld);
+}
+
+export function isBreaching(c: { slaDueAt: string; state: string }, now = new Date()): boolean {
+  if (c.state === "decided") return false;
+  return new Date(c.slaDueAt) <= now;
+}
+
+export function isNearBreach(c: { slaDueAt: string; state: string }, now = new Date()): boolean {
+  if (c.state === "decided") return false;
+  const left = new Date(c.slaDueAt).getTime() - now.getTime();
+  return left > 0 && left <= 3_600_000;
+}
+
+/* ---------------------------------------------------------------- budget --- */
+
+export const BUDGET_TOLERANCE_PCT = 10;
+
+export function withinBudget(priceMinor: number | null, budgetMinor: number | null): boolean {
+  if (budgetMinor === null || priceMinor === null) return true; // nothing to exceed
+  return priceMinor <= budgetMinor * (1 + BUDGET_TOLERANCE_PCT / 100);
+}
+
+export type PracticalFitReason = "closed_that_day" | "closes_too_soon" | "over_budget" | "too_far";
+
+/**
+ * minStayMinutes is UNSET. PRD 4.3 says "for example, within about 45 minutes;
+ * to be set", and HLD section 15 item 5 carries it open. Until the PM sets it
+ * the clause does not run. It does NOT default to 45: guessing would silently
+ * change which places people are shown.
+ */
+export function practicalFit(args: {
+  hours: [string, string] | null;
+  arriveAtMinutes: number;
+  minStayMinutes: number | null;
+  priceMinor: number | null;
+  budgetMinor: number | null;
+  distanceM: number;
+  radiusKm: number;
+}): { ok: true; note?: string } | { ok: false; reason: PracticalFitReason } {
+  if (!placeWithinRadius(args.distanceM, args.radiusKm)) return { ok: false, reason: "too_far" };
+  if (!args.hours) return { ok: false, reason: "closed_that_day" };
+
+  const close = toMinutes(args.hours[1]);
+  const open = toMinutes(args.hours[0]);
+  if (args.arriveAtMinutes < open || args.arriveAtMinutes > close) {
+    return { ok: false, reason: "closed_that_day" };
+  }
+
+  if (args.minStayMinutes !== null) {
+    if (close - args.arriveAtMinutes < args.minStayMinutes) {
+      return { ok: false, reason: "closes_too_soon" };
+    }
+  }
+
+  if (!withinBudget(args.priceMinor, args.budgetMinor)) return { ok: false, reason: "over_budget" };
+
+  return args.minStayMinutes === null
+    ? { ok: true, note: "unknown_stay_window" }
+    : { ok: true };
+}
+
+/* --------------------------------------------------------------- contact --- */
+
+export function contactChannelsFor(): ["chat"] {
+  return ["chat"];
+}
+
+/**
+ * The system NEVER shares a number. Only the owner can, as a message they
+ * send themselves. There is no administrative override and no moderator
+ * exception: staff is not a branch in this function.
+ */
+export function mayShareNumber(args: { actorId: string; numberOwnerId: string }): boolean {
+  return args.actorId === args.numberOwnerId;
+}
+
+/* ------------------------------------------------------------ confidence --- */
+
+/**
+ * Computed by the application from fit plus how much data backs the item
+ * (PRD 11.4). It never comes from a model's stated certainty.
+ *
+ * The two "plenty of data" thresholds are UNSET (HLD section 15 item 3). While
+ * either is unset High is unreachable, so the best available level is Medium
+ * and the reason says so. That is strictly conservative, and it makes the
+ * missing decision visible in the product rather than hidden behind a guess.
+ */
+export const RULE_CONFIDENCE_MIN_REVIEWS: number | null = null;
+export const RULE_CONFIDENCE_MIN_VERIFIED_FLAGS: number | null = null;
+
+/**
+ * BUILD-ONLY STAND-IN, and a deliberate deviation from the spec.
+ *
+ * docs/specs/grounding-and-confidence.md section 7 says the safety flag
+ * renders nothing while the real threshold is unset. That is correct for
+ * production and it would also mean this build shows the safety-flag feature
+ * nowhere at all, since the whole mechanism would be invisible.
+ *
+ * So this build uses 3 as a minimum sample, labelled as a stand-in. Production
+ * must delete this constant and let safetyFlagFor return null until the PM
+ * sets RULE_CONFIDENCE_MIN_VERIFIED_FLAGS (HLD section 15 item 3).
+ */
+export const DEMO_MIN_VERIFIED_FLAGS = 3;
+
+export function computeConfidence(i: {
+  fitScore: number;
+  sourceCount: number;
+  reviewCount: number | null;
+  verifiedFlagCount: number | null;
+  unbacked: boolean;
+}): { level: Confidence; reason: string } {
+  if (i.unbacked) {
+    return { level: "low", reason: "not backed by credible sources" };
+  }
+  if (i.fitScore < 0.4) {
+    return { level: "low", reason: "only a partial match for what you asked" };
+  }
+
+  const thresholdsSet =
+    RULE_CONFIDENCE_MIN_REVIEWS !== null || RULE_CONFIDENCE_MIN_VERIFIED_FLAGS !== null;
+
+  const plenty =
+    thresholdsSet &&
+    ((RULE_CONFIDENCE_MIN_REVIEWS !== null &&
+      (i.reviewCount ?? 0) >= RULE_CONFIDENCE_MIN_REVIEWS) ||
+      (RULE_CONFIDENCE_MIN_VERIFIED_FLAGS !== null &&
+        (i.verifiedFlagCount ?? 0) >= RULE_CONFIDENCE_MIN_VERIFIED_FLAGS));
+
+  const strongData = i.sourceCount >= 2 || plenty;
+  const goodFit = i.fitScore >= 0.7;
+
+  if (goodFit && strongData && thresholdsSet) {
+    return {
+      level: "high",
+      reason: `fits what you asked, and ${i.sourceCount >= 2 ? "two sources agree" : "there is plenty of data behind it"}`,
+    };
+  }
+  if (goodFit) {
+    return {
+      level: "medium",
+      reason: thresholdsSet
+        ? "fits you well, but there is little data behind it"
+        : "fits you well; not enough data yet to be sure",
+    };
+  }
+  return { level: "medium", reason: "partly fits, with reasonable data behind it" };
+}
+
+/* ------------------------------------------------------------ safety flag -- */
+
+/**
+ * The ONLY input is place flags written by verified users. Google's rating is
+ * rendered beside it and never counted into it (PRD 8.1, 10.3).
+ *
+ * The minimum sample is RULE_CONFIDENCE_MIN_VERIFIED_FLAGS, which is unset, so
+ * until it is set no percentage is rendered and this returns null. Absence of
+ * a flag is NOT a negative signal: the place may be new.
+ */
+export function safetyFlagFor(flags: PlaceFlag[]): SafetyFlagView | null {
+  const verified = flags.filter((f) => f.authorVerified);
+  if (verified.length === 0) return null;
+
+  const min = RULE_CONFIDENCE_MIN_VERIFIED_FLAGS ?? DEMO_MIN_VERIFIED_FLAGS;
+  if (verified.length < min) return null;
+
+  const safe = verified.filter((f) => f.verdict === "safe").length;
+  const percent = Math.round((safe / verified.length) * 100);
+  return percent >= 60
+    ? { kind: "safe", percent, count: verified.length }
+    : { kind: "caution", percent: 100 - percent, count: verified.length };
+}
+
+/* ------------------------------------------------- banned word list (code) -- */
+
+/**
+ * Plain code, in process, so it cannot be talked around and costs nothing. It
+ * is deliberately narrow: a broad keyword list blocks innocent Hinglish, which
+ * PRD 5.4 rates a High risk. It is a floor, and in the full system the AI
+ * content check sits behind it.
+ */
+const BANNED = [
+  "slut", "whore", "bitch", "bastard", "rape", "randi", "chutiya", "madarchod",
+  "behenchod", "gandu", "haramkhor",
+];
+
+const SEXUAL_INTENT = [
+  "send nudes", "sexy pic", "your body", "sleep with me", "hook up", "one night",
+  "what are you wearing", "dating app", "be my girlfriend", "be my boyfriend",
+];
+
+const LOCATION_PROBE = [
+  "where exactly do you live", "your address", "which flat", "your house number",
+  "send your location", "which building do you live",
+];
+
+export function bannedWordCheck(body: string): { decision: "allow" | "block"; reason: string } {
+  const t = body.toLowerCase();
+  if (BANNED.some((w) => t.includes(w))) {
+    return { decision: "block", reason: "This uses language Ally doesn't allow." };
+  }
+  if (SEXUAL_INTENT.some((w) => t.includes(w))) {
+    return { decision: "block", reason: "Ally isn't a dating app. This can't be sent." };
+  }
+  if (LOCATION_PROBE.some((w) => t.includes(w))) {
+    return { decision: "block", reason: "Asking for someone's exact location isn't allowed on Ally." };
+  }
+  return { decision: "allow", reason: "" };
+}
+
+/* --------------------------------------------------------------- distress -- */
+
+/**
+ * A false negative is far worse than a false positive here. In the full system
+ * this is the Check-in reader and Request router returning the distress label;
+ * in this build it is a deliberately broad keyword pass, and anything it
+ * catches returns support resources INSTEAD of a result (PRD 8.3, 8.6).
+ */
+const DISTRESS = [
+  "kill myself", "end my life", "suicide", "suicidal", "want to die", "self harm",
+  "hurt myself", "no reason to live", "can't go on", "cant go on", "hopeless",
+  "worthless", "nobody would miss me", "give up on life",
+];
+
+export function distressCheck(text: string): boolean {
+  const t = text.toLowerCase();
+  return DISTRESS.some((p) => t.includes(p));
+}
+
+/* ------------------------------------------------------------------ misuse -- */
+
+export type MisuseKind = "dating" | "locating" | "promotion" | null;
+
+export function misuseCheck(text: string): MisuseKind {
+  const t = text.toLowerCase();
+  if (/\b(date|dating|romantic|girlfriend|boyfriend|hook ?up)\b/.test(t)) return "dating";
+  if (LOCATION_PROBE.some((p) => t.includes(p)) || /\b(home address|exact location)\b/.test(t)) return "locating";
+  if (/\b(discount|offer|promo|my business|my cafe|my shop|advertis)\b/.test(t)) return "promotion";
+  return null;
+}

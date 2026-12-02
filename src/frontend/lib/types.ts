@@ -1,0 +1,366 @@
+/* Shared types. In the full architecture these live in src/shared/ and are
+   imported by both tiers (HLD section 11). They are here while the app server
+   is a set of route handlers. */
+
+export type UserStatus = "pending_consent" | "onboarding" | "active" | "suspended" | "removed";
+export type VerificationState = "unverified" | "submitted" | "verified" | "failed" | "escalated";
+export type MemberKind = "newcomer" | "settled";
+export type AccountFlag = "broker" | "business";
+export type StaffRole = "moderator" | "super_admin";
+export type HelperRole = "answer" | "company" | "both";
+export type Channel = "app" | "whatsapp" | "email";
+export type RequestKind = "fact" | "places" | "company" | "ask_locals" | "housing";
+export type RequestStatus =
+  | "routing" | "answered" | "awaiting_consent" | "notifying"
+  | "no_match" | "not_sure" | "closed";
+export type Audience = "anyone" | "women_only" | "custom";
+export type Confidence = "high" | "medium" | "low";
+export type SourceKind =
+  | "checked_content" | "google_places" | "web_search"
+  | "ally_records" | "local_answer" | "profile";
+export type ContentGroup = "area" | "home" | "essentials" | "transport" | "formalities";
+export type PlanStepStatus = "todo" | "done" | "skipped" | "not_relevant";
+export type ThreadKind = "locals" | "housing" | "company" | "group";
+export type ThreadState = "open" | "collapsed" | "closed";
+export type MessageStatus = "pending" | "sent" | "blocked";
+export type CaseKind = "report" | "ai_flag" | "id_check" | "distress" | "misuse" | "underage";
+export type CaseState = "open" | "in_review" | "decided";
+export type ReportReason =
+  | "harassment" | "fake_profile" | "broker_unlabelled"
+  | "unsafe_behaviour" | "spam" | "other";
+export type FeedbackAction =
+  | "accept" | "reject" | "like" | "save" | "went" | "not_for_me" | "wrong";
+export type SurveyInstrument = "settled" | "nps" | "helper_nps";
+export type SurveyPart = "finding" | "routine" | "company" | "belonging";
+
+export interface City { id: string; name: string; country: string; timezone: string; live: boolean; }
+
+export interface Area {
+  id: string;
+  cityId: string;
+  name: string;
+  /** Pins are plotted here and nowhere else (PRD 8.3). Never a person's position. */
+  centroid: { lat: number; lng: number };
+  /** Percentage position on the schematic map surface, for the MEP's map stand-in. */
+  plot: { x: number; y: number };
+}
+
+/** Gender and age band live apart from the user, and are never serialised into
+    any response about another person (PRD R-05, 8.3). */
+export interface PrivateAttributes {
+  userId: string;
+  gender: "woman" | "man" | "other" | "undisclosed";
+  ageBand: "18_24" | "25_34" | "35_44" | "45_plus";
+}
+
+export interface HelperSettings {
+  userId: string;
+  role: HelperRole;
+  areas: string[];
+  topics: string[];
+  languages: string[];
+  /** Per weekday, IST. 0 = Sunday. */
+  hours: Record<number, [string, string] | undefined>;
+  channels: Channel[];
+  /** NO DEFAULT. null means the helper set no limit, which is not zero (R-33). */
+  weeklyLimit: number | null;
+  pausedUntil: string | null;
+  stopped: boolean;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  displayName: string;
+  initials: string;
+  cityId: string;
+  homeAreaId: string | null;
+  anchorAreaId: string | null;
+  status: UserStatus;
+  memberKind: MemberKind;
+  staffRole: StaffRole | null;
+  arrivedOn: string | null;
+  verificationState: VerificationState;
+  verificationDueAt: string;
+  accountFlags: AccountFlag[];
+  lanterns: number;
+  yearsInCity: number;
+  languages: Array<{ code: string; level: "basic" | "conversational" | "fluent" }>;
+  interests: string[];
+  publicSummary: { summary: string; visible: boolean; agreedAt: string | null };
+}
+
+export interface Profile {
+  userId: string;
+  summaryPrivate: string;
+  personality: { initiative: "low" | "medium" | "high"; socialEnergy: "introvert" | "ambivert" | "extrovert"; pace: "slow" | "steady" | "fast" };
+  budgetDefaultMinor: number | null;
+  currency: string;
+  movedReason: "job" | "transfer" | "study" | "other" | null;
+  stayLength: "short" | "long" | "unsure" | null;
+  movedWith: "alone" | "family" | "family_later" | null;
+  fromAbroad: boolean;
+  hasPlace: boolean;
+  openToPeople: boolean;
+  food: { vegetarian: boolean | null; drinks: string };
+  /** A hard filter on suggestions, never a ranking penalty (R-13). */
+  absoluteNos: string[];
+  confirmedAt: string | null;
+}
+
+export interface Learning {
+  id: string;
+  userId: string;
+  statement: string;
+  source: "feedback" | "review" | "checkin" | "rhythm";
+  removedByUser: boolean;
+}
+
+/** One row per source actually fetched for one request. Nothing may be cited
+    that is not here (PRD 13.2). */
+export interface SourceFetch {
+  id: string;
+  requestId: string;
+  sourceRef: string;
+  kind: SourceKind;
+  name: string;
+  url: string | null;
+  asOfDate: string;
+}
+
+export interface Place {
+  googlePlaceId: string;
+  name: string;
+  areaId: string;
+  categories: string[];
+  /** Metres from the HSR Layout reference point used by the seed. */
+  distanceM: number;
+  travelTimeS: number;
+  rating: number | null;
+  reviewCount: number | null;
+  reviewSummary: string | null;
+  priceMinor: number | null;
+  /** 0 = Sunday. [open, close] in 24h local time, or null when closed. */
+  hours: Record<number, [string, string] | null>;
+  /** What this place is actually like, used to build a reason. */
+  qualities: string[];
+}
+
+export interface PlaceFlag {
+  googlePlaceId: string;
+  userId: string;
+  verdict: "safe" | "caution" | "not_great" | "closed";
+  atHour: number | null;
+  /** Snapshotted at write time, in both directions (PRD 8.1). */
+  authorVerified: boolean;
+}
+
+export interface EventItem {
+  id: string;
+  title: string;
+  startsAt: string;
+  areaId: string;
+  bookingUrl: string;
+  distanceM: number;
+}
+
+export interface Source {
+  name: string;
+  date: string;
+  confidence: Confidence;
+  confidenceReason: string;
+  openUrl: string;
+  googleAttribution?: { rating: number; reviewCount: number; summary: string; reviewsUrl: string };
+}
+
+export interface SafetyFlagView {
+  kind: "safe" | "caution";
+  percent: number;
+  /** Required beside percent, so a percentage from four people is visibly that. */
+  count: number;
+}
+
+/** A pick cannot exist without a distance, a reason and a source (PRD 8.1).
+    The required fields are the enforcement. */
+export interface Pick {
+  id: string;
+  rank: number;
+  name: string;
+  placeId: string | null;
+  eventId: string | null;
+  distanceM: number;
+  travelTimeS: number | null;
+  reason: string;
+  source: Source;
+  safetyFlag: SafetyFlagView | null;
+  unbacked: boolean;
+  saved: boolean;
+  categories: string[];
+}
+
+export interface AllyRequest {
+  id: string;
+  userId: string;
+  kind: RequestKind;
+  questionText: string;
+  areaId: string | null;
+  radiusKm: number;
+  budgetMinor: number | null;
+  audience: Audience;
+  audienceText: string | null;
+  includeBrokers: boolean;
+  status: RequestStatus;
+  routerLabel: RequestKind | null;
+  needsLocalJudgement: boolean;
+  answer: Array<{ text: string; source: Source }> | null;
+  picks: Pick[];
+  createdAt: string;
+}
+
+export interface RequestNotification {
+  requestId: string;
+  helperId: string;
+  rank: number;
+  matchReason: Record<string, unknown>;
+  notifiedAt: string;
+  repliedAt: string | null;
+  declinedAt: string | null;
+}
+
+export interface Thread {
+  id: string;
+  requestId: string | null;
+  kind: ThreadKind;
+  state: ThreadState;
+  participantIds: string[];
+  startedAt: string;
+  lastUsedAt: string | null;
+  /** "Did this help you?" — the sole gate on Lanterns (R-19). */
+  outcome: { helped: boolean; answeredAt: string } | null;
+}
+
+export interface Message {
+  id: string;
+  threadId: string;
+  senderId: string;
+  body: string;
+  status: MessageStatus;
+  blockReason: string | null;
+  createdAt: string;
+}
+
+export interface ContentItem {
+  id: string;
+  cityId: string;
+  group: ContentGroup;
+  title: string;
+  bodyMd: string;
+  phoneNumbers: string[];
+  officialLinks: Array<{ label: string; url: string }>;
+  appliesWhen: Partial<Pick_<Profile, "fromAbroad" | "hasPlace">> & { movedWith?: Profile["movedWith"]; stayLengthNot?: Profile["stayLength"] };
+  urgency: number;
+  ownerName: string;
+  lastCheckedAt: string;
+  reviewDueAt: string;
+  hint: string | null;
+}
+
+/** Local alias so the name Pick is free for the product concept. */
+type Pick_<T, K extends keyof T> = { [P in K]: T[P] };
+
+export interface PlanStep {
+  id: string;
+  userId: string;
+  contentItemId: string;
+  group: ContentGroup;
+  position: number;
+  status: PlanStepStatus;
+  reorderNote: string | null;
+}
+
+export interface RhythmSlot {
+  id: string;
+  userId: string;
+  placeId: string | null;
+  title: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  companionUserId: string | null;
+  companionConsentAt: string | null;
+  calendarEventId: string | null;
+  calendarConsentAt: string | null;
+  active: boolean;
+}
+
+export interface SurveyResponse {
+  id: string;
+  userId: string;
+  instrument: SurveyInstrument;
+  part: SurveyPart | null;
+  dayIndex: 30 | 60 | 90 | null;
+  score: number;
+  note: string | null;
+}
+
+export interface Report {
+  id: string;
+  reporterId: string;
+  subjectId: string;
+  threadId: string | null;
+  reason: ReportReason;
+  details: string | null;
+  /** Gates ALL moderator thread access (PRD 9.4). */
+  conversationShared: boolean;
+  createdAt: string;
+  status: "received" | "under_review" | "decided";
+  outcome: string | null;
+}
+
+export interface ModerationCase {
+  id: string;
+  kind: CaseKind;
+  subjectId: string;
+  reportId: string | null;
+  urgency: number;
+  triageReason: string;
+  slaDueAt: string;
+  state: CaseState;
+  createdAt: string;
+}
+
+/** How Ally is allowed to reach someone, and what it may write to.
+    Each is its own grant: connecting one never implies another (PRD 8.7). */
+export interface Connections {
+  userId: string;
+  /** Check-ins and reminders. Needs a number, which no other member ever sees. */
+  whatsapp: { connected: boolean; numberHint: string | null; connectedAt: string | null };
+  /** Check-ins, verification and sign-in. */
+  email: { connected: boolean; address: string | null; connectedAt: string | null };
+  /** Rhythm slots only. Ally writes one event per slot and reads nothing.
+      Requested here or from a slot, never at sign-in. */
+  googleCalendar: { connected: boolean; connectedAt: string | null };
+}
+
+export type ConnectionKey = "whatsapp" | "email" | "googleCalendar";
+
+export interface CheckinSettings {
+  userId: string;
+  dailyEnabled: boolean;
+  weeklyEnabled: boolean;
+  preferredTime: string | null;
+  learnedTime: string | null;
+  channels: Channel[];
+  pausedUntil: string | null;
+}
+
+/** Returned in place of any result, never alongside one (PRD 8.3). */
+export interface SupportResourcesResult {
+  kind: "support_resources";
+  helplines: Array<{ name: string; number: string }>;
+  message: string;
+}
+
+export interface ApiError {
+  error: { code: string; message: string; details?: Record<string, unknown> };
+}

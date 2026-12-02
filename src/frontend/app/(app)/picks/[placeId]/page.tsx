@@ -1,0 +1,160 @@
+/* S9 — Pick details (Journeys 2, 5, 8) */
+
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { db, forYou, myRequests, profile, seed, weekdayName } from "@/lib/store";
+import { safetyFlagFor, withinBudget, BUDGET_TOLERANCE_PCT } from "@/lib/rules";
+import { SafetyFlag, SourceLink } from "@/components/Trust";
+import { formatDistance } from "@/lib/format";
+import { PickActions } from "./PickActions";
+
+export default async function PickDetailsPage({
+  params, searchParams,
+}: {
+  params: Promise<{ placeId: string }>;
+  searchParams: Promise<{ from?: string }>;
+}) {
+  const { placeId } = await params;
+  const { from } = await searchParams;
+
+  const place = seed.placeById(placeId);
+  if (!place) notFound();
+
+  // Find the pick that produced this view, so feedback attaches to a real
+  // impression rather than to a bare place id.
+  forYou();
+  const pick =
+    myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId && (!from || p.id.includes(from))) ??
+    myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId);
+
+  const p = profile();
+  const weekday = new Date().getDay();
+  const hours = place.hours[weekday];
+  const flags = db().placeFlags.filter((f) => f.googlePlaceId === placeId);
+  const flag = safetyFlagFor(flags);
+  const areaName = seed.areaById(place.areaId)?.name ?? "";
+
+  const inBudget = withinBudget(place.priceMinor, p.budgetDefaultMinor);
+  const localSaid = db().messages.find((m) => /quiet|calm|front room|well lit/i.test(m.body));
+
+  return (
+    <div className="wrap mid">
+      <Link href={from ? `/ask/${from}` : "/home"} className="back">← Back</Link>
+
+      <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
+        <h1 className="h1">{place.name}</h1>
+        {flag && <SafetyFlag flag={flag} />}
+      </div>
+
+      <p className="meta" style={{ margin: 0 }}>
+        {areaName} · {formatDistance(place.distanceM)} · about {Math.round(place.travelTimeS / 60)} min away
+      </p>
+
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="row">
+          <span style={{ fontSize: 14 }}>Hours today, {weekdayName(weekday)}</span>
+          <strong style={{ fontSize: 14 }}>
+            {hours ? `${hours[0]} to ${hours[1]}` : "Closed today"}
+          </strong>
+        </div>
+
+        <hr className="divider" />
+
+        <div className="row">
+          <span style={{ fontSize: 14 }}>Price against your budget</span>
+          <strong style={{ fontSize: 14, color: inBudget ? "var(--safe-ink)" : "var(--warn-ink)" }}>
+            {place.priceMinor === null
+              ? "no typical spend"
+              : `₹${(place.priceMinor / 100).toFixed(0)} vs your ₹${((p.budgetDefaultMinor ?? 0) / 100).toFixed(0)}`}
+          </strong>
+        </div>
+        {place.priceMinor !== null && !inBudget && (
+          <span className="muted" style={{ fontSize: 12 }}>
+            More than {BUDGET_TOLERANCE_PCT}% over your usual, so Ally would not have suggested this
+            without you asking for it.
+          </span>
+        )}
+
+        <hr className="divider" />
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <span style={{ fontSize: 14 }}>Why it fits you</span>
+          <strong style={{ fontSize: 15, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+            {pick?.reason ?? place.qualities.slice(0, 2).join(", ")}
+          </strong>
+          <span className="muted" style={{ fontSize: 12 }}>
+            From what Ally has learned about you, and what this place is actually like.
+          </span>
+        </div>
+
+        {pick && (
+          <>
+            <hr className="divider" />
+            <div className="row">
+              <span style={{ fontSize: 14 }}>Where this came from</span>
+              <SourceLink source={pick.source} />
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* The safety flag's own source, spelled out. Ally never gives its own
+          safety judgement (PRD 8.3). */}
+      <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <strong className="h2">Is it safe?</strong>
+        {flag ? (
+          <>
+            <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>
+              {flag.kind === "safe"
+                ? `${flag.percent}% of the ${flag.count} verified members who went say it's fine.`
+                : `${flag.percent}% of the ${flag.count} verified members who went say take care here.`}
+            </p>
+            <span className="muted" style={{ fontSize: 12 }}>
+              This comes only from verified members&apos; own flags. Ally has no opinion of its own on
+              safety.
+            </span>
+          </>
+        ) : (
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
+            Not enough verified members have flagged this place yet, so there is no flag. That is not a
+            bad sign: it may simply be new.
+          </p>
+        )}
+
+        {place.rating !== null && (
+          <span className="muted" style={{ fontSize: 12 }}>
+            Beside that, Google rates it {place.rating} from{" "}
+            {place.reviewCount?.toLocaleString("en-IN")} reviews: &ldquo;{place.reviewSummary}&rdquo;{" "}
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Reviews on Google
+            </a>
+            . Google&apos;s rating is shown beside the flag and never counted into it.
+          </span>
+        )}
+      </div>
+
+      {localSaid && (
+        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <strong className="h2">What a local said</strong>
+          <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55 }}>&ldquo;{localSaid.body}&rdquo;</p>
+          <span className="muted" style={{ fontSize: 12 }}>
+            In their words, from a verified local. Not restated as Ally&apos;s own fact.
+          </span>
+        </div>
+      )}
+
+      <PickActions
+        pickId={pick?.id ?? ""}
+        placeId={place.googlePlaceId}
+        placeName={place.name}
+        mapsUrl={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}`}
+        areaId={place.areaId}
+        saved={pick?.saved ?? false}
+      />
+    </div>
+  );
+}

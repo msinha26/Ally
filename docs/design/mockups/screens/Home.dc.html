@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="home" hint-size="232px,800px"></dc-import>
+<main class="main">
+<div class="wrap">
+<div class="row">
+<div><h1 class="h1">Good morning, Aarav</h1><p style="margin: 4px 0 0; font-size: 14px; color: #5F6877">Day 12 in Bengaluru</p></div>
+<a href="Me.dc.html" aria-label="Me" class="show-sm" style="width: 44px; height: 44px; border-radius: 50%; background: #FFFFFF; align-items: center; justify-content: center; text-decoration: none; font-weight: 500">A</a>
+</div>
+<a href="Ask.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 0 8px 0 18px; border-radius: 999px; background: #FFFFFF; border: 1px solid #ECECEF; box-shadow: 0 10px 28px rgba(18,26,43,.05); text-decoration: none; color: #5F6877; font-size: 16px"><span style="flex: 1">Ask anything, or tap the mic</span><span class="btn" style="min-height: 40px; border-radius: 999px; padding: 0 16px; font-size: 14px">Ask</span></a>
+<div class="cols">
+<div class="col">
+<p class="label">For your latest question</p>
+<a href="Ask.dc.html" class="card flat row" style="text-decoration: none; color: #121A2B"><span><strong class="h2" style="display: block; font-size: 15px">A quiet café to read, Saturday</strong><span class="muted" style="font-size: 13px">5 picks near HSR Layout</span></span><span style="color: #8C2F4B; font-size: 13px">See</span></a>
+<p class="label">For you</p>
+<a href="PickDetails.dc.html" class="card" style="display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: #121A2B">
+<span class="row"><strong class="h2" style="font-size: 15px">Quiet café with long tables</strong><span style="font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 999px; background: #E3F4EC; color: #17603F">Safe at night</span></span>
+<span class="muted" style="font-size: 13px">1.2 km · confidence: high · quiet, with seats to read</span>
+</a>
+<a href="PickDetails.dc.html" class="card flat" style="display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: #121A2B"><strong class="h2" style="font-size: 15px">Cubbon Park, morning walk</strong><span class="muted" style="font-size: 13px">4.8 km · confidence: medium · green and calm</span></a>
+<a href="PickDetails.dc.html" class="card flat" style="display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: #121A2B"><strong class="h2" style="font-size: 15px">Book club at a library, Thursday 7 pm</strong><span class="muted" style="font-size: 13px">2.9 km · event · confidence: medium</span></a>
+<p class="label">History · last 90 days</p>
+<a href="Ask.dc.html" style="font-size: 14px; text-decoration: none; color: #121A2B">Where can I get a SIM card? <span class="muted" style="font-size: 12px">· 9 days ago</span></a>
+<a href="Ask.dc.html" style="font-size: 14px; text-decoration: none; color: #121A2B">Pet-friendly café for Saturday <span class="muted" style="font-size: 12px">· 4 days ago</span></a>
+</div>
+<div class="col">
+<p class="label">Essentials near you</p>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="Ask.dc.html" class="chip">Groceries</a><a href="Ask.dc.html" class="chip">Pharmacy</a><a href="Ask.dc.html" class="chip">Salons</a><a href="Ask.dc.html" class="chip">Transport</a>
+</div>
+<p class="label">Questions for you (as a helper)</p>
+<a href="Chat.dc.html" class="card flat row" style="text-decoration: none; color: #121A2B; font-size: 14px"><span>Is HSR Layout good for a PG?</span><span style="color: #8C2F4B; font-size: 13px">Reply</span></a>
+<a href="Plan.dc.html" class="card flat" style="display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: #121A2B"><span class="row" style="font-size: 14px"><strong class="h2" style="font-size: 15px">Settle-in plan</strong><span class="muted">3 of 8 done</span></span><span style="height: 6px; border-radius: 3px; background: #F6E9EE; display: block"><span style="display: block; height: 6px; width: 38%; border-radius: 3px; background: #D9708C"></span></span><span style="font-size: 13px; color: #8C2F4B">Next: get Wi-Fi at home</span></a>
+<div class="card flat" style="display: flex; flex-direction: column; gap: 8px">
+<strong class="h2" style="font-size: 15px">Looking for a place?</strong>
+<div class="row" style="font-size: 14px"><span>HSR Layout · 5 km from office</span><a href="LocalsMap.dc.html" style="font-size: 13px">Ask locals</a></div>
+<div class="row" style="font-size: 14px"><span>Koramangala · 7 km from office</span><a href="LocalsMap.dc.html" style="font-size: 13px">Ask locals</a></div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<dc-import name="BottomNav" active="home" hint-size="100%,72px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

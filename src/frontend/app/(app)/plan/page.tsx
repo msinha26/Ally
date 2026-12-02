@@ -1,0 +1,63 @@
+/* S13 — Settle-in plan (Journey 6, R-20)
+
+   Every step comes from checked content and shows its source. A hint is a
+   suggestion, never a deadline: no overdue state, no red, no missed-step
+   count, because it depends on how busy the person is (Journey 6). */
+
+import Link from "next/link";
+import { planView } from "@/lib/store";
+import { PlanStepRow } from "./PlanStepRow";
+
+const GROUP_LABEL: Record<string, string> = {
+  area: "Area",
+  home: "Setting up the home",
+  essentials: "Essentials",
+  transport: "Getting around",
+  formalities: "Formalities",
+};
+
+export default function PlanPage() {
+  const { groups, progress } = planView();
+  const pct = Math.round((progress.done / Math.max(1, progress.total)) * 100);
+  const allBasicsDone = groups
+    .filter((g) => ["area", "home", "essentials"].includes(g.group))
+    .every((g) => g.steps.every((s) => s.status !== "todo"));
+
+  return (
+    <div className="wrap mid">
+      <h1 className="h1">Your settle-in plan</h1>
+      <p className="meta" style={{ margin: 0 }}>
+        {progress.done} of {progress.total} done · most urgent first
+      </p>
+      <span className="bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+
+      {groups.map((g) => (
+        <div key={g.group} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
+          {g.steps.map((s) => (
+            <PlanStepRow key={s.id} step={s} />
+          ))}
+        </div>
+      ))}
+
+      {allBasicsDone && (
+        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <strong className="h2">The basics are done</strong>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
+            This is where Ally shifts from setting up to settling in: a routine you keep, and people
+            to spend time with.
+          </p>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <Link href="/rhythm" className="btn2" style={{ flex: 1, minWidth: 150 }}>Build a rhythm</Link>
+            <Link href="/ask?mode=company" className="btn" style={{ flex: 1, minWidth: 150 }}>Find company</Link>
+          </div>
+        </div>
+      )}
+
+      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+        Every step here comes from Ally&apos;s own checked content for Bengaluru, with a named owner
+        and a review date. Timings are suggestions, not deadlines.
+      </p>
+    </div>
+  );
+}

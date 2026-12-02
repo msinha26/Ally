@@ -1,0 +1,339 @@
+"use server";
+
+/* ===========================================================================
+   Server actions.
+
+   Every mutation runs on the server. The browser holds no keys and calls no
+   model or outside tool directly (PRD 10.1), which is as true here as it is in
+   the architecture of record — in a real deployment each of these becomes an
+   HTTP call to the NestJS app server, against the contracts in
+   docs/specs/openapi.yaml.
+   =========================================================================== */
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import * as store from "./store";
+import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
+
+/* ------------------------------------------------------------------- ask --- */
+
+export async function askAction(formData: FormData) {
+  const questionText = String(formData.get("question") ?? "").trim();
+  if (!questionText) return;
+
+  const modeRaw = String(formData.get("mode") ?? "");
+  const kindOverride: RequestKind | undefined =
+    modeRaw === "company" ? "company" : modeRaw === "housing" ? "housing" : undefined;
+
+  const areaId = String(formData.get("areaId") ?? "") || undefined;
+  const budgetRaw = String(formData.get("budgetMinor") ?? "");
+  const audience = String(formData.get("audience") ?? "anyone") as "anyone" | "women_only" | "custom";
+
+  const { request } = store.createRequest({
+    questionText,
+    kindOverride,
+    areaId,
+    budgetMinor: budgetRaw ? Number(budgetRaw) : undefined,
+    audience,
+    includeBrokers: formData.get("includeBrokers") === "on",
+  });
+
+  revalidatePath("/home");
+  redirect(`/ask/${request.id}`);
+}
+
+export async function setModeAction(requestId: string, mode: RequestKind) {
+  const req = store.requestById(requestId);
+  if (!req) return;
+  const { request } = store.createRequest({
+    questionText: req.questionText,
+    kindOverride: mode,
+    areaId: req.areaId,
+    budgetMinor: req.budgetMinor,
+    audience: req.audience,
+    includeBrokers: req.includeBrokers,
+  });
+  redirect(`/ask/${request.id}`);
+}
+
+/** Notifying locals needs the person's explicit go-ahead (PRD 8.7). */
+export async function askLocalsAction(requestId: string, formData?: FormData) {
+  const req = store.requestById(requestId);
+  if (!req) return;
+
+  if (formData) {
+    const audience = String(formData.get("audience") ?? req.audience);
+    req.audience = audience as typeof req.audience;
+    req.includeBrokers = formData.get("includeBrokers") === "on";
+    const areaId = String(formData.get("areaId") ?? "");
+    if (areaId) req.areaId = areaId;
+  }
+
+  const outcome = store.matchHelpers(req);
+  req.status = outcome.notified.length > 0 ? "notifying" : "no_match";
+
+  revalidatePath(`/requests/${requestId}/people`);
+  redirect(`/requests/${requestId}/people`);
+}
+
+export async function showDifferentAction(requestId: string) {
+  store.showDifferentPeople(requestId);
+  revalidatePath(`/requests/${requestId}/people`);
+}
+
+export async function widenAction(requestId: string, radiusKm: number) {
+  const req = store.requestById(requestId);
+  if (!req) return;
+  // Only places may widen. Anything else is a rule violation (R-09).
+  const { assertRadius } = await import("./rules");
+  try {
+    assertRadius(radiusKm, req.kind);
+    req.radiusKm = radiusKm;
+  } catch {
+    return;
+  }
+  revalidatePath(`/ask/${requestId}`);
+}
+
+/* -------------------------------------------------------------- feedback --- */
+
+export async function feedbackAction(formData: FormData) {
+  const pickId = String(formData.get("pickId") ?? "");
+  const action = String(formData.get("action") ?? "");
+  const reason = String(formData.get("reason") ?? "") || null;
+  if (!pickId || !action) return;
+
+  store.recordFeedback(pickId, action, reason);
+
+  revalidatePath("/home");
+  revalidatePath("/me");
+  const back = String(formData.get("back") ?? "");
+  if (back) revalidatePath(back);
+}
+
+/* ------------------------------------------------------------------ chat --- */
+
+export async function openThreadAction(requestId: string, participantId: string) {
+  let threadId: string;
+  try {
+    threadId = store.openThread(requestId, participantId).id;
+  } catch {
+    return;
+  }
+  revalidatePath("/chats");
+  redirect(`/chats/${threadId}`);
+}
+
+export async function sendMessageAction(formData: FormData) {
+  const threadId = String(formData.get("threadId") ?? "");
+  const body = String(formData.get("body") ?? "").trim();
+  if (!threadId || !body) return;
+
+  try {
+    store.sendMessage(threadId, body);
+  } catch {
+    return;
+  }
+  revalidatePath(`/chats/${threadId}`);
+  revalidatePath("/chats");
+}
+
+/** Collapses on leaving the thread for another screen (not on leaving the app). */
+export async function collapseThreadAction(threadId: string) {
+  store.collapseThread(threadId);
+  revalidatePath("/chats");
+}
+
+/** A yes is the only thing that awards a Lantern (R-19). */
+export async function outcomeAction(formData: FormData) {
+  const threadId = String(formData.get("threadId") ?? "");
+  const helped = String(formData.get("helped") ?? "") === "yes";
+  if (!threadId) return;
+  store.recordOutcome(threadId, helped);
+  revalidatePath("/chats");
+  revalidatePath("/me/progress");
+}
+
+export async function shareNumberAction(formData: FormData) {
+  const threadId = String(formData.get("threadId") ?? "");
+  if (!threadId) return;
+  // Inserted as a message FROM ITS OWNER. The system never shares a number.
+  try {
+    store.sendMessage(threadId, "You can reach me on +91 98xxx xxxxx.");
+  } catch {
+    return;
+  }
+  revalidatePath(`/chats/${threadId}`);
+}
+
+/* --------------------------------------------------------- block, report --- */
+
+export async function blockAction(formData: FormData) {
+  const userId = String(formData.get("userId") ?? "");
+  if (!userId) return;
+  store.blockUser(userId);
+  revalidatePath("/chats");
+  const back = String(formData.get("back") ?? "");
+  if (back) revalidatePath(back);
+}
+
+export async function reportAction(formData: FormData) {
+  const subjectId = String(formData.get("subjectId") ?? "");
+  const reason = String(formData.get("reason") ?? "other") as Report["reason"];
+  if (!subjectId) return;
+
+  store.fileReport({
+    subjectId,
+    threadId: String(formData.get("threadId") ?? "") || null,
+    reason,
+    details: String(formData.get("details") ?? "") || null,
+    // Explicit, and the gate on all moderator thread access (PRD 9.4).
+    conversationShared: formData.get("conversationShared") === "on",
+    blockToo: formData.get("blockToo") === "on",
+  });
+
+  revalidatePath("/me/reports");
+  revalidatePath("/moderator");
+  redirect("/me/reports?filed=1");
+}
+
+/* ------------------------------------------------------------------ plan --- */
+
+export async function planStepAction(formData: FormData) {
+  const stepId = String(formData.get("stepId") ?? "");
+  const status = String(formData.get("status") ?? "todo") as PlanStep["status"];
+  if (!stepId) return;
+  store.setPlanStep(stepId, status);
+  revalidatePath("/plan");
+  revalidatePath("/home");
+}
+
+/* ---------------------------------------------------------------- rhythm --- */
+
+export async function addSlotAction(formData: FormData) {
+  const title = String(formData.get("title") ?? "").trim();
+  if (!title) return;
+  store.addSlot({
+    placeId: String(formData.get("placeId") ?? "") || null,
+    title,
+    weekday: Number(formData.get("weekday") ?? 5),
+    startTime: String(formData.get("startTime") ?? "17:00"),
+    endTime: String(formData.get("endTime") ?? "18:00"),
+  });
+  revalidatePath("/rhythm");
+  revalidatePath("/me/progress");
+}
+
+/** A calendar write is its own explicit consent, per write (R-25). */
+export async function connectCalendarAction(formData: FormData) {
+  const slotId = String(formData.get("slotId") ?? "");
+  if (!slotId) return;
+  store.connectCalendar(slotId);
+  revalidatePath("/rhythm");
+}
+
+export async function removeSlotAction(formData: FormData) {
+  const slotId = String(formData.get("slotId") ?? "");
+  if (!slotId) return;
+  store.removeSlot(slotId);
+  revalidatePath("/rhythm");
+  revalidatePath("/me/progress");
+}
+
+/* -------------------------------------------------------------- progress --- */
+
+export async function surveyAction(formData: FormData) {
+  const instrument = String(formData.get("instrument") ?? "settled") as SurveyResponse["instrument"];
+  const part = (String(formData.get("part") ?? "") || null) as SurveyResponse["part"];
+  const dayIndexRaw = String(formData.get("dayIndex") ?? "");
+  const score = Number(formData.get("score") ?? 0);
+
+  store.answerSurvey({
+    instrument,
+    part,
+    dayIndex: dayIndexRaw ? (Number(dayIndexRaw) as 30 | 60 | 90) : null,
+    score,
+  });
+  revalidatePath("/me/progress");
+}
+
+/* -------------------------------------------------------------------- me --- */
+
+export async function removeLearningAction(formData: FormData) {
+  const id = String(formData.get("learningId") ?? "");
+  if (!id) return;
+  store.removeLearning(id);
+  revalidatePath("/me");
+  revalidatePath("/home");
+}
+
+export async function publicSummaryAction(formData: FormData) {
+  store.setPublicSummaryVisible(formData.get("visible") === "on");
+  revalidatePath("/me");
+}
+
+export async function checkinsAction(formData: FormData) {
+  store.updateCheckins({
+    dailyEnabled: formData.get("daily") === "on",
+    weeklyEnabled: formData.get("weekly") === "on",
+    preferredTime: String(formData.get("preferredTime") ?? "") || null,
+    channels: formData.getAll("channels").map(String) as ("app" | "whatsapp" | "email")[],
+  });
+  revalidatePath("/me");
+}
+
+/* --------------------------------------------------- connections ---------- */
+
+/** Connecting a channel IS the consent to be reached on it. Each is its own
+    grant: one never implies another (PRD 8.7). */
+export async function connectChannelAction(formData: FormData) {
+  const key = String(formData.get("key") ?? "") as "whatsapp" | "email" | "googleCalendar";
+  const value = String(formData.get("value") ?? "");
+  if (!key) return;
+  try {
+    store.connectChannel(key, value);
+  } catch {
+    return; // invalid number or address; the form re-renders unchanged
+  }
+  revalidatePath("/me");
+  revalidatePath("/home");
+  revalidatePath("/rhythm");
+}
+
+export async function disconnectChannelAction(formData: FormData) {
+  const key = String(formData.get("key") ?? "") as "whatsapp" | "email" | "googleCalendar";
+  if (!key) return;
+  store.disconnectChannel(key);
+  revalidatePath("/me");
+  revalidatePath("/home");
+  revalidatePath("/rhythm");
+}
+
+export async function submitVerificationAction() {
+  store.submitVerification();
+  revalidatePath("/verify");
+  revalidatePath("/me");
+  revalidatePath("/home");
+  revalidatePath("/moderator");
+}
+
+/* -------------------------------------------------------------- moderator -- */
+
+export async function decideCaseAction(formData: FormData) {
+  const caseId = String(formData.get("caseId") ?? "");
+  const action = String(formData.get("action") ?? "no_action");
+  const rationale = String(formData.get("rationale") ?? "Reviewed.");
+  if (!caseId) return;
+  store.decideCase(caseId, action, rationale);
+  revalidatePath("/moderator");
+  revalidatePath("/me/reports");
+  redirect("/moderator");
+}
+
+/* ------------------------------------------------------------------ demo --- */
+
+export async function resetDemoAction() {
+  store.resetStore();
+  revalidatePath("/", "layout");
+  redirect("/home");
+}

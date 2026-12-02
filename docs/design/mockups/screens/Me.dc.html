@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: how Ally sees you</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="me" hint-size="232px,800px"></dc-import>
+<main class="main" style="display: flex; flex-direction: column">
+<div class="wrap mid" style="width: 100%; flex: 1; gap: 0">
+<div style="flex: 1; overflow-y: auto; padding: 24px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 52px; height: 52px; border-radius: 50%; background: #FFFFFF; color: #8C2F4B; display: flex; align-items: center; justify-content: center; font-weight: 500; font-size: 18px">A</span>
+<div><h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -0.03em">How Ally sees you</h1><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #FFF1D6; color: #8A5A12">Unverified · 12 days left</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.45">
+<strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Your profile, private</strong>
+<span>Moved from Jaipur for a job · happy on your own, open to company</span>
+<span style="color: #5F6877">Learned from your feedback: you prefer quiet cafés; malls aren't for you.</span>
+<span style="color: #5F6877">Gender and age group: private, never shown</span>
+<a href="CheckProfile.dc.html" style="font-size: 13px">Edit profile</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; font-size: 14px">
+<strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">What others see</strong>
+<span style="color: #5F6877">Aarav · new to Bengaluru · quiet cafés, walks, books</span>
+<a href="CheckProfile.dc.html" style="font-size: 13px">Edit summary</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 4px 16px; font-size: 14px">
+<a href="VerifyID.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #ECECEF; text-decoration: none; color: #121A2B">Verify ID<span style="color: #8C2F4B">›</span></a>
+<a href="Progress.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #ECECEF; text-decoration: none; color: #121A2B">Your progress<span style="color: #8C2F4B">›</span></a>
+<a href="Impact.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #ECECEF; text-decoration: none; color: #121A2B">Your impact, as a helper<span style="color: #8C2F4B">›</span></a>
+<a href="Reports.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; text-decoration: none; color: #121A2B">My reports<span style="color: #8C2F4B">›</span></a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 4px 16px; font-size: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #ECECEF"><span>Usual budget</span><span style="color: #5F6877">₹300 · Change</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: 1px solid #ECECEF"><span>Areas</span><span style="color: #5F6877">Koramangala, office ORR</span></div>
+<button type="button" onClick="{{toggleDaily}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 48px; border: none; border-bottom: 1px solid #ECECEF; background: none; padding: 0; font-family: inherit; font-size: 14px; color: #121A2B; cursor: pointer">Daily check-in on WhatsApp<span style="color: {{dailyColor}}">{{dailyLabel}}</span></button>
+<button type="button" onClick="{{toggleWeekly}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; min-height: 48px; border: none; border-bottom: 1px solid #ECECEF; background: none; padding: 0; font-family: inherit; font-size: 14px; color: #121A2B; cursor: pointer">Weekly progress check-in<span style="color: {{weeklyColor}}">{{weeklyLabel}}</span></button>
+<div style="display: flex; justify-content: space-between; align-items: center; min-height: 48px"><span>Helping</span><span style="color: #5F6877">Answer questions · 5 a week</span></div>
+</div>
+<a href="Danger.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; border: 1px solid #B42318; color: #B42318; font-size: 15px; text-decoration: none">I'm in danger</a>
+<sc-if value="{{notConfirming}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{askDelete}}" style="font-family: inherit; font-size: 13px; color: #5F6877; background: none; border: none; min-height: 44px; cursor: pointer; text-decoration: underline">Delete my account and data</button></sc-if>
+<sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}"><div style="background: #FDECEA; border: 1px solid #F3C7C2; border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; color: #7A1D14"><span>This removes your profile, chats and history for good.</span><div style="display: flex; gap: 8px"><a href="Main.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px; background: #B42318; color: #FFFFFF; text-decoration: none">Delete</a><button type="button" onClick="{{cancelDelete}}" style="flex: 1; font-family: inherit; min-height: 44px; border-radius: 10px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 14px; cursor: pointer">Keep my account</button></div></div></sc-if>
+</div>
+</div>
+</main>
+<dc-import name="BottomNav" active="me" hint-size="100%,72px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { daily: true, weekly: true, confirm: false }; }
+renderVals() {
+const s = this.state;
+return {
+dailyLabel: s.daily ? 'On · evenings' : 'Off',
+dailyColor: s.daily ? '#17603F' : '#5F6877',
+weeklyLabel: s.weekly ? 'On · Sundays' : 'Off',
+weeklyColor: s.weekly ? '#17603F' : '#5F6877',
+toggleDaily: () => this.setState({ daily: !s.daily }),
+toggleWeekly: () => this.setState({ weekly: !s.weekly }),
+confirming: s.confirm,
+notConfirming: !s.confirm,
+askDelete: () => this.setState({ confirm: true }),
+cancelDelete: () => this.setState({ confirm: false })
+};
+}
+}
+</script>
+</body>
+</html>

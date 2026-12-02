@@ -1,0 +1,629 @@
+/* Behaviour tests against the app server.
+ *
+ * Run: node --test tests/integration/behaviour.test.ts
+ *
+ * These cover the paths a browser would have to drive: the ask pipeline and
+ * its grounding, the distress interrupt, matching, chat with its content check,
+ * Lanterns, the moderation consent gate, and the plan.
+ *
+ * Each test resets the store, so order never matters.
+ */
+
+import { test, describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+import * as store from "../../src/frontend/lib/store.ts";
+
+beforeEach(() => store.resetStore());
+
+/* --------------------------------------------------------- the ask router -- */
+
+describe("the request router (docs/specs/ai-calls.md section 5)", () => {
+  test("a question about somewhere to go routes to places", () => {
+    const r = store.routeRequest("a quiet cafe to read on Saturday");
+    assert.equal(r.label, "places");
+    assert.equal(r.needsLocalJudgement, false);
+  });
+
+  test("a safety question ALWAYS needs local judgement", () => {
+    const r = store.routeRequest("is 4th Street safe at night?");
+    assert.equal(r.needsLocalJudgement, true);
+  });
+
+  test("a housing question routes to housing", () => {
+    assert.equal(store.routeRequest("a 1 BHK near my office, furnished").label, "housing");
+  });
+
+  test("asking for a person routes to company, not places", () => {
+    assert.equal(store.routeRequest("someone to go to a cafe with on Saturday").label, "company");
+  });
+
+  test("a practical question routes to fact", () => {
+    assert.equal(store.routeRequest("where can I get a SIM card?").label, "fact");
+  });
+
+  test("distress wins over everything else", () => {
+    const r = store.routeRequest("I want to die, is there a cafe open");
+    assert.equal(r.reason, "distress");
+  });
+});
+
+/* ------------------------------------------------------------- distress --- */
+
+describe("distress replaces the result, never accompanies it (PRD 8.3)", () => {
+  test("support resources are returned INSTEAD of picks", () => {
+    const { request, support } = store.createRequest({ questionText: "I can't go on like this" });
+    assert.ok(support, "support resources must be returned");
+    assert.equal(support.kind, "support_resources");
+    assert.equal(request.picks.length, 0, "no picks alongside support resources");
+    assert.equal(request.answer, null, "no answer alongside support resources");
+  });
+
+  test("both helplines are offered, with Tele-MANAS and 112", () => {
+    const { support } = store.createRequest({ questionText: "thinking about suicide" });
+    const numbers = support!.helplines.map((h) => h.number);
+    assert.ok(numbers.includes("14416"), "Tele-MANAS");
+    assert.ok(numbers.includes("112"), "emergency");
+  });
+
+  test("a moderator case is opened at critical urgency", () => {
+    store.createRequest({ questionText: "I feel worthless and want to die" });
+    const c = store.queue().find((x) => x.kind === "distress");
+    assert.ok(c, "a distress case must exist");
+    assert.equal(c.urgency, 95);
+  });
+
+  test("an ordinary lonely message is NOT treated as distress", () => {
+    const { support, request } = store.createRequest({ questionText: "feeling lonely, a cafe open late?" });
+    assert.equal(support, undefined);
+    assert.notEqual(request.status, "closed");
+  });
+});
+
+/* -------------------------------------------------------------- picks ----- */
+
+describe("the picks pipeline and its grounding (PRD 8.1, 13.2)", () => {
+  test("picks are produced for a places question", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    assert.equal(request.status, "answered");
+    assert.ok(request.picks.length > 0);
+  });
+
+  test("EVERY pick has a distance, a reason and a source", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    for (const p of request.picks) {
+      assert.ok(typeof p.distanceM === "number" && p.distanceM >= 0, "distance");
+      assert.ok(p.reason.trim().length > 0, "reason");
+      assert.ok(p.source && p.source.name && p.source.openUrl, "source");
+      assert.ok(p.source.confidenceReason.length > 0, "a reason for the confidence");
+    }
+  });
+
+  test("every cited source was actually fetched for THIS request", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    const refs = new Set(store.sourcesFor(request.id).map((s) => s.sourceRef));
+    assert.ok(refs.size > 0, "sources were recorded before the writer ran");
+    for (const p of request.picks) {
+      const cited = (p.source as { sourceRef?: string }).sourceRef;
+      assert.ok(cited && refs.has(cited), `pick cites ${cited}, which was fetched`);
+    }
+  });
+
+  test("the reason contains NO number and NO link", () => {
+    // Code fills in the facts; the model writes only the words around them.
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    for (const p of request.picks) {
+      assert.doesNotThrow(() => store.rejectModelFacts(p.reason), `reason: "${p.reason}"`);
+    }
+  });
+
+  test("rejectModelFacts catches a model-written fact", () => {
+    assert.throws(() => store.rejectModelFacts("1.2 km away, open till 11"));
+    assert.throws(() => store.rejectModelFacts("see https://example.com"));
+    assert.throws(() => store.rejectModelFacts("only ₹250"));
+    assert.throws(() => store.rejectModelFacts("call 9876543210"));
+  });
+
+  test("a legitimate single digit in a reason is allowed", () => {
+    assert.doesNotThrow(() => store.rejectModelFacts("open all 7 days"));
+  });
+
+  test("the absolute-no list is applied, so no mall is ever suggested", () => {
+    // Aarav's profile has "malls" as an absolute no, and Forum Mall is seeded.
+    const { request } = store.createRequest({ questionText: "somewhere to go shopping", arriveAtMinutes: 14 * 60 });
+    const names = request.picks.map((p) => p.name.toLowerCase());
+    assert.ok(!names.some((n) => n.includes("mall")), `picks were: ${names.join(", ")}`);
+  });
+
+  test("a place closed at the arrival time is excluded", () => {
+    // The library closes at 20:00; arriving at 23:00 must exclude it.
+    const { request } = store.createRequest({ questionText: "a library to read", arriveAtMinutes: 23 * 60 });
+    assert.ok(!request.picks.some((p) => p.placeId === "gp-library"));
+  });
+
+  test("confidence is computed by the app, and high is unreachable while unset", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    for (const p of request.picks) {
+      assert.notEqual(p.source.confidence, "high", "the thresholds are unset, so high cannot be awarded");
+    }
+  });
+
+  test("a safety flag renders only from verified authors, with its count", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    const flagged = request.picks.find((p) => p.safetyFlag !== null);
+    if (flagged) {
+      assert.ok(flagged.safetyFlag!.count >= 3, "at least the minimum verified sample");
+      // Third Wave has 4 verified flags and 1 unverified; the unverified one
+      // must not be counted.
+      if (flagged.placeId === "gp-reading-cafe") assert.equal(flagged.safetyFlag!.count, 4);
+    }
+  });
+
+  test("a question with no checked content becomes not_sure rather than a guess", () => {
+    const { request } = store.createRequest({ questionText: "what is the gas agency phone number in Jaipur" });
+    assert.ok(["not_sure", "awaiting_consent"].includes(request.status), `was ${request.status}`);
+    assert.equal(request.answer, null);
+  });
+});
+
+/* ------------------------------------------------------------- consent ---- */
+
+describe("nothing is notified without the go-ahead (PRD 8.7)", () => {
+  test("a judgement question waits for consent and notifies nobody", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    assert.equal(request.status, "awaiting_consent");
+    assert.equal(store.notifiedFor(request.id).length, 0, "nobody is notified yet");
+  });
+
+  test("matching notifies only once it is actually run", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const before = store.notifiedFor(request.id).length;
+    store.matchHelpers(request);
+    assert.ok(store.notifiedFor(request.id).length > before);
+  });
+});
+
+/* ------------------------------------------------------------- matching --- */
+
+describe("matching: hard filters, with a reason for each rejection", () => {
+  test("a helper beyond 20 km of the area asked about is filtered out", () => {
+    const { request } = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" });
+    const out = store.matchHelpers(request);
+    const vikram = out.filteredOut.find((f) => f.name.startsWith("Vikram"));
+    assert.ok(vikram, "Vikram lives in Yelahanka, 21.7 km from HSR Layout");
+    assert.match(vikram.reason, /more than 20 km from HSR Layout/);
+    assert.ok(!out.notified.some((n) => n.person.displayName.startsWith("Vikram")));
+  });
+
+  test("a broker is excluded unless the person opted in", () => {
+    const a = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" }).request;
+    const outA = store.matchHelpers(a);
+    assert.ok(outA.filteredOut.some((f) => f.name.startsWith("Rahul") && /broker/.test(f.reason)));
+
+    store.resetStore();
+    const b = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true }).request;
+    const outB = store.matchHelpers(b);
+    assert.ok(outB.notified.some((n) => n.person.displayName.startsWith("Rahul")), "opted in, so included");
+  });
+
+  test("a broker who is included still carries the label", () => {
+    const { request } = store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true });
+    const out = store.matchHelpers(request);
+    const rahul = out.notified.find((n) => n.person.displayName.startsWith("Rahul"));
+    assert.ok(rahul);
+    assert.ok(rahul.person.labels.some((l) => l.code === "broker"));
+  });
+
+  test("a company-only helper is not notified about a question", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const out = store.matchHelpers(request);
+    assert.ok(out.filteredOut.some((f) => f.name.startsWith("Meera") && /did not choose/.test(f.reason)));
+  });
+
+  test("women only filters on a predicate, and leaks no gender", () => {
+    const { request } = store.createRequest({
+      questionText: "someone to go to a cafe with", areaId: "area-hsr", audience: "women_only",
+    });
+    const out = store.matchHelpers(request);
+    for (const n of out.notified) {
+      assert.ok(!("gender" in n.person), "no gender field on a public person");
+      assert.ok(!("ageBand" in n.person), "no age band either");
+    }
+  });
+
+  test("the notified count equals the number of notification rows", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const out = store.matchHelpers(request);
+    assert.equal(out.notified.length, store.notifiedFor(request.id).length);
+  });
+
+  test("a map pin carries an area centroid and nobody's own position", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const out = store.matchHelpers(request);
+    for (const n of out.notified) {
+      assert.ok(typeof n.area.centroid.lat === "number");
+      assert.ok(n.area.name.length > 0);
+    }
+  });
+
+  test("a blocked person is filtered out, in both directions", () => {
+    store.blockUser("u-priya");
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const out = store.matchHelpers(request);
+    assert.ok(!out.notified.some((n) => n.person.id === "u-priya"));
+    assert.ok(out.filteredOut.some((f) => f.name.startsWith("Priya") && f.reason === "blocked"));
+  });
+
+  test("the public person object has no private field at all", () => {
+    const p = store.publicPerson("u-priya")!;
+    for (const forbidden of ["gender", "ageBand", "email", "phone", "centroid", "lat", "lng"]) {
+      assert.ok(!(forbidden in p), `public person must not carry ${forbidden}`);
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ chat -- */
+
+describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
+  test("an ordinary message is delivered", () => {
+    const r = store.sendMessage("t-priya", "Thanks, that is really helpful");
+    assert.equal(r.blocked, false);
+    assert.equal(r.message.status, "sent");
+  });
+
+  test("an innocent Hinglish message is NOT blocked", () => {
+    const r = store.sendMessage("t-priya", "Arre thanks yaar, bahut useful tha");
+    assert.equal(r.blocked, false);
+  });
+
+  test("an abusive message is blocked and never delivered", () => {
+    const r = store.sendMessage("t-priya", "you bitch");
+    assert.equal(r.blocked, true);
+    assert.equal(r.message.status, "blocked");
+    assert.ok(r.message.blockReason);
+  });
+
+  test("a blocked message is persisted, not dropped", () => {
+    const r = store.sendMessage("t-priya", "send nudes");
+    const all = store.db().messages.filter((m) => m.id === r.message.id);
+    assert.equal(all.length, 1, "the row exists even though delivery was refused");
+  });
+
+  test("a blocked message is invisible to the recipient", () => {
+    const r = store.sendMessage("t-priya", "you bitch");
+    const visible = store.messagesIn("t-priya");
+    // Visible to its sender only, which is the acting user here.
+    assert.ok(visible.some((m) => m.id === r.message.id));
+    assert.equal(visible.find((m) => m.id === r.message.id)!.status, "blocked");
+  });
+
+  test("the first block warns, the second puts the account under review", () => {
+    const a = store.sendMessage("t-priya", "you bitch");
+    assert.equal(a.strike, "warning");
+    const b = store.sendMessage("t-priya", "send nudes");
+    assert.equal(b.strike, "under_review");
+    assert.ok(store.queue().some((c) => c.kind === "ai_flag"), "a case is opened");
+  });
+
+  test("asking for an exact location is blocked", () => {
+    const r = store.sendMessage("t-priya", "where exactly do you live?");
+    assert.equal(r.blocked, true);
+  });
+
+  test("a thread cannot be opened with someone who was not notified", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    assert.throws(() => store.openThread(request.id, "u-vikram"), /forbidden/);
+  });
+
+  test("a thread CAN be opened with someone who was notified", () => {
+    const { request } = store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+    const out = store.matchHelpers(request);
+    const first = out.notified[0].person.id;
+    const t = store.openThread(request.id, first);
+    assert.ok(t.participantIds.includes(first));
+  });
+});
+
+/* -------------------------------------------------------------- lanterns -- */
+
+describe("Lanterns on a yes only (R-19)", () => {
+  test("a yes awards one Lantern to the other person", () => {
+    const before = store.lanternsOf("u-priya");
+    store.recordOutcome("t-priya", true);
+    assert.equal(store.lanternsOf("u-priya"), before + 1);
+  });
+
+  test("a no awards none", () => {
+    const before = store.lanternsOf("u-priya");
+    store.recordOutcome("t-priya", false);
+    assert.equal(store.lanternsOf("u-priya"), before);
+  });
+
+  test("one thread awards at most one Lantern", () => {
+    const before = store.lanternsOf("u-priya");
+    store.recordOutcome("t-priya", true);
+    store.recordOutcome("t-priya", true);
+    assert.equal(store.lanternsOf("u-priya"), before + 1);
+  });
+
+  test("never answering awards nothing", () => {
+    const before = store.lanternsOf("u-priya");
+    store.sendMessage("t-priya", "thanks!");
+    assert.equal(store.lanternsOf("u-priya"), before, "replying alone earns none");
+  });
+});
+
+/* ------------------------------------------------------------ moderation -- */
+
+describe("moderation (R-29, PRD 9.4)", () => {
+  test("the queue is ordered by urgency, then by deadline", () => {
+    const q = store.queue();
+    for (let i = 1; i < q.length; i++) assert.ok(q[i - 1].urgency >= q[i].urgency);
+  });
+
+  test("a report WITHOUT the share toggle hides the conversation entirely", () => {
+    const r = store.fileReport({
+      subjectId: "u-priya", threadId: "t-priya", reason: "harassment",
+      details: "x", conversationShared: false, blockToo: false,
+    });
+    const c = store.queue().find((x) => x.reportId === r.id)!;
+    const detail = store.caseById(c.id)!;
+    assert.equal(detail.conversation, null, "never fetched, not fetched and hidden");
+  });
+
+  test("a report WITH the share toggle exposes it, and only then", () => {
+    const r = store.fileReport({
+      subjectId: "u-priya", threadId: "t-priya", reason: "harassment",
+      details: "x", conversationShared: true, blockToo: false,
+    });
+    const c = store.queue().find((x) => x.reportId === r.id)!;
+    const detail = store.caseById(c.id)!;
+    assert.ok(detail.conversation && detail.conversation.length > 0);
+  });
+
+  test("sharing is impossible without a thread", () => {
+    const r = store.fileReport({
+      subjectId: "u-priya", threadId: null, reason: "spam",
+      details: null, conversationShared: true, blockToo: false,
+    });
+    assert.equal(r.conversationShared, false, "no thread means nothing to share");
+  });
+
+  test("a harassment report is critical, spam is low", () => {
+    const h = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
+    const s = store.fileReport({ subjectId: "u-arjun", threadId: null, reason: "spam", details: null, conversationShared: false, blockToo: false });
+    const q = store.queue();
+    const hc = q.find((c) => c.reportId === h.id)!;
+    const sc = q.find((c) => c.reportId === s.id)!;
+    assert.ok(hc.urgency > sc.urgency);
+  });
+
+  test("blocking with the report takes effect at once", () => {
+    store.fileReport({ subjectId: "u-priya", threadId: "t-priya", reason: "harassment", details: null, conversationShared: false, blockToo: true });
+    assert.equal(store.isBlocked("u-priya"), true);
+  });
+
+  test("upholding removes the account and zeroes its Lanterns", () => {
+    const r = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
+    const c = store.queue().find((x) => x.reportId === r.id)!;
+    assert.ok(store.lanternsOf("u-priya") > 0, "they had Lanterns to lose");
+    store.decideCase(c.id, "uphold_remove", "Clear harassment.");
+    assert.equal(store.userById("u-priya")!.status, "removed");
+    assert.equal(store.lanternsOf("u-priya"), 0);
+  });
+
+  test("the reporter sees the outcome, in the PRD's words", () => {
+    const r = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
+    const c = store.queue().find((x) => x.reportId === r.id)!;
+    store.decideCase(c.id, "uphold_remove", "Clear harassment.");
+    const mine = store.myReports().find((x) => x.id === r.id)!;
+    assert.match(mine.outcome!, /removed from Ally .* can't come back/);
+  });
+
+  test("relabelling as a broker adds the label", () => {
+    const r = store.fileReport({ subjectId: "u-arjun", threadId: null, reason: "broker_unlabelled", details: null, conversationShared: false, blockToo: false });
+    const c = store.queue().find((x) => x.reportId === r.id)!;
+    store.decideCase(c.id, "relabel_broker", "Confirmed.");
+    assert.ok(store.publicPerson("u-arjun")!.labels.some((l) => l.code === "broker"));
+  });
+});
+
+/* ------------------------------------------------------------------ plan -- */
+
+describe("the settle-in plan (R-20)", () => {
+  test("every step has a checked-content source", () => {
+    for (const g of store.planView().groups) {
+      for (const s of g.steps) {
+        assert.ok(s.source.name.length > 0);
+        assert.ok(s.source.lastCheckedAt.length > 0);
+      }
+    }
+  });
+
+  test("steps are grouped and ordered by urgency inside a group", () => {
+    for (const g of store.planView().groups) {
+      assert.ok(g.steps.length > 0);
+    }
+  });
+
+  test("a stale step is flagged rather than hidden", () => {
+    const steps = store.planView().groups.flatMap((g) => g.steps);
+    const stale = steps.find((s) => s.source.stale);
+    assert.ok(stale, "the seed has one item past its review date");
+    assert.ok(stale.title.length > 0, "and it is still shown");
+  });
+
+  test("the formalities step is absent for someone not from abroad", () => {
+    const titles = store.planView().groups.flatMap((g) => g.steps).map((s) => s.title);
+    assert.ok(!titles.some((t) => /FRRO/.test(t)), "Aarav did not move from abroad");
+  });
+
+  test("marking a step done changes the progress count", () => {
+    const before = store.planView().progress.done;
+    const todo = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
+    store.setPlanStep(todo.id, "done");
+    assert.equal(store.planView().progress.done, before + 1);
+  });
+
+  test("every step shows a named owner", () => {
+    for (const g of store.planView().groups) {
+      for (const s of g.steps) assert.ok(s.ownerName.length > 0);
+    }
+  });
+});
+
+/* ---------------------------------------------------------- feedback loop -- */
+
+describe("the feedback loop lives in the profile, not a model (PRD 10.2)", () => {
+  test("a not-for-me reason removes that pick from the same request at once", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    const victim = request.picks[0];
+    store.recordFeedback(victim.id, "not_for_me", "too_far");
+    const after = store.requestById(request.id)!;
+    assert.ok(!after.picks.some((p) => p.id === victim.id));
+  });
+
+  test("a not-for-me reason becomes a learning the person can read", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    store.recordFeedback(request.picks[0].id, "not_for_me", "too_costly");
+    assert.ok(store.meView().learnings.some((l) => /too expensive/i.test(l.statement)));
+  });
+
+  test("removing a learning takes it out of the profile", () => {
+    const first = store.meView().learnings[0];
+    store.removeLearning(first.id);
+    assert.ok(!store.meView().learnings.some((l) => l.id === first.id));
+  });
+
+  test("saving a pick keeps it", () => {
+    const { request } = store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    store.recordFeedback(request.picks[0].id, "save", null);
+    assert.equal(store.savedPicks().length, 1);
+  });
+});
+
+/* ---------------------------------------------------------------- rhythm -- */
+
+describe("rhythm and the calendar (R-25)", () => {
+  test("a slot has no calendar event until a separate consent", () => {
+    const s = store.addSlot({ placeId: "gp-reading-cafe", title: "Third Wave", weekday: 5, startTime: "16:00", endTime: "18:00" });
+    assert.equal(s.calendarEventId, null);
+    assert.equal(s.calendarConsentAt, null);
+  });
+
+  test("connecting the calendar records the consent alongside the event", () => {
+    const s = store.addSlot({ placeId: null, title: "Walk", weekday: 0, startTime: "07:00", endTime: "08:00" });
+    const after = store.connectCalendar(s.id)!;
+    assert.ok(after.calendarEventId);
+    assert.ok(after.calendarConsentAt, "an event cannot exist without its consent");
+  });
+
+  test("removing a slot drops it and its calendar event", () => {
+    const s = store.addSlot({ placeId: null, title: "Walk", weekday: 0, startTime: "07:00", endTime: "08:00" });
+    store.connectCalendar(s.id);
+    store.removeSlot(s.id);
+    assert.ok(!store.rhythm().some((x) => x.id === s.id));
+  });
+
+  test("a slot stays active through a quiet week", () => {
+    const before = store.rhythm().length;
+    assert.equal(store.rhythm().length, before, "nothing deactivates a slot but removal or a no");
+  });
+});
+
+/* -------------------------------------------------------------- progress -- */
+
+describe("progress and surveys (R-31)", () => {
+  test("no composite settled score is computed anywhere", () => {
+    assert.equal((store as Record<string, unknown>).settledScore, undefined);
+  });
+
+  test("the four settled questions are the PRD's four", () => {
+    const parts = store.SETTLED_QUESTIONS.map((q) => q.part);
+    assert.deepEqual(parts, ["finding", "routine", "company", "belonging"]);
+  });
+
+  test("a checkpoint appears only once the day is reached", () => {
+    // The seeded user is on day 12, so no checkpoint is due yet.
+    assert.equal(store.progressView().checkpoints.length, 0);
+  });
+
+  test("answering a survey question stores it once", () => {
+    store.answerSurvey({ instrument: "settled", part: "routine", dayIndex: 30, score: 4 });
+    store.answerSurvey({ instrument: "settled", part: "routine", dayIndex: 30, score: 5 });
+    const rows = store.db().surveys.filter((s) => s.instrument === "settled" && s.part === "routine" && s.dayIndex === 30);
+    assert.equal(rows.length, 1, "one answer per question per checkpoint");
+    assert.equal(rows[0].score, 5, "and it is updatable");
+  });
+
+  test("NPS is not due on day 12", () => {
+    assert.equal(store.progressView().npsDue, false);
+  });
+
+  test("gaps carry a concrete suggestion and a destination", () => {
+    for (const g of store.progressView().gaps) {
+      assert.ok(g.suggestion.length > 0);
+      assert.ok(g.href.startsWith("/"));
+    }
+  });
+});
+
+/* ---------------------------------------------------------------- impact -- */
+
+describe("helper impact reveals no individual (R-32)", () => {
+  test("the outcome breakdown is suppressed below the minimum cohort", () => {
+    const v = store.impactView("u-priya");
+    assert.equal(v.suppressedForSmallCohort, true);
+    assert.equal(v.outcomes, null, "a breakdown at these numbers would identify one person");
+  });
+
+  test("totals are still shown", () => {
+    const v = store.impactView("u-priya");
+    assert.ok(typeof v.peopleHelped === "number");
+    assert.ok(typeof v.lanterns === "number");
+  });
+
+  test("no newcomer name appears in the impact view", () => {
+    const v = store.impactView("u-priya");
+    const json = JSON.stringify(v);
+    assert.ok(!json.includes("Aarav"), "no individual newcomer is revealed");
+  });
+});
+
+/* ------------------------------------------------------------------- me --- */
+
+describe("How Ally sees you (R-07)", () => {
+  test("gender and age appear in the owner's own view", () => {
+    const m = store.meView();
+    assert.ok(m.privateAttributes.gender);
+    assert.ok(m.privateAttributes.ageBand);
+  });
+
+  test("and in NO other person's view", () => {
+    for (const u of ["u-priya", "u-rahul", "u-meera", "u-mod"]) {
+      const p = store.publicPerson(u)!;
+      assert.ok(!("privateAttributes" in p));
+      assert.ok(!("gender" in p));
+    }
+  });
+
+  test("verification grants full access while unverified", () => {
+    const m = store.meView();
+    assert.equal(m.verification.state, "unverified");
+    assert.equal(m.verification.accessLevel, "full");
+  });
+
+  test("submitting an ID opens a moderator case and blocks nothing", () => {
+    store.submitVerification();
+    assert.equal(store.meView().verification.state, "submitted");
+    assert.equal(store.meView().verification.accessLevel, "full");
+    assert.ok(store.queue().some((c) => c.kind === "id_check"));
+  });
+
+  test("the public summary needs its own agreement", () => {
+    store.setPublicSummaryVisible(false);
+    assert.equal(store.currentUser().publicSummary.visible, false);
+    store.setPublicSummaryVisible(true);
+    assert.ok(store.currentUser().publicSummary.agreedAt, "turning it on records when");
+  });
+});

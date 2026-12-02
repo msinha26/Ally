@@ -1,0 +1,1724 @@
+openapi: 3.1.0
+
+info:
+  title: Ally API
+  version: 1.0.0
+  description: >-
+    Ally's app server. Derived from docs/engineering/hld/engineering-doc.md section 9.
+
+    Three rules hold across every operation here.
+    First, no personal-data endpoint succeeds without a current consent row: the gate returns
+    403 consent_required. The exceptions are the auth operations, GET /consent/current,
+    POST /consent, GET /auth/session and GET /safety/emergency.
+    Second, no response ever carries another person's gender, age group, phone number, email or
+    exact location. Map pins are area centroids.
+    Third, a pick is never returned without a distance, a reason and a source; confidence appears
+    only inside the source object, never on the pick itself.
+
+servers:
+  - url: /api/v1
+
+tags:
+  - name: auth
+  - name: consent
+  - name: onboarding
+  - name: verification
+  - name: requests
+  - name: picks
+  - name: people
+  - name: chat
+  - name: plan
+  - name: rhythm
+  - name: checkins
+  - name: progress
+  - name: helper
+  - name: safety
+  - name: moderation
+
+security:
+  - sessionCookie: []
+
+paths:
+
+  /auth/session:
+    get:
+      tags: [auth]
+      summary: Current user, roles, onboarding and verification state
+      security: []
+      responses:
+        "200":
+          description: Session state. An anonymous caller gets user null.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user]
+                properties:
+                  user:
+                    oneOf:
+                      - $ref: "#/components/schemas/SessionUser"
+                      - type: "null"
+
+  /auth/email/register:
+    post:
+      tags: [auth]
+      summary: Create an account with an email address
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, minLength: 12 }
+      responses:
+        "201":
+          description: Created, pending consent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userId: { type: string, format: uuid }
+                  status: { type: string, enum: [pending_consent] }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /auth/email/login:
+    post:
+      tags: [auth]
+      summary: Sign in
+      description: >-
+        Returns the same message and the same timing whether the email exists or not.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string }
+      responses:
+        "200":
+          description: Signed in
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { $ref: "#/components/schemas/UserStatus" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+
+  /consent/current:
+    get:
+      tags: [consent]
+      summary: The consent text and version to render on S2
+      responses:
+        "200":
+          description: Consent document
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version, sections, dataRights]
+                properties:
+                  version: { type: string }
+                  sections:
+                    description: >-
+                      Must include all five disclosures R-02 requires: what data and why, that
+                      every chat message is checked, that a moderator can read a conversation only
+                      when reported and shared, that a moderator may be alerted on real distress,
+                      and the person's data rights.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: { type: string }
+                        title: { type: string }
+                        body: { type: string }
+                  dataRights: { type: array, items: { type: string } }
+
+  /consent:
+    post:
+      tags: [consent]
+      summary: Record agreement
+      description: No personal-data endpoint succeeds before this.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [version, scopes]
+              properties:
+                version: { type: string }
+                scopes: { type: array, items: { type: string } }
+      responses:
+        "201":
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  grantedAt: { type: string, format: date-time }
+        "409":
+          description: Already granted for this version
+        "422":
+          description: Not the current version
+
+  /onboarding:
+    get:
+      tags: [onboarding]
+      summary: Questions, saved answers and progress
+      responses:
+        "200":
+          description: Onboarding state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  questions:
+                    type: array
+                    items: { $ref: "#/components/schemas/OnboardingQuestion" }
+                  answers:
+                    type: array
+                    items: { $ref: "#/components/schemas/OnboardingAnswer" }
+                  progress:
+                    description: Counted over applicable questions only, so a branch does not make the bar jump.
+                    type: object
+                    properties:
+                      answered: { type: integer }
+                      applicable: { type: integer }
+                      nextQuestionKey: { oneOf: [{ type: string }, { type: "null" }] }
+        "403": { $ref: "#/components/responses/ConsentRequired" }
+
+  /onboarding/answers/{questionKey}:
+    put:
+      tags: [onboarding]
+      summary: Save or skip one answer
+      description: Every question is skippable (R-03). A skip is distinct from an empty answer.
+      parameters:
+        - { name: questionKey, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                valueText: { oneOf: [{ type: string }, { type: "null" }] }
+                valueJson: { type: object, additionalProperties: true }
+                modality: { type: string, enum: [typed, spoken] }
+                skipped: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  progress: { type: object, additionalProperties: true }
+
+  /onboarding/transcribe:
+    post:
+      tags: [onboarding]
+      summary: Speech to text for one answer
+      description: >-
+        Returns text for the person to edit. Saves nothing. The transcript is shown as editable
+        text before it is sent.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio: { type: string, format: binary }
+      responses:
+        "200":
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  text: { type: string }
+                  durationMs: { type: integer }
+        "413": { description: Longer than STT_MAX_AUDIO_SECONDS }
+        "503": { description: "Provider unavailable. The client offers: Couldn't catch that. Type instead?" }
+
+  /onboarding/complete:
+    post:
+      tags: [onboarding]
+      summary: Run the Profile builder and return a draft
+      description: Writes nothing. S5 renders the draft for confirmation.
+      responses:
+        "200":
+          description: Draft profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  profileDraft: { $ref: "#/components/schemas/ProfileDraft" }
+                  publicSummaryDraft: { type: string }
+
+  /profile:
+    post:
+      tags: [onboarding]
+      summary: Confirm the profile
+      description: >-
+        Creates the profile. publicSummary.visible is forced false; making it visible is a separate
+        action with its own recorded agreement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [profile, publicSummary]
+              properties:
+                profile: { $ref: "#/components/schemas/ProfileDraft" }
+                publicSummary: { type: string }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [active] }
+
+  /profile/public-summary:
+    patch:
+      tags: [onboarding]
+      summary: Agree to, edit or hide the public summary
+      description: visible true stamps agreedAt. The database refuses visible without it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visible]
+              properties:
+                summary: { type: string }
+                visible: { type: boolean }
+      responses:
+        "200": { description: Updated }
+
+  /me:
+    get:
+      tags: [onboarding]
+      summary: Everything on S15
+      description: >-
+        Gender and age group appear here, in the owner's own view, marked private. They appear in
+        no other response in the API.
+      responses:
+        "200":
+          description: Self view
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MeView" }
+    delete:
+      tags: [onboarding]
+      summary: Delete account and data
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, enum: [DELETE] }
+      responses:
+        "202":
+          description: Scheduled for erasure within 30 days
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  erasureBy: { type: string, format: date-time }
+
+  /me/learnings/{id}:
+    patch:
+      tags: [onboarding]
+      summary: Correct or remove one learned line
+      description: A removed learning is never read again and is not re-derived.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                statement: { type: string }
+                removed: { type: boolean }
+      responses:
+        "200": { description: Updated }
+
+  /verification/upload-url:
+    post:
+      tags: [verification]
+      summary: Pre-signed upload URL into the private India bucket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [docType, contentType]
+              properties:
+                docType: { $ref: "#/components/schemas/IdDocType" }
+                contentType:
+                  type: string
+                  enum: [image/jpeg, image/png, image/heic, application/pdf]
+      responses:
+        "200":
+          description: Upload target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url: { type: string, format: uri }
+                  storageKey: { type: string }
+                  expiresIn: { type: integer, example: 300 }
+
+  /verification:
+    post:
+      tags: [verification]
+      summary: Submit an ID for checking
+      description: Blocks nothing. Full access continues to day 14.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [storageKey, docType]
+              properties:
+                storageKey: { type: string }
+                docType: { $ref: "#/components/schemas/IdDocType" }
+      responses:
+        "201":
+          description: Submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [submitted] }
+    get:
+      tags: [verification]
+      summary: State, attempts and days left
+      responses:
+        "200":
+          description: Verification state
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  state: { type: string, enum: [unverified, submitted, verified, failed, escalated] }
+                  attempts: { type: integer }
+                  dueAt: { type: string, format: date-time }
+                  failureReason: { oneOf: [{ type: string }, { type: "null" }] }
+
+  /requests:
+    post:
+      tags: [requests]
+      summary: Ask something
+      description: >-
+        If useCurrentPoint is true the point is reverse-geocoded to an area name and discarded.
+        No coordinate belonging to a person is ever stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionText]
+              properties:
+                questionText: { type: string, minLength: 1, maxLength: 500 }
+                kind: { $ref: "#/components/schemas/RequestKind" }
+                areaId: { type: string, format: uuid }
+                useCurrentPoint:
+                  type: object
+                  properties:
+                    lat: { type: number }
+                    lng: { type: number }
+                budgetMinor: { type: integer, minimum: 0 }
+                audience: { $ref: "#/components/schemas/Audience" }
+                audienceText: { type: string }
+                includeBrokers: { type: boolean, default: false }
+      responses:
+        "201":
+          description: Created and routed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: { type: string, format: uuid }
+                  routerLabel: { $ref: "#/components/schemas/RequestKind" }
+                  needsLocalJudgement:
+                    description: When true, the locals option is always offered whatever the label.
+                    type: boolean
+                  modeChips:
+                    type: array
+                    items: { type: string, enum: [answer, find_a_place, find_company] }
+        "403": { $ref: "#/components/responses/ConsentRequired" }
+
+  /requests/{id}:
+    get:
+      tags: [requests]
+      summary: Status and result
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      responses:
+        "200":
+          description: >-
+            state may be not_sure, which renders "I'm not sure" plus Ask locals, or no_match.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request: { $ref: "#/components/schemas/RequestSummary" }
+                  state: { $ref: "#/components/schemas/RequestStatus" }
+                  answer:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        text: { type: string }
+                        source: { $ref: "#/components/schemas/Source" }
+                  picks:
+                    type: array
+                    items: { $ref: "#/components/schemas/Pick" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /requests/{id}/widen:
+    post:
+      tags: [requests]
+      summary: Look further than 20 km
+      description: Legal only for kind places. Anything else is 422 rule_violation (R-09).
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [radiusKm]
+              properties:
+                radiusKm: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200": { description: Widened }
+        "422": { $ref: "#/components/responses/RuleViolation" }
+
+  /requests/{id}/ask-locals:
+    post:
+      tags: [people]
+      summary: Notify matched locals
+      description: >-
+        The person's explicit go-ahead. Never automatic (PRD 8.7). Notifies every fitting local
+        within 20 km of the area asked about, respecting each helper's own hours, limits and
+        channels. The request must be in awaiting_consent.
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [areaId, audience]
+              properties:
+                areaId: { type: string, format: uuid }
+                audience: { $ref: "#/components/schemas/Audience" }
+                audienceText: { type: string }
+                includeBrokers: { type: boolean, default: false }
+      responses:
+        "202":
+          description: Notifying
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifiedCount: { type: integer }
+                  state: { type: string, enum: [notifying, no_match] }
+        "409": { description: Request is not awaiting consent }
+
+  /requests/{id}/people:
+    get:
+      tags: [people]
+      summary: S10 map data
+      description: >-
+        Pins are area centroids. Never an address, never a live location. The count always equals
+        the number of notified helpers.
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      responses:
+        "200":
+          description: Map
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifiedCount: { type: integer }
+                  pins:
+                    type: array
+                    items: { $ref: "#/components/schemas/MapPin" }
+                  housingSites:
+                    description: Credible existing sites, for a housing request. Never listings.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        name: { type: string }
+                        url: { type: string, format: uri }
+
+  /requests/{id}/show-different:
+    post:
+      tags: [people]
+      summary: A fresh set of locals, excluding everyone already notified
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      responses:
+        "200":
+          description: Notified
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  notifiedCount: { type: integer }
+
+  /people/{userId}/public:
+    get:
+      tags: [people]
+      summary: Public profile sheet
+      description: >-
+        Only for someone surfaced to the caller for a live request, or a participant in a shared
+        thread. Never gender, age group, phone, email or a coordinate.
+      parameters:
+        - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Public summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicPerson" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /home:
+    get:
+      tags: [picks]
+      summary: Everything on S7
+      description: 2 second target. History is the last 90 days.
+      responses:
+        "200":
+          description: Home
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  greeting: { type: string }
+                  dayCount: { type: integer, example: 12 }
+                  latestQuestion:
+                    oneOf: [{ $ref: "#/components/schemas/RequestSummary" }, { type: "null" }]
+                  essentials: { type: array, items: { $ref: "#/components/schemas/Pick" } }
+                  forYou: { type: array, items: { $ref: "#/components/schemas/Pick" } }
+                  housingCard:
+                    oneOf: [{ $ref: "#/components/schemas/HousingCard" }, { type: "null" }]
+                  helperQuestions:
+                    type: array
+                    items: { $ref: "#/components/schemas/HelperQuestion" }
+                  planCard:
+                    type: object
+                    properties:
+                      doneCount: { type: integer }
+                      totalCount: { type: integer }
+                  history:
+                    type: array
+                    items: { $ref: "#/components/schemas/RequestSummary" }
+
+  /picks/{placeId}:
+    get:
+      tags: [picks]
+      summary: Pick details, S9
+      description: Hours are refreshed live and never served from cache here.
+      parameters:
+        - { name: placeId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pick: { $ref: "#/components/schemas/Pick" }
+                  hoursForDay: { type: string }
+                  priceVsBudget: { type: string }
+                  localSays:
+                    description: Shown in the local's words and labelled as theirs, never as Ally's fact.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        text: { type: string }
+                        byDisplayName: { type: string }
+
+  /picks/{pickId}/feedback:
+    post:
+      tags: [picks]
+      summary: Accept, reject, like, save, went, not-for-me, wrong
+      description: A not_for_me reason re-ranks the same request immediately.
+      parameters:
+        - { name: pickId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action:
+                  type: string
+                  enum: [accept, reject, like, save, went, not_for_me, wrong]
+                reason: { type: string, enum: [too_far, too_loud, too_costly, other] }
+                note: { type: string }
+      responses:
+        "201": { description: Recorded }
+        "422":
+          description: A not_for_me action without a reason
+
+  /places/{placeId}/flags:
+    post:
+      tags: [picks]
+      summary: Review or flag a place
+      description: >-
+        One flag per person per place. Only a verified author's flag counts toward the displayed
+        safety percentage, and author_verified is snapshotted at write time.
+      parameters:
+        - { name: placeId, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [verdict]
+              properties:
+                verdict: { type: string, enum: [safe, caution, not_great, closed] }
+                atHour: { type: integer, minimum: 0, maximum: 23 }
+                note: { type: string }
+      responses:
+        "201": { description: Recorded }
+        "409": { description: Already flagged by this person }
+
+  /threads:
+    post:
+      tags: [chat]
+      summary: Open a chat
+      description: >-
+        The caller must be the asker, or a helper actually notified for this request. Any other
+        pairing is forbidden; there is no cold contact.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, participantId]
+              properties:
+                requestId: { type: string, format: uuid }
+                participantId: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  threadId: { type: string, format: uuid }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    get:
+      tags: [chat]
+      summary: S11 list
+      parameters:
+        - name: filter
+          in: query
+          schema: { type: string, enum: [all, asked_by_me, for_me, groups], default: all }
+      responses:
+        "200":
+          description: Threads
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  threads: { type: array, items: { $ref: "#/components/schemas/ThreadSummary" } }
+
+  /threads/{id}/messages:
+    get:
+      tags: [chat]
+      summary: History
+      parameters:
+        - { $ref: "#/components/parameters/ThreadId" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: Messages. A blocked message is visible to its sender alone.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messages: { type: array, items: { $ref: "#/components/schemas/Message" } }
+                  nextCursor: { oneOf: [{ type: string }, { type: "null" }] }
+    post:
+      tags: [chat]
+      summary: Send
+      description: >-
+        Persisted before any check runs. The banned-word list then the content check both run
+        before delivery. A block returns 201 with status blocked and the reason, not an error.
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body, clientId]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 4000 }
+                clientId:
+                  description: Client-generated. Idempotent per sender for 10 minutes.
+                  type: string
+                  format: uuid
+      responses:
+        "201":
+          description: Accepted or blocked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  messageId: { type: string, format: uuid }
+                  status: { type: string, enum: [sent, blocked] }
+                  blockReason: { oneOf: [{ type: string }, { type: "null" }] }
+
+  /threads/{id}/outcome:
+    post:
+      tags: [chat]
+      summary: Did this help you?
+      description: >-
+        A yes awards exactly one Lantern, once per thread. Replying alone awards none, and no
+        answer is not a yes.
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [helped]
+              properties:
+                helped: { type: boolean }
+      responses:
+        "201": { description: Recorded }
+
+  /threads/{id}/share-number:
+    post:
+      tags: [chat]
+      summary: Disclose your own number
+      description: >-
+        Inserts the number as a message from its owner. The system never shares a number, and
+        there is no administrative override.
+      parameters: [{ $ref: "#/components/parameters/ThreadId" }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: boolean, enum: [true] }
+      responses:
+        "201": { description: Shared }
+
+  /plan:
+    get:
+      tags: [plan]
+      summary: S13
+      responses:
+        "200":
+          description: Plan
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  groups:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        group:
+                          type: string
+                          enum: [area, home, essentials, transport, formalities]
+                        steps: { type: array, items: { $ref: "#/components/schemas/PlanStep" } }
+                  progress:
+                    type: object
+                    properties:
+                      done: { type: integer }
+                      total: { type: integer }
+
+  /plan/steps/{id}:
+    patch:
+      tags: [plan]
+      summary: Mark done, skipped or not relevant
+      description: May re-rank, and a re-rank always carries a user-visible reason.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [todo, done, skipped, not_relevant] }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reordered:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        stepId: { type: string, format: uuid }
+                        from: { type: integer }
+                        to: { type: integer }
+                  note:
+                    description: e.g. Moved up because you found a place
+                    oneOf: [{ type: string }, { type: "null" }]
+
+  /rhythm/slots:
+    post:
+      tags: [rhythm]
+      summary: Add a slot
+      description: >-
+        Only after the person's yes. With a companion, both must have said yes, which the database
+        enforces.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, weekday, startTime, endTime]
+              properties:
+                placeId: { type: string }
+                title: { type: string }
+                weekday: { type: integer, minimum: 0, maximum: 6 }
+                startTime: { type: string, example: "16:00" }
+                endTime: { type: string, example: "18:00" }
+                companionUserId: { type: string, format: uuid }
+      responses:
+        "201": { description: Created }
+        "422": { $ref: "#/components/responses/RuleViolation" }
+
+  /rhythm/slots/{id}/calendar:
+    post:
+      tags: [rhythm]
+      summary: Write this slot to Google Calendar
+      description: >-
+        A separate explicit consent, per write. Reads nothing from the calendar. A failure leaves
+        the slot and the WhatsApp reminder working.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: boolean, enum: [true] }
+      responses:
+        "201":
+          description: Written
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  calendarEventId: { type: string }
+
+  /checkins/settings:
+    put:
+      tags: [checkins]
+      summary: Change timing, frequency, channels, pause or stop
+      description: A stop takes effect at once, with no confirmation step.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dailyEnabled: { type: boolean }
+                weeklyEnabled: { type: boolean }
+                preferredTime: { oneOf: [{ type: string }, { type: "null" }] }
+                channels:
+                  type: array
+                  items: { type: string, enum: [app, whatsapp, email] }
+                pausedUntil: { oneOf: [{ type: string, format: date-time }, { type: "null" }] }
+      responses:
+        "200": { description: Updated }
+
+  /progress:
+    get:
+      tags: [progress]
+      summary: S18
+      responses:
+        "200":
+          description: Progress
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  weekly:
+                    type: object
+                    properties:
+                      done: { type: array, items: { type: string } }
+                      pending: { type: array, items: { type: string } }
+                      next: { type: array, items: { type: string } }
+                  checkpoints:
+                    description: The four settled questions, one per card, at days 30, 60 and 90.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        dayIndex: { type: integer, enum: [30, 60, 90] }
+                        parts:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              part: { type: string, enum: [finding, routine, company, belonging] }
+                              question: { type: string }
+                              score: { oneOf: [{ type: integer }, { type: "null" }] }
+                  npsDue: { type: boolean }
+                  gaps:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        kind: { type: string, enum: [company, routine, finding, belonging] }
+                        suggestion: { type: string }
+
+  /progress/survey:
+    post:
+      tags: [progress]
+      summary: Answer a settled part or NPS
+      description: >-
+        1 to 5 for settled with a part, 0 to 10 for NPS with no part. One answer per question per
+        checkpoint. No composite settled score is computed anywhere.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [instrument, score]
+              properties:
+                instrument: { type: string, enum: [settled, nps, helper_nps] }
+                part: { type: string, enum: [finding, routine, company, belonging] }
+                dayIndex: { type: integer, enum: [30, 60, 90] }
+                score: { type: integer, minimum: 0, maximum: 10 }
+                note: { type: string }
+      responses:
+        "201": { description: Recorded }
+        "409": { description: Already answered for this checkpoint }
+        "422": { $ref: "#/components/responses/RuleViolation" }
+
+  /impact:
+    get:
+      tags: [helper]
+      summary: S19, for helpers
+      description: >-
+        Totals only; no individual newcomer is ever revealed. Below five people helped, the four
+        outcome breakdowns are suppressed, because small numbers identify a person to their helper.
+      responses:
+        "200":
+          description: Impact
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  peopleHelped: { type: integer }
+                  outcomes:
+                    oneOf:
+                      - type: object
+                        properties:
+                          foundPlace: { type: integer }
+                          keepRhythm: { type: integer }
+                          foundCompany: { type: integer }
+                          feelSettled: { type: integer }
+                      - type: "null"
+                  suppressedForSmallCohort: { type: boolean }
+                  lanterns: { type: integer }
+                  badge: { oneOf: [{ type: string }, { type: "null" }] }
+                  npsDue: { type: boolean }
+
+  /helper/settings:
+    put:
+      tags: [helper]
+      summary: Role, areas, topics, languages, hours, channels, weekly limit, pause, stop
+      description: >-
+        weeklyLimit has NO default. Null means the helper set no limit, which is not zero.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { type: string, enum: [answer, company, both] }
+                areas: { type: array, items: { type: string, format: uuid } }
+                topics: { type: array, items: { type: string } }
+                languages: { type: array, items: { type: string } }
+                hours: { type: object, additionalProperties: true }
+                channels:
+                  type: array
+                  items: { type: string, enum: [app, whatsapp, email] }
+                weeklyLimit: { oneOf: [{ type: integer, minimum: 1 }, { type: "null" }] }
+                pausedUntil: { oneOf: [{ type: string, format: date-time }, { type: "null" }] }
+                stopped: { type: boolean }
+      responses:
+        "200": { description: Updated }
+
+  /helper/requests/{id}/decline:
+    post:
+      tags: [helper]
+      summary: Not for me
+      description: No penalty. Never counted against the helper.
+      parameters: [{ $ref: "#/components/parameters/RequestId" }]
+      responses:
+        "200": { description: Declined }
+
+  /safety/emergency:
+    get:
+      tags: [safety]
+      summary: S17 payload
+      description: >-
+        Static and cacheable, works offline, and exempt from the consent gate. Ally records
+        nothing from this screen unless a report is filed.
+      security: []
+      responses:
+        "200":
+          description: Helplines
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  emergencyNumber: { type: string, example: "112" }
+                  mentalHealthHelpline:
+                    type: object
+                    properties:
+                      name: { type: string, example: Tele-MANAS }
+                      number: { type: string, example: "14416" }
+
+  /reports:
+    post:
+      tags: [safety]
+      summary: File a report
+      description: >-
+        conversationShared is explicit and gates all moderator thread access. With it false, the
+        case detail never fetches the thread.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subjectId, reason, conversationShared]
+              properties:
+                subjectId: { type: string, format: uuid }
+                threadId: { type: string, format: uuid }
+                reason:
+                  type: string
+                  enum: [harassment, fake_profile, broker_unlabelled, unsafe_behaviour, spam, other]
+                details: { type: string }
+                conversationShared: { type: boolean }
+                blockToo: { type: boolean, default: false }
+      responses:
+        "201": { description: Filed }
+
+  /blocks:
+    post:
+      tags: [safety]
+      summary: Block
+      description: Immediate. The other person is not told, and no response reveals a block exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string, format: uuid }
+      responses:
+        "201": { description: Blocked }
+
+  /moderator/cases:
+    get:
+      tags: [moderation]
+      summary: S20 queue
+      description: Ordered by urgency then SLA. Cases close to six hours are marked.
+      parameters:
+        - { name: state, in: query, schema: { type: string, enum: [open, in_review, decided] } }
+        - { name: kind, in: query, schema: { $ref: "#/components/schemas/CaseKind" } }
+      responses:
+        "200":
+          description: Queue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cases: { type: array, items: { $ref: "#/components/schemas/CaseSummary" } }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /moderator/cases/{caseId}:
+    get:
+      tags: [moderation]
+      summary: Case detail
+      description: >-
+        The thread is included only when the reporter shared it. Access is audit-logged, and so is
+        every ID image read.
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Case
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  case: { $ref: "#/components/schemas/CaseSummary" }
+                  reporter: { $ref: "#/components/schemas/PublicPerson" }
+                  subject: { $ref: "#/components/schemas/PublicPerson" }
+                  priorReports: { type: integer }
+                  triageReason: { type: string }
+                  conversation:
+                    description: Present only when conversationShared is true. Otherwise absent, not null.
+                    type: array
+                    items: { $ref: "#/components/schemas/Message" }
+
+  /moderator/cases/{caseId}/actions:
+    post:
+      tags: [moderation]
+      summary: Decide
+      description: >-
+        An uphold removes the account, zeroes all Lanterns by ledger entry, tells the person why
+        with the offending messages as proof, and shows the reporter the outcome.
+      parameters:
+        - { name: caseId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, rationale]
+              properties:
+                action:
+                  type: string
+                  enum: [no_action, relabel_broker, relabel_business, uphold_remove,
+                         contact_person, request_valid_id]
+                rationale: { type: string, minLength: 1 }
+                evidenceMessageIds:
+                  type: array
+                  items: { type: string, format: uuid }
+      responses:
+        "201": { description: Decided and logged }
+
+components:
+
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-ally.session
+
+  parameters:
+    RequestId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    ThreadId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string }
+
+  responses:
+    Unauthenticated:
+      description: Not signed in
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Forbidden:
+      description: Not permitted
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    ConsentRequired:
+      description: >-
+        No current consent row. The body carries the current version so the client can render S2.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Conflict:
+      description: Conflict
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RuleViolation:
+      description: >-
+        A fixed rule refused this (PRD 8.5). For example widening a company request beyond 20 km.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+
+  schemas:
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [validation_error, unauthenticated, forbidden, consent_required,
+                     not_found, conflict, rule_violation, rate_limited, dependency_unavailable]
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+
+    UserStatus:
+      type: string
+      enum: [pending_consent, onboarding, active, suspended, removed]
+
+    RequestKind:
+      type: string
+      enum: [fact, places, company, ask_locals, housing]
+
+    RequestStatus:
+      type: string
+      enum: [routing, answered, awaiting_consent, notifying, no_match, not_sure, closed]
+
+    Audience:
+      type: string
+      enum: [anyone, women_only, custom]
+
+    IdDocType:
+      type: string
+      enum: [aadhaar, passport, driving_licence, voter_id, other]
+
+    CaseKind:
+      type: string
+      enum: [report, ai_flag, id_check, distress, misuse, underage]
+
+    SessionUser:
+      type: object
+      required: [id, displayName, status, roles]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        photoUrl: { oneOf: [{ type: string }, { type: "null" }] }
+        status: { $ref: "#/components/schemas/UserStatus" }
+        roles:
+          type: array
+          items: { type: string, enum: [newcomer, helper, partner_admin, moderator, super_admin] }
+        verificationState:
+          type: string
+          enum: [unverified, submitted, verified, failed]
+        verificationDueAt: { type: string, format: date-time }
+        onboardingComplete: { type: boolean }
+
+    OnboardingQuestion:
+      type: object
+      required: [key, prompt, type, group, skippable]
+      properties:
+        key: { type: string }
+        prompt: { type: string }
+        type:
+          type: string
+          enum: [text, long_text, choice, multi_choice, boolean, date, money, scale,
+                 place, city, area, schedule, tags, repeater]
+        group:
+          type: string
+          enum: [essential, situation, you, housing, private, preferences, helping]
+        skippable:
+          description: Always true. Every question is skippable (R-03).
+          type: boolean
+        voiceEnabled: { type: boolean }
+        options: { type: array, items: { type: string } }
+
+    OnboardingAnswer:
+      type: object
+      required: [questionKey, skipped]
+      properties:
+        questionKey: { type: string }
+        valueText: { oneOf: [{ type: string }, { type: "null" }] }
+        valueJson: { type: object, additionalProperties: true }
+        modality: { type: string, enum: [typed, spoken] }
+        skipped: { type: boolean }
+
+    ProfileDraft:
+      description: >-
+        Deliberately has no field for health, religion, caste, gender or age, so a model cannot
+        populate one however it is prompted.
+      type: object
+      properties:
+        summaryPrivate: { type: string }
+        personality:
+          type: object
+          properties:
+            initiative: { type: string, enum: [low, medium, high] }
+            socialEnergy: { type: string, enum: [introvert, ambivert, extrovert] }
+            pace: { type: string, enum: [slow, steady, fast] }
+        budgetDefaultMinor: { oneOf: [{ type: integer }, { type: "null" }] }
+        movedReason: { oneOf: [{ type: string, enum: [job, transfer, study, other] }, { type: "null" }] }
+        stayLength: { oneOf: [{ type: string, enum: [short, long, unsure] }, { type: "null" }] }
+        movedWith: { oneOf: [{ type: string, enum: [alone, family, family_later] }, { type: "null" }] }
+        fromAbroad: { type: boolean }
+        openToPeople: { type: boolean }
+        languages:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              speak: { type: boolean }
+              write: { type: boolean }
+              level: { type: string, enum: [basic, conversational, fluent] }
+        absoluteNos:
+          description: A hard filter on suggestions, never a ranking penalty (R-13).
+          type: array
+          items: { type: string }
+
+    MeView:
+      type: object
+      properties:
+        profile: { $ref: "#/components/schemas/ProfileDraft" }
+        learnings:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string, format: uuid }
+              statement: { type: string }
+              source: { type: string, enum: [feedback, review, checkin, rhythm] }
+        publicSummary:
+          type: object
+          properties:
+            summary: { type: string }
+            visible: { type: boolean }
+        private:
+          description: >-
+            The owner's own view only, labelled "Private, never shown". Present in no other
+            response in this API.
+          type: object
+          properties:
+            gender: { type: string, enum: [woman, man, other, undisclosed] }
+            ageBand: { type: string, enum: ["18_24", "25_34", "35_44", "45_plus"] }
+        helperSettings: { type: object, additionalProperties: true }
+        checkinSettings: { type: object, additionalProperties: true }
+        connections:
+          type: object
+          properties:
+            googleCalendar: { type: boolean }
+            whatsapp: { type: boolean }
+
+    Source:
+      type: object
+      required: [name, date, confidence, confidenceReason, openUrl]
+      properties:
+        name: { type: string }
+        date: { type: string, format: date }
+        confidence:
+          description: >-
+            Computed by the application from fit plus data (PRD 11.4), never by a model. Shown
+            only here, never on the pick itself.
+          type: string
+          enum: [high, medium, low]
+        confidenceReason: { type: string }
+        openUrl:
+          description: Takes the person to the exact page the data came from.
+          type: string
+          format: uri
+        googleAttribution:
+          description: Required whenever the data came from Google Places.
+          type: object
+          properties:
+            rating: { type: number }
+            reviewCount: { type: integer }
+            summary: { type: string }
+            reviewsUrl: { type: string, format: uri }
+
+    SafetyFlag:
+      description: >-
+        Present only where verified users' flags exist. Absence is NOT a negative signal: the
+        place may be new or have few reviews, and such places are still shown.
+      type: object
+      required: [kind, percent, count]
+      properties:
+        kind: { type: string, enum: [safe, caution] }
+        percent: { type: integer, minimum: 0, maximum: 100 }
+        count:
+          description: Required alongside percent, so a percentage from four people is visibly that.
+          type: integer
+
+    Pick:
+      type: object
+      required: [id, name, distanceM, reason, source]
+      properties:
+        id: { type: string, format: uuid }
+        rank: { type: integer }
+        name: { type: string }
+        placeId: { oneOf: [{ type: string }, { type: "null" }] }
+        eventId: { oneOf: [{ type: string, format: uuid }, { type: "null" }] }
+        distanceM:
+          description: Required. A pick is never returned without a distance (PRD 8.1).
+          type: integer
+        travelTimeS: { oneOf: [{ type: integer }, { type: "null" }] }
+        reason:
+          description: Required and non-empty. The one field the model actually writes.
+          type: string
+        source: { $ref: "#/components/schemas/Source" }
+        safetyFlag:
+          oneOf:
+            - { $ref: "#/components/schemas/SafetyFlag" }
+            - type: "null"
+        unbacked:
+          description: >-
+            When true the client renders the fixed "no credible sources" label and Ask locals.
+          type: boolean
+        saved: { type: boolean }
+
+    RequestSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/RequestKind" }
+        questionText: { type: string }
+        areaName: { oneOf: [{ type: string }, { type: "null" }] }
+        status: { $ref: "#/components/schemas/RequestStatus" }
+        createdAt: { type: string, format: date-time }
+
+    HousingCard:
+      type: object
+      properties:
+        areas:
+          type: array
+          items:
+            type: object
+            properties:
+              areaId: { type: string, format: uuid }
+              name: { type: string }
+              distanceM: { type: integer }
+        sites:
+          description: Links to credible existing sites. Ally never shows listings or scrapes them.
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              url: { type: string, format: uri }
+
+    HelperQuestion:
+      type: object
+      properties:
+        requestId: { type: string, format: uuid }
+        questionText: { type: string }
+        areaName: { type: string }
+        askedAt: { type: string, format: date-time }
+
+    MapPin:
+      description: >-
+        Exactly these fields. Several helpers in one neighbourhood share an identical centroid,
+        which is the intended behaviour, not a collision to resolve.
+      type: object
+      required: [helperId, areaCentroid, areaName, replied]
+      properties:
+        helperId: { type: string, format: uuid }
+        areaCentroid:
+          type: object
+          required: [lat, lng]
+          properties:
+            lat: { type: number }
+            lng: { type: number }
+        areaName: { type: string }
+        replied: { type: boolean }
+
+    PublicPerson:
+      description: >-
+        No gender, no age group, no phone, no email, no coordinate. Adding one is a privacy
+        review.
+      type: object
+      required: [id, displayName, verified, labels, lanterns]
+      properties:
+        id: { type: string, format: uuid }
+        displayName: { type: string }
+        photoUrl: { oneOf: [{ type: string }, { type: "null" }] }
+        verified: { type: boolean }
+        labels:
+          type: array
+          items: { type: string, enum: [broker, business] }
+        lanterns: { type: integer }
+        badge: { oneOf: [{ type: string }, { type: "null" }] }
+        yearsInCity: { oneOf: [{ type: number }, { type: "null" }] }
+        languages:
+          type: array
+          items:
+            type: object
+            properties:
+              code: { type: string }
+              level: { type: string, enum: [basic, conversational, fluent] }
+        areas: { type: array, items: { type: string } }
+        interests: { type: array, items: { type: string } }
+        topics: { type: array, items: { type: string } }
+        shared:
+          description: For a company request, what the two people share.
+          type: array
+          items: { type: string }
+
+    ThreadSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        person: { $ref: "#/components/schemas/PublicPerson" }
+        requestSummary: { type: string }
+        kind: { type: string, enum: [locals, housing, company, group] }
+        state: { type: string, enum: [open, collapsed, closed] }
+        lastMessage: { oneOf: [{ type: string }, { type: "null" }] }
+        unread: { type: integer }
+        startedAt: { type: string, format: date-time }
+        lastUsedAt: { oneOf: [{ type: string, format: date-time }, { type: "null" }] }
+        outcomeAsked: { type: boolean }
+
+    Message:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        senderId: { type: string, format: uuid }
+        body: { type: string }
+        status: { type: string, enum: [pending, sent, blocked, deleted] }
+        blockReason: { oneOf: [{ type: string }, { type: "null" }] }
+        createdAt: { type: string, format: date-time }
+        linkPreview:
+          oneOf:
+            - type: object
+              properties:
+                title: { type: string }
+                description: { type: string }
+                url: { type: string, format: uri }
+            - type: "null"
+
+    PlanStep:
+      type: object
+      required: [id, title, status, source]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        status: { type: string, enum: [todo, done, skipped, not_relevant] }
+        hint:
+          description: A suggestion, never a deadline. There is no overdue state.
+          oneOf: [{ type: string }, { type: "null" }]
+        source:
+          description: Every step shows where it came from, and its source is always checked content.
+          type: object
+          properties:
+            name: { type: string }
+            lastCheckedAt: { type: string, format: date }
+            stale:
+              description: Past its review date. The client renders "may be out of date".
+              type: boolean
+        phoneNumbers:
+          description: Institutional numbers from checked content. Never a person's.
+          type: array
+          items: { type: string }
+        officialLinks: { type: array, items: { type: string, format: uri } }
+
+    CaseSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        kind: { $ref: "#/components/schemas/CaseKind" }
+        urgency: { type: integer, minimum: 0, maximum: 100 }
+        state: { type: string, enum: [open, in_review, decided] }
+        slaDueAt: { type: string, format: date-time }
+        nearBreach: { type: boolean }
+        reason:
+          oneOf:
+            - type: string
+              enum: [harassment, fake_profile, broker_unlabelled, unsafe_behaviour, spam, other]
+            - type: "null"
+        createdAt: { type: string, format: date-time }

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: onboarding</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<main class="main" style="display: flex; flex-direction: column">
+<div class="wrap narrow" style="width: 100%; flex: 1; gap: 0">
+<div style="padding: 20px 22px 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<sc-if value="{{isFirst}}" hint-placeholder-val="{{ true }}"><a href="HomeSetup.dc.html" style="font-size: 14px; text-decoration: none; min-height: 44px; display: flex; align-items: center">← Back</a></sc-if>
+<sc-if value="{{notFirst}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{back}}" style="font-family: inherit; font-size: 14px; color: #8C2F4B; background: none; border: none; padding: 0; min-height: 44px; cursor: pointer">← Back</button></sc-if>
+<a href="HomeSetup.dc.html" style="font-size: 13px; text-decoration: none; min-height: 44px; display: flex; align-items: center">Save and finish later</a>
+</div>
+<div style="height: 6px; border-radius: 3px; background: #EFEFF2; overflow: hidden"><div style="height: 6px; border-radius: 3px; background: #D9708C; width: {{pct}}"></div></div>
+<p style="margin: 0; font-size: 12px; color: #5F6877">Essentials first · you can skip any question</p>
+</div>
+<div style="flex: 1; overflow-y: auto; padding: 20px 22px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{s0}}" hint-placeholder-val="{{ true }}">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em">What should we call you?</h1>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Name, filled in from Google
+<input type="text" value="Aarav" style="font-family: inherit; font-size: 16px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B">
+</label>
+</sc-if>
+<sc-if value="{{s1}}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em">Where have you moved from, and to?</h1>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">From
+<input type="text" placeholder="Jaipur" style="font-family: inherit; font-size: 16px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">To
+<input type="text" placeholder="Bengaluru" style="font-family: inherit; font-size: 16px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B">
+</label>
+</sc-if>
+<sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em">What are you looking for right now?</h1>
+<p style="margin: 0; font-size: 14px; color: #5F6877">Pick any, or say it in your own words.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 10px 14px; border-radius: 999px; background: #FDE6EC; border: 1px solid #F2A7B8; color: #8C2F4B; font-size: 14px">A place to live</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3; font-size: 14px">Groceries and essentials</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FDE6EC; border: 1px solid #F2A7B8; color: #8C2F4B; font-size: 14px">Cafés and parks</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3; font-size: 14px">People to go out with</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3; font-size: 14px">A doctor nearby</span>
+</div>
+</sc-if>
+<sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em">Where are you staying, and where's your office?</h1>
+<p style="margin: 0; font-size: 14px; color: #5F6877">Staying now</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="padding: 10px 14px; border-radius: 999px; background: #FDE6EC; border: 1px solid #F2A7B8; color: #8C2F4B; font-size: 14px">Koramangala</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3; font-size: 14px">HSR Layout</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3; font-size: 14px">Indiranagar</span>
+<span style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3; font-size: 14px">Not sure yet</span>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Office or college address
+<input type="text" placeholder="Outer Ring Road, Bellandur" style="font-family: inherit; font-size: 16px; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B">
+</label>
+</sc-if>
+<div style="display: flex; align-items: center; gap: 12px; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px">
+<span style="display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 50%; background: #FDE6EC; color: #8C2F4B"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></span>
+<span style="font-size: 13px; line-height: 1.4; color: #5F6877">Rather talk? Tap and speak. Your words appear as text you can edit.</span>
+</div>
+</div>
+<div style="padding: 12px 22px 28px; display: flex; gap: 10px">
+<sc-if value="{{notLast}}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{next}}" style="flex: 1; font-family: inherit; min-height: 46px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 15px; cursor: pointer">Skip</button>
+<button type="button" onClick="{{next}}" style="flex: 2; font-family: inherit; min-height: 46px; border-radius: 12px; border: none; background: #F2A7B8; color: #4A1A2C; font-size: 15px; font-weight: 500; cursor: pointer">Next</button>
+</sc-if>
+<sc-if value="{{isLast}}" hint-placeholder-val="{{ false }}">
+<a href="CheckProfile.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; background: #F2A7B8; color: #4A1A2C; font-size: 15px; font-weight: 500; text-decoration: none">See my profile</a>
+</sc-if>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { step: 0 }; }
+renderVals() {
+const step = this.state.step;
+const last = 3;
+return {
+s0: step === 0, s1: step === 1, s2: step === 2, s3: step === 3,
+isFirst: step === 0, notFirst: step > 0,
+isLast: step === last, notLast: step < last,
+pct: Math.round((step + 1) / (last + 1) * 100) + '%',
+next: () => this.setState({ step: Math.min(last, step + 1) }),
+back: () => this.setState({ step: Math.max(0, step - 1) })
+};
+}
+}
+</script>
+</body>
+</html>

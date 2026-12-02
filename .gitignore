@@ -1,0 +1,78 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+.pnpm-store/
+
+# Build output
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets — never commit any of these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.keystore
+secrets/
+
+# Test and coverage output
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+.playwright/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local data — Postgres volumes, Redis dumps, seed dumps
+.docker-data/
+*.sqlite
+*.sqlite3
+dump.rdb
+pgdata/
+
+# Personal data must never reach the repository.
+# ID images, chat exports, user data dumps, and anything with a real person in it.
+uploads/
+id-documents/
+*.user-export.json
+*.pii.*
+
+# AI eval artefacts that are regenerated, not reviewed
+.promptfoo/
+.langfuse/
+eval-output/
+
+# Editor and OS
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.shared.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Caches
+.cache/
+.turbo/
+.eslintcache
+.parcel-cache/
+
+# Local Claude Code settings; the shared ones are committed
+.claude/settings.local.json
+
+# Superpowers scratch (ledger, briefs, review packages)
+.superpowers/

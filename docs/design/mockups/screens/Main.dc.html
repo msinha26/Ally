@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: welcome and sign in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<main class="main">
+<div class="split">
+<div class="col" style="gap: 18px">
+<svg width="84" height="40" viewBox="0 0 76 36" role="img" aria-label="ally"><text x="0" y="28" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="30" fill="#4A1A2C">a</text><rect x="20" y="8" width="6" height="22" rx="3" fill="#D9708C"></rect><circle cx="23" cy="4" r="3" fill="#D9708C"></circle><rect x="30" y="12" width="6" height="18" rx="3" fill="#F2A541"></rect><circle cx="33" cy="8" r="3" fill="#F2A541"></circle><text x="39" y="28" font-family="Plus Jakarta Sans, sans-serif" font-weight="800" font-size="30" fill="#4A1A2C">y</text></svg>
+<p style="margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #5F6877; display: flex; align-items: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #F2A541"></span>Your first 90 days</p>
+<h1 class="h1" style="font-size: 44px; line-height: 1.05">Your friend in a new city</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.5; color: #5F6877; max-width: 440px">Find what suits you, build a routine you love, and meet people who get it.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; font-size: 14px; color: #3A4456; max-width: 440px">
+<span>✓ Picks personalised to you</span><span>✓ Local advice you can trust</span><span>✓ Company when you want it</span><span>✓ Verified and safe</span>
+</div>
+<div id="safety" class="card flat" style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; line-height: 1.5; color: #3A4456; max-width: 440px">
+<strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; color: #121A2B">How Ally keeps you safe</strong>
+<span>Everyone verifies a government photo ID within 14 days. Numbers stay hidden unless you share them. Maps show neighbourhoods, never exact locations.</span>
+</div>
+</div>
+<div class="card" style="padding: 28px; display: flex; flex-direction: column; gap: 14px; max-width: 440px; width: 100%; justify-self: center">
+<h2 class="h2" style="font-size: 24px">Welcome to Ally</h2>
+<p style="margin: -6px 0 0; font-size: 14px" class="muted">New in town? Let's get you settled.</p>
+<a href="Consent.dc.html" class="btn2">Continue with Google</a>
+<div style="display: flex; align-items: center; gap: 10px; color: #5F6877; font-size: 12px"><span style="flex: 1; height: 1px; background: #ECECEF"></span>or sign up with email<span style="flex: 1; height: 1px; background: #ECECEF"></span></div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Email
+<input type="email" placeholder="name@email.com" style="font-family: inherit; font-size: 15px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500">Password
+<input type="password" placeholder="At least 8 characters" style="font-family: inherit; font-size: 15px; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B">
+</label>
+<a href="Consent.dc.html" class="btn">Sign up with email</a>
+<p style="margin: 0; font-size: 12px; text-align: center" class="muted">We'll send a link to confirm your email.</p>
+<a href="Home.dc.html" style="font-size: 13px; text-align: center">I already have an account</a>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally moderator console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div style="min-height: 800px; box-sizing: border-box; background: #FBFAF7; font-family: 'Inter', sans-serif; color: #121A2B">
+<header style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 16px 28px; background: #FFFFFF; border-bottom: 1px solid #ECECEF">
+<span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 20px; letter-spacing: -0.04em; color: #4A1A2C">ally <span style="font-weight: 500; font-size: 14px; letter-spacing: 0; color: #5F6877">moderator</span></span>
+<span style="font-size: 13px; color: #5F6877">Every case decided within 6 hours</span>
+</header>
+<div style="max-width: 1280px; margin: 0 auto; padding: 24px 28px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<section aria-label="Cases" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; letter-spacing: -0.02em">Cases · most urgent first</h2>
+<sc-for list="{{cases}}" as="c" hint-placeholder-count="4">
+<button type="button" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="text-align: left; font-family: inherit; cursor: pointer; border-radius: 14px; padding: 14px 16px; background: {{c.bg}}; border: 1px solid {{c.border}}; color: #121A2B; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; justify-content: space-between; gap: 8px"><strong style="font-size: 15px">{{c.title}}</strong><span style="font-size: 12px; color: {{c.timeInk}}">{{c.time}}</span></span>
+<span style="font-size: 13px; color: #5F6877">{{c.type}} · {{c.outcome}}</span>
+</button>
+</sc-for>
+</section>
+<section aria-label="Case details" style="flex: 999 1 560px; min-width: 0; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div><h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.03em">{{cur.title}}</h1><p style="margin: 4px 0 0; font-size: 14px; color: #5F6877">{{cur.who}}</p></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="border: 1px solid #ECECEF; border-radius: 14px; padding: 14px; font-size: 14px; line-height: 1.5"><strong style="display: block">Reason and details</strong><span style="color: #3A4456">{{cur.details}}</span></div>
+<div style="border: 1px solid #ECECEF; border-radius: 14px; padding: 14px; font-size: 14px; line-height: 1.5"><strong style="display: block">AI flag</strong><span style="color: #3A4456">{{cur.flag}}</span></div>
+</div>
+<div style="background: #F6F2F4; border-radius: 14px; padding: 14px; font-size: 14px; line-height: 1.5"><strong style="display: block">Reported conversation</strong><span style="color: #3A4456">{{cur.chat}}</span></div>
+<p style="margin: 0; font-size: 14px">Both profiles · Past reports: {{cur.past}} · <a href="#">Contact a person</a></p>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" onClick="{{noAction}}" style="font-family: inherit; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 14px; cursor: pointer">No action</button>
+<button type="button" onClick="{{relabel}}" style="font-family: inherit; min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 14px; cursor: pointer">Relabel as broker or business</button>
+<button type="button" onClick="{{uphold}}" style="font-family: inherit; min-height: 44px; padding: 0 18px; border-radius: 12px; border: none; background: #B42318; color: #FFFFFF; font-size: 14px; font-weight: 500; cursor: pointer">Uphold and remove</button>
+</div>
+<sc-if value="{{decided}}" hint-placeholder-val="{{ false }}"><div role="status" style="background: #E3F4EC; border: 1px solid #BFE3D0; border-radius: 14px; padding: 12px 14px; font-size: 14px; color: #17603F">{{decisionNote}}</div></sc-if>
+<p style="margin: 0; font-size: 13px; color: #5F6877; line-height: 1.5">Upholding removes the profile and all Lanterns, and tells the person why, with the messages as proof. The reporter sees the outcome in My reports.</p>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { sel: 0, outcomes: {} }; }
+renderVals() {
+const s = this.state;
+const list = [
+{ title: 'Harassment report', type: 'Report', time: '4 h 10 min left', urgent: true, who: 'Meera R. reported Kunal P. · 1 h 50 min ago', details: 'Kept messaging after she said no.', flag: '3 messages look abusive.', chat: 'Shared by Meera when she reported it. Only this chat is visible.', past: '1' },
+{ title: 'Abusive chat', type: 'AI flag', time: '5 h 2 min left', urgent: false, who: 'Flagged in a chat between two members', details: 'No report yet; flagged by the content check.', flag: 'Repeated insults in Hindi and English.', chat: 'Not shared: no one has reported it. Contact the people involved.', past: '0' },
+{ title: 'Broker not labelled', type: 'Report', time: '5 h 40 min left', urgent: false, who: 'Aarav S. reported Rahul M.', details: 'Asked for brokerage after saying he was a local.', flag: 'None.', chat: 'Shared by Aarav when he reported it.', past: '0' },
+{ title: 'Failed ID, 3 attempts', type: 'Verification', time: 'Day 9 of 14', urgent: false, who: 'Sneha K.', details: 'Three blurry uploads.', flag: 'None.', chat: 'No conversation involved. Ask for a valid ID by email.', past: '0' }
+];
+const labels = { none: 'No action taken', relabel: 'Relabelled', uphold: 'Removed' };
+const cases = list.map((c, i) => {
+const on = s.sel === i;
+const done = s.outcomes[i];
+return { ...c, pressed: on ? 'true' : 'false', bg: on ? '#FDE6EC' : '#FFFFFF', border: on ? '#F2A7B8' : '#ECECEF', timeInk: c.urgent ? '#B42318' : '#5F6877', outcome: done ? labels[done] : 'Open', pick: () => this.setState({ sel: i }) };
+});
+const decide = (k) => () => this.setState({ outcomes: { ...s.outcomes, [s.sel]: k } });
+const done = s.outcomes[s.sel];
+const notes = { none: 'Decided: no action. Both people are told the outcome.', relabel: 'Decided: relabelled. The profile now shows a broker label.', uphold: 'Decided: removed. Lanterns lost; the person is shown the messages that broke the rules.' };
+return {
+cases,
+cur: list[s.sel],
+decided: !!done,
+decisionNote: done ? notes[done] : '',
+noAction: decide('none'),
+relabel: decide('relabel'),
+uphold: decide('uphold')
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: locals map</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="home" hint-size="232px,800px"></dc-import>
+<main class="main">
+<div class="wrap">
+<a href="Ask.dc.html" class="back">← Back</a>
+<h1 class="h1">Locals near Koramangala</h1>
+<p style="margin: 0; font-size: 14px; color: #4A1A2C">Is 4th Street safe at night? · <strong>{{count}} people were notified</strong></p>
+<div class="cols">
+<div class="col">
+<div style="position: relative; height: 420px; border-radius: 20px; background: #F4F4F6; border: 1px solid #ECECEF; overflow: hidden">
+<div style="position: absolute; left: 0; right: 0; top: 120px; height: 10px; background: #FFFFFF"></div>
+<div style="position: absolute; top: 0; bottom: 0; left: 45%; width: 10px; background: #FFFFFF"></div>
+<div style="position: absolute; left: 0; right: 0; top: 220px; height: 6px; background: #FFFFFF"></div>
+<span style="position: absolute; left: 48%; top: 96px; font-size: 12px; color: #5F6877">Koramangala</span>
+<sc-for list="{{pins}}" as="pin" hint-placeholder-count="3">
+<button type="button" onClick="{{pin.pick}}" aria-label="{{pin.label}}" style="position: absolute; left: {{pin.x}}; top: {{pin.y}}; width: 44px; height: 44px; border: none; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center"><span style="width: {{pin.size}}; height: {{pin.size}}; border-radius: 50%; background: {{pin.fill}}; border: 3px solid #FFFFFF; box-shadow: 0 2px 6px rgba(74,26,44,.25)"></span></button>
+</sc-for>
+<button type="button" onClick="{{shuffle}}" style="position: absolute; left: 50%; transform: translateX(-50%); bottom: 12px; font-family: inherit; font-size: 13px; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; cursor: pointer; white-space: nowrap">Show me different people</button>
+</div>
+<p style="margin: 0; font-size: 11px; color: #5F6877">Pins show neighbourhoods only, never exact locations.</p>
+</div>
+<div class="col">
+<div class="card" style="padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 12px; align-items: center">
+<span style="width: 48px; height: 48px; border-radius: 50%; background: #FDE6EC; color: #8C2F4B; display: flex; align-items: center; justify-content: center; font-weight: 500">{{p.initials}}</span>
+<div style="flex: 1">
+<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 17px">{{p.name}}</strong><span style="font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 999px; background: {{p.badgeBg}}; color: {{p.badgeInk}}">{{p.status}}</span><sc-if value="{{p.isBroker}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 999px; background: #EEF0F3; color: #3A4456">Broker</span></sc-if></div>
+<span style="font-size: 12px; color: #5F6877">{{p.area}}</span>
+</div>
+</div>
+<span style="font-size: 14px">Languages: {{p.languages}}</span>
+<span style="font-size: 14px">Lanterns: {{p.lanterns}}</span>
+<span style="font-size: 14px">Knows: {{p.knows}}</span>
+<div style="display: flex; gap: 8px; margin-top: 4px">
+<a href="Chat.dc.html" style="flex: 2; display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; background: #F2A7B8; color: #4A1A2C; font-size: 15px; font-weight: 500; text-decoration: none">Message</a>
+<a href="Reports.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; border: 1px solid #DEDEE3; color: #121A2B; font-size: 14px; text-decoration: none">Report</a>
+<button type="button" onClick="{{block}}" style="flex: 1; font-family: inherit; min-height: 46px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 14px; cursor: pointer">Block</button>
+</div>
+<sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #8C2F4B">Blocked. They can't message you or see you on the map.</span></sc-if>
+<a href="Danger.dc.html" style="align-self: center; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 10px; border: 1px solid #B42318; color: #B42318; font-size: 13px; text-decoration: none">I'm in danger</a>
+</div>
+
+</div>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { set: 0, sel: 0, blocked: false }; }
+renderVals() {
+const s = this.state;
+const sets = [
+[
+{ name: 'Priya S.', initials: 'PS', status: 'Verified', area: 'Koramangala · 4 years in the city', languages: 'English, Hindi (fluent)', lanterns: '18 · Helpful local badge', knows: 'PGs, cafés, safety at night', x: '36%', y: '300px', broker: false },
+{ name: 'Rahul M.', initials: 'RM', status: 'Verified', area: 'HSR Layout · 6 years in the city', languages: 'English, Kannada (fluent)', lanterns: '5', knows: 'Flats and PGs', x: '68%', y: '40px', broker: true },
+{ name: 'Sneha K.', initials: 'SK', status: 'Unverified', area: 'Koramangala · 1 year in the city', languages: 'English, Tamil (fluent)', lanterns: '2', knows: 'Groceries, gyms', x: '14%', y: '60px', broker: false }
+],
+[
+{ name: 'Arjun T.', initials: 'AT', status: 'Verified', area: 'Koramangala · 3 years in the city', languages: 'English, Hindi (conversational)', lanterns: '9', knows: 'Getting around, late-night food', x: '76%', y: '250px', broker: false },
+{ name: 'Fatima R.', initials: 'FR', status: 'Verified', area: 'Koramangala · 8 years in the city', languages: 'English, Urdu, Kannada (fluent)', lanterns: '31 · Trusted local badge', knows: 'Safety, schools, doctors', x: '20%', y: '300px', broker: false }
+]
+];
+const people = sets[s.set];
+const sel = Math.min(s.sel, people.length - 1);
+const pins = people.map((p, i) => ({
+x: p.x, y: p.y, label: 'Open ' + p.name,
+size: i === sel ? '24px' : '16px',
+fill: i === sel ? '#8C2F4B' : '#D9708C',
+pick: () => this.setState({ sel: i, blocked: false })
+}));
+const cur = people[sel];
+const verified = cur.status === 'Verified';
+return {
+count: s.set === 0 ? 12 : 9,
+pins,
+p: { ...cur, isBroker: cur.broker, badgeBg: verified ? '#E3F4EC' : '#FFF1D6', badgeInk: verified ? '#17603F' : '#8A5A12' },
+blocked: s.blocked,
+block: () => this.setState({ blocked: true }),
+shuffle: () => this.setState({ set: s.set === 0 ? 1 : 0, sel: 0, blocked: false })
+};
+}
+}
+</script>
+</body>
+</html>

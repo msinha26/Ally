@@ -1,0 +1,438 @@
+/* ===========================================================================
+   Ally design system
+
+   Tokens and layout primitives from docs/design/design-guidelines.md, which is
+   itself derived from the canvas stylesheet at
+   docs/design/mockups/screens/ally.css. Keeping the same class names means a
+   screen built here renders like its mockup.
+
+   Three breakpoints, per PRD 7:
+     > 1100px   side nav 232px, two columns
+     861-1100   side nav 200px, two columns
+     <= 860px   bottom tab bar, single column, main region scrolls in 100vh
+   =========================================================================== */
+
+:root {
+  /* colour */
+  --ink: #121a2b;
+  --ink-soft: #3a4456;
+  --ink-muted: #5f6877;
+  --surface: #ffffff;
+  --bg-from: #ffffff;
+  --bg-to: #f7f7f9;
+  --border: #ececef;
+  --border-strong: #dedee3;
+  --accent: #f2a7b8;
+  --accent-ink: #4a1a2c;
+  --accent-soft: #fde6ec;
+  --accent-deep: #8c2f4b;
+  --accent-mid: #d9708c;
+  --lantern: #f2a541;
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --danger-border: #f3c7c2;
+  --danger-ink: #7a1d14;
+  --safe-bg: #e3f4ec;
+  --safe-ink: #17603f;
+  --warn-bg: #fff1d6;
+  --warn-ink: #8a5a12;
+  --neutral-bg: #eef0f3;
+
+  /* radius */
+  --r-card: 20px;
+  --r-control: 12px;
+  --r-pill: 999px;
+
+  /* elevation */
+  --shadow: 0 1px 2px rgba(18, 26, 43, 0.04), 0 10px 28px rgba(18, 26, 43, 0.05);
+  --shadow-pop: 0 10px 28px rgba(18, 26, 43, 0.12);
+
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+
+html, body { padding: 0; margin: 0; }
+
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: var(--bg-to);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent-deep); }
+a:hover { color: var(--accent-ink); }
+
+:focus-visible {
+  outline: 2px solid var(--accent-deep);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- shell --- */
+
+.app {
+  min-height: 100vh;
+  display: flex;
+  background: linear-gradient(180deg, var(--bg-from) 0%, var(--bg-to) 100%);
+  font-family: inherit;
+  color: var(--ink);
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  padding: 32px 40px 48px;
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.mid { max-width: 760px; }
+.narrow { max-width: 560px; }
+
+.cols      { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.cols-r    { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 24px; align-items: start; }
+.cols-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.split     { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; align-items: center; max-width: 1040px; margin: 0 auto; }
+
+.col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+/* ---------------------------------------------------------------- cards --- */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  padding: 16px;
+  box-shadow: var(--shadow);
+}
+
+.flat { box-shadow: none; }
+
+.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+
+/* ------------------------------------------------------------ type ------- */
+
+.h1 {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-weight: 700;
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.h2 {
+  margin: 0;
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+}
+
+.label { margin: 6px 0 0; font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.muted { color: var(--ink-muted); }
+.meta  { font-size: 13px; color: var(--ink-muted); }
+
+/* ------------------------------------------------------------ controls --- */
+
+/* 44px minimum on every interactive control. NFR 9.6, build gate. */
+
+.btn, .btn2, .danger {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border-radius: var(--r-control);
+  font-family: inherit;
+  font-size: 15px;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: center;
+}
+
+.btn {
+  min-height: 46px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 500;
+  border: none;
+}
+.btn:hover { background: #eb97ab; color: var(--accent-ink); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn2 {
+  min-height: 44px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-strong);
+}
+.btn2:hover { background: #fafafb; color: var(--ink); }
+
+.danger {
+  min-height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 14px;
+}
+.danger:hover { background: var(--danger-bg); color: var(--danger-ink); }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  text-decoration: none;
+  cursor: pointer;
+}
+.chip-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-deep); }
+
+.back {
+  font-size: 14px;
+  text-decoration: none;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.input, .textarea, .select {
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 400;
+  min-height: 44px;
+  padding: 11px 14px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  width: 100%;
+}
+.textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  white-space: nowrap;
+}
+.pill-safe    { background: var(--safe-bg);    color: var(--safe-ink); }
+.pill-warn    { background: var(--warn-bg);    color: var(--warn-ink); }
+.pill-neutral { background: var(--neutral-bg); color: var(--ink-soft); }
+.pill-accent  { background: var(--accent-soft); color: var(--accent-deep); }
+
+.avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-weight: 500;
+  flex: none;
+}
+
+.bar { height: 6px; border-radius: 3px; background: #efeff2; overflow: hidden; }
+.bar > span { display: block; height: 6px; border-radius: 3px; background: var(--accent-mid); }
+
+.divider { height: 1px; background: var(--border); border: 0; margin: 0; }
+
+/* ------------------------------------------------------------- nav ------- */
+
+.side {
+  width: 232px;
+  flex: none;
+  min-height: 100vh;
+  padding: 24px 14px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: inherit;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.side-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  text-decoration: none;
+  font-size: 15px;
+  color: var(--ink-soft);
+}
+.side-link:hover { background: #fafafb; color: var(--ink); }
+.side-link[aria-current="page"] {
+  background: var(--accent-soft);
+  color: var(--accent-deep);
+  font-weight: 500;
+}
+
+.bottom {
+  display: none;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding: 8px 6px 14px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  font-family: inherit;
+}
+
+.bottom-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 60px;
+  min-height: 48px;
+  font-size: 11px;
+  text-decoration: none;
+  color: var(--ink-muted);
+}
+.bottom-link > span.tick { width: 24px; height: 4px; border-radius: 2px; background: transparent; }
+.bottom-link[aria-current="page"] { color: var(--accent-deep); font-weight: 500; }
+.bottom-link[aria-current="page"] > span.tick { background: var(--accent-mid); }
+
+/* ------------------------------------------------------ responsiveness --- */
+
+.show-sm { display: none; }
+
+@media (max-width: 1100px) {
+  .side { width: 200px; }
+  .main { padding: 28px 28px 40px; }
+}
+
+@media (max-width: 860px) {
+  .app { flex-direction: column; height: 100vh; min-height: 0; }
+  .main { flex: 1; overflow-y: auto; padding: 20px 18px 24px; }
+  .side { display: none; }
+  .bottom { display: flex; }
+  .cols, .cols-r, .cols-even, .split { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .h1 { font-size: 25px; }
+  .hide-sm { display: none !important; }
+  .show-sm { display: flex; }
+}
+
+/* Wide content scrolls inside its own box; the page body never scrolls sideways. */
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.scroll-x > table { min-width: 720px; }
+
+/* ------------------------------------------------------------ a11y ------- */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* The verification item blinks until done (PRD Journey 1 step 4). Under
+   reduced motion it becomes a static high-contrast badge instead, which is
+   the accessibility alternative docs/specs/frontend-implementation.md
+   section 6 requires. */
+@keyframes ally-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.blink { animation: ally-blink 1.6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .blink { animation: none; outline: 2px solid var(--accent); outline-offset: 2px; }
+  * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* ------------------------------------------------------------ states ----- */
+
+.skeleton {
+  background: linear-gradient(90deg, #f0f0f3 25%, #f7f7f9 50%, #f0f0f3 75%);
+  background-size: 200% 100%;
+  animation: ally-shimmer 1.4s linear infinite;
+  border-radius: 12px;
+}
+@keyframes ally-shimmer { to { background-position: -200% 0; } }
+
+.notice {
+  border-radius: var(--r-control);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.notice-danger { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-ink); }
+.notice-info   { background: var(--surface);  border: 1px solid var(--border);        color: var(--ink-soft); }
+.notice-warn   { background: var(--warn-bg);  border: 1px solid #f2dcae;              color: var(--warn-ink); }
+
+/* Map surface. Pins sit at neighbourhood centroids only (PRD 8.3). */
+.map {
+  position: relative;
+  height: 420px;
+  border-radius: var(--r-card);
+  background: #f4f4f6;
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+@media (max-width: 860px) { .map { height: 300px; } }
+
+.map-road-h { position: absolute; left: 0; right: 0; background: var(--surface); }
+.map-road-v { position: absolute; top: 0; bottom: 0; background: var(--surface); }
+
+.pin {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+}
+.pin > span {
+  border-radius: 50%;
+  border: 3px solid var(--surface);
+  box-shadow: 0 2px 6px rgba(74, 26, 44, 0.25);
+}
+
+/* Chat */
+.bubble { max-width: 270px; padding: 10px 12px; font-size: 15px; line-height: 1.45; }
+.bubble-them { align-self: flex-start; background: var(--surface); border-radius: 16px 16px 16px 4px; }
+.bubble-me   { align-self: flex-end;   background: var(--accent); color: var(--accent-ink); border-radius: 16px 16px 4px 16px; }
+@media (max-width: 860px) { .bubble { max-width: 78%; } }
+
+.print-only { display: none; }

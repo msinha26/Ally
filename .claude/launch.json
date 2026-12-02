@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ally",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "/Users/mehasinha/Documents/ally/src/frontend/node_modules/next/dist/bin/next",
+        "dev",
+        "/Users/mehasinha/Documents/ally/src/frontend",
+        "-p",
+        "3100"
+      ],
+      "port": 3100
+    }
+  ]
+}

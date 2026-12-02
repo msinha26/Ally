@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: settle-in plan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="plan" hint-size="232px,800px"></dc-import>
+<main class="main" style="display: flex; flex-direction: column">
+<div class="wrap mid" style="width: 100%; flex: 1; gap: 0">
+<div style="flex: 1; overflow-y: auto; padding: 24px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; font-size: 26px; letter-spacing: -0.03em">Your settle-in plan</h1>
+<p style="margin: 0; font-size: 13px; color: #5F6877">{{doneCount}} of 8 done · most urgent first</p>
+<div style="height: 6px; border-radius: 3px; background: #EFEFF2; overflow: hidden"><div style="height: 6px; border-radius: 3px; background: #D9708C; width: {{pct}}"></div></div>
+<p style="margin: 8px 0 0; font-size: 12px; font-weight: 500; color: #5F6877">Area</p>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span style="color: #5F6877; text-decoration: line-through">Choose where to live</span><span style="font-size: 12px; color: #17603F">Done</span></div>
+<p style="margin: 8px 0 0; font-size: 12px; font-weight: 500; color: #5F6877">Setting up the home</p>
+<div style="background: #FFFFFF; border: 1px solid #F2A7B8; border-radius: 16px; box-shadow: 0 10px 28px rgba(18,26,43,.05)">
+<button type="button" onClick="{{toggleWifi}}" aria-expanded="{{wifiExpanded}}" style="width: 100%; display: flex; justify-content: space-between; align-items: center; font-family: inherit; font-size: 14px; color: #121A2B; background: none; border: none; padding: 12px 14px; min-height: 48px; cursor: pointer; text-align: left"><span><strong style="display: block; font-family: 'Plus Jakarta Sans', sans-serif">Get Wi-Fi at home</strong><span style="font-size: 12px; color: #8A5A12">Ideally within your first week</span></span><span style="font-size: 12px; color: {{wifiStatusColor}}">{{wifiStatus}}</span></button>
+<sc-if value="{{wifiOpen}}" hint-placeholder-val="{{ true }}">
+<div style="padding: 0 14px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5">
+<span>Book a connection with an internet provider that serves your building. Installation usually needs your address proof.</span>
+<span><strong>Who to call:</strong> internet providers in HSR Layout <a href="#">See numbers</a></span>
+<span><a href="#">Official provider websites</a></span>
+<span style="color: #5F6877">Source: checked city content, reviewed this month</span>
+<div style="display: flex; gap: 6px">
+<button type="button" onClick="{{markDone}}" style="flex: 1; font-family: inherit; min-height: 40px; border-radius: 10px; border: none; background: #F2A7B8; color: #4A1A2C; font-size: 13px; font-weight: 500; cursor: pointer">Done</button>
+<button type="button" onClick="{{markSkip}}" style="flex: 1; font-family: inherit; min-height: 40px; border-radius: 10px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 13px; cursor: pointer">Skip</button>
+<button type="button" onClick="{{markNA}}" style="flex: 1.3; font-family: inherit; min-height: 40px; border-radius: 10px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 13px; cursor: pointer">Not for me</button>
+</div>
+<a href="Ask.dc.html" style="font-size: 13px">Ask locals in this area</a>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span>Electricity account</span><span style="font-size: 12px; color: #5F6877">To do</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span>Gas connection</span><span style="font-size: 12px; color: #5F6877">To do</span></div>
+<p style="margin: 8px 0 0; font-size: 12px; font-weight: 500; color: #5F6877">Essentials</p>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span style="color: #5F6877; text-decoration: line-through">Get a local SIM</span><span style="font-size: 12px; color: #17603F">Done</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span>Find a doctor and pharmacy nearby</span><span style="font-size: 12px; color: #5F6877">To do</span></div>
+<p style="margin: 8px 0 0; font-size: 12px; font-weight: 500; color: #5F6877">Getting around</p>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span style="color: #5F6877; text-decoration: line-through">Get a metro card</span><span style="font-size: 12px; color: #17603F">Done</span></div>
+<div style="display: flex; justify-content: space-between; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 12px 14px; font-size: 14px"><span>Learn usual auto fares</span><span style="font-size: 12px; color: #5F6877">To do</span></div>
+</div>
+</div>
+</main>
+<dc-import name="BottomNav" active="plan" hint-size="100%,72px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { open: true, wifi: 'todo' }; }
+renderVals() {
+const s = this.state;
+const labels = { todo: 'To do', done: 'Done', skip: 'Skipped', na: 'Not for me' };
+const done = 3 + (s.wifi === 'done' ? 1 : 0);
+return {
+wifiOpen: s.open,
+wifiExpanded: s.open ? 'true' : 'false',
+wifiStatus: labels[s.wifi],
+wifiStatusColor: s.wifi === 'done' ? '#17603F' : '#5F6877',
+doneCount: done,
+pct: Math.round(done / 8 * 100) + '%',
+toggleWifi: () => this.setState({ open: !s.open }),
+markDone: () => this.setState({ wifi: 'done', open: false }),
+markSkip: () => this.setState({ wifi: 'skip', open: false }),
+markNA: () => this.setState({ wifi: 'na', open: false })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: ask</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="home" hint-size="232px,800px"></dc-import>
+<main class="main">
+<div class="wrap">
+<a href="Home.dc.html" class="back">← Home</a>
+<h1 class="h1">Ask</h1>
+<div class="cols-r">
+<div class="col">
+<div style="align-self: flex-end; max-width: 280px; background: #FFFFFF; border-radius: 18px 18px 4px 18px; padding: 12px 14px; font-size: 15px; box-shadow: 0 10px 28px rgba(18,26,43,.05)">{{question}}</div>
+<div role="group" aria-label="What you need" style="display: flex; gap: 8px">
+<button type="button" onClick="{{toAnswer}}" style="flex: 1; font-family: inherit; min-height: 40px; border-radius: 999px; font-size: 13px; cursor: pointer; background: {{answerBg}}; border: 1px solid {{answerBorder}}; color: {{answerInk}}">Answer</button>
+<button type="button" onClick="{{toPlace}}" style="flex: 1; font-family: inherit; min-height: 40px; border-radius: 999px; font-size: 13px; cursor: pointer; background: {{placeBg}}; border: 1px solid {{placeBorder}}; color: {{placeInk}}">Find a place</button>
+<button type="button" onClick="{{toCompany}}" style="flex: 1.15; font-family: inherit; min-height: 40px; border-radius: 999px; font-size: 13px; cursor: pointer; background: {{companyBg}}; border: 1px solid {{companyBorder}}; color: {{companyInk}}">Find company</button>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 16px; padding: 4px 14px; font-size: 14px">
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #ECECEF"><span>Where: HSR Layout</span><a href="#" style="font-size: 13px">Change</a></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0"><span>Budget: usual ₹300</span><a href="#" style="font-size: 13px">Change for this time</a></div>
+</div>
+</div>
+<div class="col"><sc-if value="{{isAnswer}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: #5F6877"><span>Best fit first</span><a href="#">Sort by distance</a></div>
+<a href="PickDetails.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(18,26,43,.04), 0 10px 28px rgba(18,26,43,.05); text-decoration: none; color: #121A2B"><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Reading café, 27th Main</strong><span style="font-size: 13px; color: #5F6877">1.2 km · confidence: high · quiet, long tables</span></a>
+<a href="PickDetails.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px 16px; text-decoration: none; color: #121A2B"><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Book café, 17th Cross</strong><span style="font-size: 13px; color: #5F6877">2.4 km · confidence: medium · books to borrow</span></a>
+<a href="PickDetails.dc.html" style="display: flex; flex-direction: column; gap: 4px; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px 16px; text-decoration: none; color: #121A2B"><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Garden café, Sector 6</strong><span style="font-size: 13px; color: #5F6877">3.1 km · confidence: medium · outdoor seats</span></a>
+<p style="margin: 0; font-size: 12px; color: #5F6877">From maps data and reviews</p>
+<a href="LocalsMap.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 12px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 15px; text-decoration: none">Ask locals anyway</a>
+</sc-if>
+<sc-if value="{{isPlace}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5">
+<strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Locals near HSR Layout will be asked</strong>
+<span style="color: #5F6877">1 BHK or PG, furnished, near the office, up to ₹25,000.</span>
+<label style="display: flex; gap: 10px; align-items: center"><input type="checkbox" style="width: 20px; height: 20px; margin: 0; accent-color: #8C2F4B">Talk to brokers too (always labelled)</label>
+<a href="LocalsMap.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; background: #F2A7B8; color: #4A1A2C; font-size: 15px; font-weight: 500; text-decoration: none">Ask locals and see them on the map</a>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 16px; font-size: 14px; line-height: 1.5"><strong style="display: block; font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Also try</strong><span style="color: #5F6877">Credible housing websites, as a backup. Ally never shows listings itself.</span></div>
+</sc-if>
+<sc-if value="{{isCompany}}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 16px; display: flex; flex-direction: column; gap: 10px; font-size: 14px">
+<strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Who would you like to go with?</strong>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<span style="padding: 8px 12px; border-radius: 999px; background: #FDE6EC; border: 1px solid #F2A7B8; color: #8C2F4B">Anyone</span>
+<span style="padding: 8px 12px; border-radius: 999px; border: 1px solid #DEDEE3">Women only</span>
+<span style="padding: 8px 12px; border-radius: 999px; border: 1px solid #DEDEE3">Likes cafés</span>
+</div>
+<span style="font-size: 13px; color: #5F6877">Only people who chose to be company, in Bengaluru and within 20 km.</span>
+<a href="LocalsMap.dc.html" style="display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; background: #F2A7B8; color: #4A1A2C; font-size: 15px; font-weight: 500; text-decoration: none">See who's free on the map</a>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</main>
+<dc-import name="BottomNav" active="home" hint-size="100%,72px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { mode: 'answer' }; }
+renderVals() {
+const m = this.state.mode;
+const on = (x) => m === x;
+const q = { answer: 'A quiet café to read, Saturday', place: 'A 1 BHK near my office, furnished', company: 'Someone to go to a café with on Saturday' };
+return {
+question: q[m],
+isAnswer: on('answer'), isPlace: on('place'), isCompany: on('company'),
+answerBg: on('answer') ? '#FDE6EC' : '#FFFFFF', answerBorder: on('answer') ? '#F2A7B8' : '#DEDEE3', answerInk: on('answer') ? '#8C2F4B' : '#121A2B',
+placeBg: on('place') ? '#FDE6EC' : '#FFFFFF', placeBorder: on('place') ? '#F2A7B8' : '#DEDEE3', placeInk: on('place') ? '#8C2F4B' : '#121A2B',
+companyBg: on('company') ? '#FDE6EC' : '#FFFFFF', companyBorder: on('company') ? '#F2A7B8' : '#DEDEE3', companyInk: on('company') ? '#8C2F4B' : '#121A2B',
+toAnswer: () => this.setState({ mode: 'answer' }),
+toPlace: () => this.setState({ mode: 'place' }),
+toCompany: () => this.setState({ mode: 'company' })
+};
+}
+}
+</script>
+</body>
+</html>

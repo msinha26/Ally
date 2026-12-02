@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: chats</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="chats" hint-size="232px,800px"></dc-import>
+<main class="main">
+<div class="wrap">
+<h1 class="h1">Chats</h1>
+<div class="cols-r">
+<div class="col">
+
+<div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px">
+<span style="padding: 8px 12px; border-radius: 999px; background: #FDE6EC; border: 1px solid #F2A7B8; color: #8C2F4B">All</span>
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3">Asked by me</span>
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3">Questions for me</span>
+<span style="padding: 8px 12px; border-radius: 999px; background: #FFFFFF; border: 1px solid #DEDEE3">Groups</span>
+</div>
+<a href="Chat.dc.html" style="display: flex; gap: 12px; align-items: center; background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px; box-shadow: 0 1px 2px rgba(18,26,43,.04), 0 10px 28px rgba(18,26,43,.05); text-decoration: none; color: #121A2B">
+<span style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: #FDE6EC; color: #8C2F4B; display: flex; align-items: center; justify-content: center; font-weight: 500">PS</span>
+<span style="flex: 1; min-width: 0"><span style="display: flex; justify-content: space-between"><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Priya S.</strong><span style="font-size: 11px; color: #5F6877">10:42</span></span><span style="display: block; font-size: 12px; color: #8C2F4B">Is 4th Street safe at night?</span><span style="display: block; font-size: 13px; color: #5F6877; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Good food. Ask for a front room.</span></span>
+<span style="min-width: 20px; height: 20px; border-radius: 10px; background: #8C2F4B; color: #FFFFFF; font-size: 11px; display: flex; align-items: center; justify-content: center">2</span>
+</a>
+<p style="margin: 6px 0 0; font-size: 12px; font-weight: 500; color: #5F6877">Earlier, collapsed</p>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<a href="Chat.dc.html" style="display: flex; justify-content: space-between; text-decoration: none; color: #121A2B"><span><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Rahul M.</strong> <span style="font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: #EEF0F3; color: #3A4456">Broker</span><span style="display: block; font-size: 12px; color: #5F6877">A 1 BHK near my office · started 20 Nov, last used 22 Nov</span></span></a>
+<sc-if value="{{askRahul}}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span style="flex: 1">Did this help you?</span><button type="button" onClick="{{rahulYes}}" style="font-family: inherit; min-height: 36px; padding: 0 14px; border-radius: 10px; border: none; background: #F2A7B8; color: #4A1A2C; font-size: 13px; cursor: pointer">Yes</button><button type="button" onClick="{{rahulNo}}" style="font-family: inherit; min-height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #DEDEE3; background: #FFFFFF; color: #121A2B; font-size: 13px; cursor: pointer">No</button></div></sc-if>
+<sc-if value="{{rahulDone}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #17603F">{{rahulNote}}</span></sc-if>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #ECECEF; border-radius: 20px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<a href="Chat.dc.html" style="text-decoration: none; color: #121A2B"><strong style="font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px">Fatima R.</strong><span style="display: block; font-size: 12px; color: #5F6877">Which school do local families trust? · started 15 Nov, last used 16 Nov</span></a>
+<span style="font-size: 13px; color: #17603F">You said this helped · Fatima earned a Lantern</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #5F6877">A chat collapses as soon as you leave it for another tab. The weekly check-in also asks whether people helped.</p>
+</div>
+<div class="card flat hide-sm" style="min-height: 520px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 32px">
+<strong class="h2">Pick a conversation</strong>
+<span class="muted" style="font-size: 14px; max-width: 320px">On a laptop or tablet, the chat opens here, beside your list.</span>
+<a href="Chat.dc.html" class="btn">Open the chat with Priya</a>
+</div>
+</div>
+</div>
+</main>
+<dc-import name="BottomNav" active="chats" hint-size="100%,72px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { rahul: 'ask' }; }
+renderVals() {
+const r = this.state.rahul;
+return {
+askRahul: r === 'ask',
+rahulDone: r !== 'ask',
+rahulNote: r === 'yes' ? 'Thanks. Rahul earned a Lantern.' : 'Thanks for telling us.',
+rahulYes: () => this.setState({ rahul: 'yes' }),
+rahulNo: () => this.setState({ rahul: 'no' })
+};
+}
+}
+</script>
+</body>
+</html>

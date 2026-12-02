@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: home before onboarding</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<dc-import name="SideNav" active="home" hint-size="232px,800px"></dc-import>
+<main class="main">
+<div class="wrap">
+<div class="row show-sm"><span style="font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; font-size: 24px; letter-spacing: -0.04em; color: #4A1A2C">ally</span></div>
+<h1 class="h1">Welcome, Aarav</h1>
+<div class="cols">
+<div class="card" style="padding: 24px; display: flex; flex-direction: column; gap: 10px">
+<p style="margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: #8C2F4B; display: flex; align-items: center; gap: 8px"><span style="width: 6px; height: 6px; border-radius: 50%; background: #F2A541"></span>Sign-up complete</p>
+<h2 class="h2" style="font-size: 24px">Your profile isn't done yet</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.5" class="muted">Tell Ally about yourself, by typing or speaking, so its suggestions fit you. You can skip any question and finish later.</p>
+<a href="Onboarding.dc.html" class="btn" style="align-self: flex-start; margin-top: 6px">Start onboarding</a>
+</div>
+<div class="card flat" style="display: flex; flex-direction: column; gap: 8px">
+<div class="row"><strong class="h2" style="font-size: 16px">Verify your ID</strong><span style="font-size: 12px; font-weight: 500; padding: 3px 10px; border-radius: 999px; background: #FFF1D6; color: #8A5A12">14 days left</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 1.5" class="muted">Upload a government photo ID, such as Aadhaar. It doesn't block anything; until then your profile shows as unverified.</p>
+<a href="VerifyID.dc.html" class="btn2">Verify ID</a>
+</div>
+</div>
+<div style="border: 1px dashed #D5D5DB; border-radius: 20px; padding: 32px; text-align: center; font-size: 14px; line-height: 1.5; color: #5F6877">The Ask bar and For you appear here once onboarding is done.</div>
+</div>
+</main>
+<dc-import name="BottomNav" active="home" hint-size="100%,72px"></dc-import>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

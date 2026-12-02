@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ally: consent</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./ally.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&amp;family=Inter:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8C2F4B}a:hover{color:#4A1A2C}
+</style>
+</helmet>
+<div class="app">
+<main class="main">
+<div class="wrap narrow">
+<a href="Main.dc.html" class="back">← Back</a>
+<h1 class="h1">Before we start</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #5F6877">Here's what Ally uses and why. You can change or delete it any time in Me.</p>
+<div class="card" style="display: flex; flex-direction: column; gap: 14px; font-size: 14px; line-height: 1.5">
+<div><strong class="h2" style="display: block; font-size: 15px">What you tell Ally</strong><span class="muted">Your answers, budget and areas, so suggestions fit you. Gender and age group stay private.</span></div>
+<div><strong class="h2" style="display: block; font-size: 15px">Your ID</strong><span class="muted">Checked automatically to give you a verified badge.</span></div>
+<div><strong class="h2" style="display: block; font-size: 15px">Chats</strong><span class="muted">Every message is checked as you type; obscene, abusive or sexual messages aren't sent.</span></div>
+<div><strong class="h2" style="display: block; font-size: 15px">Reports</strong><span class="muted">A moderator can read a conversation only if someone reports it and agrees to share it.</span></div>
+<div><strong class="h2" style="display: block; font-size: 15px">Your rights</strong><span class="muted">See, correct or delete your data at any time.</span></div>
+</div>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.45"><input type="checkbox" checked="" style="width: 20px; height: 20px; margin: 0; accent-color: #8C2F4B">I agree to how Ally uses my data</label>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<a href="HomeSetup.dc.html" class="btn" style="flex: 2 1 200px">Agree and continue</a>
+<a href="Main.dc.html" class="btn2" style="flex: 1 1 120px">Not now</a>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

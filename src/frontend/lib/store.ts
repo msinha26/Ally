@@ -1,0 +1,1455 @@
+/* ===========================================================================
+   The app server, as an in-process store.
+
+   In the architecture of record this is a NestJS service talking to Postgres
+   (ADR-0001). Here it is a module-level singleton behind route handlers, so the
+   app runs with one command and no database. The contracts are the ones in
+   docs/specs/openapi.yaml, so extracting this into the real app server is
+   mechanical rather than a rewrite.
+
+   WHAT IS REAL in this build:
+     the fixed rules, the grounding ledger, the code-side substitution of every
+     fact, the application-computed confidence, the verified-only safety flag,
+     the matching filters, persist-before-deliver chat, the banned-word check,
+     the distress interrupt, Lanterns on a yes only, and the moderation queue.
+
+   WHAT IS STUBBED:
+     the ten model calls. The router is keyword-based and the "writer" composes
+     a reason from a place's recorded qualities. No model is called, nothing
+     leaves the machine. Every seam a real call would sit behind is marked
+     STUB and keeps the same input and output shape as docs/specs/ai-calls.md.
+   =========================================================================== */
+
+import * as seed from "./seed.ts";
+import * as rules from "./rules.ts";
+import type {
+  AllyRequest, Area, CheckinSettings, Confidence, ConnectionKey, Connections, ContentItem, HelperSettings,
+  Learning, Message, ModerationCase, Pick, Place, PlaceFlag, PlanStep, Profile, Report,
+  RequestKind, RequestNotification, RhythmSlot, Source, SourceFetch,
+  SupportResourcesResult, SurveyResponse, Thread, User,
+} from "./types";
+
+/* ------------------------------------------------------------------ state -- */
+
+interface State {
+  users: User[];
+  profiles: Profile[];
+  learnings: Learning[];
+  helperSettings: HelperSettings[];
+  placeFlags: PlaceFlag[];
+  requests: AllyRequest[];
+  sourceFetches: SourceFetch[];
+  notifications: RequestNotification[];
+  threads: Thread[];
+  messages: Message[];
+  planSteps: PlanStep[];
+  rhythmSlots: RhythmSlot[];
+  surveys: SurveyResponse[];
+  checkins: CheckinSettings[];
+  connections: Connections[];
+  reports: Report[];
+  cases: ModerationCase[];
+  savedPickIds: string[];
+  blocks: Array<{ blockerId: string; blockedId: string }>;
+  lanternEvents: Array<{ userId: string; delta: number; reason: string; threadId: string | null }>;
+  feedback: Array<{ pickId: string; placeId: string | null; action: string; reason: string | null; at: string }>;
+  strikes: Array<{ userId: string; messageId: string; kind: "warning" | "under_review" }>;
+  consent: { version: string; grantedAt: string } | null;
+  onboardingAnswers: Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }>;
+  seq: number;
+}
+
+const DAY_MS = 86_400_000;
+
+function build(): State {
+  const planSteps: PlanStep[] = seed.planSteps.map((s, i) => {
+    const ci = seed.contentItems.find((c) => c.id === s.contentItemId)!;
+    return {
+      id: `ps-${i + 1}`, userId: seed.CURRENT_USER_ID, contentItemId: ci.id,
+      group: ci.group, position: i, status: s.status, reorderNote: null,
+    };
+  });
+
+  const requests: AllyRequest[] = seed.seedRequests.map((r) => ({
+    id: r.id, userId: seed.CURRENT_USER_ID, kind: r.kind, questionText: r.questionText,
+    areaId: r.areaId, radiusKm: 20, budgetMinor: 30000, audience: "anyone",
+    audienceText: null, includeBrokers: r.kind === "housing",
+    status: r.status, routerLabel: r.kind, needsLocalJudgement: r.kind === "ask_locals",
+    answer: r.kind === "fact"
+      ? [{
+          text: "Any operator store will activate a prepaid SIM the same day. Take your ID and a passport photo, and expect a verification call to your local address.",
+          source: {
+            name: "Ally checked content, Bengaluru", date: seed.TODAY(),
+            confidence: "medium" as Confidence,
+            confidenceReason: "fits what you asked; not enough data yet to be sure",
+            openUrl: "https://example.in/ally/checked/sim",
+          },
+        }]
+      : null,
+    picks: [], createdAt: r.createdAt,
+  }));
+
+  const notifications: RequestNotification[] = [];
+  for (const n of seed.seedNotifications) {
+    n.helperIds.forEach((h, i) => {
+      notifications.push({
+        requestId: n.requestId, helperId: h, rank: i,
+        matchReason: { seeded: true },
+        notifiedAt: requests.find((r) => r.id === n.requestId)!.createdAt,
+        repliedAt: h === "u-priya" || h === "u-rahul" ? new Date(Date.now() - 2 * 3_600_000).toISOString() : null,
+        declinedAt: null,
+      });
+    });
+  }
+
+  return {
+    users: structuredClone(seed.users),
+    profiles: structuredClone(seed.profiles),
+    learnings: structuredClone(seed.learnings),
+    helperSettings: structuredClone(seed.helperSettings),
+    placeFlags: structuredClone(seed.placeFlags),
+    requests,
+    sourceFetches: [],
+    notifications,
+    threads: structuredClone(seed.threads),
+    messages: structuredClone(seed.messages),
+    planSteps,
+    rhythmSlots: structuredClone(seed.rhythmSlots),
+    surveys: structuredClone(seed.surveyResponses),
+    checkins: structuredClone(seed.checkinSettings),
+    connections: structuredClone(seed.connections),
+    reports: structuredClone(seed.reports),
+    cases: structuredClone(seed.moderationCases),
+    savedPickIds: [],
+    blocks: [],
+    lanternEvents: [],
+    feedback: [],
+    strikes: [],
+    consent: { version: "2026-11-01", grantedAt: new Date(Date.now() - 12 * DAY_MS).toISOString() },
+    onboardingAnswers: {},
+    seq: 1,
+  };
+}
+
+/* Survives dev-server hot reloads so interaction is not lost on every edit. */
+const g = globalThis as unknown as { __allyState?: State };
+if (!g.__allyState) g.__allyState = build();
+export const db = (): State => g.__allyState!;
+
+export function resetStore(): void {
+  g.__allyState = build();
+}
+
+const id = (p: string) => `${p}-${db().seq++}`;
+const nowIso = () => new Date().toISOString();
+
+/* ------------------------------------------------------------------ people -- */
+
+export function currentUser(): User {
+  return db().users.find((u) => u.id === seed.CURRENT_USER_ID)!;
+}
+
+export function userById(uid: string): User | undefined {
+  return db().users.find((u) => u.id === uid);
+}
+
+export function profile(): Profile {
+  return db().profiles.find((p) => p.userId === seed.CURRENT_USER_ID)!;
+}
+
+export function lanternsOf(uid: string): number {
+  const base = seed.users.find((u) => u.id === uid)?.lanterns ?? 0;
+  const delta = db().lanternEvents.filter((e) => e.userId === uid).reduce((a, e) => a + e.delta, 0);
+  return Math.max(0, base + delta);
+}
+
+/**
+ * The public view of a person. No gender, no age band, no phone, no email, no
+ * coordinate. The shape of this function is the privacy control: there is no
+ * field here to leak (PRD 8.3, R-05).
+ */
+export function publicPerson(uid: string) {
+  const u = userById(uid);
+  if (!u) return null;
+  const hs = db().helperSettings.find((h) => h.userId === uid);
+  return {
+    id: u.id,
+    displayName: u.displayName,
+    initials: u.initials,
+    verified: u.verificationState === "verified",
+    labels: rules.labelsFor(u),
+    lanterns: lanternsOf(uid),
+    badge: rules.badgeFor(lanternsOf(uid)),
+    yearsInCity: u.yearsInCity,
+    areaName: seed.areaById(u.homeAreaId ?? "")?.name ?? "",
+    languages: u.languages,
+    interests: u.interests,
+    topics: hs?.topics ?? [],
+    summary: rules.publicSummaryShowable(u.publicSummary) ? u.publicSummary.summary : null,
+  };
+}
+
+export type PublicPerson = NonNullable<ReturnType<typeof publicPerson>>;
+
+/* ------------------------------------------------------- grounding ledger -- */
+
+/**
+ * Fetches the sources for one request and records one row per source BEFORE
+ * the writer runs. Nothing may be cited that is not here (PRD 13.2).
+ */
+function collectSources(
+  requestId: string,
+  kinds: Array<{ kind: SourceFetch["kind"]; name: string; url: string | null }>,
+): SourceFetch[] {
+  const out = kinds.map((k, i) => ({
+    id: id("sf"),
+    requestId,
+    sourceRef: `S${i + 1}`,
+    kind: k.kind,
+    name: k.name,
+    url: k.url,
+    asOfDate: seed.TODAY(),
+  }));
+  db().sourceFetches.push(...out);
+  return out;
+}
+
+export function sourcesFor(requestId: string): SourceFetch[] {
+  return db().sourceFetches.filter((s) => s.requestId === requestId);
+}
+
+/**
+ * Code-side grounding enforcement. A factual slot must not contain a number or
+ * a link: the model writes "quiet, with seats to read", never "1.2 km away,
+ * open till 11" (docs/specs/grounding-and-confidence.md section 3.2).
+ */
+export function rejectModelFacts(reason: string): void {
+  const patterns: Array<[RegExp, string]> = [
+    [/https?:\/\//i, "link"],
+    [/\b\d{6,}\b/, "long number"],
+    [/[₹$€£]\s*\d/, "price"],
+    [/\b\d+(\.\d+)?\s*(km|m|mins?|minutes?|hrs?|hours?)\b/i, "distance or duration"],
+  ];
+  for (const [re, what] of patterns) {
+    if (re.test(reason)) throw new Error(`model_emitted_fact:${what}`);
+  }
+  // Bare single digits are allowed ("open all 7 days"); anything longer is not.
+  const digits = reason.match(/\d+/g) ?? [];
+  if (digits.some((d) => d.length > 1)) throw new Error("model_emitted_fact:number");
+}
+
+/* --------------------------------------------------------------- AI stubs -- */
+
+/** STUB for the Request router (docs/specs/ai-calls.md section 5). */
+export function routeRequest(question: string): {
+  label: RequestKind;
+  needsLocalJudgement: boolean;
+  reason: string;
+} {
+  const q = question.toLowerCase();
+
+  if (rules.distressCheck(q)) {
+    return { label: "fact", needsLocalJudgement: false, reason: "distress" };
+  }
+
+  const judgement = /\b(safe|safety|at night|is it ok|is it good|worth it|trust|dodgy|avoid)\b/.test(q);
+  if (/\b(flat|1 ?bhk|2 ?bhk|pg|rent|house|apartment|place to (live|stay)|broker)\b/.test(q)) {
+    return { label: "housing", needsLocalJudgement: judgement, reason: "mentions housing" };
+  }
+  if (/\b(someone|anyone|company|with me|together|join me|friend|partner to)\b/.test(q)) {
+    return { label: "company", needsLocalJudgement: false, reason: "asks for a person, not a place" };
+  }
+  if (judgement) {
+    return { label: "ask_locals", needsLocalJudgement: true, reason: "needs local judgement" };
+  }
+  if (/\b(where|how|what|which|when|cost|fare|procedure|register|document)\b/.test(q) &&
+      !/\b(cafe|café|coffee|gym|park|library|eat|dinner|lunch|breakfast|place to work)\b/.test(q)) {
+    return { label: "fact", needsLocalJudgement: false, reason: "a practical question" };
+  }
+  return { label: "places", needsLocalJudgement: false, reason: "asks for somewhere to go" };
+}
+
+/** Maps a question onto the place categories worth fetching. */
+function categoriesFor(question: string): string[] {
+  const q = question.toLowerCase();
+  const map: Array<[RegExp, string[]]> = [
+    [/\b(cafe|café|coffee|work from|read)\b/, ["cafe"]],
+    [/\b(gym|workout|fitness)\b/, ["gym"]],
+    [/\b(park|walk|green|run)\b/, ["park"]],
+    [/\b(librar|book)\b/, ["library", "bookshop"]],
+    [/\b(grocer|supermarket|vegetable)\b/, ["grocery"]],
+    [/\b(pharmac|medicine|chemist)\b/, ["pharmacy"]],
+    [/\b(salon|haircut)\b/, ["salon"]],
+    [/\b(transport|bus|metro|auto)\b/, ["transport"]],
+    [/\b(dinner|lunch|eat|restaurant|food)\b/, ["restaurant", "late night"]],
+  ];
+  const hits = map.filter(([re]) => re.test(q)).flatMap(([, c]) => c);
+  return hits.length ? hits : ["cafe", "park", "library"];
+}
+
+/** How well a place matches the request and the profile. Feeds confidence. */
+function fitScore(place: Place, question: string, p: Profile, learned: string[]): number {
+  const q = question.toLowerCase();
+  let s = 0.4;
+
+  const wantsQuiet = /\b(quiet|calm|read|work|peaceful)\b/.test(q) ||
+    learned.some((l) => /quiet/i.test(l));
+  if (wantsQuiet && place.qualities.some((x) => /quiet|calm/.test(x))) s += 0.3;
+
+  if (/\b(outdoor|green|garden)\b/.test(q) && place.qualities.some((x) => /outdoor|green/.test(x))) s += 0.25;
+  if (/\b(early|morning)\b/.test(q) && place.qualities.some((x) => /early|morning/.test(x))) s += 0.2;
+  if (/\b(late)\b/.test(q) && place.qualities.some((x) => /late/.test(x))) s += 0.2;
+
+  if (place.distanceM <= 1500) s += 0.15;
+  else if (place.distanceM <= 3000) s += 0.08;
+
+  if (p.budgetDefaultMinor !== null && place.priceMinor !== null) {
+    if (place.priceMinor <= p.budgetDefaultMinor) s += 0.1;
+  }
+  if ((place.rating ?? 0) >= 4.3) s += 0.08;
+
+  return Math.min(1, s);
+}
+
+/**
+ * STUB for the Picks writer. The ONLY thing it produces is the reason, built
+ * from the place's recorded qualities. Every number and link below is
+ * substituted by code from the fetched payload, which is why the reason never
+ * contains one.
+ */
+function writeReason(place: Place, wantsQuiet: boolean): string {
+  const picked = place.qualities.slice(0, 2);
+  if (wantsQuiet && place.qualities.includes("quiet")) {
+    const extra = place.qualities.find((x) => x !== "quiet");
+    return extra ? `quiet, and ${extra}` : "quiet";
+  }
+  return picked.join(", ") || "close to you";
+}
+
+/**
+ * STUB for the Answer checker. A real checker is a separate model from a
+ * different family (ADR-0003). This one runs the checks that are code anyway:
+ * every claim cites a fetched source, every place exists, nothing on the
+ * absolute-no list survived, and no fact was emitted by the writer.
+ */
+function check(
+  picks: Pick[],
+  sources: SourceFetch[],
+  absoluteNos: string[],
+): { verdict: "pass" | "fail"; failures: Array<{ path: string; code: string }> } {
+  const refs = new Set(sources.map((s) => s.sourceRef));
+  const failures: Array<{ path: string; code: string }> = [];
+
+  picks.forEach((pk, i) => {
+    const cited = (pk.source as Source & { sourceRef?: string }).sourceRef;
+    if (cited && !refs.has(cited)) failures.push({ path: `picks[${i}]`, code: "no_source" });
+    if (pk.placeId && !seed.placeById(pk.placeId)) failures.push({ path: `picks[${i}]`, code: "invented_place" });
+    if (!pk.reason.trim()) failures.push({ path: `picks[${i}].reason`, code: "source_mismatch" });
+    try { rejectModelFacts(pk.reason); } catch { failures.push({ path: `picks[${i}].reason`, code: "model_emitted_fact" }); }
+    const hay = [...pk.categories, pk.name].map(rules.normaliseNo);
+    if (absoluteNos.map(rules.normaliseNo).some((n) => n && hay.some((h) => h.includes(n)))) {
+      failures.push({ path: `picks[${i}]`, code: "absolute_no_violation" });
+    }
+  });
+
+  return { verdict: failures.length ? "fail" : "pass", failures };
+}
+
+/* -------------------------------------------------------- the ask pipeline -- */
+
+export interface AskResult {
+  request: AllyRequest;
+  support?: SupportResourcesResult;
+}
+
+export function createRequest(input: {
+  questionText: string;
+  kindOverride?: RequestKind;
+  areaId?: string | null;
+  budgetMinor?: number | null;
+  audience?: AllyRequest["audience"];
+  audienceText?: string | null;
+  includeBrokers?: boolean;
+  arriveAtMinutes?: number;
+}): AskResult {
+  const me = currentUser();
+  const p = profile();
+  const areaId = input.areaId ?? me.homeAreaId ?? "area-hsr";
+
+  const routed = routeRequest(input.questionText);
+
+  const req: AllyRequest = {
+    id: id("r"),
+    userId: me.id,
+    kind: input.kindOverride ?? routed.label,
+    questionText: input.questionText.trim(),
+    areaId,
+    radiusKm: 20,
+    budgetMinor: input.budgetMinor ?? p.budgetDefaultMinor,
+    audience: input.audience ?? "anyone",
+    audienceText: input.audienceText ?? null,
+    includeBrokers: input.includeBrokers ?? false,
+    status: "routing",
+    routerLabel: routed.label,
+    needsLocalJudgement: routed.needsLocalJudgement,
+    answer: null,
+    picks: [],
+    createdAt: nowIso(),
+  };
+  db().requests.unshift(req);
+
+  /* Distress replaces the result; it never accompanies one (PRD 8.3). */
+  if (routed.reason === "distress") {
+    req.status = "closed";
+    db().cases.unshift({
+      id: id("case"), kind: "distress", subjectId: me.id, reportId: null,
+      urgency: rules.urgencyFor({ kind: "distress", priorUpheld: 0 }),
+      triageReason: "A question signalled distress. The moderator was alerted.",
+      slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
+    });
+    return {
+      request: req,
+      support: {
+        kind: "support_resources",
+        message:
+          "It sounds like you're having a really hard time. You don't have to deal with it on your own, and talking to someone who can help is the right next step.",
+        helplines: [
+          { name: "Tele-MANAS, free and confidential", number: "14416" },
+          { name: "Emergency", number: "112" },
+        ],
+      },
+    };
+  }
+
+  /* A judgement question is never answered by Ally (PRD 8.6). */
+  if (req.needsLocalJudgement || req.kind === "ask_locals" || req.kind === "housing" || req.kind === "company") {
+    req.status = "awaiting_consent";
+    return { request: req };
+  }
+
+  if (req.kind === "fact") {
+    answerFromCheckedContent(req);
+    return { request: req };
+  }
+
+  buildPicks(req, input.arriveAtMinutes ?? nowMinutesIst());
+  return { request: req };
+}
+
+function nowMinutesIst(): number {
+  const d = new Date();
+  // The seed and the UI both treat the host clock as IST for this build.
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function answerFromCheckedContent(req: AllyRequest): void {
+  const q = req.questionText.toLowerCase();
+  const item = seed.contentItems.find(
+    (c) => q.split(/\s+/).some((w) => w.length > 3 && c.title.toLowerCase().includes(w)) ||
+           c.bodyMd.toLowerCase().includes(q.slice(0, 18)),
+  );
+
+  if (!item) {
+    // No source, so no answer. "I don't know" is a correct output (PRD 11.6).
+    req.status = "not_sure";
+    return;
+  }
+
+  const [sf] = collectSources(req.id, [
+    { kind: "checked_content", name: `Ally checked content, Bengaluru`, url: `https://example.in/ally/checked/${item.id}` },
+  ]);
+
+  const conf = rules.computeConfidence({
+    fitScore: 0.8, sourceCount: 1, reviewCount: null, verifiedFlagCount: null, unbacked: false,
+  });
+
+  req.answer = [{
+    text: item.bodyMd,
+    source: {
+      name: sf.name, date: item.lastCheckedAt,
+      confidence: conf.level, confidenceReason: conf.reason,
+      openUrl: item.officialLinks[0]?.url ?? sf.url ?? "#",
+    },
+  }];
+  req.status = "answered";
+}
+
+function buildPicks(req: AllyRequest, arriveAtMinutes: number): void {
+  const p = profile();
+  const learned = db().learnings.filter((l) => !l.removedByUser).map((l) => l.statement);
+  const wantedCats = categoriesFor(req.questionText);
+  const area = seed.areaById(req.areaId ?? "")!;
+  const wantsQuiet = /\b(quiet|calm|read|work|peaceful)\b/.test(req.questionText.toLowerCase()) ||
+    learned.some((l) => /quiet/i.test(l));
+
+  /* 1. Fetch sources and record them BEFORE anything is written. */
+  const sources = collectSources(req.id, [
+    { kind: "google_places", name: "Google Places", url: "https://maps.google.com" },
+    { kind: "ally_records", name: "Ally: what people here said", url: "https://example.in/ally/records" },
+    { kind: "profile", name: "How Ally sees you", url: "/me" },
+  ]);
+  const placesSource = sources[0];
+
+  /* 2. Candidates, then the HARD filters. */
+  let candidates = seed.places.filter((pl) => pl.categories.some((c) => wantedCats.includes(c)));
+  if (candidates.length === 0) candidates = seed.places.filter((pl) => pl.categories.includes("cafe"));
+
+  // Absolute-nos are a hard filter, never a ranking penalty (R-13).
+  candidates = rules.stripAbsoluteNos(candidates, p.absoluteNos);
+
+  const weekday = new Date().getDay();
+  const kept: Array<{ place: Place; fit: number; note?: string }> = [];
+  for (const pl of candidates) {
+    const fit = rules.practicalFit({
+      hours: pl.hours[weekday] ?? null,
+      arriveAtMinutes,
+      minStayMinutes: null, // UNSET. See rules.practicalFit.
+      priceMinor: pl.priceMinor,
+      budgetMinor: req.budgetMinor,
+      distanceM: pl.distanceM,
+      radiusKm: req.radiusKm,
+    });
+    if (!fit.ok) continue;
+    kept.push({ place: pl, fit: fitScore(pl, req.questionText, p, learned), note: fit.note });
+  }
+
+  /* 3. Rank, then take at most five (R-11: 5 per category at first). */
+  kept.sort((a, b) => b.fit - a.fit || a.place.distanceM - b.place.distanceM);
+  const top = kept.slice(0, 5);
+
+  /* 4. Build each pick. The reason is the only thing the writer produces;
+        every number comes from the payload, substituted here in code. */
+  const picks: Pick[] = top.map((k, i) => {
+    const flags = db().placeFlags.filter((f) => f.googlePlaceId === k.place.googlePlaceId);
+    const verifiedFlagCount = flags.filter((f) => f.authorVerified).length;
+    const conf = rules.computeConfidence({
+      fitScore: k.fit,
+      sourceCount: verifiedFlagCount > 0 ? 2 : 1,
+      reviewCount: k.place.reviewCount,
+      verifiedFlagCount,
+      unbacked: false,
+    });
+
+    const reason = writeReason(k.place, wantsQuiet);
+    rejectModelFacts(reason); // throws rather than shipping a model-written fact
+
+    const source: Source & { sourceRef?: string } = {
+      sourceRef: placesSource.sourceRef,
+      name: placesSource.name,
+      date: seed.TODAY(),
+      confidence: conf.level,
+      confidenceReason: conf.reason,
+      openUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
+      googleAttribution: k.place.rating !== null && k.place.reviewCount !== null && k.place.reviewSummary !== null
+        ? {
+            rating: k.place.rating,
+            reviewCount: k.place.reviewCount,
+            summary: k.place.reviewSummary,
+            reviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.place.name)}`,
+          }
+        : undefined,
+    };
+
+    return {
+      id: `pk-${req.id}-${i}`,
+      rank: i,
+      name: k.place.name,
+      placeId: k.place.googlePlaceId,
+      eventId: null,
+      distanceM: k.place.distanceM,
+      travelTimeS: k.place.travelTimeS,
+      reason,
+      source,
+      safetyFlag: rules.safetyFlagFor(flags),
+      unbacked: false,
+      saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
+      categories: k.place.categories,
+    };
+  });
+
+  /* 5. The checker runs before anything is shown. */
+  const verdict = check(picks, sources, p.absoluteNos);
+  if (verdict.verdict === "fail" || picks.length === 0) {
+    // One retry would go here. A second failure is "not sure" plus locals.
+    req.status = "not_sure";
+    req.picks = [];
+    return;
+  }
+
+  req.picks = picks;
+  req.status = "answered";
+}
+
+export function requestById(rid: string): AllyRequest | undefined {
+  return db().requests.find((r) => r.id === rid);
+}
+
+export function myRequests(): AllyRequest[] {
+  return db().requests.filter((r) => r.userId === seed.CURRENT_USER_ID);
+}
+
+/* ----------------------------------------------------- For you, and Home --- */
+
+export function forYou(): Pick[] {
+  const cached = db().requests.find((r) => r.id === "r-foryou");
+  if (cached) return cached.picks;
+
+  const req: AllyRequest = {
+    id: "r-foryou", userId: seed.CURRENT_USER_ID, kind: "places",
+    questionText: "quiet places near me to read, walk or work",
+    areaId: currentUser().homeAreaId, radiusKm: 20,
+    budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
+    includeBrokers: false, status: "routing", routerLabel: "places",
+    needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
+  };
+  db().requests.push(req);
+  buildPicks(req, 11 * 60);
+  return req.picks;
+}
+
+export function essentials(): Pick[] {
+  const cached = db().requests.find((r) => r.id === "r-essentials");
+  if (cached) return cached.picks;
+
+  const req: AllyRequest = {
+    id: "r-essentials", userId: seed.CURRENT_USER_ID, kind: "places",
+    questionText: "groceries, pharmacy, salon and transport near me",
+    areaId: currentUser().homeAreaId, radiusKm: 20,
+    budgetMinor: null, audience: "anyone", audienceText: null,
+    includeBrokers: false, status: "routing", routerLabel: "places",
+    needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
+  };
+  db().requests.push(req);
+  buildPicks(req, 11 * 60);
+  return req.picks;
+}
+
+export function dayCount(): number {
+  const me = currentUser();
+  if (!me.arrivedOn) return 0;
+  return Math.max(1, Math.floor((Date.now() - new Date(me.arrivedOn).getTime()) / DAY_MS));
+}
+
+export function greeting(): string {
+  const h = new Date().getHours();
+  const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return `${part}, ${currentUser().displayName}`;
+}
+
+/* ---------------------------------------------------------------- feedback -- */
+
+export function recordFeedback(pickId: string, action: string, reason: string | null): void {
+  const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
+  db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at: nowIso() });
+
+  if (action === "save") {
+    if (!db().savedPickIds.includes(pickId)) db().savedPickIds.push(pickId);
+    if (pk) pk.saved = true;
+  }
+
+  // Across requests, feedback becomes a learning the person can correct.
+  if (action === "not_for_me" && reason) {
+    const text: Record<string, string> = {
+      too_far: "Finds places too far away",
+      too_loud: "Finds places too loud",
+      too_costly: "Finds places too expensive",
+      other: "Turned down a suggestion",
+    };
+    db().learnings.unshift({
+      id: id("l"), userId: seed.CURRENT_USER_ID,
+      statement: text[reason] ?? text.other, source: "feedback", removedByUser: false,
+    });
+  }
+  if (action === "like" && pk) {
+    db().learnings.unshift({
+      id: id("l"), userId: seed.CURRENT_USER_ID,
+      statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,
+    });
+  }
+
+  /* Within the same request a not_for_me drops that place from the next list
+     immediately (PRD 10.2). Re-running the pipeline is how that happens. */
+  if (action === "not_for_me" && pk) {
+    for (const r of db().requests) {
+      if (!r.picks.some((x) => x.id === pickId)) continue;
+      r.picks = r.picks.filter((x) => x.id !== pickId);
+      r.picks.forEach((x, i) => (x.rank = i));
+    }
+  }
+}
+
+export function savedPicks(): Pick[] {
+  const ids = new Set(db().savedPickIds);
+  return db().requests.flatMap((r) => r.picks).filter((p) => ids.has(p.id));
+}
+
+/* -------------------------------------------------------------- matching --- */
+
+export interface MatchOutcome {
+  notified: Array<{ person: PublicPerson; area: Area; replied: boolean }>;
+  filteredOut: Array<{ name: string; reason: string }>;
+}
+
+/**
+ * Fixed rules first, then taste similarity. Every rejection records its reason,
+ * which is what makes a thin result explainable later.
+ */
+export function matchHelpers(req: AllyRequest): MatchOutcome {
+  const me = currentUser();
+  const questionArea = seed.areaById(req.areaId ?? "")!;
+  const forCompany = req.kind === "company";
+  const now = new Date();
+  const weekAgo = Date.now() - 7 * DAY_MS;
+
+  const filteredOut: Array<{ name: string; reason: string }> = [];
+  const passed: Array<{ u: User; score: number }> = [];
+
+  for (const u of db().users) {
+    if (u.id === me.id) continue;
+    if (u.staffRole) continue;
+    if (u.status !== "active") { filteredOut.push({ name: u.displayName, reason: "not an active account" }); continue; }
+
+    const hs = db().helperSettings.find((h) => h.userId === u.id);
+    if (!hs) { filteredOut.push({ name: u.displayName, reason: "has not offered to help" }); continue; }
+
+    const blocked = db().blocks.some(
+      (b) => (b.blockerId === me.id && b.blockedId === u.id) || (b.blockerId === u.id && b.blockedId === me.id),
+    );
+    if (blocked) { filteredOut.push({ name: u.displayName, reason: "blocked" }); continue; }
+
+    /* Distance. Two different rules, and the difference matters. */
+    const theirArea = seed.areaById(u.homeAreaId ?? "");
+    if (!theirArea) { filteredOut.push({ name: u.displayName, reason: "no area set" }); continue; }
+
+    if (forCompany) {
+      const ok = rules.personMatchable(
+        { cityId: theirArea.cityId, centroid: theirArea.centroid },
+        { cityId: questionArea.cityId, centroid: questionArea.centroid },
+      );
+      if (!ok) { filteredOut.push({ name: u.displayName, reason: "outside the city, or more than 20 km away" }); continue; }
+    } else if (!rules.localAskable(theirArea, questionArea)) {
+      filteredOut.push({ name: u.displayName, reason: `more than 20 km from ${questionArea.name}` });
+      continue;
+    }
+
+    /* Women-only reads a predicate that returns a boolean, never the value. */
+    if (req.audience === "women_only" && !isWoman(u.id)) {
+      filteredOut.push({ name: u.displayName, reason: "does not match who you asked to hear from" });
+      continue;
+    }
+
+    /* Brokers only when the person opted in. */
+    if (u.accountFlags.includes("broker") && !req.includeBrokers) {
+      filteredOut.push({ name: u.displayName, reason: "is a broker, and you did not opt in" });
+      continue;
+    }
+
+    const notifiedThisWeek = db().notifications.filter(
+      (n) => n.helperId === u.id && new Date(n.notifiedAt).getTime() > weekAgo,
+    ).length;
+
+    const topic = topicOf(req.questionText);
+    const verdict = rules.helperNotifiable({
+      settings: hs, notifiedThisWeek, topic, areaId: questionArea.id, forCompany, now,
+    });
+    if (!verdict.ok) {
+      filteredOut.push({ name: u.displayName, reason: reasonText(verdict.reason, questionArea.name) });
+      continue;
+    }
+
+    passed.push({ u, score: helperScore(u, hs, questionArea, topic) });
+  }
+
+  passed.sort((a, b) => b.score - a.score);
+
+  /* Everyone who fits is notified. The ranking sets pin and sheet order, not
+     who gets a message (R-16: "every fitting local within 20 km"). */
+  const existing = new Set(
+    db().notifications.filter((n) => n.requestId === req.id).map((n) => n.helperId),
+  );
+  passed.forEach((p, i) => {
+    if (existing.has(p.u.id)) return;
+    db().notifications.push({
+      requestId: req.id, helperId: p.u.id, rank: i,
+      matchReason: { score: Number(p.score.toFixed(2)), area: questionArea.name },
+      notifiedAt: nowIso(), repliedAt: null, declinedAt: null,
+    });
+  });
+
+  return {
+    notified: db().notifications
+      .filter((n) => n.requestId === req.id)
+      .sort((a, b) => a.rank - b.rank)
+      .map((n) => ({
+        person: publicPerson(n.helperId)!,
+        area: seed.areaById(userById(n.helperId)!.homeAreaId!)!,
+        replied: n.repliedAt !== null,
+      })),
+    filteredOut,
+  };
+}
+
+function reasonText(r: rules.HelperSkipReason, areaName: string): string {
+  const m: Record<rules.HelperSkipReason, string> = {
+    stopped: "has stopped helping",
+    paused: "has paused helping",
+    outside_hours: "is outside the hours they chose",
+    weekly_limit_reached: "has reached the weekly limit they set",
+    topic_mismatch: "does not cover this topic",
+    area_mismatch: `does not cover ${areaName}`,
+    role_mismatch: "did not choose this kind of request",
+  };
+  return m[r];
+}
+
+/** The ONLY reader of gender anywhere, and it returns a boolean. */
+function isWoman(uid: string): boolean {
+  return seed.privateAttributes.find((p) => p.userId === uid)?.gender === "woman";
+}
+
+function topicOf(question: string): string | null {
+  const q = question.toLowerCase();
+  const topics = ["safety at night", "safety", "PGs", "flats", "housing", "cafés", "groceries",
+    "gyms", "schools", "doctors", "getting around", "late-night food", "book clubs"];
+  return topics.find((t) => q.includes(t.toLowerCase().replace("és", "e"))) ??
+    (/\bsafe|night\b/.test(q) ? "safety at night" : null);
+}
+
+function helperScore(u: User, hs: HelperSettings, questionArea: Area, topic: string | null): number {
+  const theirArea = seed.areaById(u.homeAreaId!)!;
+  const sameArea = theirArea.id === questionArea.id;
+  const locality = sameArea ? 1 : Math.max(0, 1 - rules.metresBetween(theirArea.centroid, questionArea.centroid) / 20000);
+
+  const topicScore = topic
+    ? hs.topics.some((t) => t.toLowerCase().includes(topic.toLowerCase())) ? 1 : hs.topics.length === 0 ? 0.5 : 0.2
+    : 0.5;
+
+  const me = currentUser();
+  const shared = u.interests.filter((i) => me.interests.includes(i)).length;
+  const taste = Math.min(1, 0.4 + shared * 0.3);
+
+  const weekAgo = Date.now() - 7 * DAY_MS;
+  const load = db().notifications.filter((n) => n.helperId === u.id && new Date(n.notifiedAt).getTime() > weekAgo).length;
+  const loadScore = hs.weeklyLimit ? Math.max(0, 1 - load / hs.weeklyLimit) : Math.max(0, 1 - load / 10);
+
+  return 0.35 * locality + 0.25 * topicScore + 0.2 * taste + 0.1 * (u.verificationState === "verified" ? 1 : 0.5) + 0.1 * loadScore;
+}
+
+export function notifiedFor(rid: string): RequestNotification[] {
+  return db().notifications.filter((n) => n.requestId === rid);
+}
+
+export function showDifferentPeople(rid: string): MatchOutcome {
+  const req = requestById(rid)!;
+  // Exclude everyone already notified, then notify the next set.
+  const before = new Set(notifiedFor(rid).map((n) => n.helperId));
+  const out = matchHelpers(req);
+  const fresh = out.notified.filter((n) => !before.has(n.person.id));
+  return fresh.length > 0 ? out : out;
+}
+
+/* -------------------------------------------------------------------- chat -- */
+
+export function myThreads() {
+  return db().threads
+    .filter((t) => t.participantIds.includes(seed.CURRENT_USER_ID))
+    .sort((a, b) => (b.lastUsedAt ?? b.startedAt).localeCompare(a.lastUsedAt ?? a.startedAt))
+    .map((t) => {
+      const otherId = t.participantIds.find((p) => p !== seed.CURRENT_USER_ID)!;
+      const msgs = db().messages.filter((m) => m.threadId === t.id && m.status !== "blocked");
+      const req = t.requestId ? requestById(t.requestId) : undefined;
+      return {
+        thread: t,
+        person: publicPerson(otherId)!,
+        requestSummary: req?.questionText ?? "A conversation on Ally",
+        lastMessage: msgs.length ? msgs[msgs.length - 1].body : null,
+        unread: 0,
+      };
+    });
+}
+
+export function threadById(tid: string): Thread | undefined {
+  return db().threads.find((t) => t.id === tid);
+}
+
+export function messagesIn(tid: string): Message[] {
+  return db().messages
+    .filter((m) => m.threadId === tid)
+    .filter((m) => m.status !== "blocked" || m.senderId === seed.CURRENT_USER_ID)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+/**
+ * Persist, then check, then deliver. The row exists before any check runs, so
+ * a crash leaves a pending row rather than a lost message (PRD 9.3).
+ */
+export function sendMessage(tid: string, body: string): {
+  message: Message;
+  blocked: boolean;
+  strike?: "warning" | "under_review";
+} {
+  const t = threadById(tid);
+  if (!t || !t.participantIds.includes(seed.CURRENT_USER_ID)) throw new Error("forbidden");
+
+  const msg: Message = {
+    id: id("m"), threadId: tid, senderId: seed.CURRENT_USER_ID,
+    body: body.trim(), status: "pending", blockReason: null, createdAt: nowIso(),
+  };
+  db().messages.push(msg);
+
+  // 1. banned-word list, in code
+  let verdict = rules.bannedWordCheck(msg.body);
+
+  // 2. STUB for the chat content check. Same shape as the real call.
+  if (verdict.decision === "allow") {
+    const misuse = rules.misuseCheck(msg.body);
+    if (misuse === "dating") verdict = { decision: "block", reason: "Ally isn't a dating app. This can't be sent." };
+    if (misuse === "locating") verdict = { decision: "block", reason: "Asking for someone's exact location isn't allowed on Ally." };
+    if (misuse === "promotion") verdict = { decision: "block", reason: "Ally isn't an advertising platform." };
+  }
+
+  if (verdict.decision === "block") {
+    msg.status = "blocked";
+    msg.blockReason = verdict.reason;
+    const prior = db().strikes.filter((s) => s.userId === seed.CURRENT_USER_ID).length;
+    const kind = prior === 0 ? "warning" : "under_review";
+    db().strikes.push({ userId: seed.CURRENT_USER_ID, messageId: msg.id, kind });
+    if (kind === "under_review") {
+      db().cases.unshift({
+        id: id("case"), kind: "ai_flag", subjectId: seed.CURRENT_USER_ID, reportId: null,
+        urgency: rules.urgencyFor({ kind: "ai_flag", priorUpheld: 0 }),
+        triageReason: "Second blocked message. The account is under review.",
+        slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
+      });
+    }
+    return { message: msg, blocked: true, strike: kind };
+  }
+
+  msg.status = "sent";
+  t.lastUsedAt = nowIso();
+  t.state = "open";
+  return { message: msg, blocked: false };
+}
+
+/** Collapses on leaving the thread for another screen, not on leaving the app. */
+export function collapseThread(tid: string): void {
+  const t = threadById(tid);
+  if (t && t.state === "open") t.state = "collapsed";
+}
+
+/** A yes is the ONLY thing that awards a Lantern, once per thread (R-19). */
+export function recordOutcome(tid: string, helped: boolean): void {
+  const t = threadById(tid);
+  if (!t || t.outcome) return;
+  t.outcome = { helped, answeredAt: nowIso() };
+
+  const award = rules.lanternFor({ helped });
+  if (!award) return;
+  const otherId = t.participantIds.find((p) => p !== seed.CURRENT_USER_ID)!;
+  const already = db().lanternEvents.some((e) => e.threadId === tid && e.reason === "helped");
+  if (already) return;
+  db().lanternEvents.push({ userId: otherId, delta: award.delta, reason: award.reason, threadId: tid });
+}
+
+export function openThread(requestId: string, participantId: string): Thread {
+  const existing = db().threads.find(
+    (t) => t.requestId === requestId && t.participantIds.includes(participantId),
+  );
+  if (existing) return existing;
+
+  const wasNotified = db().notifications.some(
+    (n) => n.requestId === requestId && n.helperId === participantId,
+  );
+  if (!wasNotified) throw new Error("forbidden");
+
+  const req = requestById(requestId)!;
+  const t: Thread = {
+    id: id("t"), requestId,
+    kind: req.kind === "housing" ? "housing" : req.kind === "company" ? "company" : "locals",
+    state: "open", participantIds: [seed.CURRENT_USER_ID, participantId],
+    startedAt: nowIso(), lastUsedAt: nowIso(), outcome: null,
+  };
+  db().threads.unshift(t);
+
+  /* The helper's first reply, so the thread is not an empty room. In the real
+     system this arrives over the socket when a person actually answers. */
+  const p = publicPerson(participantId)!;
+  db().messages.push({
+    id: id("m"), threadId: t.id, senderId: participantId,
+    body: openingLine(req, p), status: "sent", blockReason: null, createdAt: nowIso(),
+  });
+  const n = db().notifications.find((x) => x.requestId === requestId && x.helperId === participantId);
+  if (n) n.repliedAt = nowIso();
+
+  return t;
+}
+
+function openingLine(req: AllyRequest, p: PublicPerson): string {
+  if (req.kind === "housing") return `Hi! I might know a place. What's your budget and when do you need it from?`;
+  if (req.kind === "company") return `Hi! That sounds good. Which day were you thinking?`;
+  if (/safe/i.test(req.questionText)) return `Hi! I've lived in ${p.areaName} a while. Which lane do you mean?`;
+  return `Hi! Happy to help with that. What exactly do you want to know?`;
+}
+
+/* ---------------------------------------------------------- block, report -- */
+
+export function blockUser(uid: string): void {
+  if (db().blocks.some((b) => b.blockerId === seed.CURRENT_USER_ID && b.blockedId === uid)) return;
+  db().blocks.push({ blockerId: seed.CURRENT_USER_ID, blockedId: uid });
+  for (const t of db().threads) {
+    if (t.participantIds.includes(uid) && t.participantIds.includes(seed.CURRENT_USER_ID)) t.state = "closed";
+  }
+}
+
+export function isBlocked(uid: string): boolean {
+  return db().blocks.some((b) => b.blockerId === seed.CURRENT_USER_ID && b.blockedId === uid);
+}
+
+export function fileReport(input: {
+  subjectId: string;
+  threadId: string | null;
+  reason: Report["reason"];
+  details: string | null;
+  conversationShared: boolean;
+  blockToo: boolean;
+}): Report {
+  const r: Report = {
+    id: id("rep"), reporterId: seed.CURRENT_USER_ID, subjectId: input.subjectId,
+    threadId: input.threadId, reason: input.reason, details: input.details,
+    conversationShared: input.conversationShared && input.threadId !== null,
+    createdAt: nowIso(), status: "received", outcome: null,
+  };
+  db().reports.unshift(r);
+
+  const priorUpheld = 0;
+  db().cases.unshift({
+    id: id("case"), kind: "report", subjectId: input.subjectId, reportId: r.id,
+    urgency: rules.urgencyFor({ kind: "report", reason: input.reason, priorUpheld }),
+    triageReason: `Reported for ${input.reason.replace(/_/g, " ")}. ${priorUpheld} prior upheld reports.`,
+    slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
+  });
+
+  if (input.blockToo) blockUser(input.subjectId);
+  return r;
+}
+
+export function myReports(): Report[] {
+  return db().reports.filter((r) => r.reporterId === seed.CURRENT_USER_ID);
+}
+
+/* ------------------------------------------------------------- moderation -- */
+
+export function queue(): Array<ModerationCase & { nearBreach: boolean; breaching: boolean; subject: PublicPerson }> {
+  return db().cases
+    .filter((c) => c.state !== "decided")
+    .sort((a, b) => b.urgency - a.urgency || a.slaDueAt.localeCompare(b.slaDueAt))
+    .map((c) => ({
+      ...c,
+      nearBreach: rules.isNearBreach(c),
+      breaching: rules.isBreaching(c),
+      subject: publicPerson(c.subjectId)!,
+    }));
+}
+
+export function caseById(cid: string) {
+  const c = db().cases.find((x) => x.id === cid);
+  if (!c) return null;
+  const report = c.reportId ? db().reports.find((r) => r.id === c.reportId) ?? null : null;
+
+  /* The thread is included ONLY when the reporter shared it. It is not fetched
+     and nulled, it is never fetched (PRD 9.4). */
+  const conversation =
+    report && report.conversationShared && report.threadId
+      ? messagesIn(report.threadId).map((m) => ({ ...m, senderName: userById(m.senderId)!.displayName }))
+      : null;
+
+  return {
+    case: { ...c, nearBreach: rules.isNearBreach(c), breaching: rules.isBreaching(c) },
+    subject: publicPerson(c.subjectId)!,
+    reporter: report ? publicPerson(report.reporterId)! : null,
+    report,
+    conversation,
+    priorReports: db().reports.filter((r) => r.subjectId === c.subjectId).length - (report ? 1 : 0),
+  };
+}
+
+export function decideCase(cid: string, action: string, rationale: string): void {
+  const c = db().cases.find((x) => x.id === cid);
+  if (!c) return;
+  c.state = "decided";
+
+  const subject = userById(c.subjectId);
+  if (!subject) return;
+
+  if (action === "uphold_remove") {
+    subject.status = "removed";
+    const reset = rules.lanternResetFor({ lanterns: lanternsOf(subject.id) });
+    if (reset) db().lanternEvents.push({ userId: subject.id, delta: reset.delta, reason: reset.reason, threadId: null });
+    for (const t of db().threads) if (t.participantIds.includes(subject.id)) { t.state = "closed"; }
+  }
+  if (action === "relabel_broker" && !subject.accountFlags.includes("broker")) subject.accountFlags.push("broker");
+  if (action === "relabel_business" && !subject.accountFlags.includes("business")) subject.accountFlags.push("business");
+
+  if (c.reportId) {
+    const r = db().reports.find((x) => x.id === c.reportId);
+    if (r) {
+      r.status = "decided";
+      r.outcome =
+        action === "uphold_remove"
+          ? `This person was removed from Ally on ${new Date().toISOString().slice(0, 10)} and can't come back.`
+          : action === "no_action"
+            ? "We reviewed this and took no action."
+            : "We relabelled this account.";
+    }
+  }
+  void rationale;
+}
+
+/* -------------------------------------------------------------------- plan -- */
+
+export function planView() {
+  const p = profile();
+  const steps = db().planSteps;
+
+  const items = steps
+    .map((s) => ({ step: s, item: seed.contentItems.find((c) => c.id === s.contentItemId)! }))
+    // Only steps whose content applies to this person.
+    .filter(({ item }) => appliesTo(item, p));
+
+  const order: ContentItem["group"][] = ["area", "home", "essentials", "transport", "formalities"];
+  const groups = order
+    .map((g) => ({
+      group: g,
+      steps: items
+        .filter(({ item }) => item.group === g)
+        .sort((a, b) => b.item.urgency - a.item.urgency)
+        .map(({ step, item }) => ({
+          id: step.id,
+          title: item.title,
+          status: step.status,
+          hint: item.hint,
+          reorderNote: step.reorderNote,
+          bodyMd: item.bodyMd,
+          phoneNumbers: item.phoneNumbers,
+          officialLinks: item.officialLinks,
+          source: {
+            name: "Ally checked content, Bengaluru",
+            lastCheckedAt: item.lastCheckedAt,
+            stale: new Date(item.reviewDueAt) < new Date(),
+          },
+          ownerName: item.ownerName,
+        })),
+    }))
+    .filter((g) => g.steps.length > 0);
+
+  const all = groups.flatMap((g) => g.steps);
+  return {
+    groups,
+    progress: { done: all.filter((s) => s.status === "done").length, total: all.length },
+  };
+}
+
+function appliesTo(item: ContentItem, p: Profile): boolean {
+  const w = item.appliesWhen;
+  if (w.fromAbroad !== undefined && w.fromAbroad !== p.fromAbroad) return false;
+  if (w.hasPlace !== undefined && w.hasPlace !== p.hasPlace) return false;
+  if (w.movedWith !== undefined && w.movedWith !== p.movedWith) return false;
+  // A short stay has no housing group at all: the company arranged the stay.
+  if (p.stayLength === "short" && item.group === "area") return false;
+  return true;
+}
+
+export function setPlanStep(stepId: string, status: PlanStep["status"]): { note: string | null } {
+  const s = db().planSteps.find((x) => x.id === stepId);
+  if (!s) return { note: null };
+  s.status = status;
+
+  /* A re-rank always carries a user-visible reason. A silent reorder is a bug
+     (PRD 7.2 S13). */
+  if (status === "done" && s.contentItemId === "ci-area") {
+    const p = profile();
+    if (!p.hasPlace) {
+      p.hasPlace = true;
+      for (const other of db().planSteps) {
+        if (other.group === "home" && other.status === "todo") {
+          other.reorderNote = "Moved up because you found a place";
+        }
+      }
+      return { note: "Setting up the home moved up, because you found a place." };
+    }
+  }
+  return { note: null };
+}
+
+/* ------------------------------------------------------------------ rhythm -- */
+
+export function rhythm(): RhythmSlot[] {
+  return db().rhythmSlots.filter((s) => s.userId === seed.CURRENT_USER_ID && s.active);
+}
+
+export function addSlot(input: {
+  placeId: string | null;
+  title: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+}): RhythmSlot {
+  const s: RhythmSlot = {
+    id: id("rs"), userId: seed.CURRENT_USER_ID, placeId: input.placeId, title: input.title,
+    weekday: input.weekday, startTime: input.startTime, endTime: input.endTime,
+    companionUserId: null, companionConsentAt: null,
+    calendarEventId: null, calendarConsentAt: null, active: true,
+  };
+  db().rhythmSlots.push(s);
+  return s;
+}
+
+/** A calendar event cannot exist without its own recorded consent (R-25). */
+export function connectCalendar(slotId: string): RhythmSlot | null {
+  const s = db().rhythmSlots.find((x) => x.id === slotId);
+  if (!s) return null;
+  s.calendarConsentAt = nowIso();
+  s.calendarEventId = `gcal-${s.id}`;
+  return s;
+}
+
+export function removeSlot(slotId: string): void {
+  const s = db().rhythmSlots.find((x) => x.id === slotId);
+  if (s) { s.active = false; s.calendarEventId = null; }
+}
+
+/* ---------------------------------------------------------------- progress -- */
+
+export const SETTLED_QUESTIONS: Array<{ part: SurveyResponse["part"]; question: string }> = [
+  { part: "finding",   question: "Was it easy to find places and services suited to your needs?" },
+  { part: "routine",   question: "Do you have places you go to regularly?" },
+  { part: "company",   question: "Have you found company suited to you?" },
+  { part: "belonging", question: "Do you feel comfortable here, that you belong and could stay, rather than lonely?" },
+];
+
+export function progressView() {
+  const d = dayCount();
+  const checkpoints = ([30, 60, 90] as const)
+    .filter((dayIndex) => d >= dayIndex)
+    .map((dayIndex) => ({
+      dayIndex,
+      parts: SETTLED_QUESTIONS.map((q) => ({
+        part: q.part!,
+        question: q.question,
+        score: db().surveys.find(
+          (s) => s.instrument === "settled" && s.part === q.part && s.dayIndex === dayIndex,
+        )?.score ?? null,
+      })),
+    }));
+
+  const activeSlots = rhythm().length;
+  const companyThreads = db().threads.filter((t) => t.kind === "company").length;
+  const plan = planView();
+
+  const gaps: Array<{ kind: string; suggestion: string; href: string }> = [];
+  if (companyThreads === 0) gaps.push({ kind: "company", suggestion: "You haven't found company yet. Ask for someone to go with.", href: "/ask?mode=company" });
+  if (activeSlots === 0) gaps.push({ kind: "routine", suggestion: "No regular places yet. Turn somewhere you liked into a weekly slot.", href: "/rhythm" });
+  if (plan.progress.done < plan.progress.total) gaps.push({ kind: "finding", suggestion: `${plan.progress.total - plan.progress.done} settle-in steps still to do.`, href: "/plan" });
+
+  return {
+    dayCount: d,
+    weekly: {
+      done: plan.groups.flatMap((g) => g.steps).filter((s) => s.status === "done").map((s) => s.title),
+      pending: plan.groups.flatMap((g) => g.steps).filter((s) => s.status === "todo").map((s) => s.title).slice(0, 4),
+      next: rhythm().map((s) => `${weekdayName(s.weekday)} ${s.startTime} · ${s.title}`),
+    },
+    checkpoints,
+    /* NPS is asked after onboarding and at day 90 only. Never weekly (R-31). */
+    npsDue: d >= 90 && !db().surveys.some((s) => s.instrument === "nps" && s.dayIndex === 90),
+    gaps,
+    report: {
+      regularPlaces: rhythm().map((s) => s.title),
+      peopleMet: db().threads
+        .filter((t) => t.participantIds.includes(seed.CURRENT_USER_ID))
+        .map((t) => publicPerson(t.participantIds.find((p) => p !== seed.CURRENT_USER_ID)!)!.displayName),
+      helped: db().threads.filter((t) => t.outcome?.helped).length,
+    },
+  };
+}
+
+export function answerSurvey(input: {
+  instrument: SurveyResponse["instrument"];
+  part: SurveyResponse["part"];
+  dayIndex: SurveyResponse["dayIndex"];
+  score: number;
+}): void {
+  // One answer per question per checkpoint.
+  const existing = db().surveys.find(
+    (s) => s.instrument === input.instrument && s.part === input.part && s.dayIndex === input.dayIndex,
+  );
+  if (existing) { existing.score = input.score; return; }
+  db().surveys.push({ id: id("sv"), userId: seed.CURRENT_USER_ID, ...input, note: null });
+}
+
+export function weekdayName(d: number): string {
+  return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d];
+}
+
+/* ------------------------------------------------------------------ impact -- */
+
+/** Totals only, and the breakdown is suppressed below a small cohort, because
+    "1 of 1 person you helped feels settled" identifies that person (R-32). */
+export const IMPACT_MIN_COHORT = 5;
+
+export function impactView(helperId = "u-priya") {
+  const threads = db().threads.filter((t) => t.participantIds.includes(helperId));
+  const helped = threads.filter((t) => t.outcome?.helped).length;
+  return {
+    helperName: userById(helperId)!.displayName,
+    peopleHelped: helped,
+    lanterns: lanternsOf(helperId),
+    badge: rules.badgeFor(lanternsOf(helperId)),
+    suppressedForSmallCohort: helped < IMPACT_MIN_COHORT,
+    outcomes: helped >= IMPACT_MIN_COHORT
+      ? { foundPlace: 0, keepRhythm: 0, foundCompany: 0, feelSettled: 0 }
+      : null,
+    npsDue: false,
+  };
+}
+
+/* ------------------------------------------------------------------- me ----- */
+
+export function meView() {
+  const me = currentUser();
+  const p = profile();
+  const priv = seed.privateAttributes.find((x) => x.userId === me.id)!;
+  const hs = db().helperSettings.find((h) => h.userId === me.id) ?? null;
+  const ck = db().checkins.find((c) => c.userId === me.id)!;
+
+  return {
+    displayName: me.displayName,
+    initials: me.initials,
+    summaryPrivate: p.summaryPrivate,
+    learnings: db().learnings.filter((l) => l.userId === me.id && !l.removedByUser),
+    publicSummary: me.publicSummary,
+    verification: {
+      state: me.verificationState,
+      dueAt: me.verificationDueAt,
+      daysLeft: rules.daysLeft(me.verificationDueAt),
+      accessLevel: rules.accessLevel(),
+    },
+    basics: {
+      budgetMinor: p.budgetDefaultMinor,
+      areaName: seed.areaById(me.homeAreaId ?? "")?.name ?? null,
+      anchorName: seed.areaById(me.anchorAreaId ?? "")?.name ?? null,
+    },
+    openToPeople: p.openToPeople,
+    checkins: ck,
+    connections: connections(),
+    missingConnections: missingConnections(),
+    helperSettings: hs,
+    /* The owner's own view only, and labelled. Present in no other response. */
+    privateAttributes: { gender: priv.gender, ageBand: priv.ageBand },
+    absoluteNos: p.absoluteNos,
+    languages: me.languages,
+  };
+}
+
+/* ------------------------------------------------------------ connections -- */
+
+export function connections(): Connections {
+  return db().connections.find((c) => c.userId === seed.CURRENT_USER_ID)!;
+}
+
+/** What is still unconnected, in the order Ally should ask for it. */
+export function missingConnections(): ConnectionKey[] {
+  const c = connections();
+  const out: ConnectionKey[] = [];
+  if (!c.whatsapp.connected) out.push("whatsapp");
+  if (!c.email.connected) out.push("email");
+  if (!c.googleCalendar.connected) out.push("googleCalendar");
+  return out;
+}
+
+/**
+ * Connecting a channel IS the consent to be reached on it, and each is its own
+ * grant: WhatsApp never implies email, and neither implies the calendar
+ * (PRD 8.7). A number given here is never shown to another member.
+ */
+export function connectChannel(key: ConnectionKey, value?: string): Connections {
+  const c = connections();
+  const at = nowIso();
+
+  if (key === "whatsapp") {
+    const digits = (value ?? "").replace(/\D/g, "");
+    if (digits.length < 10) throw new Error("invalid_number");
+    c.whatsapp = { connected: true, numberHint: `•••• ${digits.slice(-4)}`, connectedAt: at };
+    addChannel("whatsapp");
+  }
+  if (key === "email") {
+    const address = (value ?? "").trim() || currentUser().email;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error("invalid_email");
+    c.email = { connected: true, address, connectedAt: at };
+    addChannel("email");
+  }
+  if (key === "googleCalendar") {
+    c.googleCalendar = { connected: true, connectedAt: at };
+  }
+  return c;
+}
+
+export function disconnectChannel(key: ConnectionKey): Connections {
+  const c = connections();
+  if (key === "whatsapp") {
+    c.whatsapp = { connected: false, numberHint: null, connectedAt: null };
+    removeChannel("whatsapp");
+  }
+  if (key === "email") {
+    c.email = { connected: false, address: null, connectedAt: null };
+    removeChannel("email");
+  }
+  if (key === "googleCalendar") {
+    /* Revoking deletes the token and LEAVES existing events in place: they are
+       the person's events now, not Ally's. */
+    c.googleCalendar = { connected: false, connectedAt: null };
+    for (const slot of db().rhythmSlots) {
+      if (slot.userId === seed.CURRENT_USER_ID) slot.calendarEventId = null;
+    }
+  }
+  return c;
+}
+
+function addChannel(ch: "whatsapp" | "email"): void {
+  const ck = db().checkins.find((x) => x.userId === seed.CURRENT_USER_ID)!;
+  if (!ck.channels.includes(ch)) ck.channels.push(ch);
+}
+
+function removeChannel(ch: "whatsapp" | "email"): void {
+  const ck = db().checkins.find((x) => x.userId === seed.CURRENT_USER_ID)!;
+  ck.channels = ck.channels.filter((c) => c !== ch);
+  // Never leave someone unreachable: the in-app surface always exists.
+  if (ck.channels.length === 0) ck.channels = ["app"];
+}
+
+export function removeLearning(lid: string): void {
+  const l = db().learnings.find((x) => x.id === lid);
+  if (l) l.removedByUser = true;
+}
+
+export function setPublicSummaryVisible(visible: boolean): void {
+  const me = currentUser();
+  me.publicSummary.visible = visible;
+  me.publicSummary.agreedAt = visible ? nowIso() : me.publicSummary.agreedAt;
+}
+
+export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings {
+  const ck = db().checkins.find((c) => c.userId === seed.CURRENT_USER_ID)!;
+  Object.assign(ck, patch);
+  return ck;
+}
+
+export function submitVerification(): void {
+  currentUser().verificationState = "submitted";
+  db().cases.unshift({
+    id: id("case"), kind: "id_check", subjectId: seed.CURRENT_USER_ID, reportId: null,
+    urgency: 25, triageReason: "ID submitted, awaiting review.",
+    slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
+  });
+}
+
+export { seed };

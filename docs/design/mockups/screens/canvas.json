@@ -1,0 +1,482 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Ask.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S8 · Ask · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 2040
+    },
+    "BottomNav.dc.html": {
+      "h": 72,
+      "is_interactive": true,
+      "title": "Bottom navigation (phone)",
+      "w": 390,
+      "x": 960,
+      "y": 8460
+    },
+    "Chat.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S12 · Chat · laptop and tablet",
+      "w": 1280,
+      "x": 3740,
+      "y": 4080
+    },
+    "Chats.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S11 · Chats · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 4080
+    },
+    "CheckProfile.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S5 · Check your profile · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 1020
+    },
+    "Consent.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S2 · Consent · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 0
+    },
+    "Danger.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S17 · I'm in danger · laptop and tablet",
+      "w": 1280,
+      "x": 3740,
+      "y": 5100
+    },
+    "Home.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S7 · Home · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 2040
+    },
+    "HomeSetup.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S3 · Home before onboarding · laptop and tablet",
+      "w": 1280,
+      "x": 3740,
+      "y": 0
+    },
+    "Impact.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S19 · Your impact (helpers) · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 6120
+    },
+    "LocalsMap.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S10 · Locals map · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 4080
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S1 · Welcome and sign in · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "Me.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S15 · Me: How Ally sees you · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 5100
+    },
+    "Moderator.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S20 · Moderator console · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 7140
+    },
+    "Onboarding.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S4 · Onboarding · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 1020
+    },
+    "PhoneAsk.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S8 · Ask · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 2040
+    },
+    "PhoneChat.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S12 · Chat · phone",
+      "w": 390,
+      "x": 5100,
+      "y": 4080
+    },
+    "PhoneChats.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S11 · Chats · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 4080
+    },
+    "PhoneCheckProfile.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S5 · Check your profile · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 1020
+    },
+    "PhoneConsent.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S2 · Consent · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 0
+    },
+    "PhoneDanger.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S17 · I'm in danger · phone",
+      "w": 390,
+      "x": 5100,
+      "y": 5100
+    },
+    "PhoneHome.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S7 · Home · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 2040
+    },
+    "PhoneHomeSetup.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S3 · Home before onboarding · phone",
+      "w": 390,
+      "x": 5100,
+      "y": 0
+    },
+    "PhoneImpact.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S19 · Your impact (helpers) · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 6120
+    },
+    "PhoneLocalsMap.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S10 · Locals map · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 4080
+    },
+    "PhoneMain.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S1 · Welcome and sign in · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 0
+    },
+    "PhoneMe.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S15 · Me: How Ally sees you · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 5100
+    },
+    "PhoneModerator.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S20 · Moderator console · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 7140
+    },
+    "PhoneOnboarding.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S4 · Onboarding · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 1020
+    },
+    "PhonePickDetails.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S9 · Pick details · phone",
+      "w": 390,
+      "x": 5100,
+      "y": 2040
+    },
+    "PhonePlan.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S13 · Settle-in plan · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 3060
+    },
+    "PhoneProgress.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S18 · Your progress · phone",
+      "w": 390,
+      "x": 1360,
+      "y": 6120
+    },
+    "PhoneReports.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S16 · Report and My reports · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 5100
+    },
+    "PhoneRhythm.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S14 · Rhythm · phone",
+      "w": 390,
+      "x": 3230,
+      "y": 3060
+    },
+    "PhoneVerifyID.dc.html": {
+      "h": 844,
+      "is_interactive": true,
+      "title": "S6 · Verify your ID · phone",
+      "w": 390,
+      "x": 5100,
+      "y": 1020
+    },
+    "PickDetails.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S9 · Pick details · laptop and tablet",
+      "w": 1280,
+      "x": 3740,
+      "y": 2040
+    },
+    "Plan.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S13 · Settle-in plan · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 3060
+    },
+    "Progress.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S18 · Your progress · laptop and tablet",
+      "w": 1280,
+      "x": 0,
+      "y": 6120
+    },
+    "Reports.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S16 · Report and My reports · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 5100
+    },
+    "Rhythm.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S14 · Rhythm · laptop and tablet",
+      "w": 1280,
+      "x": 1870,
+      "y": 3060
+    },
+    "SideNav.dc.html": {
+      "h": 800,
+      "is_interactive": true,
+      "title": "Side navigation (laptop and tablet)",
+      "w": 880,
+      "x": 0,
+      "y": 8460
+    },
+    "VerifyID.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "title": "S6 · Verify your ID · laptop and tablet",
+      "w": 1280,
+      "x": 3740,
+      "y": 1020
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-01T09:11:32Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "row1",
+    "row2",
+    "row3",
+    "row4",
+    "row5",
+    "row6",
+    "howto"
+  ],
+  "notes": {
+    "howto": {
+      "fill": "pink",
+      "text": "How to use this canvas\n\nAlly is one web app that works on laptops, tablets and phones. Each screen is shown twice: the laptop and tablet view (left) and the phone view (right). It's the same screen; the layout adapts to the width.\n\nPress Play on S1 · Welcome and click through. Open it full window and resize to see the layout switch.\n\nLaptop and tablet: sidebar on the left, two columns.\nPhone: one column, tabs at the bottom.",
+      "w": 420,
+      "x": 5700,
+      "y": 0
+    },
+    "row1": {
+      "kind": "title1",
+      "maxW": 5490,
+      "text": "1 · First visit: sign up and onboarding",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "row2": {
+      "kind": "title1",
+      "maxW": 5490,
+      "text": "2 · Everyday: Home, Ask, Plan, Rhythm",
+      "w": 240,
+      "x": 0,
+      "y": 1740
+    },
+    "row3": {
+      "kind": "title1",
+      "maxW": 5490,
+      "text": "3 · People: locals map and chats",
+      "w": 240,
+      "x": 0,
+      "y": 3780
+    },
+    "row4": {
+      "kind": "title1",
+      "maxW": 5490,
+      "text": "4 · Me, safety and progress",
+      "w": 240,
+      "x": 0,
+      "y": 4800
+    },
+    "row5": {
+      "kind": "title1",
+      "maxW": 5490,
+      "text": "5 · Moderator console",
+      "w": 240,
+      "x": 0,
+      "y": 6840
+    },
+    "row6": {
+      "kind": "title1",
+      "maxW": 5490,
+      "text": "Shared navigation",
+      "w": 240,
+      "x": 0,
+      "y": 8160
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Consent.dc.html",
+    "HomeSetup.dc.html",
+    "Onboarding.dc.html",
+    "CheckProfile.dc.html",
+    "VerifyID.dc.html",
+    "Home.dc.html",
+    "Ask.dc.html",
+    "PickDetails.dc.html",
+    "Plan.dc.html",
+    "Rhythm.dc.html",
+    "LocalsMap.dc.html",
+    "Chats.dc.html",
+    "Chat.dc.html",
+    "Me.dc.html",
+    "Reports.dc.html",
+    "Danger.dc.html",
+    "Progress.dc.html",
+    "Impact.dc.html",
+    "Moderator.dc.html",
+    "SideNav.dc.html",
+    "BottomNav.dc.html",
+    "PhoneMain.dc.html",
+    "PhoneConsent.dc.html",
+    "PhoneHomeSetup.dc.html",
+    "PhoneOnboarding.dc.html",
+    "PhoneCheckProfile.dc.html",
+    "PhoneVerifyID.dc.html",
+    "PhoneHome.dc.html",
+    "PhoneAsk.dc.html",
+    "PhonePickDetails.dc.html",
+    "PhonePlan.dc.html",
+    "PhoneRhythm.dc.html",
+    "PhoneLocalsMap.dc.html",
+    "PhoneChats.dc.html",
+    "PhoneChat.dc.html",
+    "PhoneMe.dc.html",
+    "PhoneReports.dc.html",
+    "PhoneDanger.dc.html",
+    "PhoneProgress.dc.html",
+    "PhoneImpact.dc.html",
+    "PhoneModerator.dc.html"
+  ],
+  "pages": [],
+  "title": "Ally — screens and navigation"
+}
