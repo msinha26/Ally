@@ -122,8 +122,15 @@ export function nameKey(name: string): string {
 /** The merged list as of the last hydration, for the ACTIVE city. Before
  *  the first successful fetch this is that city's continuity areas
  *  (Bengaluru's, today), so every lookup stays total. */
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no test
+   data."): before the first successful fetch the snapshot is EMPTY, not
+   the continuity areas. A seeded list presented as the city's real areas
+   is test data shown as real; the honest empty state says the city's
+   areas aren't loaded yet and the next render retries. The continuity
+   areas still join the MERGED list after a live fetch (helper profiles
+   keep resolving), and only for Bengaluru, whose areas they are. */
 export function areasSnapshot(): Area[] {
-  return cacheMap().get(activeCityId)?.list ?? continuityFor(activeCityId);
+  return cacheMap().get(activeCityId)?.list ?? [];
 }
 
 export function areaById(id: string): Area | undefined {
@@ -153,13 +160,13 @@ export async function getAreas(): Promise<Area[]> {
   }
 
   /* The source unreachable: serve what the process already has, and on a
-     cold start that is the continuity areas, so the app stays usable
-     rather than empty. The failed attempt is NOT cached for six hours —
+     cold start that is an honest EMPTY list (PM rule 2026-12-03: no test
+     data shown as real). The failed attempt is NOT cached for six hours —
      one minute later the next render retries the live source. */
   if (!cached) {
     cache.set(activeCityId, {
       at: Date.now() - CACHE_TTL_MS + 60_000,
-      list: [...continuityFor(activeCityId)],
+      list: [],
     });
   }
   return cache.get(activeCityId)!.list;

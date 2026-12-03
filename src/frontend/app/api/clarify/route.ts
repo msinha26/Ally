@@ -28,12 +28,12 @@
    --------------------------------------------------------------------------- */
 
 import {
-  AREAS, EATING_PREFERENCES, LANGUAGES, type Answers,
+  EATING_PREFERENCES, LANGUAGES, type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  followUpAskable, followUpFor, mergeExtractions, reAsksAnswered, sanitizeExtracted, extractFields, validSkips,
+  followUpAskable, followUpFor, knownAreaNames, mergeExtractions, reAsksAnswered, sanitizeExtracted, extractFields, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -56,7 +56,14 @@ const TIMEOUT_MS = 8000;
 /* The strict schema the model must answer in. Only values from the option
    lists are representable, so "inventing" an area means naming one Ally
    stores. Nullable fields mean "the answer said nothing about this". */
-function extractionSchema() {
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): the enum is the ACTIVE city's RUNTIME areas, not the
+   static Bengaluru seed list. The caller warms areas.getAreas() first,
+   so knownAreaNames() is populated; on a cold or failed fetch the enum
+   is empty and the model cannot propose an area at all (nothing false
+   gets pinned) - sanitizeExtracted validates with the same list
+   anyway. */
+function extractionSchema(areaNames: string[]) {
   return {
     name: "onboarding_clarify",
     schema: {
@@ -64,7 +71,7 @@ function extractionSchema() {
       properties: {
         home_area: {
           type: "array",
-          items: { type: "string", enum: AREAS.filter((a) => a !== "Not sure yet") },
+          items: { type: "string", enum: areaNames },
           description: "Areas the person is staying in or considering. Empty if none named.",
         },
         food_veg: {
@@ -206,7 +213,7 @@ async function callMistral(
             role: "user",
             content:
               `The question was (key ${questionKey}): "${prompt}"\n\n` +
-              `Areas Ally stores: ${AREAS.filter((a) => a !== "Not sure yet").join(", ")}\n` +
+              `Areas Ally stores: ${areaNames.join(", ")}\n` +
               `Eating preferences Ally stores: ${EATING_PREFERENCES.join(", ")}\n` +
               `Languages Ally stores: ${LANGUAGES.join(", ")}\n\n` +
               /* Instruction 5's context: the follow-up must not contradict
@@ -224,7 +231,7 @@ async function callMistral(
               `The person's answer:\n"""${answer.slice(0, 2000)}"""`,
           },
         ],
-        response_format: { type: "json_schema", json_schema: extractionSchema() },
+        response_format: { type: "json_schema", json_schema: extractionSchema(areaNames) },
       }),
       signal: controller.signal,
     });
@@ -251,6 +258,7 @@ export async function POST(request: Request) {
   /* Free text can name any area of the city; the runtime list is what
      validates those names, so it is warm before any rule reads. */
   await areas.getAreas();
+  const areaNames = knownAreaNames();
 
   const questionKey = body.key ?? "";
   const prompt = body.prompt ?? "";

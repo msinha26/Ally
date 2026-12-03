@@ -30,6 +30,15 @@ setPlacesClientForTests(seedBackedPlacesStubForTests);
 setGeocodingClientForTests(seedBackedGeocodingStubForTests);
 setEventsClientForTests(seedBackedEventsStubForTests);
 
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): a COLD area cache is empty now, never the seed list.
+   The seed-backed geocoding stub resolves points against the city's
+   runtime areas, so Bengaluru's list is warmed here the same way the
+   app warms it. */
+import * as areas from "../../src/frontend/lib/areas.ts";
+areas.setAreaFetcherForTests(async () => []);
+await areas.getAreas();
+
 
 describe("the APIs curation depends on are declared, not implicit", () => {
   test("each one names its host, its key and what it supplies", () => {

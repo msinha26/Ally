@@ -8,13 +8,23 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { AREAS, MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
+import { MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
   areasIn, drinkIn, eatingIn, extractFields, followUpFor, mergeExtractions, notedLines, reAsksAnswered, sanitizeExtracted,
   validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, resetAreasForTests, setActiveCity, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
+
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): knownAreaNames() is the ACTIVE city's RUNTIME list now,
+   not the old static seed union. Bengaluru's list is warm for the whole
+   suite: an empty fetch is still a fetch, and the merge keeps the
+   continuity areas, which are real Bengaluru names with real
+   positions. The first test re-warms Mumbai and hands the module back
+   the same way after. */
+setAreaFetcherForTests(async () => []);
+await getAreas();
 
 describe("areas of the ACTIVE city pin from free text (the Mumbai run, 2026-12-03)", () => {
   test("a runtime area of the active city is pinned, and the gap follow-up stays away", async () => {
@@ -32,8 +42,11 @@ describe("areas of the ACTIVE city pin from free text (the Mumbai run, 2026-12-0
     assert.equal(followUpFor("about_you", "About my place: I live in Andheri",
       { home_area: "Andheri" } as Answers), null);
     /* The areas module is process-wide state: hand it back the way the
-       other suites expect it (Bengaluru, no injected fetcher). */
+       other suites expect it (Bengaluru, no injected fetcher) - and warm
+       Bengaluru again, because a cold cache pins nothing now. */
     resetAreasForTests();
+    setAreaFetcherForTests(async () => []);
+    await getAreas();
   });
 });
 
@@ -401,9 +414,10 @@ describe("the follow-up reply maps back to the field", () => {
     assert.deepEqual(extractFields("", answers), {});
   });
 
-  test("every extracted area is one Ally stores", () => {
+  test("every extracted area is one Ally stores", async () => {
+    const stored = (await getAreas()).map((a) => a.name);
     for (const area of areasIn("HSR Layout, Indiranagar, Jayanagar, Whitefield")) {
-      assert.ok(AREAS.includes(area));
+      assert.ok(stored.includes(area));
     }
   });
 

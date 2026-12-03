@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  askingFromView, currentUser, landmarksIn, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
+  askingFromView, currentUser, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
 import * as areasModule from "@/lib/areas";
@@ -136,7 +136,6 @@ export default async function PeoplePage({
             <LocationPicker
               requestId={req.id}
               areas={areasModule.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
-              landmarks={landmarksIn(from.areaId).map((l) => ({ id: l.id, name: l.name }))}
               areaId={from.areaId}
               landmarkName={from.landmarkName}
             />

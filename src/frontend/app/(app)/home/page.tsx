@@ -22,7 +22,7 @@ import * as areas from "@/lib/areas";
 import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
-  currentUser, dayCount, essentials, forYou, greeting, isLiked, landmarksIn, likedPlaces,
+  currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces,
   meView, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId, seed,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
@@ -129,7 +129,6 @@ export default async function HomePage({
                 current={searchAreaId()}
                 homeAreaId={me.homeAreaId}
                 landmark={me.searchLandmark}
-                landmarkSuggestions={landmarksIn(searchAreaId()).map((l) => l.name)}
                 cityName={cityName}
               />
             </span>

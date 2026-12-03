@@ -18,6 +18,13 @@ import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
 } from "../../src/frontend/lib/coverage.ts";
 import { anchorIn } from "../../src/frontend/lib/clarify.ts";
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): the area names a free-text answer may pin are the
+   ACTIVE city's RUNTIME areas now, so Bengaluru's list is warmed here
+   the same way the app warms it. */
+import * as areas from "../../src/frontend/lib/areas.ts";
+areas.setAreaFetcherForTests(async () => []);
+await areas.getAreas();
 
 const keys = (a: Answers) => applicableFor(a).map((q) => q.key);
 const newcomer: Answers = { is_new: IS_NEW_YES };

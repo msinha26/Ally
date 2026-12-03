@@ -1103,14 +1103,12 @@ export function savedPicks(): Pick[] {
 
 /* -------------------------------------------------- where you are asking -- */
 
-/**
- * Landmarks a person can name instead of an address (item 33). Public places
- * only: the finest granularity Ally ever plots (PRD 8.3).
- */
-export function landmarksIn(areaId: string) {
-  return seed.landmarksIn(areaId);
-}
-
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): the seeded landmark list is no longer offered anywhere.
+   A landmark is whatever the person TYPED (setAskingFrom stores the
+   text; setSearchLandmark stores the text); the seed's landmarks stay
+   test fixtures in seed.ts, never a list shown as the area's real
+   places. */
 /**
  * Resolves a shared position to a neighbourhood, THROUGH THE GEOCODING CLIENT
  * (item 44). Everything that takes a position from a person goes through here.
@@ -1144,18 +1142,21 @@ export function areaNearest(point: { lat: number; lng: number }): Area {
   return best;
 }
 
-/** Where a request is being asked from, and how precise that is. */
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): the landmark is whatever the person TYPED, a public place
+   anyone could name. It used to be an id resolved against the seeded
+   landmark list (demo data presented as real); now askingFrom stores the
+   text itself, and only the area decides the pin's plot. */
 export function setAskingFrom(
   requestId: string,
-  from: { areaId: string; landmarkId?: string | null },
+  from: { areaId: string; landmarkName?: string | null },
 ): void {
   const req = requestById(requestId);
   if (!req) return;
   if (!areas.areaById(from.areaId)) return;
   req.areaId = from.areaId;
-  const lm = from.landmarkId ? seed.landmarkById(from.landmarkId) : null;
-  /* A landmark only counts if it is actually in the area being asked about. */
-  db().askingFrom[requestId] = lm && lm.areaId === from.areaId ? lm.id : null;
+  const name = (from.landmarkName ?? "").trim();
+  db().askingFrom[requestId] = name.length > 0 ? name : null;
 }
 
 export function askingFromView(requestId: string): {
@@ -1166,13 +1167,12 @@ export function askingFromView(requestId: string): {
 } {
   const req = requestById(requestId);
   const area = areas.areaById(req?.areaId ?? "") ?? seed.areas[0];
-  const lmId = db().askingFrom[requestId] ?? null;
-  const lm = lmId ? seed.landmarkById(lmId) : null;
+  const landmarkName = db().askingFrom[requestId] ?? null;
   return {
     areaId: area.id,
     areaName: area.name,
-    landmarkName: lm?.name ?? null,
-    plot: lm?.plot ?? area.plot,
+    landmarkName,
+    plot: area.plot,
   };
 }
 

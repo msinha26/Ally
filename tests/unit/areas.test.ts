@@ -73,7 +73,13 @@ describe("the merge: the city's live list plus the checked-content areas", () =>
 });
 
 describe("the nearest areas: the city's own, measured, never typed into the code", () => {
-  test("three areas near a reference, nearest first, never itself", () => {
+  test("three areas near a reference, nearest first, never itself", async () => {
+    /* PM rule 2026-12-03 ("I am entering real customer data. There is no
+       test data."): a cold cache is now EMPTY, so the neighbours come
+       only after a fetch. An empty fetch is still a fetch, and the merge
+       keeps the continuity areas (real Bengaluru names). */
+    setAreaFetcherForTests(async () => []);
+    await getAreas();
     const near = nearestAreas("area-hsr", 3);
     assert.equal(near.length, 3);
     assert.ok(!near.some((a) => a.id === "area-hsr"), "the reference is not suggested next to itself");
@@ -98,10 +104,12 @@ describe("the nearest areas: the city's own, measured, never typed into the code
 });
 
 describe("the fetch: live when it can be, honest when it cannot", () => {
-  test("before the first fetch the snapshot is the continuity areas, so lookups stay total", () => {
-    assert.deepEqual(areasSnapshot(), continuityAreas);
-    assert.ok(areaById("area-hsr"));
-    assert.equal(areaById("area-osm-999"), undefined);
+  test("before the first fetch the snapshot is EMPTY, never the seed list (PM rule 2026-12-03)", () => {
+    /* "I am entering real customer data. There is no test data.": a seed
+       list presented as the city's real areas is test data shown as
+       real. The honest cold state is empty; the first render fetches. */
+    assert.deepEqual(areasSnapshot(), []);
+    assert.equal(areaById("area-hsr"), undefined);
   });
 
   test("a fetched city populates the dropdown and the lookups", async () => {
@@ -114,10 +122,10 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
     assert.equal(areaByName("bellandur")?.id, "area-osm-55");
   });
 
-  test("the source unreachable is degradation, never an empty city", async () => {
+  test("the source unreachable is an honest EMPTY list, never the seed list (PM rule 2026-12-03)", async () => {
     setAreaFetcherForTests(async () => null);
     const list = await getAreas();
-    assert.deepEqual(list, continuityAreas);
+    assert.deepEqual(list, []);
   });
 
   test("a good fetch is cached, not refetched on every render", async () => {

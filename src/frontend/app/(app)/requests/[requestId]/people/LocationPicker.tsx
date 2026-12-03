@@ -8,7 +8,11 @@
        immediately resolves it to the NEAREST NEIGHBOURHOOD. The coordinate is
        never sent to Ally and never stored — `areaNearest` runs on it and the
        area id is what gets saved (PRD 8.3, R-05).
-     - pick an area, then a landmark in it: a public place anyone could name.
+     - pick an area, then type a landmark near you: a public place
+       anyone could name. The list is no longer offered as a dropdown:
+       the seeded landmarks were demo data presented as real (PM rule
+       2026-12-03), and no live landmark source exists yet, so the field
+       is whatever the person actually types.
 
    The map then shows that pin, whether or not anyone has joined yet. */
 
@@ -16,11 +20,10 @@ import { useState, useTransition } from "react";
 import { setAskingFromAction, shareNearestAreaAction } from "@/lib/actions";
 
 export function LocationPicker({
-  requestId, areas, landmarks, areaId, landmarkName,
+  requestId, areas, areaId, landmarkName,
 }: {
   requestId: string;
   areas: Array<{ id: string; name: string }>;
-  landmarks: Array<{ id: string; name: string }>;
   areaId: string;
   landmarkName: string | null;
 }) {
@@ -84,11 +87,8 @@ export function LocationPicker({
         </label>
 
         <label className="field">
-          Nearest landmark
-          <select name="landmarkId" className="select" defaultValue="">
-            <option value="">No particular landmark</option>
-            {landmarks.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-          </select>
+          Nearest landmark (optional)
+          <input name="landmarkName" className="input" placeholder="e.g. near the metro station" />
         </label>
 
         <button type="submit" className="btn2">Update the pin</button>

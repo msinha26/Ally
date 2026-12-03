@@ -8,13 +8,13 @@
    can be tested. This file only renders them. Both modules carry the note
    about the five mandatory questions and how that diverges from R-03. */
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics } from "@/lib/coverage";
 import {
-  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
+  ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
@@ -120,6 +120,27 @@ export default function OnboardingPage() {
   /* The state half of the state → city cascade. UI-only: the stored
      answer is the city; the state is the road to it. */
   const [cityState, setCityState] = useState("");
+  /* PM rule 2026-12-03 ("I am entering real customer data. There is no
+     test data."): the area options on home_area and the area-type
+     questions are the ACTIVE city's LIVE areas, fetched once the city
+     is known. The old chips were a hard-coded Bengaluru list shown in
+     every city. Until the fetch lands (or if it fails) the honest state
+     is no chips, just the typed box — never a demo list presented as
+     real. */
+  const [runtimeAreas, setRuntimeAreas] = useState<string[] | null>(null);
+  useEffect(() => {
+    const city = answers.city ?? "";
+    if (!city) return;
+    let alive = true;
+    setRuntimeAreas(null);
+    fetch(`/api/areas?city=${encodeURIComponent(city)}`)
+      .then((r) => (r.ok ? r.json() : { areas: [] }))
+      .then((d: { areas: Array<{ name: string }> }) => {
+        if (alive) setRuntimeAreas(d.areas.map((a) => a.name));
+      })
+      .catch(() => { if (alive) setRuntimeAreas([]); });
+    return () => { alive = false; };
+  }, [answers.city]);
 
   const addCustom = () => {
     const v = custom.trim();
@@ -150,7 +171,12 @@ export default function OnboardingPage() {
   const answeredCount = applicable.filter((x) => answers[x.key] !== undefined || skipped[x.key]).length;
   const pct = Math.round((answeredCount / Math.max(1, applicable.length)) * 100);
 
-  const options = q.optionsFor ? q.optionsFor(answers) : q.options;
+  const options =
+    q.key === "home_area"
+      ? [...(runtimeAreas ?? []), "Not sure yet"]
+      : q.optionsFor
+        ? q.optionsFor(answers)
+        : q.options;
   /* The prompt can be worded for who the person said they are. */
   const prompt = q.promptFor?.(answers) ?? q.prompt;
   const storedMulti = q.type === "multi" ? (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean) : [];
@@ -714,7 +740,7 @@ export default function OnboardingPage() {
 
             {q.type === "area" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {AREAS.filter((a) => q.key !== "anchor_address" || a !== "Not sure yet").map((o) => (
+                {(runtimeAreas ?? []).slice(0, 24).map((o) => (
                   <button
                     key={o} type="button"
                     className={current === o ? "chip chip-on" : "chip"}
@@ -723,10 +749,26 @@ export default function OnboardingPage() {
                     {o}
                   </button>
                 ))}
-                {q.key === "home_area" && (
-                  <button type="button" className="chip" onClick={() => setDraft("HSR Layout")}>
-                    📍 Find my location
-                  </button>
+                <input
+                  list="runtime-area-options"
+                  className="input"
+                  style={{ maxWidth: 260 }}
+                  placeholder="Or type the area"
+                  value={current}
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+                <datalist id="runtime-area-options">
+                  {(runtimeAreas ?? []).map((o) => <option key={o} value={o} />)}
+                </datalist>
+                {runtimeAreas === null && (
+                  <span className="muted" style={{ fontSize: 12, width: "100%" }}>
+                    Loading {answers.city}'s areas…
+                  </span>
+                )}
+                {runtimeAreas !== null && runtimeAreas.length === 0 && (
+                  <span className="muted" style={{ fontSize: 12, width: "100%" }}>
+                    {answers.city}'s area list didn't load — type the area and Ally will match it.
+                  </span>
                 )}
               </div>
             )}
@@ -754,11 +796,6 @@ export default function OnboardingPage() {
                     {o}
                   </button>
                 ))}
-                {q.key === "home_area" && (
-                  <button type="button" className="chip" onClick={() => { setMulti([...new Set([...multiNow, "HSR Layout"])]); setDraft(" "); }}>
-                    📍 Find my location
-                  </button>
-                )}
                 {multiNow.length > 0 && (
                   <span className="muted" style={{ fontSize: 12, width: "100%" }}>
                     {multiNow.length} picked. Tap one again to take it off.

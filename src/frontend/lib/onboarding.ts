@@ -729,11 +729,6 @@ export const ABOUT_YOU_HELP =
   "Whatever you'd tell someone you just met. Tap a chip below if you're stuck — " +
   "anything you cover here, Ally won't ask again.";
 
-export const AREAS = [
-  "HSR Layout", "Koramangala", "Indiranagar", "Jayanagar",
-  "Marathahalli", "Whitefield", "Not sure yet",
-];
-
 export const QUESTIONS: Question[] = [
   /* --- 1. who you are. Mandatory. --- */
   {
@@ -836,7 +831,14 @@ export const QUESTIONS: Question[] = [
     key: "home_area", group: "essential",
     prompt: "What areas are you planning to stay at?",
     help: "Pick as many as you're considering. Not sure yet is a real answer — Ally works from where your day happens instead.",
-    type: "multi", options: AREAS,
+    /* PM rule 2026-12-03 ("I am entering real customer data. There is no
+       test data."): these options are FILLED AT RUNTIME with the active
+       city's live areas (the onboarding page fetches /api/areas). The
+       static list here was Bengaluru's, shown in every city. "Not sure
+       yet" is appended by the page. A name that is not the city's real
+       area never becomes a pin: applyOnboardingAnswers resolves it
+       against the runtime list by name. */
+    type: "multi", options: [],
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
     appliesWhen: (a) => !coveredBy(a.about_you ?? "", "where_you_live"),
   },

@@ -19,6 +19,13 @@ import {
   CITY_RADIUS_M, areaForPosition, backFromPeopleMap, mapPinFor, mapsMode, nearestPinIndex,
 } from "../../src/frontend/lib/map.ts";
 import * as seed from "../../src/frontend/lib/seed.ts";
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): a COLD area cache is empty now, never the seed list.
+   areaForPosition resolves against the city's runtime areas, so
+   Bengaluru's list is warmed here the same way the app warms it. */
+import * as areas from "../../src/frontend/lib/areas.ts";
+areas.setAreaFetcherForTests(async () => []);
+await areas.getAreas();
 
 const hsr = seed.areaById("area-hsr")!;
 

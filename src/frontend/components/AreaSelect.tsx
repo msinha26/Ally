@@ -24,14 +24,12 @@ import {
 } from "@/lib/actions";
 
 export function AreaSelect({
-  areas, current, homeAreaId, landmark, landmarkSuggestions, cityName,
+  areas, current, homeAreaId, landmark, cityName,
 }: {
   areas: Array<{ id: string; name: string }>;
   current: string;
   homeAreaId: string | null;
   landmark: string | null;
-  /** Known public places in the chosen area, offered while typing. */
-  landmarkSuggestions: string[];
   /** The active city, so an empty area list can be named, not hidden. */
   cityName?: string;
 }) {
@@ -127,9 +125,6 @@ export function AreaSelect({
               padding: "0 12px", borderColor: "var(--border)",
             }}
           />
-          <datalist id="landmark-options">
-            {landmarkSuggestions.map((n) => <option key={n} value={n} />)}
-          </datalist>
           <noscript>
             <button type="submit" className="chip" style={{ minHeight: 36, marginLeft: 6 }}>Save landmark</button>
           </noscript>

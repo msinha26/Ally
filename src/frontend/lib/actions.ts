@@ -176,9 +176,9 @@ export async function setAskingFromAction(formData: FormData) {
   await requireUser();
   const requestId = String(formData.get("requestId") ?? "");
   const areaId = String(formData.get("areaId") ?? "");
-  const landmarkId = String(formData.get("landmarkId") ?? "") || null;
+  const landmarkName = String(formData.get("landmarkName") ?? "") || null;
   if (!requestId || !areaId) return;
-  store.setAskingFrom(requestId, { areaId, landmarkId });
+  store.setAskingFrom(requestId, { areaId, landmarkName });
   revalidatePath(`/requests/${requestId}/people`);
 }
 

@@ -43,7 +43,7 @@
    explicit, unambiguous match, and everything uncertain is asked.
    =========================================================================== */
 
-import { ABOUT_YOU_SEEDS, AREAS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
+import { ABOUT_YOU_SEEDS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
 import { COVERS, coveredBy } from "./coverage.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
@@ -51,17 +51,15 @@ import * as areas from "./areas.ts";
 /* ------------------------------------------------------- area extraction --- */
 
 /** Areas Ally stores, minus the non-answer. */
-const REAL_AREAS = AREAS.filter((a) => a !== "Not sure yet");
-
-/** The area names a free-text answer may pin: the seed list PLUS the
-    ACTIVE city's runtime areas. The seed list alone is Bengaluru's
-    (2026-12-03, her Mumbai run: "Andheri" written in the About-you box
-    pinned nothing, because no Andheri sat on a Bengaluru list, and Ally
-    asked the area again on the next screen). anchorIn already read the
-    runtime list; areasIn and the sanitizer now do too. Union, never
-    replacement: a Bengaluru answer keeps resolving offline. */
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): the area names a free-text answer may pin are the ACTIVE
+   city's RUNTIME areas, and nothing else. The static seed list (Bengaluru
+   names) used to be unioned in, so a Mumbai answer could have pinned
+   "Koramangala" - test data accepted as real. The callers warm the
+   runtime list first (the clarify route and the complete route both call
+   areas.getAreas()); an empty list pins nothing, honestly. */
 export function knownAreaNames(): string[] {
-  const out = [...REAL_AREAS];
+  const out: string[] = [];
   for (const a of areas.areasSnapshot()) {
     if (!out.some((n) => n.toLowerCase() === a.name.toLowerCase())) out.push(a.name);
   }
@@ -844,7 +842,7 @@ export function validSkips(
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE RULE:
     the model proposes, the rules decide. Every value must match a stored
-    option exactly (an area is one of AREAS, a preference one of
+    option exactly (an area is one of the city's known areas, a preference one of
     EATING_PREFERENCES, a language one of LANGUAGES); anything else is
     dropped, never "corrected" into a near match. Free-text fields are kept
     only as plain sentences, capped, stripped of anything that looks like

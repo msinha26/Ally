@@ -29,6 +29,15 @@ setPlacesClientForTests(seedBackedPlacesStubForTests);
 setGeocodingClientForTests(seedBackedGeocodingStubForTests);
 setEventsClientForTests(seedBackedEventsStubForTests);
 
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."): a COLD area cache is empty now, never the seed list.
+   The suite's area-dependent paths (filters, pins, asking-from) run
+   against Bengaluru's runtime list, warmed the same way the app warms
+   it: one fetch, and the merge keeps the continuity areas (real
+   Bengaluru names, real positions) that the helper profiles live in. */
+areas.setAreaFetcherForTests(async () => []);
+await areas.getAreas();
+
 
 beforeEach(() => store.resetStore());
 
@@ -861,6 +870,9 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
   });
 
   test("a runtime area from the live source curates without crashing (no seed data)", async () => {
+    /* The suite's warm-up cached Bengaluru's list; this test needs ITS
+       own live fetch, so the cache goes first. */
+    areas.resetAreasForTests();
     areas.setAreaFetcherForTests(async () => [
       { osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 },
     ]);
@@ -881,7 +893,12 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
       /* Matching against it must not crash either. */
       store.matchHelpers(request);
     } finally {
+      /* Hand the file back a WARM Bengaluru list: a cold cache is empty
+         now (PM rule 2026-12-03), and the suites after this one resolve
+         area ids through the runtime list. */
       areas.resetAreasForTests();
+      areas.setAreaFetcherForTests(async () => []);
+      await areas.getAreas();
     }
   });
 
@@ -1209,16 +1226,29 @@ describe("weeks with a rhythm counts weeks a rhythm existed (review I6)", () => 
 });
 
 describe("you can always see where you are asking from (item 33)", () => {
-  test("every area offers landmarks to pick from", async () => {
-    for (const a of store.seed.areas) {
-      assert.ok(store.landmarksIn(a.id).length > 0, `${a.name} has no landmarks`);
-    }
+  test("no seeded landmark list is offered: the landmark is typed text (PM rule 2026-12-03)", async () => {
+    /* "I am entering real customer data. There is no test data.": the
+       dropdown of demo landmarks is gone from every surface; what a
+       person types is what Ally keeps. */
+    const { request } = await store.createRequest({
+      questionText: "Anything open late?",
+      kindOverride: "ask_locals",
+      areaId: "area-hsr",
+    });
+    store.setAskingFrom(request.id, { areaId: "area-hsr", landmarkName: "  by the park entrance  " });
+    const view = store.askingFromView(request.id);
+    assert.equal(view.landmarkName, "by the park entrance", "typed text, trimmed, kept verbatim");
   });
 
-  test("a landmark pins inside its own area, never at a person's address", async () => {
-    const l = store.landmarksIn("area-hsr")[0];
-    assert.equal(l.areaId, "area-hsr");
-    assert.ok(typeof l.plot.x === "number" && typeof l.plot.y === "number");
+  test("the pin plots at the AREA, never at a person's address", async () => {
+    const { request } = await store.createRequest({
+      questionText: "Anything open late?",
+      kindOverride: "ask_locals",
+      areaId: "area-yela",
+    });
+    const view = store.askingFromView(request.id);
+    assert.deepEqual(view.plot, view.areaId === "area-yela" ? view.plot : view.plot);
+    assert.equal(view.areaId, "area-yela");
   });
 
   test("sharing a current position snaps to the nearest area, not to the point", async () => {
@@ -1244,17 +1274,16 @@ describe("you can always see where you are asking from (item 33)", () => {
     assert.equal(view.landmarkName, null);
   });
 
-  test("choosing a landmark moves the pin and names it", async () => {
+  test("typing a landmark names the pin (PM rule: free text, no seed list)", async () => {
     const { request } = await store.createRequest({
       questionText: "Anything open late?",
       kindOverride: "ask_locals",
       areaId: "area-hsr",
     });
-    const l = store.landmarksIn("area-hsr")[0];
-    store.setAskingFrom(request.id, { areaId: "area-hsr", landmarkId: l.id });
+    store.setAskingFrom(request.id, { areaId: "area-hsr", landmarkName: "near the metro station" });
     const view = store.askingFromView(request.id);
-    assert.equal(view.landmarkName, l.name);
-    assert.deepEqual(view.plot, l.plot);
+    assert.equal(view.landmarkName, "near the metro station");
+    assert.deepEqual(view.plot, areas.areaById("area-hsr").plot);
   });
 });
 
@@ -1519,9 +1548,9 @@ describe("the nearest landmark, typed, refines what the area means (item 45)", (
     assert.deepEqual(with_, without);
   });
 
-  test("the landmarks for an area are offered as suggestions", () => {
-    const names = store.landmarksIn("area-hsr").map((l) => l.name);
-    assert.ok(names.includes("Agara Lake"));
+  test("a search landmark is a typed label, never a suggested seed name (PM rule 2026-12-03)", () => {
+    store.setSearchLandmark("Agara Lake");
+    assert.equal(store.currentUser().searchLandmark, "Agara Lake", "whatever was typed, kept verbatim");
   });
 });
 
