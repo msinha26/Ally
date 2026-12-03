@@ -580,6 +580,22 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
     const passion = passionIn(text);
     if (passion) out.passion = passion;
   }
+  /* The day-topics the chips ask for, pinned from their own starters
+     (PM report 2026-12-03: the Profile said "not set yet" for weekends
+     and goals she had answered in the chips — the coverage rule skipped
+     the questions, and nothing pinned the fields). The starter is
+     deterministic, so the completion IS the person's answer; the cut
+     stops it at the next chip. Never over a field already answered. */
+  if (!answers.weekends) {
+    const m = text.match(/Weekends, I like to\s+([^.!?]{2,200})/i);
+    const said = m ? cutAtSeed(m[1].replace(/\s+/g, " ").trim()) : null;
+    if (said) out.weekends = `I like to ${said}`;
+  }
+  if (!answers.hopes) {
+    const m = text.match(/What I'm hoping for here:\s*([^.!?]{2,200})/i);
+    const said = m ? cutAtSeed(m[1].replace(/\s+/g, " ").trim()) : null;
+    if (said) out.hopes = said;
+  }
   if (!answers.absolute_nos) {
     const nos = nosIn(text);
     if (nos) out.absolute_nos = nos;

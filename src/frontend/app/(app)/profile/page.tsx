@@ -10,6 +10,7 @@
    anybody else, except the public summary, which Settings governs. */
 
 import { requireUser } from "@/lib/session";
+import { NOT_ARRIVED_YET } from "@/lib/onboarding";
 import Link from "next/link";
 import { currentUser, meView, profile, seed } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
@@ -44,7 +45,12 @@ export default async function ProfilePage({
   const arrived = me.arrivedOn ? new Date(me.arrivedOn) : null;
   const movedHere = arrived
     ? `${MONTHS[arrived.getMonth()]} ${arrived.getFullYear()}`
-    : null;
+    : /* She answered the arrival question — "Not arrived yet" — so
+         "not set yet" is a lie about her own answer (PM request
+         2026-12-03). Her answer is shown as she gave it. */
+      me.onboardingAnswers.arrived_on?.value === NOT_ARRIVED_YET
+        ? "Not arrived yet"
+        : null;
 
   const city = seed.cities.find((c) => c.id === me.cityId)?.name ?? "your city";
 

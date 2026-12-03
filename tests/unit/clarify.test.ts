@@ -211,6 +211,20 @@ describe("the follow-up reply maps back to the field", () => {
       {},
     );
     assert.ok(hers.food_veg?.split(MULTI_SEP).includes("Coffee lover"), hers.food_veg);
+    /* The day-topics the chips asked for are pinned into their fields,
+       so the Profile never says "not set yet" for an answered thing
+       (PM report 2026-12-03: her Weekends and Goals rows were empty
+       although she had answered them in the chips). */
+    const days = extractFields(
+      "Weekends, I like to take a nap A free evening for me is a coffee evening. " +
+      "What I'm hoping for here: It is to sort my logistics and settle.",
+      {},
+    );
+    assert.equal(days.weekends, "I like to take a nap");
+    assert.equal(days.hopes, "It is to sort my logistics and settle");
+    /* Never over a field the person answered on its own question. */
+    const kept = extractFields("Weekends, I like to take a nap", { weekends: "I go out" });
+    assert.equal(kept.weekends, undefined);
   });
 
   test("a skip leaves the gap open but nothing invented", () => {
