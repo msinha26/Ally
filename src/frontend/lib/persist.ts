@@ -224,14 +224,27 @@ export async function persistReplyAssessment(
   }], "thread_id,helper_id");
 }
 
+/** One lantern_events row, with EVERY id mirrored. Pure, so tests pin it.
+    PM report 2026-12-03 ("All the credentials are correct. Why is data
+    not getting saved"): the thread id went to the database RAW while
+    persistThread writes mirrorUuid(thread.id) — so every lantern award
+    row failed the uuid syntax or the foreign key and the ledger stayed
+    empty while threads and messages mirrored fine. The same demo id maps
+    to the same uuid everywhere, so the row joins its thread. */
+export function lanternEventRow(
+  userId: string, delta: number, reason: string, threadId: string | null
+): Record<string, unknown> {
+  return {
+    user_id: mirrorUuid(userId),
+    delta,
+    reason,
+    thread_id: threadId ? mirrorUuid(threadId) : null,
+  };
+}
+
 /** The Lantern ledger: append-only, one award per reason per thread. */
 export async function persistLanternEvent(
   userId: string, delta: number, reason: string, threadId: string | null
 ): Promise<void> {
-  await sbInsert("lantern_events", [{
-    user_id: mirrorUuid(userId),
-    delta,
-    reason: reason as never,
-    thread_id: threadId,
-  }]);
+  await sbInsert("lantern_events", [lanternEventRow(userId, delta, reason, threadId)]);
 }

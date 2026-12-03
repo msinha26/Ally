@@ -10,6 +10,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import { mirrorUuid, preferHeader, resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
+import { lanternEventRow } from "../../src/frontend/lib/persist.ts";
 
 const URL_ = "https://demo.supabase.co";
 const KEY_ = "service-role-key";
@@ -74,5 +75,27 @@ describe("the demo id to database uuid conversion", () => {
     assert.equal(u, mirrorUuid("u-priya"), "the same demo id maps to the same uuid forever");
     assert.notEqual(u, mirrorUuid("u-priya2"), "two demo ids never collide");
     assert.match(mirrorUuid("r-essentials-1"), /^[0-9a-f-]{36}$/);
+  });
+});
+
+/* PM report 2026-12-03 ("All the credentials are correct. Why is data not
+ * getting saved"): the lantern ledger's thread id went to the database RAW
+ * ("t-12"), while persistThread writes mirrorUuid(thread.id) — so every
+ * lantern award failed the uuid syntax or the foreign key and the ledger
+ * stayed empty while threads and messages mirrored fine. The row builder
+ * mirrors EVERY id, so the award joins its thread. */
+describe("the lantern ledger row", () => {
+  test("the thread id is mirrored, so the award joins its thread", () => {
+    const row = lanternEventRow("u-meha", 2, "meaningful_reply", "t-12");
+    assert.equal(row.thread_id, mirrorUuid("t-12"));
+    assert.match(String(row.thread_id), /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.equal(row.user_id, mirrorUuid("u-meha"));
+    assert.equal(row.delta, 2);
+    assert.equal(row.reason, "meaningful_reply");
+  });
+
+  test("a system award with no thread writes null, never a raw id", () => {
+    const row = lanternEventRow("u-meha", -3, "conduct_reset", null);
+    assert.equal(row.thread_id, null);
   });
 });

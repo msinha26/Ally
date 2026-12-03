@@ -2549,7 +2549,14 @@ export function applyOnboardingAnswers(
      profile and summaries against the same user, then the first version
      row. The database mirror is on only when Supabase is configured; the
      in-memory history always records the version. */
-  void persist.persistOnboardingAnswers(p.userId, answers);
+  /* The user row is written BEFORE the answers, and the answers wait for
+     it: onboarding_answers.user_id references users(id), and both writes
+     are fire-and-forget, so firing them together made the FIRST confirm's
+     raw answers lose the race to a foreign-key violation (PM report
+     2026-12-03: "All the credentials are correct. Why is data not getting
+     saved"). Chained, the answers always land after their user row. */
+  void persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: u.memberKind === "newcomer" })
+    .then(() => persist.persistOnboardingAnswers(p.userId, answers));
   recordProfileVersion("onboarding", null, "ally");
 }
 
