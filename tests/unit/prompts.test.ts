@@ -48,6 +48,21 @@ describe("the versioned prompt file", () => {
   test("output structure names the distress flag", () => {
     assert.match(template, /distress: boolean/);
   });
+
+  test("the no-contradiction rule is in the live version (v2)", () => {
+    assert.match(template, /must not CONTRADICT it and must not ask what it already/);
+    assert.match(template, /staying with friends, you never ask who/);
+    assert.match(template, /living in the city for a while, you never ask whether/);
+    assert.match(template, /What the person has already told Ally/);
+  });
+
+  test("v1 is kept, not edited in place (PRD 12.8)", () => {
+    /* The versioned history: the previous version still exists, and it does
+       not carry the rule — that is what makes v2 a version, not an edit. */
+    const v1 = readFileSync(join(ROOT, "onboarding-clarifier.v1.md"), "utf8");
+    assert.ok(!/CONTRADICT/.test(v1));
+    assert.match(template, /onboarding-clarifier\.v2/);
+  });
 });
 
 describe("composeSystemPrompt", () => {

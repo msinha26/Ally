@@ -112,7 +112,19 @@ function rulesResult(questionKey: string, answer: string, answers: Answers): Cla
 /** Calls Mistral chat completions with the strict schema. Throws on any
     failure; the caller falls back to the rules. Nothing here is trusted
     until sanitizeExtracted has seen it. */
-async function callMistral(questionKey: string, prompt: string, answer: string): Promise<unknown> {
+/** What the person already told Ally, as short "key: value" lines — the
+      context instruction 5 binds the follow-up to. Only what exists, only
+      short values (long free text stays in its own answer line), capped, so
+      the call stays small (PRD 12.7). */
+function answeredContext(answers: Answers, exceptKey: string): string {
+  return Object.entries(answers)
+    .filter(([k, v]) => k !== exceptKey && v && v.length <= 80)
+    .slice(0, 12)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join("\n");
+}
+
+async function callMistral(questionKey: string, prompt: string, answer: string, answers: Answers): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -135,6 +147,11 @@ async function callMistral(questionKey: string, prompt: string, answer: string):
               `Areas Ally stores: ${AREAS.filter((a) => a !== "Not sure yet").join(", ")}\n` +
               `Eating preferences Ally stores: ${EATING_PREFERENCES.join(", ")}\n` +
               `Languages Ally stores: ${LANGUAGES.join(", ")}\n\n` +
+              /* Instruction 5's context: the follow-up must not contradict
+                 or re-ask any of this. */
+              (answeredContext(answers, questionKey)
+                ? `What the person has already told Ally:\n${answeredContext(answers, questionKey)}\n\n`
+                : "") +
               `The person's answer:\n"""${answer.slice(0, 2000)}"""`,
           },
         ],
@@ -174,7 +191,7 @@ export async function POST(request: Request) {
   if (!API_KEY) return Response.json(rulesResult(questionKey, answer, answers));
 
   try {
-    const raw = await callMistral(questionKey, prompt, answer);
+    const raw = await callMistral(questionKey, prompt, answer, answers);
     /* Real distress (PRD 8.6): report it, ask nothing, extract nothing.
        The page shows the helplines; the flow carries on gently. */
     if ((raw as Record<string, unknown>).distress === true) {
