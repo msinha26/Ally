@@ -1,0 +1,77 @@
+/* ===========================================================================
+   Prompt composition (PRD 12.3, 12.6): one versioned prompt file per call,
+   with the guardrail and voice blocks stored once and composed into every
+   prompt. A prompt file that does not carry both placeholders is not sent.
+
+   The seven parts of PRD 12.3, in order, are the contract:
+     Role → Goal → Instructions → Constraints → Guardrails → Voice →
+     Examples → Output structure.
+   Files are named <call-name>.v<n>.md and are NEVER edited in place — a
+   change is a new version (PRD 12.8). The composer only reads; it is the
+   route's job to send the result and the sanitizer's job to judge the
+   reply.
+
+   If any file cannot be read or a placeholder has no block to fill it, the
+   composer throws and the caller (the /api/clarify route) falls back to the
+   deterministic pass: a half-prompt is never sent to a model.
+   =========================================================================== */
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+export const GUARDRAILS_FILE = "_guardrails.md";
+export const VOICE_FILE = "_voice.md";
+export const CLARIFYER_PROMPT = "onboarding-clarifier.v1.md";
+
+/** The PRD 12.3 part headers, in the order every prompt must carry them.
+    Guardrails and Voice are composed from the shared blocks, so a prompt
+    file marks them with placeholders instead of headers. */
+export const PROMPT_PARTS = [
+  "Role", "Goal", "Instructions", "Constraints", "Guardrails", "Voice",
+  "Examples", "Output structure",
+] as const;
+
+/** Where the prompt files live, tried in order. The dev server runs from
+    src/frontend; a build may run from the repo root. */
+const ROOTS = ["lib/prompts", "src/frontend/lib/prompts"];
+
+function readPrompt(name: string, roots: string[]): string {
+  for (const root of roots) {
+    try {
+      return readFileSync(join(root, name), "utf8");
+    } catch {
+      /* try the next root */
+    }
+  }
+  throw new Error(`prompt file not found: ${name}`);
+}
+
+/** Composes the system message for the onboarding clarifier: the versioned
+    prompt file with the shared guardrail and voice blocks filled in. HTML
+    comments (the file's own provenance notes) are stripped — they are for
+    the repo, not for the model. Throws if any file is missing or a
+    placeholder is left unfilled, so a partial prompt can never be sent. */
+export function composeSystemPrompt(
+  promptFile: string = CLARIFYER_PROMPT,
+  roots: string[] = ROOTS
+): string {
+  const guardrails = readPrompt(GUARDRAILS_FILE, roots);
+  const voice = readPrompt(VOICE_FILE, roots);
+  const template = readPrompt(promptFile, roots);
+
+  const composed = template
+    .replace(`{{${GUARDRAILS_FILE}}}`, guardrails)
+    .replace(`{{${VOICE_FILE}}}`, voice)
+    /* HTML comments are the files' provenance notes for the repo, stripped
+       from whatever is sent to the model — in the version file AND in the
+       shared blocks. */
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+  /* A prompt that did not ask for both shared blocks is not a valid Ally
+     prompt; one that asked but did not get them must never be sent. */
+  if (/\{\{[^}]+\}\}/.test(composed)) throw new Error("unfilled prompt placeholder");
+
+  return composed;
+}

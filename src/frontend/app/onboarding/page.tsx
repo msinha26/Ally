@@ -32,6 +32,9 @@ export default function OnboardingPage() {
      ("You're staying in Koramangala — noted, so the area question is
      already answered"), shown on the next screen. */
   const [justNoted, setJustNoted] = useState<string[]>([]);
+  /* The answer signalled real distress (PRD 8.6): show the helplines, ask
+     no follow-up, suggest nothing. Cleared like the other notices. */
+  const [distress, setDistress] = useState(false);
   /* The deep-dive follow-up owed by the answer just given, if any: the
      question card is replaced by one targeted question about the gap, and
      it is never chained — a reply is not itself followed up. */
@@ -133,6 +136,7 @@ export default function OnboardingPage() {
     if (q.key === "about_you" && stored) setJustCovered(coveredTopics(stored));
     else if (justCovered.length > 0) setJustCovered([]);
     if (justNoted.length > 0) setJustNoted([]);
+    setDistress(false);
 
     /* A free-text answer is also READ, not just stored: the clarify route
        reads it back — live model when a key is set, deterministic rules
@@ -147,6 +151,7 @@ export default function OnboardingPage() {
       const r = await clarifyAnswer(q.key, prompt, stored, nextAnswers);
       setThinking(false);
 
+      if (r.distress) setDistress(true);
       const noted = notedLines(r.extracted);
       Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
@@ -224,6 +229,7 @@ export default function OnboardingPage() {
     setDetail("");
     setJustCovered([]);
     setJustNoted([]);
+    setDistress(false);
     setFollowUp(null);
     setFollowReply("");
     setI(Math.max(0, index - 1));
@@ -262,6 +268,17 @@ export default function OnboardingPage() {
 
           {/* What free-text answers pinned down by themselves, so the flow
               can say "noted" instead of silently storing a field. */}
+          {followUp === null && distress && (
+            <div className="notice notice-warn" role="alert">
+              <strong>You don&apos;t have to do this alone.</strong>
+              <span style={{ display: "block", marginTop: 4 }}>
+                If you&apos;re finding this hard to handle, Tele-MANAS (India&apos;s mental health
+                helpline) is a free call: 14416. For an emergency: 112. Ally is here whenever
+                you&apos;re ready to carry on — nothing is being timed.
+              </span>
+            </div>
+          )}
+
           {followUp === null && justNoted.length > 0 && (
             <div className="notice notice-info" role="status">
               <strong>Ally noted a few things from what you said.</strong>

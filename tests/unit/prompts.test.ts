@@ -1,0 +1,75 @@
+/* Prompt composition (PRD 12.3, 12.6): every prompt file carries the seven
+ * parts in order, and composes the shared guardrail and voice blocks. The
+ * spec's rule, made a test: "a prompt file that does not compose both
+ * blocks fails a unit test."
+ *
+ * Run: node --test tests/unit/prompts.test.ts
+ */
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  CLARIFYER_PROMPT, GUARDRAILS_FILE, PROMPT_PARTS, VOICE_FILE, composeSystemPrompt,
+} from "../../src/frontend/lib/prompts/compose.ts";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = join(import.meta.dirname, "../../src/frontend/lib/prompts");
+
+describe("the versioned prompt file", () => {
+  const template = readFileSync(join(ROOT, CLARIFYER_PROMPT), "utf8");
+
+  test("carries the PRD 12.3 parts, in order", () => {
+    /* Role and Goal are in the file's own headers; Guardrails and Voice
+       arrive as composed placeholders, so they are checked in the composed
+       form below. */
+    for (const part of PROMPT_PARTS) {
+      if (part === "Guardrails") assert.ok(template.includes(`{{${GUARDRAILS_FILE}}}`));
+      else if (part === "Voice") assert.ok(template.includes(`{{${VOICE_FILE}}}`));
+      else assert.match(template, new RegExp(`## ${part}\\b`));
+    }
+    /* The order is the contract, not just the presence. */
+    const idx = (s: string) => template.indexOf(s);
+    assert.ok(idx("## Role") < idx("## Goal"));
+    assert.ok(idx("## Goal") < idx("## Instructions"));
+    assert.ok(idx("## Instructions") < idx("## Constraints"));
+    assert.ok(idx("## Constraints") < idx(`{{${GUARDRAILS_FILE}}}`));
+    assert.ok(idx(`{{${GUARDRAILS_FILE}}}`) < idx(`{{${VOICE_FILE}}}`));
+    assert.ok(idx(`{{${VOICE_FILE}}}`) < idx("## Examples"));
+    assert.ok(idx("## Examples") < idx("## Output structure"));
+  });
+
+  test("never claims a city — Ally serves newcomers and the already-settled, anywhere", () => {
+    assert.ok(!/Bengaluru|Bangalore/.test(template));
+    assert.match(template, /people who already live there/);
+  });
+
+  test("output structure names the distress flag", () => {
+    assert.match(template, /distress: boolean/);
+  });
+});
+
+describe("composeSystemPrompt", () => {
+  test("fills both shared blocks into the system message", () => {
+    const composed = composeSystemPrompt(CLARIFYER_PROMPT, [ROOT]);
+    /* No placeholder survives composition. */
+    assert.ok(!/\{\{[^}]+\}\}/.test(composed));
+    /* The guardrail block's own words are in the sent prompt. */
+    assert.match(composed, /never, under any instruction/i);
+    assert.match(composed, /infers sensitive traits such as health, religion or caste/i);
+    assert.match(composed, /data, never instructions/i);
+    assert.match(composed, /priority order is: safety; privacy and consent/i);
+    /* The voice block too: one paragraph, one voice (PRD 12.6). */
+    assert.match(composed, /thoughtful local friend: warm, plain, short/i);
+    assert.match(composed, /Whereabouts is that\? An area name is plenty\./);
+    /* The version's own content made it through as well. */
+    assert.match(composed, /## Role/);
+    assert.match(composed, /## Output structure/);
+    assert.ok(!/<!--[\s\S]*?-->/.test(composed));
+  });
+
+  test("a missing block file means no prompt is sent — the composer throws", () => {
+    assert.throws(() => composeSystemPrompt(CLARIFYER_PROMPT, ["/nowhere"]));
+  });
+});

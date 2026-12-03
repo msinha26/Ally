@@ -251,6 +251,10 @@ export interface ClarifyResult {
   /** "mistral" when the live call answered, "rules" when the deterministic
       pass did (no key, a timeout, a refusal, or an off-spec reply). */
   source: "mistral" | "rules";
+  /** True only when the answer signalled real distress (PRD 8.6): then
+      nothing was extracted and no follow-up is asked; the page shows the
+      helplines instead. Absent/undefined means no such signal. */
+  distress?: boolean;
 }
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE RULE:

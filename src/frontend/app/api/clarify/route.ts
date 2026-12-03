@@ -30,6 +30,7 @@
 import {
   AREAS, EATING_PREFERENCES, LANGUAGES, type Answers,
 } from "@/lib/onboarding";
+import { composeSystemPrompt } from "@/lib/prompts/compose";
 import {
   followUpFor, sanitizeExtracted, extractFields, type ClarifyResult, type FollowUp,
 } from "@/lib/clarify";
@@ -70,6 +71,12 @@ function extractionSchema() {
           type: ["string", "null"],
           description: "How they take their coffee or tea, in their words. Null if not said.",
         },
+        distress: {
+          type: "boolean",
+          description:
+            "True only for a clear signal of real distress in the answer. " +
+            "When true, every other field must be empty or null.",
+        },
         follow_up: {
           type: ["string", "null"],
           description:
@@ -79,22 +86,22 @@ function extractionSchema() {
             "about health, religion or caste.",
         },
       },
-      required: ["home_area", "food_veg", "languages", "food_drink", "follow_up"],
+      required: ["home_area", "food_veg", "languages", "food_drink", "distress", "follow_up"],
       additionalProperties: false,
     },
   };
 }
 
-const SYSTEM_PROMPT =
-  "You read one answer from a newcomer's onboarding to Ally, a companion app for people who " +
-  "just moved to Bengaluru. Ally's voice: warm, brief, never formal, never more than one " +
-  "question at a time. Extract only what the answer explicitly says — never infer, never " +
-  "guess, never fill a field from a hunch. If a value could fit more than one option, leave " +
-  "the field out and let the follow-up ask. Absolute rules: return values only from the given " +
-  "lists; if the answer says nothing about a field, return an empty list or null; never ask " +
-  "about health, religion, caste or anything private beyond the fields given; a follow-up is " +
-  "one sentence, at most about fifteen words, and only when something the answer touched " +
-  "stayed unpinned. Output must match the schema exactly.";
+/* The system message is the COMPOSED prompt (lib/prompts/): the versioned
+   onboarding-clarifier file with the shared guardrail and voice blocks
+   filled in, per PRD 12.3 and 12.6. If any prompt file is unreadable, the
+   compose call throws here and the route falls back to the deterministic
+   pass — a half-prompt is never sent to the model. */
+let composedPrompt: string | null = null;
+function systemPrompt(): string {
+  if (composedPrompt === null) composedPrompt = composeSystemPrompt();
+  return composedPrompt;
+}
 
 /** The deterministic answer, in the same shape as the model's. */
 function rulesResult(questionKey: string, answer: string, answers: Answers): ClarifyResult {
@@ -120,7 +127,7 @@ async function callMistral(questionKey: string, prompt: string, answer: string):
         temperature: 0,
         max_tokens: 400,
         messages: [
-          { role: "system", content: SYSTEM_PROMPT },
+          { role: "system", content: systemPrompt() },
           {
             role: "user",
             content:
@@ -168,6 +175,12 @@ export async function POST(request: Request) {
 
   try {
     const raw = await callMistral(questionKey, prompt, answer);
+    /* Real distress (PRD 8.6): report it, ask nothing, extract nothing.
+       The page shows the helplines; the flow carries on gently. */
+    if ((raw as Record<string, unknown>).distress === true) {
+      const escalated: ClarifyResult = { extracted: {}, followUp: null, source: "mistral" };
+      return Response.json({ ...escalated, distress: true });
+    }
     const extracted = sanitizeExtracted(raw, answers);
     /* The model's follow-up, only if it is a short plain sentence. Anything
        longer than two sentences is off-spec and is not asked. */
