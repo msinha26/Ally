@@ -107,7 +107,7 @@ export default async function ProfilePage({
             Type over anything that isn&apos;t you — the same way as the review screen. Nothing here
             is shown to anyone.
           </span>
-          <button type="submit" className="btn2" style={{ minWidth: 100 }}>Save summary</button>
+          <button type="submit" className="btn2" style={{ minWidth: 100 }}>Save</button>
         </div>
       </form>
 
@@ -115,7 +115,7 @@ export default async function ProfilePage({
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <strong className="h2">Summary at a glance</strong>
-          <Link href="/profile/edit" className="btn2" style={{ minWidth: 100 }}>Edit details</Link>
+          <Link href="/profile/edit" className="btn2" style={{ minWidth: 100 }}>Edit</Link>
         </div>
         <Row label="Profession" value={p.profession ?? "not set yet"} />
         <Row label="Moved from" value={p.movedFrom ?? "not set yet"} />
