@@ -215,7 +215,17 @@ export default async function HomePage({
             note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
           />
 
-          {/* ---- housing, only while they are looking ---- */}
+        </section>
+
+        {/* ═══════════════ RIGHT: where you are up to ═══════════════ */}
+        <aside className="col">
+          {/* ---- housing, only while they are looking ----
+              Moved to the right column (PM, 2026-12-03): it is a question
+              about what to DO next, not a curated suggestion, and the right
+              column is where Ally says where you are up to. It also never
+              renders bare: the person has already said they haven't found a
+              place, so the card always says what they can do, in the city
+              itself if the area list hasn't loaded yet. */}
           {!p.hasPlace && p.stayLength !== "short" && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong className="h2" style={{ fontSize: 15 }}>Looking for a place?</strong>
@@ -223,24 +233,33 @@ export default async function HomePage({
                   office or college if they named one, otherwise the area
                   Ally is curating for. Never a claim about an office that
                   was never asked, and never a list someone typed into the
-                  code — the areas are the city's own, nearest first. */}
+                  code, the areas are the city's own, nearest first. */}
               {(() => {
                 const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
                 const ref = anchor ?? areas.areaById(searchAreaId());
-                if (!ref) return null;
+                const near = ref ? areas.nearestAreas(ref.id, 3) : [];
                 return (
                   <>
                     <span className="meta">
                       {anchor
-                        ? `Areas near your office in ${ref.name}`
-                        : `Areas near ${ref.name}`}
+                        ? `Areas near your office in ${ref?.name}`
+                        : `Areas near ${ref?.name ?? cityName}`}
                     </span>
-                    {areas.nearestAreas(ref.id, 3).map((a) => (
+                    <span style={{ fontSize: 13 }}>
+                      You can connect with locals in {ref?.name ?? cityName} to know of
+                      available housing.
+                    </span>
+                    {near.map((a) => (
                       <div key={a.id} className="row" style={{ fontSize: 14 }}>
                         <span>{a.name}</span>
-                        <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals instead</Link>
+                        <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
                       </div>
                     ))}
+                    {near.length === 0 && (
+                      <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>
+                        Ask locals about housing
+                      </Link>
+                    )}
                   </>
                 );
               })()}
@@ -249,10 +268,7 @@ export default async function HomePage({
               </span>
             </div>
           )}
-        </section>
 
-        {/* ═══════════════ RIGHT: where you are up to ═══════════════ */}
-        <aside className="col">
           {/* ---- 1. plan progress ---- */}
           <Link
             href="/plan"
