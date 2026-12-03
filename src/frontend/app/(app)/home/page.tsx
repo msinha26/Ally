@@ -130,6 +130,7 @@ export default async function HomePage({
                 homeAreaId={me.homeAreaId}
                 landmark={me.searchLandmark}
                 landmarkSuggestions={landmarksIn(searchAreaId()).map((l) => l.name)}
+                cityName={cityName}
               />
             </span>
           </div>

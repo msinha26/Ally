@@ -24,7 +24,7 @@ import {
 } from "@/lib/actions";
 
 export function AreaSelect({
-  areas, current, homeAreaId, landmark, landmarkSuggestions,
+  areas, current, homeAreaId, landmark, landmarkSuggestions, cityName,
 }: {
   areas: Array<{ id: string; name: string }>;
   current: string;
@@ -32,6 +32,8 @@ export function AreaSelect({
   landmark: string | null;
   /** Known public places in the chosen area, offered while typing. */
   landmarkSuggestions: string[];
+  /** The active city, so an empty area list can be named, not hidden. */
+  cityName?: string;
 }) {
   const areaFormRef = useRef<HTMLFormElement>(null);
   const [pending, startTransition] = useTransition();
@@ -73,6 +75,10 @@ export function AreaSelect({
             name="areaId"
             className="select"
             value={chosen}
+            /* A city's areas are fetched live from OpenStreetMap; when that
+               fetch fails the honest answer is a named, disabled control,
+               never a dropdown that opens to nothing. (PM, 2026-12-03.) */
+            disabled={areas.length === 0 && !homeAreaId}
             onChange={(e) => {
               setChosen(e.target.value);
               areaFormRef.current?.requestSubmit();
@@ -85,6 +91,11 @@ export function AreaSelect({
           >
             {homeAreaId && <option value="home">Use my home area</option>}
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {areas.length === 0 && !homeAreaId && (
+              <option value="">
+                {cityName ? `${cityName} areas aren't loaded yet` : "Areas aren't loaded yet"}
+              </option>
+            )}
           </select>
           <noscript>
             <button type="submit" className="chip" style={{ minHeight: 36, marginLeft: 6 }}>Change</button>
@@ -142,7 +153,12 @@ export function AreaSelect({
       </span>
 
       {/* ---- the message line, on its own, always ---- */}
-      {problem ? (
+      {areas.length === 0 && !homeAreaId ? (
+        <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
+          Ally couldn&apos;t load {cityName ?? "your city"}&apos;s areas just now, reload in a
+          minute to try again. The nearest landmark still narrows things down.
+        </span>
+      ) : problem ? (
         <span role="alert" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
           {problem} Pick an area above instead.
         </span>
