@@ -16,7 +16,7 @@ import * as store from "./store";
 import * as auth from "./auth";
 import * as rules from "./rules";
 import * as persist from "./persist";
-import { MOVE_FROM_OPTIONS } from "./onboarding";
+import { isRealPlace } from "./onboarding";
 import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 import {
@@ -650,7 +650,7 @@ export async function saveProfileDetailsAction(formData: FormData) {
      uses; anything else is ignored, keeping the previous value. */
   const place = (key: string): string | undefined => {
     const v = text(key);
-    return v === "" || MOVE_FROM_OPTIONS.includes(v) ? v : undefined;
+    return v === "" || isRealPlace(v) ? v : undefined;
   };
   const spend = text("spendRupees");
   const spendRupees = spend === "" ? undefined : Number(spend.replace(/[^\d.]/g, ""));

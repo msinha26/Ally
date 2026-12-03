@@ -8,7 +8,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
   MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, screenFlow,
   LOOKING_FOR_THEMES,
   type Answers,
@@ -583,11 +583,37 @@ describe("where you moved from is a validated city and state", () => {
     assert.ok(MOVE_FROM_OPTIONS.every((o) => /^[A-Za-z ]+, [A-Za-z ]+$/.test(o)));
   });
 
-  test("picking from the list passes; a made-up or half-typed place does not", () => {
+  test("a listed pick passes, and so does a TYPED city with a real state (PM request 2026-12-03)", () => {
     assert.equal(v("Pune, Maharashtra"), null);
-    assert.ok(v("Narnia"), "an invented city must not be stored");
+    /* The PM typed "chapra, Bihar" and was refused — only big cities were
+       listed. Now the state is what is validated (picked, never typed into
+       being) and the city half accepts the person's own words. */
+    assert.equal(v("Chhapra, Bihar"), null, "Chhapra is not on the list, but Bihar is real");
+    assert.equal(v("Some Small Town, Bihar"), null, "a typed town with a picked state passes");
+    assert.ok(v("Narnia"), "no state at all must not pass");
     assert.ok(v("Pune"), "a city without the state is not a pick yet");
-    assert.match(v("Narnia"), /pick/i);
+    assert.ok(v("Pune, Narnia"), "a made-up state must not pass");
+    assert.match(v("Pune"), /pick/i);
+  });
+
+  test("the typed-city rule is a shared contract, and the state half is strict", () => {
+    assert.ok(isRealPlace("Chhapra, Bihar"));
+    assert.ok(isRealPlace("Some Small Town, Bihar"));
+    assert.ok(!isRealPlace("Pune"));
+    assert.ok(!isRealPlace("Pune, Narnia"));
+    assert.ok(!isRealPlace("Narnia"));
+  });
+
+  test("every state and union territory is covered, each with cities to show", () => {
+    for (const st of MOVE_FROM_STATES) {
+      assert.ok(citiesInState(st).length >= 1, `${st} needs at least one city`);
+    }
+    /* The states the PM's move-from story can reach: Bihar (Chhapra's),
+       plus the small ones a flat big-city list skips. */
+    for (const st of ["Bihar", "Tripura", "Manipur", "Nagaland", "Mizoram", "Arunachal Pradesh", "Sikkim", "Ladakh", "Andaman and Nicobar Islands"]) {
+      assert.ok(MOVE_FROM_STATES.includes(st), `${st} is in the state dropdown`);
+    }
+    assert.ok(citiesInState("Bihar").includes("Chhapra"));
   });
 
   test("a settled person is never asked", () => {
@@ -697,7 +723,7 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.ok(q.validate!("Lucknow"), "a city without a state does not pass");
     assert.ok(q.validate!("Narnia, Narnia"), "a made-up place does not pass");
     assert.ok(MOVE_FROM_STATES.includes("Uttar Pradesh"), "the state dropdown's data");
-    assert.deepEqual(citiesInState("Uttar Pradesh"), ["Noida", "Lucknow", "Kanpur", "Varanasi", "Agra"]);
+    assert.deepEqual(citiesInState("Uttar Pradesh"), ["Noida", "Greater Noida", "Lucknow", "Kanpur", "Varanasi", "Agra", "Meerut", "Ghaziabad", "Prayagraj", "Bareilly", "Aligarh", "Moradabad", "Saharanpur", "Gorakhpur", "Firozabad", "Jhansi", "Muzaffarnagar", "Mathura", "Rampur", "Shahjahanpur", "Farrukhabad", "Hapur", "Etawah", "Mirzapur", "Bulandshahr", "Sambhal", "Amroha", "Raebareli", "Orai", "Sitapur", "Banda", "Jaunpur", "Azamgarh", "Badaun", "Gonda", "Unnao", "Khurja", "Modinagar", "Vrindavan"]);
     assert.notEqual(q.mandatory, true, "the R-03 mandatory set is still six");
     assert.ok(!MANDATORY_KEYS.includes("native_place"));
     assert.ok(keys(settled).includes("native_place"), "a settled person has one too");

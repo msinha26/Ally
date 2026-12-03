@@ -14,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics } from "@/lib/coverage";
 import {
-  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
+  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
@@ -171,14 +171,6 @@ export default function OnboardingPage() {
     current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "") &&
     (pairKey === null || side.trim() !== "");
   const isLast = index + 1 >= applicable.length;
-
-  /* City suggestions for "where did you move from": typed prefix, capped,
-     so the list is never a wall. The datalist covers keyboard users too. */
-  const cityMatches = useMemo(() => {
-    if (q.key !== "moved_from" || !current.trim()) return [];
-    const needle = current.trim().toLowerCase();
-    return MOVE_FROM_OPTIONS.filter((o) => o.toLowerCase().startsWith(needle)).slice(0, 6);
-  }, [q.key, current]);
 
 
   /* The clarify route reads the answer back: extraction + the deep-dive
@@ -543,37 +535,6 @@ export default function OnboardingPage() {
               />
             )}
 
-            {/* City and state, picked from a validated list: what is stored
-                is a real place, spelled one way. */}
-            {q.type === "city" && (
-              <>
-                <input
-                  className="input"
-                  list="move-from-cities"
-                  placeholder="Start typing your city"
-                  value={current}
-                  onChange={(e) => setDraft(e.target.value)}
-                  aria-label={prompt}
-                />
-                <datalist id="move-from-cities">
-                  {MOVE_FROM_OPTIONS.map((o) => <option key={o} value={o} />)}
-                </datalist>
-                {cityMatches.length > 0 && cityMatches.every((o) => o !== current.trim()) && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {cityMatches.map((o) => (
-                      <button
-                        key={o} type="button"
-                        className={current === o ? "chip chip-on" : "chip"}
-                        onClick={() => setDraft(o)} aria-pressed={current === o}
-                      >
-                        {o}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-
             {/* A Profile field such as native place: two dropdowns, not a
                 text box — the state first, then the cities of that state.
                 The stored value is one shape, "City, State", exactly what
@@ -603,6 +564,29 @@ export default function OnboardingPage() {
                   {placeStateOf(current) &&
                     citiesInState(placeStateOf(current)).map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
+                {/* No list holds every town in India (PM request 2026-12-03:
+                    "all the cities are not listed" — Chhapra, Bihar was
+                    refused). Once the state is picked, the person can type
+                    their own city: the state is validated because it was
+                    picked, and the city is their words. */}
+                <input
+                  className="input"
+                  type="text"
+                  placeholder={placeStateOf(current) ? "City not listed? Type it here" : "Select a state first"}
+                  value={
+                    placeStateOf(current) && placeCityOf(current) &&
+                    !citiesInState(placeStateOf(current)).includes(placeCityOf(current))
+                      ? placeCityOf(current)
+                      : ""
+                  }
+                  onChange={(e) =>
+                    setDraft(e.target.value.trim()
+                      ? `${e.target.value}, ${placeStateOf(current)}`
+                      : (placeStateOf(current) ?? ""))
+                  }
+                  disabled={!placeStateOf(current)}
+                  aria-label={`${prompt} — city if not listed`}
+                />
               </>
             )}
 
