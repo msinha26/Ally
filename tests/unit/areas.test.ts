@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, mergeCityAreas, nameKey,
-  nearestAreas, resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
+  nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -129,5 +129,17 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
     await getAreas();
     await getAreas();
     assert.equal(calls, 1, "the process-wide cache serves the second render");
+  });
+});
+
+/* The live chain's User-Agent (PM report 2026-12-03: "Mumbai areas
+   aren't loaded yet" - the mirrors answer a bare fetch with 429 "Please
+   include a meaningful User-Agent string"). The header is a contract
+   with the mirror operators: a real client name, and where its code
+   lives. */
+describe("the Overpass User-Agent", () => {
+  test("names Ally and carries the repo URL", () => {
+    assert.ok(/Ally/.test(OVERPASS_USER_AGENT));
+    assert.ok(/github\.com/.test(OVERPASS_USER_AGENT));
   });
 });

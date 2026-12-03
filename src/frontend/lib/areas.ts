@@ -84,6 +84,15 @@ const OVERPASS_ENDPOINTS = [
   "https://overpass.private.coffee/api/interpreter",
 ];
 
+/* PM report 2026-12-03 ("Why is it not loaded yet?" - Mumbai areas
+   aren't loaded yet): Node's fetch sends NO User-Agent, and the mirrors
+   that were reachable answered 429 "Please include a meaningful
+   User-Agent string with your requests to avoid rate-limiting". Every
+   mirror was failing for a HEADER, not the network. The mirrors'
+   operators ask for a real UA so they can contact abusive clients; the
+   repo URL is the honest contact point. */
+export const OVERPASS_USER_AGENT = "Ally/1.0 (area lookup; https://github.com/msinha26/Ally)";
+
 /** How long a fetched list is trusted before a background refetch is due. */
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 /** A dropdown must not hang behind a slow mirror. */
@@ -225,7 +234,13 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
           ...(pageToken ? { pageToken } : {}),
         }),
       });
-      if (!res.ok) break;
+      if (!res.ok) {
+        /* The status, never the key: the fallback failing silently is
+           how "areas aren't loaded yet" became undiagnosable (PM report
+           2026-12-03). 403 means the key or the API, 429 the quota. */
+        console.warn(`[areas] Google fallback for ${activeCityId}: http ${res.status}`);
+        break;
+      }
       const data = (await res.json()) as {
         places?: Array<{
           displayName?: { text?: string };
@@ -249,14 +264,18 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
       break; /* Google down too: the degradation rules below take over. */
     }
   }
+  if (out.length === 0)
+    console.warn(`[areas] Google fallback for ${activeCityId}: no result passed the area filter`);
   return out.length > 0 ? out : null;
 }
 
 async function overpassFetch(): Promise<RawCityArea[] | null> {
+  const statuses: string[] = [];
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
       const res = await fetch(`${endpoint}?data=${encodeURIComponent(overpassQuery())}`, {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: { "User-Agent": OVERPASS_USER_AGENT },
       });
       if (!res.ok) continue;
       const data = (await res.json()) as {
@@ -269,10 +288,15 @@ async function overpassFetch(): Promise<RawCityArea[] | null> {
         out.push({ osmId: el.id, name: name.trim(), lat: el.lat, lng: el.lon });
       }
       if (out.length > 0) return out;
-    } catch {
+      statuses.push(`${endpoint}: http ${res.status}`);
+    } catch (e) {
       /* Mirror down or slow: the next one. */
+      statuses.push(`${endpoint}: ${(e as Error).cause ?? (e as Error).name}`);
     }
   }
+  /* One line on the server console, so "areas aren't loaded yet" is
+     diagnosable from the dev server log instead of being a mystery. */
+  console.warn(`[areas] every Overpass mirror failed for ${activeCityId}: ${statuses.join("; ")}`);
   return null;
 }
 
