@@ -40,7 +40,7 @@ import { cityById } from "./cities.ts";
  *
  *  GOOGLE FALLBACK (PM, 2026-12-03): OpenStreetMap first, Google second.
  *  When every Overpass mirror fails, and a Places API key is present in
- *  the environment as GOOGLE_MAPS_API_KEY, the same bbox is asked to
+ *  the environment as GOOGLE_MAPS_SERVER_KEY, the same bbox is asked to
  *  Google's Places API instead, so a network that can't reach the free
  *  mirrors still gets a real area list. Google is a FALLBACK, never the
  *  source: no key, no Google call, and the next Overpass success replaces
@@ -175,10 +175,12 @@ async function fetchCityAreas(): Promise<RawCityArea[] | null> {
 /* --------------------------------------------------- google, as fallback -- */
 
 /** The Places API key, read at CALL time so it can be added without a
- *  restart of the process that loaded this module. Absent means the
+ *  restart of the process that loaded this module. This is the repo's ONE
+ *  server key, the same GOOGLE_MAPS_SERVER_KEY the integrations use
+ *  (Places, Geocoding, Routes), not a new variable. Absent means the
  *  fallback simply does not exist. */
 function googleApiKey(): string | undefined {
-  const k = process.env.GOOGLE_MAPS_API_KEY;
+  const k = process.env.GOOGLE_MAPS_SERVER_KEY;
   return typeof k === "string" && k.trim() ? k.trim() : undefined;
 }
 
