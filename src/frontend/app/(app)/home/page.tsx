@@ -23,7 +23,7 @@ import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces,
-  meView, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId, seed,
+  meView, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -84,7 +84,7 @@ export default async function HomePage({
         <div>
           <h1 className="h1">{greeting()}</h1>
           <p className="meta" style={{ margin: 0 }}>
-            Day {day} in {seed.cities[0].name}
+            Day {day} in {cityName}
           </p>
         </div>
         <Link

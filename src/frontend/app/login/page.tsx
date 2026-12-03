@@ -11,7 +11,6 @@ import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { loginAction, loginGoogleAction, resendAction } from "@/lib/actions";
 import { googleOAuthConfigured } from "@/lib/google-oauth";
-import { DEMO_PASSWORD } from "@/lib/seed";
 
 export default async function LoginPage({
   searchParams,
@@ -110,20 +109,10 @@ export default async function LoginPage({
             I&apos;m new here — sign up
           </Link>
 
-          {/* A demo seam, and labelled as one. Only the newcomer account is
-              named: printing the moderator's address and password here would
-              hand the console to every visitor, which defeats item 22 far more
-              cheaply than guessing the URL. The moderator credentials are in
-              src/frontend/README.md, for whoever is running the build. */}
-          <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13 }}>
-            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
-              This build&apos;s demo account
-            </strong>
-            <span className="muted">
-              priya@example.in — the seeded demo account, a settled local in Koramangala.
-            </span>
-            <span className="muted">Password: {DEMO_PASSWORD}</span>
-          </div>
+          {/* PM rule 2026-12-03 ("I am entering real customer data. There is
+              no test data."): the demo-account card is gone, along with the
+              demo account itself. A person signs in with their OWN account,
+              and there is nothing else to say on the login screen. */}
 
         </div>
       </main>

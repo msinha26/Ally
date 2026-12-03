@@ -39,7 +39,26 @@ areas.setAreaFetcherForTests(async () => []);
 await areas.getAreas();
 
 
-beforeEach(() => store.resetStore());
+beforeEach(() => {
+  store.resetStore();
+  /* PM rule 2026-12-03 ("real customer data, no test data"): the store
+     boots EMPTY now - no demo login, no acting persona. Every test acts
+     as a REAL signed-up person, the same way the app establishes one. */
+  asSomebody();
+});
+
+/* A confirmed account, created through the real signup flow, so the
+   acting person exists before any store read. asNewcomer() stays for the
+   tests that need a SECOND, newcomer identity. */
+function asSomebody(): void {
+  const r = auth.createAccount({ email: "you@example.in", password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+  /* The onboarding basics a real person enters before Home or Ask: with
+     no home area there is no area to curate for, and createRequest now
+     says so instead of inventing a seeded one (PM rule 2026-12-03). */
+  store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
+}
 
 /* The seeded conversations went with the seeded newcomer (PM request
    2026-12-03): a thread now exists only because a person started one.
@@ -249,6 +268,7 @@ describe("matching: hard filters, with a reason for each rejection", () => {
     assert.ok(outA.filteredOut.some((f) => f.name.startsWith("Rahul") && /broker/.test(f.reason)));
 
     store.resetStore();
+    asSomebody();
     const b = (await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true })).request;
     const outB = store.matchHelpers(b);
     assert.ok(outB.notified.some((n) => n.person.displayName.startsWith("Rahul")), "opted in, so included");
@@ -794,8 +814,12 @@ describe("open to being a helper is one yes/no toggle (R-33)", () => {
 
 describe("roles are never chosen by the client (items 22 to 25)", () => {
   test("a moderator address resolves to the moderator role", async () => {
-    const a = auth.accountByEmail("moderator@ally.example.in")!;
-    assert.equal(rules.roleForEmail(a.email), "moderator");
+    /* PM rule 2026-12-03: there is no seeded moderator ACCOUNT. One is
+       created through the real signup flow, and the ROLE comes from the
+       address (items 22 to 25), never from a stored field. */
+    const r = auth.createAccount({ email: "moderator@ally.example.in", password: "a-long-enough-pw", via: "email" });
+    assert.ok("account" in r);
+    assert.equal(rules.roleForEmail(r.account.email), "moderator");
   });
 
   test("a newly signed-up person is a user, whatever they send", async () => {
@@ -816,15 +840,21 @@ describe("roles are never chosen by the client (items 22 to 25)", () => {
     assert.equal(store.currentUser().email, "acting@example.in");
   });
 
-  test("the seeded moderator's own account points at the moderator user", async () => {
-    const a = auth.accountByEmail("moderator@ally.example.in")!;
-    store.setActingUser(a.userId);
-    assert.equal(store.currentUser().staffRole, "moderator");
+  test("no account is pre-attached to the moderator persona (PM rule: no seeded logins)", async () => {
+    /* The persona user stays (a helper the PM kept), but nobody can LOG
+       IN as them: an account exists only through a real signup. */
+    assert.equal(auth.accountByEmail("moderator@ally.example.in"), undefined);
+    assert.equal(auth.accountByEmail("priya@example.in"), undefined);
   });
 });
 
 describe("the search area is the person's, and it moves the picks (item 5)", () => {
-  test("it defaults to the home area", async () => {
+  test("it defaults to the home area, and a person without one has NO default (PM rule: no seed)", async () => {
+    const r = auth.createAccount({ email: "arealess@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
+    assert.equal(store.searchAreaId(), "", "a fresh signup with no home area has no default area");
+    store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
     assert.equal(store.searchAreaId(), store.currentUser().homeAreaId);
   });
 
@@ -903,6 +933,7 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
   });
 
   test("going back to the home area re-measures again, not from a stale cache", async () => {
+    store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
     store.setSearchArea("area-whit");
     const away = (await store.forYou()).map((p) => `${p.placeId}@${p.distanceM}`);
     store.setSearchArea(null);
@@ -1372,10 +1403,12 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("an introvert and an extrovert are not shown the same order", async () => {
     store.resetStore();
+    asSomebody();
     store.profile().personality.socialEnergy = "introvert";
     const quiet = (await store.forYou()).map((p) => p.name);
 
     store.resetStore();
+    asSomebody();
     store.profile().personality.socialEnergy = "extrovert";
     const loud = (await store.forYou()).map((p) => p.name);
 
@@ -1384,6 +1417,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("liking a place changes what is suggested next", async () => {
     store.resetStore();
+    asSomebody();
     const before = (await store.forYou()).map((p) => p.name);
     const liked = (await store.forYou()).find((p) => p.placeId === "gp-reading-cafe");
     assert.ok(liked, "the seeded reading cafe should be in range");
@@ -1399,6 +1433,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("a pick says why it fits, and never cites anything unfetched", async () => {
     store.resetStore();
+    asSomebody();
     for (const p of await store.forYou()) {
       assert.ok(p.reason.trim().length > 0);
       assert.ok(p.whyItFits.length > 0, `${p.name} has no stated reason to be here`);
@@ -1407,6 +1442,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("an absolute no is still a hard filter, not a ranking penalty (R-13)", async () => {
     store.resetStore();
+    asSomebody();
     const target = (await store.forYou())[0];
     store.profile().absoluteNos = [target.name.toLowerCase()];
     store.refreshForYou();
@@ -1415,6 +1451,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("personality never empties the list", async () => {
     store.resetStore();
+    asSomebody();
     store.profile().personality = { initiative: "low", socialEnergy: "introvert", pace: "slow" };
     assert.ok((await store.forYou()).length > 0);
   });
@@ -1583,17 +1620,22 @@ describe("the app consumes API results, not the seed (item 46)", () => {
     }
   });
 
-  test("qualities are Ally's own records, cited as such, not attributed to Google", async () => {
-    const q = store.allyQualitiesFor("gp-reading-cafe");
-    assert.ok(q.length > 0);
+  test("qualities are Ally's own records, and none exist until they are real (PM rule: no seed)", async () => {
+    /* PM rule 2026-12-03 ("real customer data, no test data"): the seeded
+       places' editorial qualities were demo data shown as Ally's real
+       records. The seam now answers nothing until real place_records
+       exist. */
+    assert.deepEqual(store.allyQualitiesFor("gp-reading-cafe"), []);
     const { request } = await store.createRequest({
       questionText: "a quiet cafe to read", areaId: "area-hsr",
     });
-    assert.ok(store.sourcesFor(request.id).some((s) => s.kind === "ally_records"));
+    /* Whatever IS shown is the client's payload, cited by its real source. */
+    assert.ok(store.sourcesFor(request.id).some((s) => s.kind === "google_places"));
   });
 
   test("likes are read back from fetched picks, not from the seed table", async () => {
     store.resetStore();
+    asSomebody();
     const pick = (await store.forYou())[0];
     store.recordFeedback(pick.id, "like", null);
     const liked = store.likedPlaces();
@@ -1707,6 +1749,7 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
      Reports said "Day 0 in Bengaluru" forever. */
   test("the arrival answer becomes the counted-from date, never a downgrade", () => {
     store.resetStore();
+    asSomebody();
     const me = store.currentUser();
     /* The seeded demo account is a settled local with no arrival date to
        count from; the answer under test is the newcomer's. */
@@ -1832,6 +1875,11 @@ describe("the Profile tab's edit (everything but name and gender)", () => {
 
 describe("the profile version history (the PM's continuity rule)", () => {
   test("onboarding writes version 1 as Ally's, an edit writes version 2 as the user's", () => {
+    /* A FRESH person, so the version ledger starts at 1 for them
+       (asSomebody's own onboarding already wrote a version). */
+    const r = auth.createAccount({ email: "versions@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
     store.applyOnboardingAnswers(
       { profession: "accountant", weekends: "napping games", passion: "talk to people" },
       "You are an accountant. Your weekends are napping games."

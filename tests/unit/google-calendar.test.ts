@@ -16,6 +16,7 @@ import assert from "node:assert/strict";
 
 import { resetStore } from "../../src/frontend/lib/store.ts";
 import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
 import { addSlot } from "../../src/frontend/lib/store.ts";
 import {
   CALENDAR_SCOPE, SLOT_TIME_ZONE, calendarConfigured, calendarConsentUrl,
@@ -52,6 +53,12 @@ const SLOT = { id: "rs-1", title: "Café X", weekday: 5, startTime: "16:00", end
 
 beforeEach(() => {
   resetStore();
+  /* PM rule 2026-12-03 ("real customer data, no test data"): the store
+     boots EMPTY now - no demo login, no acting persona. Every test acts
+     as a REAL signed-up person. */
+  const r = auth.createAccount({ email: "you@example.in", password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
   delete process.env.GOOGLE_OAUTH_CLIENT_ID;
   delete process.env.GOOGLE_OAUTH_CLIENT_SECRET;
   delete process.env.GOOGLE_TOKEN_ENCRYPTION_KEY;

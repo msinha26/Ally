@@ -120,18 +120,22 @@ describe("login (item 2)", () => {
   test("an unknown address gives the same answer as a wrong password", () => {
     assert.deepEqual(authenticate("ghost@example.in", GOOD), { error: "mismatch" });
   });
-  test("the seeded demo account is confirmed and can log in", () => {
-    assert.ok(accountByEmail("priya@example.in")?.confirmedAt);
-    assert.ok("account" in authenticate("priya@example.in", DEMO_PASSWORD));
-  });
-  test("the seeded moderator account can log in too", () => {
-    assert.ok("account" in authenticate("moderator@ally.example.in", DEMO_PASSWORD));
+  test("a REAL confirmed account can log in (PM rule: no seeded demo logins)", () => {
+    /* PM rule 2026-12-03 ("real customer data, no test data"): there is
+       no seeded demo account any more. A person exists because they SIGNED
+       UP, and the login path is tested on one of those. */
+    const r = createAccount({ email: "login@example.in", password: GOOD, via: "email" });
+    assert.ok("account" in r);
+    assert.ok(confirmAccount(r.token) !== null);
+    assert.ok(accountByEmail("login@example.in")?.confirmedAt);
+    assert.ok("account" in authenticate("login@example.in", GOOD));
   });
 });
 
 describe("sessions", () => {
   test("a token resolves to its account until it is ended", () => {
-    const a = accountByEmail("priya@example.in")!;
+    const r = createAccount({ email: "sessions@example.in", password: GOOD, via: "email" });
+    const a = r.account;
     const tok = startSession(a.id);
     assert.equal(sessionAccount(tok)?.id, a.id);
     endSession(tok);
@@ -177,7 +181,8 @@ describe("a new account is a usable account (review C2)", () => {
 
 describe("a session does not live forever (review I7)", () => {
   test("a token older than its lifetime stops resolving", () => {
-    const a = accountByEmail("priya@example.in")!;
+    const r = createAccount({ email: "expire@example.in", password: GOOD, via: "email" });
+    const a = r.account;
     const tok = startSession(a.id);
     const row = db().sessions.find((s) => s.token === tok)!;
     row.createdAt = new Date(Date.now() - 31 * 86_400_000).toISOString();

@@ -15,6 +15,7 @@ import {
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
 import * as areasModule from "@/lib/areas";
+import { cityById } from "@/lib/cities";
 import { backFromPeopleMap } from "@/lib/map";
 import { PeopleBoard } from "./PeopleBoard";
 import { YourPinMap } from "./YourPinMap";
@@ -33,6 +34,17 @@ export default async function PeoplePage({
   await requireUser();
   /* Any city (2026-12-03): the notice names the person's own city. */
   const cityName = seed.cities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
+  /* PM rule 2026-12-03 ("no test data"): no seeded centroid fallback.
+     When an area cannot be resolved the map centres on the ACTING
+     city's own bounding box, from the registry - real geometry,
+     never a demo pin and never a hard-coded coordinate. */
+  const actingCity = cityById(currentUser().cityId ?? "");
+  const cityCentre = actingCity
+    ? {
+        lat: (actingCity.bbox.south + actingCity.bbox.north) / 2,
+        lng: (actingCity.bbox.west + actingCity.bbox.east) / 2,
+      }
+    : { lat: 0, lng: 0 };
   await areasModule.getAreas();
 
   const { requestId } = await params;
@@ -106,7 +118,7 @@ export default async function PeoplePage({
               areaName={from.areaName}
               landmarkName={from.landmarkName}
               plot={from.plot}
-              areaCentroid={areasModule.areaById(from.areaId)?.centroid ?? seed.areas[0].centroid}
+              areaCentroid={areasModule.areaById(from.areaId)?.centroid ?? cityCentre}
             />
             <p className="muted" style={{ margin: 0, fontSize: 11 }}>
               Pins show neighbourhoods and public landmarks only, never an exact location.
@@ -163,7 +175,7 @@ export default async function PeoplePage({
         requestId={req.id}
         areaName={areaName}
         centreName={area?.name ?? ""}
-        centre={area?.centroid ?? seed.areas[0].centroid}
+        centre={area?.centroid ?? cityCentre}
         people={people}
         isCompany={req.kind === "company"}
       />

@@ -10,8 +10,17 @@ import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
 
-beforeEach(() => store.resetStore());
+beforeEach(() => {
+  store.resetStore();
+  /* PM rule 2026-12-03 ("real customer data, no test data"): the store
+     boots EMPTY now - no demo login, no acting persona. Every test acts
+     as a REAL signed-up person, the same way the app establishes one. */
+  const r = auth.createAccount({ email: "you@example.in", password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+});
 
 describe("what is connected at the start", () => {
   test("email is on, because they signed up with it", () => {

@@ -4,9 +4,7 @@ import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import {
-  allyQualitiesFor, db, forYou, myRequests, placeDetail, profile, seed, weekdayName,
-} from "@/lib/store";
+import {allyQualitiesFor, db, forYou, myRequests, placeDetail, profile, weekdayName} from "@/lib/store";
 import { safetyFlagFor, withinBudget, BUDGET_TOLERANCE_PCT } from "@/lib/rules";
 import { SafetyFlag, SourceLink } from "@/components/Trust";
 import { formatDistance, formatTravel, usefulFor } from "@/lib/format";
@@ -48,8 +46,11 @@ export default async function PickDetailsPage({
   const hours = detail.hours[weekday];
   const flags = db().placeFlags.filter((f) => f.googlePlaceId === placeId);
   const flag = safetyFlagFor(flags);
-  const areaId = seed.placeAreaId(placeId);
-  const areaName = areas.areaById(areaId ?? "")?.name ?? "";
+  /* PM rule 2026-12-03 ("no test data"): the seed's place-to-area table
+     was demo data. The area is the one the REQUEST that produced this
+     pick was asked in - real, and already in the pick's own request. */
+  const pickRequest = myRequests().find((r) => r.picks.some((pk) => pk.placeId === placeId));
+  const areaName = areas.areaById(pickRequest?.areaId ?? "")?.name ?? "";
 
   const inBudget = withinBudget(detail.priceMinor, p.budgetDefaultMinor);
   const localSaid = db().messages.find((m) => /quiet|calm|front room|well lit/i.test(m.body));

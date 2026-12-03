@@ -110,90 +110,48 @@ interface State {
 
 const DAY_MS = 86_400_000;
 
+/* PM rule 2026-12-03 ("I am entering real customer data. There is no
+   test data."), de-seeding stage 3: the live database boots EMPTY of demo
+   activity. What a fresh process holds is the helper PERSONAS and nothing
+   else - no demo login accounts, no seeded requests, notifications,
+   threads, messages, plan steps, rhythm, surveys, check-ins, connections,
+   reports, moderation cases, learnings, place flags or consent grant.
+   Every one of those is created by real flows (sign-up bootstraps the
+   profile, the plan, check-ins; asking creates requests; matching
+   notifies; talking creates threads). The personas stay (PM: keep the
+   helper profiles) - they are the locals a real person can be matched
+   with, never a demo identity the person is dropped into. The seed module
+   remains, in full, as a test fixture: tests that need demo state BUILD
+   it through the same real flows. */
 function build(): State {
-  const planSteps: PlanStep[] = seed.planSteps.map((s, i) => {
-    const ci = seed.contentItems.find((c) => c.id === s.contentItemId)!;
-    return {
-      id: `ps-${i + 1}`, userId: seed.CURRENT_USER_ID, contentItemId: ci.id,
-      group: ci.group, position: i, status: s.status, reorderNote: null,
-    };
-  });
-
-  const requests: AllyRequest[] = seed.seedRequests.map((r) => ({
-    id: r.id, userId: seed.CURRENT_USER_ID, kind: r.kind, questionText: r.questionText,
-    areaId: r.areaId, radiusKm: 20, budgetMinor: 30000, audience: "anyone",
-    audienceText: null, includeBrokers: r.kind === "housing",
-    status: r.status, routerLabel: r.kind, needsLocalJudgement: r.kind === "ask_locals",
-    answer: r.kind === "fact"
-      ? [{
-          text: "Any operator store will activate a prepaid SIM the same day. Take your ID and a passport photo, and expect a verification call to your local address.",
-          source: {
-            name: "Ally checked content, Bengaluru", date: seed.TODAY(),
-            confidence: "medium" as Confidence,
-            confidenceReason: "fits what you asked; not enough data yet to be sure",
-            openUrl: "https://example.in/ally/checked/sim",
-          },
-        }]
-      : null,
-    picks: [], createdAt: r.createdAt,
-  }));
-
-  const notifications: RequestNotification[] = [];
-  for (const n of seed.seedNotifications) {
-    n.helperIds.forEach((h, i) => {
-      notifications.push({
-        requestId: n.requestId, helperId: h, rank: i,
-        matchReason: { seeded: true },
-        notifiedAt: requests.find((r) => r.id === n.requestId)!.createdAt,
-        repliedAt: h === "u-priya" || h === "u-rahul" ? new Date(Date.now() - 2 * 3_600_000).toISOString() : null,
-        declinedAt: null,
-      });
-    });
-  }
-
-  const stamp = (days: number) => new Date(Date.now() - days * DAY_MS).toISOString();
-
-  /* The two seeded ways in. Both use the demo password, which the login screen
-     shows: seeded state that cannot be reached is state nobody can review. */
-  const accounts: Account[] = [
-    {
-      id: "acc-demo", email: "priya@example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
-      via: "email", confirmedAt: stamp(12), userId: seed.CURRENT_USER_ID, createdAt: stamp(12),
-    },
-    {
-      id: "acc-mod", email: "moderator@ally.example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
-      via: "email", confirmedAt: stamp(60), userId: "u-mod", createdAt: stamp(60),
-    },
-  ];
-
   return {
-    accounts,
+    accounts: [],
     sessions: [],
     confirmTokens: [],
     outbox: [],
     calendarGrants: [],
-    actingUserId: seed.CURRENT_USER_ID,
+    actingUserId: "",
     askingFrom: {},
     candidateIds: {},
     users: structuredClone(seed.users),
     profiles: structuredClone(seed.profiles),
     privateAttributes: structuredClone(seed.privateAttributes),
-    learnings: structuredClone(seed.learnings),
+    learnings: [],
     helperSettings: structuredClone(seed.helperSettings),
-    placeFlags: structuredClone(seed.placeFlags),
-    requests,
+    placeFlags: [],
+    requests: [],
     sourceFetches: [],
-    notifications,
-    threads: structuredClone(seed.threads),
-    messages: structuredClone(seed.messages),
-    planSteps,
-    rhythmSlots: structuredClone(seed.rhythmSlots),
-    rhythmMarks: structuredClone(seed.rhythmMarks),
-    surveys: structuredClone(seed.surveyResponses),
-    checkins: structuredClone(seed.checkinSettings),
-    connections: structuredClone(seed.connections),
-    reports: structuredClone(seed.reports),
-    cases: structuredClone(seed.moderationCases),
+    notifications: [],
+    threads: [],
+    messages: [],
+    planSteps: [],
+    rhythmSlots: [],
+    rhythmMarks: [],
+    surveys: [],
+    checkins: [],
+    connections: [],
+    reports: [],
+    cases: [],
     savedPickIds: [],
     likedPickIds: [],
     likedSnapshots: [],
@@ -203,7 +161,7 @@ function build(): State {
     profileHistory: [],
     feedback: [],
     strikes: [],
-    consent: { version: "2026-11-01", grantedAt: new Date(Date.now() - 12 * DAY_MS).toISOString() },
+    consent: null,
     onboardingAnswers: {},
     seq: 1,
   };
@@ -250,7 +208,13 @@ export function outbox(): OutboxMessage[] {
 }
 
 export function currentUser(): User {
-  return db().users.find((u) => u.id === actingUserId()) ?? db().users.find((u) => u.id === seed.CURRENT_USER_ID)!;
+  /* No seeded fallback identity (PM rule 2026-12-03: real customer data
+     only). requireUser() sets the acting person before any page reads the
+     store; reaching here without one is a wiring bug, and a clear crash
+     is worth more than silently acting as a demo persona. */
+  const u = db().users.find((x) => x.id === actingUserId());
+  if (!u) throw new Error(`currentUser(): no acting user ("${actingUserId()}") - requireUser() must run first`);
+  return u;
 }
 
 export function userById(uid: string): User | undefined {
@@ -557,7 +521,14 @@ export async function createRequest(input: {
      then the home area. A chosen area is never silently reverted. */
   const known = (id: string | null | undefined): string | null =>
     id && areas.areaById(id) ? id : null;
-  const areaId = known(input.areaId) ?? known(me.searchAreaId) ?? known(me.homeAreaId) ?? seed.areas[0].id;
+  const areaId = known(input.areaId) ?? known(me.searchAreaId) ?? known(me.homeAreaId);
+  if (!areaId) {
+    /* PM rule 2026-12-03 ("no test data"): there is no seeded default
+       area any more. A question needs a place to be about - the ask form's
+       own area, the Home dropdown's, or the person's home area. None of
+       them set is a wiring bug to name, not a demo area to invent. */
+    throw new Error("createRequest: no area chosen - set the ask form's area or a home area first");
+  }
 
   const routed = routeRequest(input.questionText);
 
@@ -675,7 +646,8 @@ function answerFromCheckedContent(req: AllyRequest): void {
 async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promise<void> {
   const p = profile();
   const learned = db().learnings.filter((l) => !l.removedByUser).map((l) => l.statement);
-  const area = areas.areaById(req.areaId ?? "") ?? seed.areas[0];
+  const area = areas.areaById(req.areaId ?? "");
+  if (!area) return; /* PM rule: no seeded fallback area - nothing to measure from */
 
   /* Who this person is, from their own profile and their own feedback. It is
      needed BEFORE the fetch, because it decides which kinds of place are
@@ -929,8 +901,11 @@ export function myRequests(): AllyRequest[] {
  * question searches can never disagree.
  */
 export function searchAreaId(): string {
+  /* PM rule 2026-12-03 ("no test data"): no seeded default area. A person
+     who has not set one has none, and the surfaces say so; onboarding sets
+     a home area before Home ever renders. */
   const me = currentUser();
-  return me.searchAreaId ?? me.homeAreaId ?? seed.areas[0].id;
+  return me.searchAreaId ?? me.homeAreaId ?? "";
 }
 
 /** The longest a landmark label may be. Long enough for "Yelahanka New Town
@@ -1169,8 +1144,14 @@ export function askingFromView(requestId: string): {
   plot: { x: number; y: number };
 } {
   const req = requestById(requestId);
-  const area = areas.areaById(req?.areaId ?? "") ?? seed.areas[0];
+  const area = areas.areaById(req?.areaId ?? "");
   const landmarkName = db().askingFrom[requestId] ?? null;
+  /* PM rule 2026-12-03 ("no test data"): an area id that no longer
+     resolves is named as unknown, never replaced by a seeded area. The
+     pin goes to the map's centre because there is nothing real to plot. */
+  if (!area) {
+    return { areaId: req?.areaId ?? "", areaName: "", landmarkName, plot: { x: 50, y: 50 } };
+  }
   return {
     areaId: area.id,
     areaName: area.name,
@@ -1189,8 +1170,12 @@ export function askingFromView(requestId: string): {
  *
  * This is the seam where the real system reads `place_records` from Postgres.
  */
-export function allyQualitiesFor(placeId: string): string[] {
-  return seed.places.find((p) => p.googlePlaceId === placeId)?.qualities ?? [];
+export function allyQualitiesFor(_placeId: string): string[] {
+  /* PM rule 2026-12-03 ("I am entering real customer data. There is no
+     test data."): the seeded places' editorial qualities were demo data
+     presented as Ally's real records. This seam reads the real
+     place_records when they exist; until then it answers NOTHING. */
+  return [];
 }
 
 /** Which places the client actually returned for a request. Nothing may be
@@ -1271,7 +1256,11 @@ export interface MatchOutcome {
  */
 export function matchHelpers(req: AllyRequest): MatchOutcome {
   const me = currentUser();
-  const questionArea = areas.areaById(req.areaId ?? "") ?? seed.areas[0];
+  const questionArea = areas.areaById(req.areaId ?? "");
+  /* PM rule 2026-12-03 ("no test data"): no seeded fallback area. Without
+     a real question area there is nothing to measure distance from, so
+     nobody is notified and the outcome says so. */
+  if (!questionArea) return { notified: [], filteredOut: [] };
   const forCompany = req.kind === "company";
   const now = new Date();
   const weekAgo = Date.now() - 7 * DAY_MS;
@@ -1357,9 +1346,10 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
       .sort((a, b) => a.rank - b.rank)
       .map((n) => ({
         person: publicPerson(n.helperId)!,
-        area: areas.areaById(userById(n.helperId)!.homeAreaId ?? "") ?? seed.areas[0],
+        area: areas.areaById(userById(n.helperId)!.homeAreaId ?? ""),
         replied: n.repliedAt !== null,
-      })),
+      }))
+      .filter((n): n is { person: PublicPerson; area: Area; replied: boolean } => n.area !== null),
     filteredOut,
   };
 }
@@ -1391,9 +1381,14 @@ function topicOf(question: string): string | null {
 }
 
 function helperScore(u: User, hs: HelperSettings, questionArea: Area, topic: string | null): number {
-  const theirArea = areas.areaById(u.homeAreaId ?? "") ?? seed.areas[0];
-  const sameArea = theirArea.id === questionArea.id;
-  const locality = sameArea ? 1 : Math.max(0, 1 - rules.metresBetween(theirArea.centroid, questionArea.centroid) / 20000);
+  const theirArea = areas.areaById(u.homeAreaId ?? "");
+  /* PM rule 2026-12-03 ("no test data"): a helper whose home area is not
+     in the runtime list contributes no distance signal - not a seeded
+     position. */
+  const sameArea = theirArea?.id === questionArea.id;
+  const locality = sameArea ? 1 : theirArea
+    ? Math.max(0, 1 - rules.metresBetween(theirArea.centroid, questionArea.centroid) / 20000)
+    : 0;
 
   const topicScore = topic
     ? hs.topics.some((t) => t.toLowerCase().includes(topic.toLowerCase())) ? 1 : hs.topics.length === 0 ? 0.5 : 0.2
