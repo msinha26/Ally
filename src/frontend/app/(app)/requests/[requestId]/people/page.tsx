@@ -14,6 +14,7 @@ import {
   askingFromView, landmarksIn, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
+import * as areasModule from "@/lib/areas";
 import { backFromPeopleMap } from "@/lib/map";
 import { PeopleBoard } from "./PeopleBoard";
 import { YourPinMap } from "./YourPinMap";
@@ -30,6 +31,7 @@ export default async function PeoplePage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  await areasModule.getAreas();
 
   const { requestId } = await params;
   const { location, from: cameFrom } = await searchParams;
@@ -37,7 +39,7 @@ export default async function PeoplePage({
   const req = requestById(requestId);
   if (!req) notFound();
 
-  const area = seed.areaById(req.areaId ?? "");
+  const area = areasModule.areaById(req.areaId ?? "");
   const areaName = area?.name ?? "your area";
 
   /* Run the matcher so the page shows live rule output rather than a snapshot.
@@ -59,7 +61,7 @@ export default async function PeoplePage({
     .sort((a, b) => a.rank - b.rank)
     .map((n) => {
       const u = userById(n.helperId)!;
-      const pa = seed.areaById(u.homeAreaId ?? "")!;
+      const pa = areasModule.areaById(u.homeAreaId ?? "")!;
       return {
         person: publicPerson(n.helperId)!,
         areaName: pa.name,
@@ -102,7 +104,7 @@ export default async function PeoplePage({
               areaName={from.areaName}
               landmarkName={from.landmarkName}
               plot={from.plot}
-              areaCentroid={seed.areaById(from.areaId)?.centroid ?? seed.areas[0].centroid}
+              areaCentroid={areasModule.areaById(from.areaId)?.centroid ?? seed.areas[0].centroid}
             />
             <p className="muted" style={{ margin: 0, fontSize: 11 }}>
               Pins show neighbourhoods and public landmarks only, never an exact location.
@@ -131,7 +133,7 @@ export default async function PeoplePage({
 
             <LocationPicker
               requestId={req.id}
-              areas={seed.areas.map((a) => ({ id: a.id, name: a.name }))}
+              areas={areasModule.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
               landmarks={landmarksIn(from.areaId).map((l) => ({ id: l.id, name: l.name }))}
               areaId={from.areaId}
               landmarkName={from.landmarkName}

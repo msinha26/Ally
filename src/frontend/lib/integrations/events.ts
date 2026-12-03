@@ -12,6 +12,7 @@
    documented fallback (PRD 5.7), not a failure state. */
 
 import * as seed from "../seed.ts";
+import * as areas from "../areas.ts";
 import type { EventResult, EventsClient } from "./types.ts";
 
 export const EVENTS_SOURCE_NAME = "Events, from a web search";
@@ -72,7 +73,7 @@ export function eventFromSearchResult(raw: {
 
 const stub: EventsClient = {
   async search({ areaName, lookaheadDays }) {
-    const area = seed.areas.find((a) => a.name.toLowerCase() === areaName.toLowerCase());
+    const area = areas.areaByName(areaName);
     const events = seed.events
       .filter((e) => (area ? e.areaId === area.id : true))
       .map((e) => ({ title: e.title, startsAt: e.startsAt, placeName: areaName, bookingUrl: e.bookingUrl }))

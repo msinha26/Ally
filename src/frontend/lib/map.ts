@@ -15,7 +15,7 @@
    components/GoogleAreaMap.tsx renders these and decides nothing.
    =========================================================================== */
 
-import * as seed from "./seed.ts";
+import * as areas from "./areas.ts";
 import * as rules from "./rules.ts";
 import type { Area } from "./types";
 
@@ -90,8 +90,8 @@ export function backFromPeopleMap(from: string | undefined, requestId: string): 
 
 /**
  * How far from a known neighbourhood a position can be and still count as
- * "in this city". Generous — Bengaluru is large and Ally seeds only nine
- * areas — but finite.
+ * "in this city". Generous — Bengaluru is large, and the runtime area
+ * list may name areas far from the checked content — but finite.
  */
 export const CITY_RADIUS_M = 40_000;
 
@@ -108,9 +108,11 @@ export function areaForPosition(point: { lat: number; lng: number }): {
   area: Area | null;
   outsideCity: boolean;
 } {
+  /* The full runtime list of the city's areas, so a position anywhere in
+     the city resolves to the area it is actually in. */
   let best: Area | null = null;
   let bestM = Infinity;
-  for (const a of seed.areas) {
+  for (const a of areas.areasSnapshot()) {
     const m = rules.metresBetween(point, a.centroid);
     if (m < bestM) { bestM = m; best = a; }
   }

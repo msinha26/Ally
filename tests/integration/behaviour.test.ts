@@ -15,6 +15,7 @@ import assert from "node:assert/strict";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as rules from "../../src/frontend/lib/rules.ts";
+import * as areas from "../../src/frontend/lib/areas.ts";
 
 beforeEach(() => store.resetStore());
 
@@ -760,6 +761,52 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
       assert.equal(typeof p.distanceM, "number");
       assert.ok(p.reason.trim().length > 0);
       assert.ok(p.source.name.length > 0);
+    }
+  });
+
+  test("an ask from Home uses the dropdown's area — a chosen area is never silently reverted", async () => {
+    /* The live complaint: Indiranagar picked on Home, the question still
+       answered for the home area (HSR). The ask carries no area of its
+       own, so it must mean the area the person set, not their home. */
+    store.setSearchArea("area-indi");
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read in" });
+    assert.equal(request.areaId, "area-indi");
+  });
+
+  test("a form's own area still wins over the dropdown", async () => {
+    store.setSearchArea("area-indi");
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read in", areaId: "area-kora" });
+    assert.equal(request.areaId, "area-kora");
+  });
+
+  test("an area the city does not have falls back to the chosen area, never to a hard-coded one", async () => {
+    store.setSearchArea("area-indi");
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read in", areaId: "area-nowhere" });
+    assert.equal(request.areaId, "area-indi");
+  });
+
+  test("a runtime area from the live source curates without crashing (no seed data)", async () => {
+    areas.setAreaFetcherForTests(async () => [
+      { osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 },
+    ]);
+    try {
+      await areas.getAreas();
+      const { request } = await store.createRequest({
+        questionText: "a quiet cafe to read in",
+        areaId: "area-osm-777",
+      });
+      assert.equal(request.areaId, "area-osm-777");
+      /* Distances are real haversine from the area's live centroid, and
+         the picks are built, not thrown away. */
+      assert.ok(request.picks.length > 0);
+      for (const pick of request.picks) {
+        assert.equal(typeof pick.distanceM, "number");
+        assert.ok(pick.distanceM >= 0);
+      }
+      /* Matching against it must not crash either. */
+      store.matchHelpers(request);
+    } finally {
+      areas.resetAreasForTests();
     }
   });
 

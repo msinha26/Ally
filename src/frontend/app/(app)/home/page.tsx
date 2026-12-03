@@ -18,6 +18,7 @@
    (PRD 7.1). */
 
 import { requireUser } from "@/lib/session";
+import * as areas from "@/lib/areas";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, landmarksIn, likedPlaces,
@@ -42,6 +43,9 @@ export default async function HomePage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  /* The city's areas, fetched at run time — this also warms the lookup
+     every later line on this page does. */
+  await areas.getAreas();
   const { location } = await searchParams;
 
   const me = currentUser();
@@ -68,7 +72,7 @@ export default async function HomePage({
   const picks = await forYou();
   const basics = await essentials();
 
-  const areaName = seed.areaById(searchAreaId())?.name ?? "your area";
+  const areaName = areas.areaById(searchAreaId())?.name ?? "your area";
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
 
   return (
@@ -118,7 +122,7 @@ export default async function HomePage({
             <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "flex-start", gap: 6, flexWrap: "wrap" }}>
               <span style={{ paddingTop: 9 }}>near</span>
               <AreaSelect
-                areas={seed.areas.map((a) => ({ id: a.id, name: a.name }))}
+                areas={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
                 current={searchAreaId()}
                 homeAreaId={me.homeAreaId}
                 landmark={me.searchLandmark}
@@ -212,7 +216,7 @@ export default async function HomePage({
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong className="h2" style={{ fontSize: 15 }}>Looking for a place?</strong>
               <span className="meta">
-                Areas near your office in {seed.areaById(me.anchorAreaId ?? "")?.name}
+                Areas near your office in {areas.areaById(me.anchorAreaId ?? "")?.name}
               </span>
               {["HSR Layout", "Koramangala", "Jayanagar"].map((a) => (
                 <div key={a} className="row" style={{ fontSize: 14 }}>
@@ -372,7 +376,7 @@ function destinationFor(r: { id: string; status: string }, chatByRequest: Map<st
 function outcomeOf(r: {
   id: string; status: string; picks: unknown[]; answer: unknown; areaId: string | null;
 }): string {
-  const area = seed.areaById(r.areaId ?? "")?.name ?? "";
+  const area = areas.areaById(r.areaId ?? "")?.name ?? "";
   if (r.status === "notifying") {
     const n = notifiedFor(r.id).length;
     return `${n} ${n === 1 ? "person" : "people"} near ${area} were asked`;

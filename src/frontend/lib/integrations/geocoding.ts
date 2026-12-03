@@ -13,6 +13,7 @@
    Bengaluru centroid 800 km away — see lib/map.ts areaForPosition. */
 
 import * as seed from "../seed.ts";
+import * as areas from "../areas.ts";
 import { areaForPosition } from "../map.ts";
 import type { GeocodingClient } from "./types.ts";
 
@@ -35,7 +36,7 @@ function nearestArea(point: { lat: number; lng: number }) {
  */
 export function matchAreaName(body: unknown): string | null {
   const results = (body as { results?: Array<{ address_components?: Array<{ long_name?: string }> }> })?.results ?? [];
-  const known = new Map(seed.areas.map((a) => [a.name.trim().toLowerCase(), a.name]));
+  const known = new Map(areas.areasSnapshot().map((a) => [a.name.trim().toLowerCase(), a.name]));
   for (const r of results) {
     for (const c of r.address_components ?? []) {
       const hit = known.get((c.long_name ?? "").trim().toLowerCase());
@@ -66,7 +67,7 @@ function live(key: string): GeocodingClient {
          returns. An area Ally does not cover is not one it can answer for,
          so it falls back to the nearest one it does. */
       const name = matchAreaName(await res.json());
-      const a = (name ? seed.areas.find((x) => x.name === name) : undefined) ?? nearestArea(point);
+      const a = (name ? areas.areaByName(name) : undefined) ?? nearestArea(point);
       if (!a) return { areaId: null, areaName: null, outsideCity: true };
       return { areaId: a.id, areaName: a.name, outsideCity: false };
     },

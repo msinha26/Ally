@@ -21,6 +21,7 @@
    =========================================================================== */
 
 import * as seed from "./seed.ts";
+import * as areas from "./areas.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
@@ -346,7 +347,7 @@ export function publicPerson(uid: string) {
     lanterns: lanternsOf(uid),
     badge: rules.badgeFor(lanternsOf(uid)),
     yearsInCity: u.yearsInCity,
-    areaName: seed.areaById(u.homeAreaId ?? "")?.name ?? "",
+    areaName: areas.areaById(u.homeAreaId ?? "")?.name ?? "",
     languages: u.languages,
     interests: u.interests,
     topics: hs?.topics ?? [],
@@ -546,7 +547,12 @@ export async function createRequest(input: {
 }): Promise<AskResult> {
   const me = currentUser();
   const p = profile();
-  const areaId = input.areaId ?? me.homeAreaId ?? "area-hsr";
+  /* An ask carries its own area, or it means "the area I have Ally
+     curating for right now" — the one the Home dropdown set — and only
+     then the home area. A chosen area is never silently reverted. */
+  const known = (id: string | null | undefined): string | null =>
+    id && areas.areaById(id) ? id : null;
+  const areaId = known(input.areaId) ?? known(me.searchAreaId) ?? known(me.homeAreaId) ?? seed.areas[0].id;
 
   const routed = routeRequest(input.questionText);
 
@@ -664,7 +670,7 @@ function answerFromCheckedContent(req: AllyRequest): void {
 async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promise<void> {
   const p = profile();
   const learned = db().learnings.filter((l) => !l.removedByUser).map((l) => l.statement);
-  const area = seed.areaById(req.areaId ?? "")!;
+  const area = areas.areaById(req.areaId ?? "") ?? seed.areas[0];
 
   /* Who this person is, from their own profile and their own feedback. It is
      needed BEFORE the fetch, because it decides which kinds of place are
@@ -1121,9 +1127,12 @@ export async function resolvePosition(
  * prefer resolvePosition() for anything that starts from a person.
  */
 export function areaNearest(point: { lat: number; lng: number }): Area {
+  /* The full runtime list, so a position inside any area of the city —
+     not only one with checked content — resolves to the right one. */
+  const cityAreas = areas.areasSnapshot();
   let best = seed.areas[0];
   let bestM = Infinity;
-  for (const a of seed.areas) {
+  for (const a of cityAreas) {
     const m = rules.metresBetween(point, a.centroid);
     if (m < bestM) { bestM = m; best = a; }
   }
@@ -1137,7 +1146,7 @@ export function setAskingFrom(
 ): void {
   const req = requestById(requestId);
   if (!req) return;
-  if (!seed.areaById(from.areaId)) return;
+  if (!areas.areaById(from.areaId)) return;
   req.areaId = from.areaId;
   const lm = from.landmarkId ? seed.landmarkById(from.landmarkId) : null;
   /* A landmark only counts if it is actually in the area being asked about. */
@@ -1151,7 +1160,7 @@ export function askingFromView(requestId: string): {
   plot: { x: number; y: number };
 } {
   const req = requestById(requestId);
-  const area = seed.areaById(req?.areaId ?? "") ?? seed.areas[0];
+  const area = areas.areaById(req?.areaId ?? "") ?? seed.areas[0];
   const lmId = db().askingFrom[requestId] ?? null;
   const lm = lmId ? seed.landmarkById(lmId) : null;
   return {
@@ -1235,7 +1244,7 @@ export async function placeDetail(
 export async function eventsNear(areaId: string): Promise<
   Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>
 > {
-  const area = seed.areaById(areaId);
+  const area = areas.areaById(areaId);
   if (!area) return [];
   const { events } = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
   return events;
@@ -1254,7 +1263,7 @@ export interface MatchOutcome {
  */
 export function matchHelpers(req: AllyRequest): MatchOutcome {
   const me = currentUser();
-  const questionArea = seed.areaById(req.areaId ?? "")!;
+  const questionArea = areas.areaById(req.areaId ?? "") ?? seed.areas[0];
   const forCompany = req.kind === "company";
   const now = new Date();
   const weekAgo = Date.now() - 7 * DAY_MS;
@@ -1276,7 +1285,7 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
     if (blocked) { filteredOut.push({ name: u.displayName, reason: "blocked" }); continue; }
 
     /* Distance. Two different rules, and the difference matters. */
-    const theirArea = seed.areaById(u.homeAreaId ?? "");
+    const theirArea = areas.areaById(u.homeAreaId ?? "");
     if (!theirArea) { filteredOut.push({ name: u.displayName, reason: "no area set" }); continue; }
 
     if (forCompany) {
@@ -1340,7 +1349,7 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
       .sort((a, b) => a.rank - b.rank)
       .map((n) => ({
         person: publicPerson(n.helperId)!,
-        area: seed.areaById(userById(n.helperId)!.homeAreaId!)!,
+        area: areas.areaById(userById(n.helperId)!.homeAreaId ?? "") ?? seed.areas[0],
         replied: n.repliedAt !== null,
       })),
     filteredOut,
@@ -1374,7 +1383,7 @@ function topicOf(question: string): string | null {
 }
 
 function helperScore(u: User, hs: HelperSettings, questionArea: Area, topic: string | null): number {
-  const theirArea = seed.areaById(u.homeAreaId!)!;
+  const theirArea = areas.areaById(u.homeAreaId ?? "") ?? seed.areas[0];
   const sameArea = theirArea.id === questionArea.id;
   const locality = sameArea ? 1 : Math.max(0, 1 - rules.metresBetween(theirArea.centroid, questionArea.centroid) / 20000);
 
@@ -2197,8 +2206,8 @@ export function meView() {
     },
     basics: {
       budgetMinor: p.budgetDefaultMinor,
-      areaName: seed.areaById(me.homeAreaId ?? "")?.name ?? null,
-      anchorName: seed.areaById(me.anchorAreaId ?? "")?.name ?? null,
+      areaName: areas.areaById(me.homeAreaId ?? "")?.name ?? null,
+      anchorName: areas.areaById(me.anchorAreaId ?? "")?.name ?? null,
     },
     openToPeople: p.openToPeople,
     checkins: ck,
@@ -2379,8 +2388,8 @@ function profileFieldsOf(me: ReturnType<typeof currentUser>, p: ReturnType<typeo
     drinks: (p as { food?: { drinks?: string } }).food?.drinks ?? null,
     absoluteNos: p.absoluteNos ?? [],
     spendRupees: p.budgetDefaultMinor !== null ? Math.round(p.budgetDefaultMinor / 100) : null,
-    homeArea: seed.areas.find((a) => a.id === me.homeAreaId)?.name ?? null,
-    anchorArea: seed.areas.find((a) => a.id === me.anchorAreaId)?.name ?? null,
+    homeArea: areas.areaById(me.homeAreaId ?? "")?.name ?? null,
+    anchorArea: areas.areaById(me.anchorAreaId ?? "")?.name ?? null,
   };
 }
 
@@ -2442,7 +2451,7 @@ export function applyOnboardingAnswers(
      list cannot become a pin. */
   if (answers.home_area) {
     const name = answers.home_area.split(" | ")[0].trim();
-    const area = seed.areas.find((a) => a.name === name);
+    const area = areas.areaByName(name);
     if (area) u.homeAreaId = area.id;
   }
   /* Spend: digits only, minor units. */
@@ -2536,12 +2545,12 @@ export function updateProfileDetails(input: ProfileDetailsInput): void {
      sees on the screen is what the rules score by, and a name outside the
      list cannot become a pin. */
   if (input.homeAreaName !== undefined) {
-    const area = seed.areas.find((a) => a.name === input.homeAreaName);
+    const area = areas.areaByName(input.homeAreaName);
     me.homeAreaId = area ? area.id : me.homeAreaId;
   }
   if (input.anchorAreaName !== undefined) {
     const area = input.anchorAreaName
-      ? seed.areas.find((a) => a.name === input.anchorAreaName)
+      ? areas.areaByName(input.anchorAreaName)
       : undefined;
     me.anchorAreaId = area ? area.id : null;
   }

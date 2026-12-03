@@ -1,0 +1,95 @@
+/* The runtime area source: the city's areas come from a live fetch, never
+   from a hard-coded list in the dropdown's path.
+ *
+ * Run: node --test tests/unit/areas.test.ts
+ */
+
+import { test, describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  areaById, areaByName, areasSnapshot, getAreas, mergeCityAreas, nameKey,
+  resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
+} from "../../src/frontend/lib/areas.ts";
+import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
+
+beforeEach(() => resetAreasForTests());
+
+describe("the merge: the city's live list plus the checked-content areas", () => {
+  test("a live area with a content area's name keeps that area's id", () => {
+    const list = mergeCityAreas([
+      { osmId: 101, name: "Indiranagar", lat: 12.97, lng: 77.64 },
+      { osmId: 102, name: "hSr   Layout", lat: 12.91, lng: 77.64 },
+    ]);
+    /* Same area to a person, whatever the spacing and casing. */
+    assert.equal(nameKey("hSr   Layout"), nameKey("HSR Layout"));
+    assert.ok(list.some((a) => a.id === "area-indi" && a.name === "Indiranagar"), "continuity id wins");
+    assert.ok(!list.some((a) => a.id === "area-osm-102"), "a name collision never mints a second id");
+  });
+
+  test("a live area Ally has no content for arrives with its own id and real centroid", () => {
+    const list = mergeCityAreas([{ osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 }]);
+    const bellandur = list.find((a) => a.id === "area-osm-777")!;
+    assert.ok(bellandur, "the live area is selectable");
+    assert.equal(bellandur.name, "Bellandur");
+    assert.equal(bellandur.centroid.lat, 12.935);
+    /* On the schematic map, within the surface. */
+    assert.ok(bellandur.plot.x >= 4 && bellandur.plot.x <= 96);
+    assert.ok(bellandur.plot.y >= 4 && bellandur.plot.y <= 96);
+  });
+
+  test("the dropdown list is sorted, and every continuity area stays in it", () => {
+    const list = mergeCityAreas([
+      { osmId: 1, name: "Banashankari", lat: 12.925, lng: 77.57 },
+      { osmId: 2, name: "Anekal", lat: 12.70, lng: 77.70 },
+    ]);
+    for (const c of continuityAreas) {
+      assert.ok(list.some((a) => a.id === c.id), `${c.name} never disappears`);
+    }
+    const names = list.map((a) => a.name);
+    assert.deepEqual([...names].sort((a, b) => a.localeCompare(b)), names);
+  });
+
+  test("duplicate names in the live source are one area, not two", () => {
+    const list = mergeCityAreas([
+      { osmId: 5, name: "Hebbal", lat: 13.03, lng: 77.60 },
+      { osmId: 6, name: "Hebbal", lat: 13.04, lng: 77.61 },
+    ]);
+    assert.equal(list.filter((a) => a.name === "Hebbal").length, 1);
+  });
+});
+
+describe("the fetch: live when it can be, honest when it cannot", () => {
+  test("before the first fetch the snapshot is the continuity areas, so lookups stay total", () => {
+    assert.deepEqual(areasSnapshot(), continuityAreas);
+    assert.ok(areaById("area-hsr"));
+    assert.equal(areaById("area-osm-999"), undefined);
+  });
+
+  test("a fetched city populates the dropdown and the lookups", async () => {
+    setAreaFetcherForTests(async () => [
+      { osmId: 55, name: "Bellandur", lat: 12.935, lng: 77.668 },
+    ]);
+    const list = await getAreas();
+    assert.ok(list.some((a) => a.id === "area-osm-55"));
+    assert.equal(areaById("area-osm-55")?.name, "Bellandur");
+    assert.equal(areaByName("bellandur")?.id, "area-osm-55");
+  });
+
+  test("the source unreachable is degradation, never an empty city", async () => {
+    setAreaFetcherForTests(async () => null);
+    const list = await getAreas();
+    assert.deepEqual(list, continuityAreas);
+  });
+
+  test("a good fetch is cached, not refetched on every render", async () => {
+    let calls = 0;
+    setAreaFetcherForTests(async () => {
+      calls += 1;
+      return [{ osmId: 9, name: "Hebbal", lat: 13.03, lng: 77.60 }];
+    });
+    await getAreas();
+    await getAreas();
+    assert.equal(calls, 1, "the process-wide cache serves the second render");
+  });
+});

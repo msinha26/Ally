@@ -7,7 +7,8 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { askAction } from "@/lib/actions";
-import { profile, seed } from "@/lib/store";
+import { profile, searchAreaId } from "@/lib/store";
+import * as areas from "@/lib/areas";
 
 export default async function AskEntryPage({
   searchParams,
@@ -18,6 +19,7 @@ export default async function AskEntryPage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  await areas.getAreas();
 
   const { mode, area } = await searchParams;
   const p = profile();
@@ -49,8 +51,10 @@ export default async function AskEntryPage({
 
         <label className="field">
           Where should Ally look?
-          <select name="areaId" className="select" defaultValue={area ?? "area-hsr"}>
-            {seed.areas.map((a) => (
+          {/* The person's chosen area — the one Home curates for — is
+              what the question is about. Never a hard-coded default. */}
+          <select name="areaId" className="select" defaultValue={area ?? searchAreaId()}>
+            {areas.areasSnapshot().map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
             ))}
           </select>

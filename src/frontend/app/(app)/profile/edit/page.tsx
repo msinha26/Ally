@@ -12,7 +12,8 @@
 
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
-import { meView, profile, seed } from "@/lib/store";
+import { meView, profile } from "@/lib/store";
+import * as areasModule from "@/lib/areas";
 import { MOVE_FROM_CITIES } from "@/lib/onboarding";
 import { saveProfileDetailsAction } from "@/lib/actions";
 
@@ -45,6 +46,7 @@ function PlaceSelect({ name, label, value }: { name: string; label: string; valu
 
 export default async function ProfileEditPage() {
   await requireUser();
+  await areasModule.getAreas();
 
   const m = meView();
   const p = profile();
@@ -104,7 +106,7 @@ export default async function ProfileEditPage() {
           Your area
           <select name="homeAreaName" className="input" defaultValue={m.basics.areaName ?? ""}>
             <option value="">Not sure yet</option>
-            {seed.areas.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
+            {areasModule.areasSnapshot().map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
           </select>
         </label>
 
@@ -112,7 +114,7 @@ export default async function ProfileEditPage() {
           Office or college
           <select name="anchorAreaName" className="input" defaultValue={m.basics.anchorName ?? ""}>
             <option value="">Not set</option>
-            {seed.areas.map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
+            {areasModule.areasSnapshot().map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
           </select>
         </label>
 

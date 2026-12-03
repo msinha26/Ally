@@ -1,6 +1,7 @@
 /* S9 — Pick details (Journeys 2, 5, 8) */
 
 import { requireUser } from "@/lib/session";
+import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -21,6 +22,7 @@ export default async function PickDetailsPage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  await areas.getAreas();
 
   const { placeId } = await params;
   const { from } = await searchParams;
@@ -47,7 +49,7 @@ export default async function PickDetailsPage({
   const flags = db().placeFlags.filter((f) => f.googlePlaceId === placeId);
   const flag = safetyFlagFor(flags);
   const areaId = seed.placeAreaId(placeId);
-  const areaName = seed.areaById(areaId ?? "")?.name ?? "";
+  const areaName = areas.areaById(areaId ?? "")?.name ?? "";
 
   const inBudget = withinBudget(detail.priceMinor, p.budgetDefaultMinor);
   const localSaid = db().messages.find((m) => /quiet|calm|front room|well lit/i.test(m.body));

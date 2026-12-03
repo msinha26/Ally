@@ -8,9 +8,10 @@
    fact, not sure, and awaiting the person's go-ahead to notify locals. */
 
 import { requireUser } from "@/lib/session";
+import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isLiked, notifiedFor, requestById, seed, sourcesFor } from "@/lib/store";
+import { isLiked, notifiedFor, requestById, sourcesFor } from "@/lib/store";
 import { PickCard, SourceLink } from "@/components/Trust";
 import { NoLocals, NotSure } from "@/components/States";
 import { ModeChips, AskLocalsForm } from "./Controls";
@@ -25,12 +26,13 @@ export default async function AskResultPage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  await areas.getAreas();
 
   const { requestId } = await params;
   const req = requestById(requestId);
   if (!req) notFound();
 
-  const areaName = seed.areaById(req.areaId ?? "")?.name ?? "your area";
+  const areaName = areas.areaById(req.areaId ?? "")?.name ?? "your area";
   const sources = sourcesFor(req.id);
 
   return (
