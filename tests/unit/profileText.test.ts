@@ -140,6 +140,15 @@ describe("the about-you answer is re-voiced, never pasted raw", () => {
     assert.equal(revoiceAboutYou("Food: I'm a vegetarian."), "Food-wise, you're a vegetarian.");
   });
 
+  test("the drink chip opens with the person in it (PM request 2026-12-03)", () => {
+    assert.equal(
+      revoiceAboutYou("Coffee or tea: I am a coffee perso."),
+      "To drink, you are a coffee perso.", /* her own words, typo kept */
+    );
+    /* The old starter still re-voices text stored before the change. */
+    assert.equal(revoiceAboutYou("Coffee or tea: filter coffee, no sugar."), "To drink, filter coffee, no sugar.");
+  });
+
   test("every chip on the about-you screen has a you-opener (parity)", () => {
     for (const chip of ABOUT_YOU_CHIPS) {
       const out = revoiceAboutYou(`${chip.seed}something honest`);

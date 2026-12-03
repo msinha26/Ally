@@ -80,7 +80,8 @@ const SEED_TO_YOU: Record<string, string> = {
   "A free evening for me is ": "A free evening for you is ",
   "Food: I'm ": "Food-wise, you're ", /* old seed: text stored before 2026-12-03 */
   "Food: I love ": "Food-wise, you love ",
-  "Coffee or tea: ": "To drink, ",
+  "Coffee or tea: ": "To drink, ", /* old seed: text stored before 2026-12-03 */
+  "Coffee or tea: I am a ": "To drink, you are a ",
   "With new people, I ": "With new people, you ",
   "What I'm hoping for here: ": "What you're hoping for here is ",
   "I speak ": "You speak ",
