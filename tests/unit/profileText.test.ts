@@ -148,3 +148,46 @@ describe("the about-you answer is re-voiced, never pasted raw", () => {
     assert.equal(count, 1, `said once, not duplicated: "${text}"`);
   });
 });
+
+/* ------------------------------------ the public summary (2026-12-03, second pass) --- */
+
+describe("the public summary reads the chip-seeded answer, not the blob", () => {
+  test("the time-off like comes from the seeded fragment, never a chip starter word", () => {
+    const text = buildPublic({
+      name: "Meha",
+      is_new: "Yes, I'm new here",
+      home_area: "HSR Layout",
+      about_you: ABOUT_YOU_BLOB,
+    });
+    assert.ok(text.includes("On my time off, I like to go out for coffee."), text);
+    assert.ok(!text.includes("like weekdays"), text);
+  });
+
+  test("old chip values sit mid-sentence, lower-cased", () => {
+    const text = buildPublic({
+      name: "Meha",
+      is_new: "Yes, I'm new here",
+      about_you: ABOUT_YOU_BLOB,
+      looking_for: "Meeting people | A quiet café",
+    });
+    assert.ok(text.includes("Right now, I'm looking for meeting people and a quiet café."), text);
+  });
+
+  test("the four themes collapse to what the person means", () => {
+    const text = buildPublic({
+      name: "Meha",
+      is_new: "Yes, I'm new here",
+      about_you: ABOUT_YOU_BLOB,
+      looking_for: "Help me know the places nearby | Help me find company for errands",
+    });
+    assert.ok(text.includes("Right now, I'm looking for the places nearby and company for errands."), text);
+    assert.ok(!text.includes("Help me"), text);
+    const priv = buildParagraphs({
+      name: "Meha",
+      is_new: "Yes, I'm new here",
+      about_you: ABOUT_YOU_BLOB,
+      looking_for: "Help me know what's happening around",
+    }).join(" ");
+    assert.ok(priv.includes("Right now, you're looking for what's happening around."), priv);
+  });
+});

@@ -204,6 +204,35 @@ const proseList = (v: string | undefined): string => {
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 };
 
+/* The four looking-for themes are full chip sentences ("Help me know the
+   places nearby"); in prose they collapse to what the person means
+   (PM request 2026-12-03). Old chip values and typed custom answers
+   pass through, lower-cased so they sit mid-sentence. */
+const LOOK_FOR_PROSE: Record<string, string> = {
+  "Help me set up - house, wifi, the basics": "help with setting up home",
+  "Help me know the places nearby": "the places nearby",
+  "Help me know what's happening around": "what's happening around",
+  "Help me find company for errands": "company for errands",
+};
+
+/** A looking-for answer, readable after "looking for". */
+const lookingForProse = (v: string | undefined): string =>
+  proseList(
+    multi(v)
+      .map((x) => LOOK_FOR_PROSE[x] ?? lc(x))
+      .join(" | ")
+  );
+
+/** The person's time-off like, from the chip-seeded about-you fragments:
+    the words after "Weekends, I like" or "A free evening for me is",
+    never the first comma of the raw blob (that is a chip starter word
+    like "weekdays", not a like). */
+const leisureFromAbout = (about: string): string => {
+  const weekend = about.match(/Weekends, I like\s+(.+?)\./);
+  const evening = about.match(/A free evening for me is\s+(.+?)\./);
+  return (weekend?.[1] ?? evening?.[1] ?? "").trim();
+};
+
 /** The label a person chose, without the example clause after the dash. */
 const shortLabel = (o: string): string => o.split(" — ")[0];
 
@@ -271,8 +300,8 @@ function buildParagraphs(a: Record<string, string>): string[] {
   const saidAlready = (v: string) =>
     Boolean(revoiced) && revoiced.toLowerCase().includes(lc(v).replace(/\.$/, "").toLowerCase());
   if (a.passion && !saidAlready(a.passion)) own.push(`You're passionate about ${lc(a.passion)}.`);
-  if (a.looking_for && !saidAlready(proseList(a.looking_for)))
-    own.push(`Right now, you're looking for ${lc(proseList(a.looking_for))}.`);
+  if (a.looking_for && !saidAlready(lookingForProse(a.looking_for)))
+    own.push(`Right now, you're looking for ${lookingForProse(a.looking_for)}.`);
   if (own.length) paragraphs.push(own);
 
   /* --- your days, your tastes --- */
@@ -323,14 +352,14 @@ function buildPublic(a: Record<string, string>): string {
   const eating = multi(a.food_veg);
   if (eating.length) bits.push(`I eat ${eating.slice(0, 2).join(" and ").toLowerCase()}.`);
 
-  const likes = a.weekends || a.free_time || a.about_you || "";
-  if (likes) {
-    const phrase = likes.toLowerCase().split(/[.,]/)[0].replace(/^(i |you )/, "").trim();
+  const leisure = a.weekends || a.free_time || (a.about_you ? leisureFromAbout(a.about_you) : "");
+  if (leisure) {
+    const phrase = leisure.toLowerCase().replace(/^(i like to? |i |you )/, "").replace(/[.!?]+$/, "").trim();
     if (phrase) bits.push(`On my time off, I like ${phrase}.`);
   }
 
   if (a.profession) bits.push(workPhrase("I", a.profession));
-  if (a.looking_for) bits.push(`Right now, I'm looking for ${lc(proseList(a.looking_for))}.`);
+  if (a.looking_for) bits.push(`Right now, I'm looking for ${lookingForProse(a.looking_for)}.`);
 
   const personality = multi(a.meeting_people).map(shortLabel);
   if (personality.length) bits.push(`I'd say I'm ${personality.slice(0, 2).map(lc).join(", ")}.`);
