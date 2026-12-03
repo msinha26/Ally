@@ -355,6 +355,15 @@ describe("money answers are whole rupees", () => {
 });
 
 describe("the private and preference questions talk like a person", () => {
+  test("the company question takes its tense from the arrival (PM report 2026-12-03)", () => {
+    const q = questionByKey("moved_with")!;
+    assert.equal(
+      q.promptFor!({ arrived_on: NOT_ARRIVED_YET }),
+      "Who are you planning to move to the city with?",
+    );
+    assert.equal(q.promptFor!({ arrived_on: "This week" }), "Did you move alone or with company?");
+  });
+
   test("gender is asked as how to address you, age as which group you fall in", () => {
     assert.equal(questionByKey("gender")!.prompt, "How should we address you?");
     assert.equal(questionByKey("age_band")!.prompt, "Which age group do you fall in?");

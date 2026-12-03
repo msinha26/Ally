@@ -248,6 +248,17 @@ describe("someone who has not arrived yet", () => {
     assert.ok(!/arrived not arrived/.test(para), "the raw option is never pasted into a sentence");
   });
 
+  test("the company line is in the future tense too (PM report 2026-12-03)", () => {
+    /* "You moved here with friends" was a false past for someone whose
+       flight is next week. */
+    const para = buildParagraphs({ ...a, moved_with: "With friends" } as never).join(" ");
+    assert.match(para, /You're moving here with friends\./);
+    assert.ok(!/You moved here with friends/.test(para), "never the false past");
+    /* Once they pick an arrival, the past tense returns. */
+    const landed = buildParagraphs({ ...a, arrived_on: "This week", moved_with: "With friends" } as never).join(" ");
+    assert.match(landed, /You moved here with friends\./);
+  });
+
   test("the public summary still introduces them as new to Bengaluru", () => {
     const pub = buildPublic(a as never);
     assert.match(pub, /new to Bengaluru/);

@@ -829,7 +829,17 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: "moved_with", group: "situation",
-    prompt: "Did you move alone or with company?", type: "choice",
+    prompt: "Did you move alone or with company?",
+    /* Worded for someone still packing: "Did you move..." is a strange
+       question to a person whose flight is next week (PM report
+       2026-12-03: "if user has not arrived, how can user move in with
+       friends?"). arrived_on comes before this in the flow, so the
+       person's own answer picks the tense. */
+    promptFor: (a) =>
+      a.arrived_on === NOT_ARRIVED_YET
+        ? "Who are you planning to move to the city with?"
+        : "Did you move alone or with company?",
+    type: "choice",
     options: ["On my own", "With family", "With friends", "Family joining later"],
     appliesWhen: isNew,
   },

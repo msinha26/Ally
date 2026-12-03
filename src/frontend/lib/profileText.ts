@@ -36,11 +36,20 @@ const REASON_LINE: Record<string, string> = {
   "I'm a homemaker, not working right now": "You're a homemaker, not working right now.",
 };
 
-const WITH_LINE: Record<string, string> = {
+/* The company line, in the tense the arrival sets: "You moved here with
+   friends" is a false past for someone who hasn't landed yet (PM report
+   2026-12-03). */
+const WITH_LINE_ARRIVED: Record<string, string> = {
   "On my own": "You moved here on your own.",
   "With family": "You moved here with your family.",
   "With friends": "You moved here with friends.",
   "Family joining later": "You moved here ahead of your family, who will join you later.",
+};
+const WITH_LINE_PLANNED: Record<string, string> = {
+  "On my own": "You're moving here on your own.",
+  "With family": "You're moving here with your family.",
+  "With friends": "You're moving here with friends.",
+  "Family joining later": "You're moving here ahead of your family, who will join you later.",
 };
 
 const STAY_LINE: Record<string, string> = {
@@ -281,7 +290,8 @@ function buildParagraphs(a: Record<string, string>): string[] {
     if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
     if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
       move.push(sentence(a.moved_reason.slice("Something else — ".length)));
-    if (a.moved_with && WITH_LINE[a.moved_with]) move.push(WITH_LINE[a.moved_with]);
+    const withLine = a.arrived_on === NOT_ARRIVED_YET ? WITH_LINE_PLANNED : WITH_LINE_ARRIVED;
+    if (a.moved_with && withLine[a.moved_with]) move.push(withLine[a.moved_with]);
     if (a.stay_length && STAY_LINE[a.stay_length]) move.push(STAY_LINE[a.stay_length]);
   } else {
     const when = a.arrived_on ? ` You've been here ${a.arrived_on.toLowerCase()}.` : "";
