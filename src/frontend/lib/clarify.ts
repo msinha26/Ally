@@ -52,10 +52,25 @@ import * as areas from "./areas.ts";
 /** Areas Ally stores, minus the non-answer. */
 const REAL_AREAS = AREAS.filter((a) => a !== "Not sure yet");
 
+/** The area names a free-text answer may pin: the seed list PLUS the
+    ACTIVE city's runtime areas. The seed list alone is Bengaluru's
+    (2026-12-03, her Mumbai run: "Andheri" written in the About-you box
+    pinned nothing, because no Andheri sat on a Bengaluru list, and Ally
+    asked the area again on the next screen). anchorIn already read the
+    runtime list; areasIn and the sanitizer now do too. Union, never
+    replacement: a Bengaluru answer keeps resolving offline. */
+export function knownAreaNames(): string[] {
+  const out = [...REAL_AREAS];
+  for (const a of areas.areasSnapshot()) {
+    if (!out.some((n) => n.toLowerCase() === a.name.toLowerCase())) out.push(a.name);
+  }
+  return out;
+}
+
 /** Every stored area name that appears in a piece of free text, in the
     catalogue's order (so a stored multi-select is stable), never twice. */
 export function areasIn(text: string): string[] {
-  return REAL_AREAS.filter((area) =>
+  return knownAreaNames().filter((area) =>
     new RegExp(`\\b${area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)
   );
 }
@@ -769,8 +784,8 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
   };
 
   if (!answers.home_area) {
-    const areas = pick("home_area", REAL_AREAS);
-    if (areas.length > 0) out.home_area = joinedMulti(areas);
+    const picked = pick("home_area", knownAreaNames());
+    if (picked.length > 0) out.home_area = joinedMulti(picked);
   }
   if (!answers.food_veg) {
     const eating = pick("food_veg", EATING_ALLOWED);

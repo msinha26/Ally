@@ -14,6 +14,28 @@ import {
   areasIn, drinkIn, eatingIn, extractFields, followUpFor, notedLines, sanitizeExtracted,
   validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
+import { getAreas, resetAreasForTests, setActiveCity, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
+
+describe("areas of the ACTIVE city pin from free text (the Mumbai run, 2026-12-03)", () => {
+  test("a runtime area of the active city is pinned, and the gap follow-up stays away", async () => {
+    /* Her run: she wrote "Andheri" while setting up in Mumbai. The seed
+       list is Bengaluru's, so nothing pinned and Ally asked the area
+       again on the next screen. areasIn must read the city's own list. */
+    setActiveCity("city-mum");
+    setAreaFetcherForTests(async () => [{ osmId: 4242, name: "Andheri", lat: 19.11, lng: 72.86 }]);
+    await getAreas();
+    assert.deepEqual(areasIn("About my place: I live in Andheri"), ["Andheri"]);
+    const extracted = extractFields("About my place: I live in Andheri", {});
+    assert.equal(extracted.home_area, "Andheri");
+    /* And with the area pinned, the home-area gap never fires, so the
+       flow does not ask where they are staying twice. */
+    assert.equal(followUpFor("about_you", "About my place: I live in Andheri",
+      { home_area: "Andheri" } as Answers), null);
+    /* The areas module is process-wide state: hand it back the way the
+       other suites expect it (Bengaluru, no injected fetcher). */
+    resetAreasForTests();
+  });
+});
 
 /* ------------------------------------------------------- extraction --- */
 
