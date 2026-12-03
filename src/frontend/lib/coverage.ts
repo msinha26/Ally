@@ -76,8 +76,11 @@ export const COVERS: Record<string, RegExp> = {
     /\bi (hate|dislike|can'?t stand|never want)\b|\bstrictly no\b/i,
   gender:
     /\bi'?m (a )?(woman|man|girl|guy|female|male)\b/i,
+  /* PM report 2026-12-03: "I can go out with women" said the thing
+     plainly, yet the question asked again - the rule only knew the
+     "open to meet" phrasings. Going out with people IS meeting them. */
   open_to_meet:
-    /\bopen to (meet|meeting)\b|\b(looking|hoping|happy|would like|would love) to meet\b/i,
+    /\bopen to (meet|meeting)\b|\b(looking|hoping|happy|would like|would love) to meet\b|\b(?:can|could|happy|willing|able|love|like|want|wanting|open) (?:to )?go out with\b|\bgo out with (?:people|women|men|someone|anyone|friends)\b/i,
   native_place:
     /\bnative place\b|\boriginally from\b|\bmy hometown\b|\bi'?m from\b/i,
 };

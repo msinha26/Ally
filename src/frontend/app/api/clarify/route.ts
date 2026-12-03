@@ -219,7 +219,7 @@ export async function POST(request: Request) {
       const escalated: ClarifyResult = { extracted: {}, followUp: null, source: "mistral" };
       return Response.json({ ...escalated, distress: true });
     }
-    const extracted = sanitizeExtracted(raw, answers);
+    const extracted = sanitizeExtracted(raw, answers, "mistral", answer);
     /* The model's follow-up, only if it is a short plain sentence a person
        can answer in a few typed words. Anything longer than two sentences
        is off-spec, and anything that tells them to pick or select from a

@@ -37,6 +37,31 @@ describe("areas of the ACTIVE city pin from free text (the Mumbai run, 2026-12-0
   });
 });
 
+describe("a model claim is not the person's words (the non-veg pin, 2026-12-03)", () => {
+  test("a food label the answer text does not support is dropped from the MODEL pass", () => {
+    /* Her run: she never mentioned meat, the model claimed "Non-veg, red
+       meat too", and it landed on her profile because being in the
+       allowed list was enough. Now the model pass keeps a food label
+       only when the deterministic read of the SAME text finds it. */
+    const raw = { food_veg: ["Non-veg, red meat too"] };
+    const modelOut = sanitizeExtracted(raw, {}, "mistral",
+      "I love dal and curd rice, and I go out with women");
+    assert.equal(modelOut.food_veg, undefined, "an unsupported model claim pins nothing");
+    /* And the same words DO pin when the person actually said them. */
+    const said = sanitizeExtracted({ food_veg: ["Non-veg, red meat too"] }, {},
+      "mistral", "I eat mutton and beef, so non-veg, red meat too");
+    assert.ok(said.food_veg?.includes("Non-veg, red meat too"), "a supported claim pins");
+    /* The rules pass is built from the text, so it is trusted as before. */
+    const rulesOut = sanitizeExtracted({ food_veg: ["Veg only"] }, {}, "rules", "");
+    assert.equal(rulesOut.food_veg, "Veg only");
+  });
+
+  test("\"I can go out with women\" answers the meeting-people question", () => {
+    assert.ok(coveredBy("I can go out with women", "open_to_meet"),
+      "going out with people IS meeting them, in the person's own words");
+  });
+});
+
 /* ------------------------------------------------------- extraction --- */
 
 describe("areas in free text", () => {

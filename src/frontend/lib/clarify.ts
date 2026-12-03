@@ -772,7 +772,26 @@ export function validSkips(
     markup or a prompt injection trying to change Ally's instructions. Fields
     the person already answered are not overwritten. An empty object is a
     perfectly good result. */
-export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answers> {
+/**
+ * @param source where the extraction came from. The rules pass is built
+ *        FROM the answer text, so whatever it pins is by construction
+ *        supported by the person's own words. The model pass is not: a
+ *        model may claim a label the person never said (2026-12-03, her
+ *        run: "Non-veg, red meat too" pinned from an answer that named no
+ *        meat at all, because a label in the allowed list was enough).
+ *        For the model, a food label counts only when the person's OWN
+ *        words support it - the deterministic read of the same text must
+ *        find it. An unsupported claim is dropped and the question asks
+ *        instead, which is honest; a wrong pin is not.
+ * @param answer the free text the claims were read from. Required for
+ *        the model pass; the rules pass already read it.
+ */
+export function sanitizeExtracted(
+  raw: unknown,
+  answers: Answers,
+  source: "rules" | "mistral" = "rules",
+  answer = "",
+): Partial<Answers> {
   const out: Partial<Answers> = {};
   if (typeof raw !== "object" || raw === null) return out;
   const r = raw as Record<string, unknown>;
@@ -788,7 +807,11 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (picked.length > 0) out.home_area = joinedMulti(picked);
   }
   if (!answers.food_veg) {
-    const eating = pick("food_veg", EATING_ALLOWED);
+    let eating = pick("food_veg", EATING_ALLOWED);
+    if (source === "mistral" && answer) {
+      const supported = new Set(eatingIn(answer));
+      eating = eating.filter((label) => supported.has(label));
+    }
     if (eating.length > 0) out.food_veg = joinedMulti(eating);
   }
   if (!answers.languages) {
