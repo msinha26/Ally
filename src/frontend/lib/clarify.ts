@@ -1,0 +1,225 @@
+/* ===========================================================================
+   The onboarding clarifier: a free-text answer that only half-says something.
+
+   The coverage rule (coverage.ts) skips a question whose topic question 3
+   already covered. That rule has a hole: "I'm staying at a PG, haven't picked
+   the area yet" COVERS where-you-live, so the stay-area question is skipped —
+   but no area was ever named, and the structured field Ally stores is left
+   empty. The question is not asked twice, and the value is simply lost.
+
+   This module closes that hole, in two halves:
+
+   1. extractFields — free text mapped back to the STRUCTURED fields Ally
+      stores (home_area, food_veg, food_drink, languages). "I found a flat in
+      Koramangala" becomes home_area = "Koramangala"; "I'm vegetarian, filter
+      coffee" becomes food_veg = "Veg only", food_drink = "Filter coffee".
+      It only fills fields the person has not already answered — a typed or
+      picked answer always wins over a guess out of a paragraph.
+
+   2. followUpFor — when a free-text answer covers a topic but leaves the
+      structured part unpinned (a stay with no area, food with no veg stance,
+      a drink with no "how you take it"), it returns ONE deep-dive question
+      for exactly that gap. The page asks it right after the answer, before
+      moving on; the reply goes through the same extraction. The PRD asks
+      for this: "follow-up questions, if it didn't learn enough" (PRD 14.2,
+      onboarding preferences). At most one follow-up per answer, and never a
+      chain: a follow-up reply is not itself followed up. Skipping it is
+      always allowed — a gap costs a missing optional field, never a wall.
+
+   IN ITS OWN MODULE, with the same contract every AI stand-in in this repo
+   carries: in the shipped product both halves are the Profile-builder call
+   (docs/specs/ai-calls.md section 4) — the model reads the answer, names the
+   gap, asks the follow-up and writes the structured fields. Here it is a
+   deterministic keyword pass, so the behaviour is visible and testable
+   without a model, and the page wiring is already the model wiring. The
+   bias, like coverage.ts, is towards NOT GUESSING: a field is filled only on
+   an explicit, unambiguous match, and everything uncertain is asked.
+   =========================================================================== */
+
+import { AREAS, LANGUAGES, MULTI_SEP, joinedMulti, type Answers } from "./onboarding.ts";
+import { coveredBy } from "./coverage.ts";
+
+/* ------------------------------------------------------- area extraction --- */
+
+/** Areas Ally stores, minus the non-answer. */
+const REAL_AREAS = AREAS.filter((a) => a !== "Not sure yet");
+
+/** Every stored area name that appears in a piece of free text, in the
+    catalogue's order (so a stored multi-select is stable), never twice. */
+export function areasIn(text: string): string[] {
+  return REAL_AREAS.filter((area) =>
+    new RegExp(`\\b${area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)
+  );
+}
+
+/* -------------------------------------------------- eating and drinking --- */
+
+/** Keyword → the stored eating-preference label. Order matters only for
+    legibility; every match is collected, so "eggs are fine but no meat"
+    and "North Indian" both land. */
+const EATING_MAP: [RegExp, string][] = [
+  [/\bveg(an)?\s*only\b|\b(?:pure\s+)?vegetarian\b|\bvegan\b/i, "Veg only"],
+  [/\begg(it)?[ai]tarian\b|\beggs? (are|is) (fine|ok)\b|\bi eat eggs\b/i, "Eggitarian"],
+  [/\b(red meat|mutton|beef|pork)\b/i, "Non-veg, red meat too"],
+  [/\b(chicken|fish|seafood|prawns?)\b|\bnon-?veg(etarian)?\b|\bi eat meat\b|\bmeat eater\b/i,
+    "Chicken and fish, no red meat"],
+  [/\bjain\b/i, "Jain food"],
+  [/\bnorth indian\b/i, "North Indian"],
+  [/\bsouth indian\b/i, "South Indian"],
+];
+
+/** Eating-preference labels found in free text, catalogue order, no repeats.
+    "No red meat" must not also register as "chicken and fish" twice over —
+    the map's labels are deduped, and a more specific answer ("red meat too")
+    does not remove the plainer one: a person may well mean both, and the
+    review screen lets them strike one out. */
+export function eatingIn(text: string): string[] {
+  const hits = new Set(EATING_MAP.filter(([re]) => re.test(text)).map(([, label]) => label));
+  return [...new Set(["Veg only", "Eggitarian", "Non-veg, red meat too", "Chicken and fish, no red meat", "Jain food", "North Indian", "South Indian"])].filter((l) => hits.has(l));
+}
+
+/** Drink styles, specific first so "black coffee" is never just "coffee".
+    The stored field is free text (the question is), so what is stored is
+    the plain canonical phrase, capitalised as the labels on the chips are. */
+const DRINK_MAP: [RegExp, string][] = [
+  /* "None" first: "I don't drink coffee" contains the word coffee, and the
+     specific patterns must not win over the refusal. */
+  [/\bi don'?t drink (coffee|tea|chai)\b|\bno (coffee|tea|chai) for me\b|\bnone of (it|them)\b/i, "None"],
+  [/black coffee/i, "Black coffee"],
+  [/filter coffee/i, "Filter coffee"],
+  [/green tea/i, "Green tea"],
+  [/chai\b/i, "Chai"],
+  [/(herbal|masala|ginger) tea/i, "Herbal tea"],
+  [/espresso|cappuccino|latte/i, "Coffee"],
+  [/\bcoffee\b/i, "Coffee"],
+  [/\btea\b/i, "Tea"],
+];
+
+export function drinkIn(text: string): string | null {
+  for (const [re, label] of DRINK_MAP) if (re.test(text)) return label;
+  return null;
+}
+
+/* --------------------------------------------------------- the gap pass --- */
+
+export interface FollowUp {
+  /** The coverage key whose structured value is about to be lost. */
+  gap: string;
+  /** The deep-dive question, in Ally's voice, about the gap only. */
+  prompt: string;
+  /** One line under it: why Ally is asking again when it just said it
+      wouldn't ask twice. */
+  help: string;
+}
+
+/** The one follow-up a free-text answer still owes Ally, or null when the
+    answer is complete enough. A gap counts only when BOTH hold:
+
+      - coverage says the topic was already covered, so the structured
+        question is about to be skipped and this is the last chance, AND
+      - the structured value is still unknown: no area named, no eating
+        stance, no drink style, and the person never answered the field.
+
+    Housing comes first: where someone stays shapes every distance rule and
+    the whole settle-in plan, so it is the most expensive value to lose. */
+export function followUpFor(key: string, answer: string, answers: Answers): FollowUp | null {
+  const text = answer.trim();
+  if (!text) return null;
+
+  /* The stay: covered, but no area Ally can store. */
+  if (
+    coveredBy(text, "where_you_live") &&
+    areasIn(text).length === 0 &&
+    !answers.home_area
+  ) {
+    return {
+      gap: "home_area",
+      prompt: "Whereabouts is that? An area name is plenty.",
+      help: "You said where you're staying, but not the area — and Ally won't ask you again later.",
+    };
+  }
+
+  /* Food: a stance was given (so the food question will be skipped) but no
+      eating preference Ally can store came out of it. */
+  if (
+    coveredBy(text, "food_veg") &&
+    eatingIn(text).length === 0 &&
+    !answers.food_veg
+  ) {
+    return {
+      gap: "food_veg",
+      prompt: "And what do you eat — veg only, eggs, or non-veg too?",
+      help: "You mentioned food, but not what you eat — and Ally won't ask you again later.",
+    };
+  }
+
+  /* Drink: coffee or tea came up, but only as a bare word. A specific style
+      ("filter coffee", "black coffee, no sugar") is a real answer; a bare
+      "coffee keeps me going" is a mention, and the deep-dive asks how it's
+      actually taken. */
+  if (
+    coveredBy(text, "food_drink") &&
+    ["Coffee", "Tea", "Chai"].includes(drinkIn(text) ?? "") &&
+    !answers.food_drink
+  ) {
+    return {
+      gap: "food_drink",
+      prompt: "And how do you take it — filter coffee, chai, green tea, black coffee, or none of it?",
+      help: "You mentioned coffee or tea, but not how you take it — and Ally won't ask you again later.",
+    };
+  }
+
+  return null;
+}
+
+/* ----------------------------------------------------- field extraction --- */
+
+/** Free text mapped back to the structured fields Ally stores. Only the
+    four fields whose question the coverage rule may have just skipped;
+    everything else keeps its own question. Never overwrites a field the
+    person already answered — extraction fills gaps, it does not second-
+    guess. Returns {} when the text pins nothing new. */
+export function extractFields(text: string, answers: Answers): Partial<Answers> {
+  const out: Partial<Answers> = {};
+
+  if (!answers.home_area) {
+    const areas = areasIn(text);
+    if (areas.length > 0) out.home_area = joinedMulti(areas);
+  }
+
+  if (!answers.food_veg) {
+    const eating = eatingIn(text);
+    if (eating.length > 0) out.food_veg = joinedMulti(eating);
+  }
+
+  if (!answers.food_drink) {
+    const drink = drinkIn(text);
+    if (drink) out.food_drink = drink;
+  }
+
+  if (!answers.languages) {
+    const langs = LANGUAGES.filter((l) => new RegExp(`\\b${l}\\b`, "i").test(text));
+    if (langs.length > 0) out.languages = joinedMulti(langs);
+  }
+
+  return out;
+}
+
+/** What a follow-up (or a plain extraction) filled, in the person's words,
+    for the "Ally noted" notice. "Staying in Koramangala" style, one line. */
+export function notedLines(extracted: Partial<Answers>): string[] {
+  const lines: string[] = [];
+  if (extracted.home_area) {
+    const areas = extracted.home_area.split(MULTI_SEP);
+    lines.push(areas.length > 1
+      ? `You're considering ${areas.join(", ")} — noted, so the area question is already answered.`
+      : `You're staying in ${areas[0]} — noted, so the area question is already answered.`);
+  }
+  if (extracted.food_veg)
+    lines.push(`What you eat: ${extracted.food_veg.split(MULTI_SEP).join(", ")} — noted, so the food question is already answered.`);
+  if (extracted.food_drink)
+    lines.push(`Your ${extracted.food_drink === "None" ? "preference is no coffee or tea" : extracted.food_drink.toLowerCase()} — noted, so the drink question is already answered.`);
+  if (extracted.languages)
+    lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")} — noted.`);
+  return lines;
+}

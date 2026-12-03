@@ -2,10 +2,11 @@
 
 /* S4 — Onboarding (Journey 1 step 8). S5 follows at /onboarding/review.
 
-   The catalogue, the branching and the coverage rule live in
-   lib/onboarding.ts and lib/coverage.ts, so they can be tested. This file only
-   renders them. Both modules carry the note about the five mandatory
-   questions and how that diverges from R-03. */
+   The catalogue, the branching, the coverage rule and the clarifier (the
+   deep-dive follow-up and the mapping of free text back to stored fields)
+   live in lib/onboarding.ts, lib/coverage.ts and lib/clarify.ts, so they
+   can be tested. This file only renders them. Both modules carry the note
+   about the five mandatory questions and how that diverges from R-03. */
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
@@ -16,6 +17,7 @@ import {
   ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MULTI_SEP, SAMPLE_SPEECH,
   applicableFor, type Answers,
 } from "@/lib/onboarding";
+import { extractFields, followUpFor, notedLines, type FollowUp } from "@/lib/clarify";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -26,6 +28,15 @@ export default function OnboardingPage() {
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
   const [justCovered, setJustCovered] = useState<string[]>([]);
+  /* What extraction pulled out of a free-text answer, as one-line notices
+     ("You're staying in Koramangala — noted, so the area question is
+     already answered"), shown on the next screen. */
+  const [justNoted, setJustNoted] = useState<string[]>([]);
+  /* The deep-dive follow-up owed by the answer just given, if any: the
+     question card is replaced by one targeted question about the gap, and
+     it is never chained — a reply is not itself followed up. */
+  const [followUp, setFollowUp] = useState<{ key: string; fu: FollowUp } | null>(null);
+  const [followReply, setFollowReply] = useState("");
   /* A multi-select's live state: which options are on right now. Hydrated
      from the stored answer when the person comes back to the question. */
   const [multi, setMulti] = useState<string[]>([]);
@@ -89,6 +100,37 @@ export default function OnboardingPage() {
        than just mysteriously shorter. */
     if (q.key === "about_you" && stored) setJustCovered(coveredTopics(stored));
     else if (justCovered.length > 0) setJustCovered([]);
+    if (justNoted.length > 0) setJustNoted([]);
+
+    /* A free-text answer is also READ, not just stored: whatever it pins
+       down (an area, what they eat, how they take their coffee, their
+       languages) is mapped back onto the structured fields Ally keeps, so
+       the coverage skip never costs the value itself. Extraction only fills
+       fields still unanswered — a picked or typed answer always wins. */
+    if (stored !== null && q.type === "long") {
+      const extracted = extractFields(stored, nextAnswers);
+      const noted = notedLines(extracted);
+      Object.assign(nextAnswers, extracted);
+      if (noted.length > 0) setJustNoted(noted);
+
+      /* And if the answer covered a topic but left the structured part
+         unpinned, ONE deep-dive question about exactly that gap, before
+         the flow moves on — the last chance, because coverage is about to
+         skip the structured question. Skippable like everything optional. */
+      const fu = followUpFor(q.key, stored, nextAnswers);
+      if (fu) {
+        setAnswers(nextAnswers);
+        setSkipped(nextSkipped);
+        setDraft("");
+        setMulti([]);
+        setCustom("");
+        setDetail("");
+        setListening(false);
+        setFollowReply("");
+        setFollowUp({ key: q.key, fu });
+        return;
+      }
+    }
 
     setAnswers(nextAnswers);
     setSkipped(nextSkipped);
@@ -98,10 +140,16 @@ export default function OnboardingPage() {
     setDetail("");
     setListening(false);
 
-    /* Recompute against the NEW answers: answering question 3 can remove
-       several later questions, so the old list is the wrong thing to count. */
+    advance(nextAnswers, q.key);
+  }
+
+  /* Move to the next applicable question, or to the review when the flow
+     is done. Recomputed against the NEW answers: answering question 3 can
+     remove several later questions, so the old list is the wrong thing to
+     count. */
+  function advance(nextAnswers: Answers, fromKey: string) {
     const nextApplicable = applicableFor(nextAnswers);
-    const here = nextApplicable.findIndex((x) => x.key === q.key);
+    const here = nextApplicable.findIndex((x) => x.key === fromKey);
     const next = here === -1 ? index : here + 1;
 
     if (next >= nextApplicable.length) {
@@ -111,12 +159,35 @@ export default function OnboardingPage() {
     setI(next);
   }
 
+  /* Saving the follow-up: the reply is appended to the answer it deep-dives
+     (so the profile stays the person's own words), read by the same
+     extraction, and the flow continues. Skipping goes straight on: a gap
+     costs one optional field, never a wall. */
+  function saveFollowUp(reply: string | null) {
+    const entry = followUp!;
+    const nextAnswers: Answers = { ...answers };
+    if (reply) {
+      nextAnswers[entry.key] = `${nextAnswers[entry.key] ?? ""} ${reply}`.trim();
+      const extracted = extractFields(reply, nextAnswers);
+      const noted = notedLines(extracted);
+      Object.assign(nextAnswers, extracted);
+      if (noted.length > 0) setJustNoted(noted);
+      setAnswers(nextAnswers);
+    }
+    setFollowUp(null);
+    setFollowReply("");
+    advance(nextAnswers, entry.key);
+  }
+
   function goBack() {
     setDraft("");
     setMulti([]);
     setCustom("");
     setDetail("");
     setJustCovered([]);
+    setJustNoted([]);
+    setFollowUp(null);
+    setFollowReply("");
     setI(Math.max(0, index - 1));
   }
 
@@ -151,6 +222,60 @@ export default function OnboardingPage() {
             </div>
           )}
 
+          {/* What free-text answers pinned down by themselves, so the flow
+              can say "noted" instead of silently storing a field. */}
+          {followUp === null && justNoted.length > 0 && (
+            <div className="notice notice-info" role="status">
+              <strong>Ally noted a few things from what you said.</strong>
+              <span style={{ display: "block", marginTop: 4 }}>
+                {justNoted.join(" ")}
+              </span>
+            </div>
+          )}
+
+          {followUp !== null ? (
+            /* ---- the deep-dive follow-up: ONE question about the gap the
+                    answer just left, never chained, always skippable ---- */
+            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
+              <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
+                <h1 className="h1" style={{ fontSize: 22 }}>{followUp.fu.prompt}</h1>
+                <span className="pill pill-neutral">One more thing</span>
+              </div>
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
+                {followUp.fu.help}
+              </p>
+              <textarea
+                className="textarea"
+                style={{ minHeight: 96 }}
+                value={followReply}
+                onChange={(e) => setFollowReply(e.target.value)}
+                aria-label={followUp.fu.prompt}
+                placeholder="A few words is plenty"
+              />
+              <div className="row" style={{ marginTop: 4, gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn2"
+                  style={{ flex: 1 }}
+                  onClick={() => saveFollowUp(null)}
+                >
+                  Skip
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  style={{ flex: 1.4 }}
+                  disabled={followReply.trim() === ""}
+                  onClick={() => saveFollowUp(followReply.trim())}
+                >
+                  Save
+                </button>
+              </div>
+              <span className="muted" style={{ fontSize: 12 }}>
+                Optional: skipping costs one detail, not the flow.
+              </span>
+            </div>
+          ) : (
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
             <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
               <h1 className="h1" style={{ fontSize: 22 }}>{prompt}</h1>
@@ -442,6 +567,7 @@ export default function OnboardingPage() {
               </span>
             )}
           </div>
+          )}
 
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>
             Ally asks up front because more answers mean better suggestions. Six questions are
