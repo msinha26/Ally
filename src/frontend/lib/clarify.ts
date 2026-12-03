@@ -237,6 +237,11 @@ function clauseIn(text: string, patterns: RegExp[], cap: number): string | null 
     phrasing ("my job is product management" means the same thing here). */
 export function professionIn(text: string): string | null {
   const m =
+    /* The chip's own shape (2026-12-03): "What I do: I'm a content
+       writer" pins the clause with its article. Article required, so
+       "What I do: I work as a product manager" falls through to the
+       next pattern, and "What I do: I don't know yet" pins nothing. */
+    text.match(/\bwhat i do:\s*i(?:'m| am)?\s+(an?\s+[^.!?]{2,80})/i) ??
     text.match(/\bi work as\s+([^.!?]{2,80})/i) ??
     text.match(/\bmy (?:job|role|work) is\s+([^.!?]{2,80})/i);
   if (!m) return null;

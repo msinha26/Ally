@@ -499,6 +499,21 @@ describe("coverage: a question is never asked twice", () => {
     assert.equal(chip.label, "Gender");
   });
 
+  test("the work said in the chip's words is never asked again (PM report 2026-12-03)", () => {
+    /* She typed "What I do: I'm a content writer" in the rich answer,
+       picked Working professional when the category question came, and
+       was STILL asked "And what exactly do you do?" — the read only knew
+       "I work as...", not the chip's own shape. */
+    const said = "What I do: I'm a content writer";
+    assert.ok(coveredBy(said, "profession"), "the chip's sentence covers the work");
+    const after = keys({ ...newcomer, occupation: "Working professional", about_you: said });
+    assert.ok(!after.includes("profession"), "so the exact-work question is never re-asked");
+    /* An unsure answer does NOT cover: the question is asked, honestly. */
+    const unsure = "What I do: I don't know yet";
+    assert.ok(!coveredBy(unsure, "profession"));
+    assert.ok(keys({ ...newcomer, occupation: "Working professional", about_you: unsure }).includes("profession"));
+  });
+
   test("no two chips look like the same question (PM request 2026-12-03: REMOVE DUPLICATION)", () => {
     const labels = ABOUT_YOU_CHIPS.map((c) => c.label);
     assert.equal(new Set(labels).size, labels.length, "every chip label is unique");

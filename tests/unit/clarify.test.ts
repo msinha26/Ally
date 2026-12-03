@@ -404,6 +404,11 @@ describe("status, work and identity in free text", () => {
     assert.equal(passionIn("I'm passionate about gardening. Hobbies include painting."), "gardening and painting");
     /* The chip starter (2026-12-03): the clause after the colon is pinned. */
     assert.equal(passionIn("My hobbies and passions: gardening and painting"), "gardening and painting");
+    /* The chip's own shape (PM report 2026-12-03: she said "What I do:
+       I'm a content writer" and was still asked what exactly she does). */
+    assert.equal(professionIn("What I do: I'm a content writer."), "I work as a content writer");
+    assert.equal(professionIn("What I do: I work as a product manager"), "I work as a product manager");
+    assert.equal(professionIn("What I do: I don't know yet"), null, "an unsure answer pins nothing");
     assert.equal(passionIn("Hobbies include painting"), "painting");
     assert.equal(passionIn("for fun, I play badminton"), "badminton");
     assert.equal(passionIn("I'm passionate about painting. Hobbies include painting."), "painting", "said once, not twice");

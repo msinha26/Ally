@@ -60,8 +60,14 @@ export const COVERS: Record<string, RegExp> = {
     /\b(single|unmarried|married|divorced|widowed|my (wife|husband|spouse))\b/i,
   occupation:
     /\b(student|studying|working professional|homemaker|housewife|househusband|freelanc(?:e|er|ing)|not working|between jobs|retired|i work (as|at|in))\b/i,
+  /* The chip starter completes as "What I do: I'm a content writer"
+     (PM report 2026-12-03: she said exactly that and was STILL asked
+     "And what exactly do you do?"). The chip's shape counts, anchored
+     to the starter so a bare "I'm a vegetarian" elsewhere never says
+     a work; and the article is required, so "What I do: I don't know
+     yet" does NOT cover - the question is asked then, honestly. */
   profession:
-    /\bi work as\b|\bmy (job|role|work) is\b/i,
+    /\bi work as\b|\bmy (job|role|work) is\b|\bwhat i do:\s*i(?:'m| am)?\s+an?\s+\w/i,
   passion:
     /\bpassionate about\b|\bhobb(?:y|ies)\b/i,
   moved_reason:
