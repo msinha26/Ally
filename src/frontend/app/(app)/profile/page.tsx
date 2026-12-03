@@ -135,6 +135,11 @@ export default async function ProfilePage({
         <Row label="Office or college" value={m.basics.anchorName ?? "not set"} />
         <Row label="Languages" value={m.languages.map((l) => `${LANG[l.code] ?? l.code} (${l.level})`).join(", ")} />
         <Row label="Open to new people" value={m.openToPeople ? "Yes" : "No"} />
+        {/* PM decision, 2026-12-03: this row stays exactly as it is, with no
+            "not set yet" and no new personality question. The values are the
+            curation-side profile (seeded ambivert/medium/steady until the
+            person's own words say otherwise), and it is obvious to the reader
+            that what shows here reflects what you told Ally you prefer. */}
         <Row
           label="Personality"
           value={`${m.personality.socialEnergy}, ${m.personality.initiative} initiative, ${m.personality.pace} pace`}
