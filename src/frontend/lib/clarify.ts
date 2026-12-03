@@ -45,6 +45,7 @@
 
 import { ABOUT_YOU_SEEDS, AREAS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
 import { COVERS, coveredBy } from "./coverage.ts";
+import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
 /* ------------------------------------------------------- area extraction --- */
@@ -633,7 +634,7 @@ export function notedLines(extracted: Partial<Answers>): string[] {
       : `You're staying in ${areas[0]}.`);
   }
   if (extracted.anchor_address)
-    lines.push(`Where your day happens: ${extracted.anchor_address}.`);
+    lines.push(`Where your day happens: ${correctSpelling(extracted.anchor_address)}.`);
   if (extracted.food_veg)
     lines.push(`What you eat: ${extracted.food_veg.split(MULTI_SEP).join(", ")}.`);
   if (extracted.food_drink)
@@ -651,13 +652,13 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   if (extracted.moved_reason)
     lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()}.`);
   if (extracted.profession)
-    lines.push(`${extracted.profession.replace(/^I work as/, "You work as")}.`);
+    lines.push(`${correctSpelling(extracted.profession.replace(/^I work as/, "You work as"))}.`);
   if (extracted.native_place)
-    lines.push(`Your native place is ${extracted.native_place}.`);
+    lines.push(`Your native place is ${correctSpelling(extracted.native_place)}.`);
   if (extracted.passion)
-    lines.push(`What you're passionate about: ${extracted.passion}.`);
+    lines.push(`What you're passionate about: ${correctSpelling(extracted.passion)}.`);
   if (extracted.absolute_nos)
-    lines.push(`Ally will never suggest: ${extracted.absolute_nos}.`);
+    lines.push(`Ally will never suggest: ${correctSpelling(extracted.absolute_nos)}.`);
   return lines;
 }
 

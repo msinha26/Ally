@@ -1,3 +1,5 @@
+import { correctSpelling } from "./spelling.ts";
+
 /* The profile text: the answers, turned into the two summaries the review
    screen shows (and only ever natural sentences — see the note below).
 
@@ -119,7 +121,9 @@ const NA_ONLY = /^(?:\s*(?:na|n\/?a|none|nothing|nothing yet)[\s.,]*)+$/i;
 /* Generic re-voice for the person's own typed words: first person
    becomes second, inside the sentence. */
 function toYouWords(t: string): string {
-  const revoiced = t
+  /* PM request 2026-12-03: the typed words are echoed back to the person,
+     so common typos are corrected first, deterministically (lib/spelling). */
+  const revoiced = correctSpelling(t)
     .replace(/\bI'm\b/gi, "you're")
     .replace(/\bI am\b/gi, "you are")
     .replace(/\bI've\b/gi, "you've")
@@ -186,7 +190,7 @@ function sentence(s: string): string {
 /** A stored value opened into a sentence: first letter lowercased, trailing
     stop dropped — the sentence around it carries the punctuation. */
 const lc = (s: string): string => {
-  const t = s.trim().replace(/[.!?]+$/, "");
+  const t = correctSpelling(s.trim().replace(/[.!?]+$/, ""));
   return t ? t[0].toLowerCase() + t.slice(1) : t;
 };
 
