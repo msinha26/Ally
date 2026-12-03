@@ -2471,6 +2471,9 @@ export function applyOnboardingAnswers(
      said. An unknown option is ignored; an existing date is never
      downgraded. */
   if (answers.arrived_on && !u.arrivedOn) {
+    /* "Not arrived yet" is deliberately absent from the table: the person
+       has not arrived, arrivedOn stays null and dayCount stays 0 — the
+       90-day count starts when they do (PM request 2026-12-03). */
     const ARRIVED_DAYS_AGO: Record<string, number> = {
       /* Someone new to the city. */
       "This week": 0,

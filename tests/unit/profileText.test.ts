@@ -9,6 +9,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import { buildParagraphs, buildPublic, revoiceAboutYou } from "../../src/frontend/lib/profileText.ts";
+import { NOT_ARRIVED_YET } from "../../src/frontend/lib/onboarding.ts";
 import { ABOUT_YOU_CHIPS } from "../../src/frontend/lib/onboarding.ts";
 
 /* The exact shape of the live complaint (2026-12-03): a working
@@ -207,5 +208,24 @@ describe("the public summary reads the chip-seeded answer, not the blob", () => 
       looking_for: "Help me know what's happening around",
     }).join(" ");
     assert.ok(priv.includes("Right now, you're looking for what's happening around."), priv);
+  });
+});
+
+/* The planning-a-move answer (PM request 2026-12-03): "Not arrived yet" must
+   become prose that says the person is still on the way, never "you arrived
+   not arrived yet". */
+describe("someone who has not arrived yet", () => {
+  const a: Record<string, string> = { name: "Meha", is_new: "Yes, I'm new here", moved_from: "Pune, Maharashtra", arrived_on: NOT_ARRIVED_YET };
+
+  test("the private summary says they are moving, not that they arrived", () => {
+    const para = buildParagraphs(a as never).join(" ");
+    assert.match(para, /You are moving to Bengaluru from Pune, Maharashtra\./);
+    assert.match(para, /You haven't arrived yet/);
+    assert.ok(!/arrived not arrived/.test(para), "the raw option is never pasted into a sentence");
+  });
+
+  test("the public summary still introduces them as new to Bengaluru", () => {
+    const pub = buildPublic(a as never);
+    assert.match(pub, /new to Bengaluru/);
   });
 });

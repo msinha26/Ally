@@ -128,6 +128,11 @@ export const NAME_ERROR = "Please enter a valid name — letters only, no number
     name of the place is one Ally can actually validate and show. In the
     shipped product this list is served by the Places API; here it is fixed,
     with the same contract: what is stored is a real place, spelled one way. */
+/** Someone planning a move: they answer onboarding BEFORE the train ride.
+ *  The arrival question's "not arrived yet" option — the one answer that
+ *  must never become a counted-from date. */
+export const NOT_ARRIVED_YET = "Not arrived yet";
+
 export const MOVE_FROM_CITIES: { city: string; state: string }[] = [
   { city: "Mumbai", state: "Maharashtra" },
   { city: "Pune", state: "Maharashtra" },
@@ -305,7 +310,7 @@ export const QUESTIONS: Question[] = [
     // has lived here for years.
     optionsFor: (a) =>
       isNew(a)
-        ? ["This week", "Earlier this month", "One to three months ago", "More than three months ago"]
+        ? [NOT_ARRIVED_YET, "This week", "Earlier this month", "One to three months ago", "More than three months ago"]
         : ["Within the last year", "One to three years ago", "Three to five years ago", "More than five years ago"],
   },
 

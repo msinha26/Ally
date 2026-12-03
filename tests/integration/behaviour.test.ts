@@ -1587,6 +1587,13 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     store.applyOnboardingAnswers({ arrived_on: "time immemorial" }, "");
     assert.equal(store.currentUser().arrivedOn, null, "an unknown option never becomes a date");
 
+    /* The planning-a-move option: deliberately absent from the table, so
+       arrivedOn stays null and the 90-day count has not started (PM request
+       2026-12-03). */
+    store.applyOnboardingAnswers({ arrived_on: "Not arrived yet" }, "");
+    assert.equal(store.currentUser().arrivedOn, null, "\"Not arrived yet\" never becomes a counted-from date");
+    assert.equal(store.dayCount(), 0, "the count starts the day they land");
+
     /* The long-ago options store their conservative end, so the 30/60/90
        checkpoints and the day-90 NPS can finally fire for them too. */
     store.applyOnboardingAnswers({ arrived_on: "One to three years ago" }, "");

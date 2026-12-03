@@ -8,7 +8,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
   MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, LOOKING_FOR_THEMES,
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
@@ -111,6 +111,10 @@ describe("the six mandatory questions", () => {
     const forSettled = q.optionsFor!(settled);
     assert.ok(forNew.includes("This week"));
     assert.ok(!forSettled.includes("This week"), "'this week' is a strange answer after five years");
+    /* The planning-a-move option (PM request 2026-12-03): offered to someone
+       NEW only — it is the one answer that must never become a date. */
+    assert.ok(forNew.includes(NOT_ARRIVED_YET), "a newcomer can still be on the train");
+    assert.ok(!forSettled.includes(NOT_ARRIVED_YET), "'not arrived yet' after five years is not an answer");
     assert.ok(forSettled.some((o) => /years/.test(o)));
   });
 });

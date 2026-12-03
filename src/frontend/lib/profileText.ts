@@ -24,6 +24,11 @@
    sentence; only Ally's scaffolding (a/an, the frame around them) is
    Ally's. */
 
+/** The arrival question's "not arrived yet" option — same string as
+    onboarding.ts's NOT_ARRIVED_YET (this module is deliberately import-free;
+    a unit test pins the two are equal). */
+const NOT_ARRIVED_YET = "Not arrived yet";
+
 const REASON_LINE: Record<string, string> = {
   "I moved for a job": "You're here for a job.",
   "I moved for my studies": "You're here for your studies.",
@@ -256,8 +261,12 @@ function buildParagraphs(a: Record<string, string>): string[] {
   const move: string[] = [`You are ${name}.`];
   if (isNew) {
     const from = a.moved_from ? ` from ${a.moved_from}` : "";
-    const when = a.arrived_on ? `, and you arrived ${a.arrived_on.toLowerCase()}` : "";
-    move.push(`You moved to Bengaluru${from}${when}.`);
+    if (a.arrived_on === NOT_ARRIVED_YET) {
+      move.push(`You are moving to Bengaluru${from}. You haven't arrived yet — the count starts the day you land.`);
+    } else {
+      const when = a.arrived_on ? `, and you arrived ${a.arrived_on.toLowerCase()}` : "";
+      move.push(`You moved to Bengaluru${from}${when}.`);
+    }
     if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
     if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
       move.push(sentence(a.moved_reason.slice("Something else — ".length)));

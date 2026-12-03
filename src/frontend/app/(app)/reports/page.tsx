@@ -52,7 +52,9 @@ export default async function ReportsPage({
               so the label reads the person's own city record, not a typed-in
               name that would survive the second city by mistake. */}
           <p className="meta" style={{ margin: 0 }}>
-            Day {v.dayCount} in {seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city"}
+            {currentUser().arrivedOn
+              ? `Day ${v.dayCount} in ${seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city"}`
+              : "Not arrived yet — the count starts the day you land"}
           </p>
         </div>
       </div>
