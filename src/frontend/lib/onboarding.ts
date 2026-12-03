@@ -952,13 +952,19 @@ export const QUESTIONS: Question[] = [
        home, before here. A Profile FIELD, so it is picked, not typed — a
        state dropdown, then a city dropdown from the same validated list
        "Where did you move from?" uses. What is stored is one shape:
-       "Lucknow, Uttar Pradesh". */
+       "Lucknow, Uttar Pradesh".
+
+       NOT ASKED WHEN THE PERSON ALREADY ANSWERED IT EARLIER (PM request
+       2026-12-03): a newcomer answered "Where did you move from?" two
+       screens before, and asking "where are you originally from" again
+       is the same question twice. A settled person, who is never asked
+       moved_from, still gets this one. */
     key: "native_place", group: "you",
     prompt: "What is your native place?",
     help: "Home, before here. Pick the state, then the city.",
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
-    appliesWhen: notCovered("native_place"),
+    appliesWhen: (a) => !coveredBy(a.about_you ?? "", "native_place") && !a.moved_from,
   },
   {
     key: "passion", group: "you",

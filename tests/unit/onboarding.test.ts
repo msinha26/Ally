@@ -821,6 +821,11 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.notEqual(q.mandatory, true, "the R-03 mandatory set is still six");
     assert.ok(!MANDATORY_KEYS.includes("native_place"));
     assert.ok(keys(settled).includes("native_place"), "a settled person has one too");
+    /* The same question is never asked twice (PM request 2026-12-03): a
+       newcomer answered "Where did you move from?" earlier, so the native
+       place question does not follow it. */
+    assert.ok(!keys({ ...newcomer, moved_from: "Lucknow, Uttar Pradesh" }).includes("native_place"),
+      "a newcomer who named where they moved from is not asked it again as native place");
   });
 
   test("the questions themselves keep their own wording, for someone who does not write it", () => {
