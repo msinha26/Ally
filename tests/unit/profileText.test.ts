@@ -149,6 +149,15 @@ describe("the about-you answer is re-voiced, never pasted raw", () => {
     assert.equal(revoiceAboutYou("Coffee or tea: filter coffee, no sugar."), "To drink, filter coffee, no sugar.");
   });
 
+  test("the passion chip prompts hobbies too, not only passion (PM request 2026-12-03)", () => {
+    assert.equal(
+      revoiceAboutYou("My hobbies and passions: gardening and painting."),
+      "Your hobbies and passions: gardening and painting.",
+    );
+    /* The old starter still re-voices text stored before the change. */
+    assert.equal(revoiceAboutYou("I'm passionate about gardening."), "You're passionate about gardening.");
+  });
+
   test("every chip on the about-you screen has a you-opener (parity)", () => {
     for (const chip of ABOUT_YOU_CHIPS) {
       const out = revoiceAboutYou(`${chip.seed}something honest`);

@@ -643,7 +643,11 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?:
      and "What I do: I am a homemaker" or "I am not working right now"
      covers the category alone. */
   { key: "occupation", also: ["profession"], label: "What I do", seed: "What I do: I " },
-  { key: "passion", label: "Passion and hobbies", seed: "I'm passionate about " },
+  /* PM request 2026-12-03: "Hobby is not prompted in the textbox" - the
+     chip says hobbies but the starter only asked about passion. The
+     starter now opens both halves of the label, and the passion read
+     pins the clause that follows it. */
+  { key: "passion", label: "Passion and hobbies", seed: "My hobbies and passions: " },
   { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
   { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
   { key: "gender", label: "How to address me", seed: "I'm a " },

@@ -402,6 +402,8 @@ describe("status, work and identity in free text", () => {
     assert.equal(passionIn("my hobbies are badminton and sketching"), "badminton and sketching");
     /* One question, several sentence shapes: every clause is kept. */
     assert.equal(passionIn("I'm passionate about gardening. Hobbies include painting."), "gardening and painting");
+    /* The chip starter (2026-12-03): the clause after the colon is pinned. */
+    assert.equal(passionIn("My hobbies and passions: gardening and painting"), "gardening and painting");
     assert.equal(passionIn("Hobbies include painting"), "painting");
     assert.equal(passionIn("for fun, I play badminton"), "badminton");
     assert.equal(passionIn("I'm passionate about painting. Hobbies include painting."), "painting", "said once, not twice");

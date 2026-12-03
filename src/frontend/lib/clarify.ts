@@ -251,6 +251,9 @@ export function professionIn(text: string): string | null {
     of them would lose a thing the person actually said. */
 export function passionIn(text: string): string | null {
   const patterns = [
+    /* The chip starter (2026-12-03): "My hobbies and passions: gardening
+       and painting" - the clause after the colon is their own words. */
+    /\bhobbies and passions:\s*([^.!?]{2,80})/i,
     /\bpassionate about\s+([^.!?]{2,80})/i,
     /\bhobb(?:y|ies)\s+(?:are|is|include|includes)\s+([^.!?]{2,80})/i,
     /\bfor fun,?\s+i\s+(?:like|love|enjoy|play|do)\s+([^.!?]{2,80})/i,

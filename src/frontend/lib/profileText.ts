@@ -89,7 +89,8 @@ const SEED_TO_YOU: Record<string, string> = {
   "What I do: I'm a ": "You're a ",
   "What I do: I ": "What you do: you ",
   "Work-wise, ": "Work-wise, ",
-  "I'm passionate about ": "You're passionate about ",
+  "I'm passionate about ": "You're passionate about ", /* old seed: stored before 2026-12-03 */
+  "My hobbies and passions: ": "Your hobbies and passions: ",
   "I moved here because ": "You moved here because ",
   "What I strictly dislike: ": "You strictly dislike ",
   "I'm a ": "You're a ",
