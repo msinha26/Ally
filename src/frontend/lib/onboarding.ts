@@ -615,7 +615,11 @@ export const isRealPlace = (v: string): boolean => {
     what you'd never want suggested, how to address you, meeting people
     through Ally, and where you're from. Every coverage key has a chip, or
     nobody asks for the topic (a unit test pins this). */
-export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
+/* A chip can ask for one topic or, after the 2026-12-03 merge request
+    ("PLS KEEP THEM UNIQUE. REMOVE DUPLICATION"), several: `also` names the
+    extra topics its answer covers, so one sentence answers every question
+    that used to have its own near-identical chip. */
+export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?: string[] }[] = [
   { key: "weekdays", label: "My weekdays", seed: "Weekdays, I usually " },
   { key: "weekends", label: "Weekends", seed: "Weekends, I like to " },
   { key: "free_time", label: "A free evening", seed: "A free evening for me is " },
@@ -628,21 +632,31 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
      pins the stored value from the text. */
   { key: "languages", label: "Languages I speak", seed: "I speak " },
   { key: "marital_status", label: "Single or married", seed: "Single or married: I'm " },
-  { key: "occupation", label: "What I do", seed: "What I do: I'm a " },
-  { key: "profession", label: "My work", seed: "Work-wise, " },
+  /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
+     looked the same to the person answering, because they are the same
+     question to them. The chip takes "What I do: I work as a product
+     manager" — one sentence covers the category AND the exact work —
+     and "What I do: I am a homemaker" or "I am not working right now"
+     covers the category alone. */
+  { key: "occupation", also: ["profession"], label: "What I do", seed: "What I do: I " },
   { key: "passion", label: "Passion and hobbies", seed: "I'm passionate about " },
   { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
   { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
   { key: "gender", label: "How to address me", seed: "I'm a " },
   { key: "open_to_meet", label: "Open to meeting", seed: "Meeting people through Ally (for outings, not dating): " },
   { key: "native_place", label: "Where I'm from", seed: "I'm originally from " },
-  /* These two feed the "only if not provided prior" rule: say them here
-     and the place questions never appear. */
-  { key: "housing", label: "My place", seed: "About a place: " },
-  { key: "where_you_live", label: "Where I'm staying", seed: "I'm staying in " },
+  /* One chip, not two (PM request 2026-12-03): "My place" and "Where I'm
+     staying" looked the same. One sentence answers both questions it
+     feeds: "About my place: I'm staying in a PG in Koramangala" says
+     whether they have a place AND where it is. */
+  { key: "housing", also: ["where_you_live"], label: "My place", seed: "About my place: I'm staying in " },
   /* Where the day happens — a different thing from where they live, and a
-     question of its own if the chips don't say it. */
-  { key: "where_you_work", label: "My office or college", seed: "My office or college is in " },
+     question of its own if the chips don't say it. Worded for ANYONE
+     (PM request 2026-12-03: "why only college/office? can't anyone be
+     not working?"): a homemaker, someone between jobs or retired all
+     have a day that happens somewhere, and the office/college wording
+     assumed none of them could. */
+  { key: "where_you_work", label: "Where my day happens", seed: "My day is usually in " },
 ];
 
 /* ------------------------------- what Ally suggests for "looking for" ----- */
@@ -778,7 +792,7 @@ export const QUESTIONS: Question[] = [
        are in the hunt. */
     key: "home_area", group: "essential",
     prompt: "What areas are you planning to stay at?",
-    help: "Pick as many as you're considering. Not sure yet is a real answer — Ally works from your office or college instead.",
+    help: "Pick as many as you're considering. Not sure yet is a real answer — Ally works from where your day happens instead.",
     type: "multi", options: AREAS,
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
     appliesWhen: (a) => !coveredBy(a.about_you ?? "", "where_you_live"),

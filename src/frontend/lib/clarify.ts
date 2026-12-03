@@ -66,6 +66,7 @@ export function areasIn(text: string): string[] {
     day happens. */
 export function anchorIn(text: string): string | null {
   const m =
+    text.match(/\bmy day\b[^.!?]{0,30}?\b(?:in|at|near)\s+([^.!?]{2,60})/i) ??
     text.match(/\bmy (?:office|college|campus|workplace) (?:is )?(?:in|at|near)\s+([^.!?]{2,60})/i) ??
     text.match(/\b(?:office|college|campus|workplace) (?:is )?(?:in|at|near)\s+([^.!?]{2,60})/i) ??
     text.match(/\bi (?:work|study) (?:at|in)\s+([^.!?]{2,60})/i);

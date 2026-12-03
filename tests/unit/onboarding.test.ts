@@ -17,6 +17,7 @@ import { CITY_OPTIONS, STATES_COVERED, registryCitiesInState, stateOfCity } from
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
 } from "../../src/frontend/lib/coverage.ts";
+import { anchorIn } from "../../src/frontend/lib/clarify.ts";
 
 const keys = (a: Answers) => applicableFor(a).map((q) => q.key);
 const newcomer: Answers = { is_new: IS_NEW_YES };
@@ -487,10 +488,63 @@ describe("coverage: a question is never asked twice", () => {
     assert.match(help, /won't ask again/i, "and it promises not to ask twice");
     for (const k of Object.keys(COVERS)) {
       assert.ok(
-        ABOUT_YOU_CHIPS.some((c) => c.key === k),
+        ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
         `topic "${k}" needs a chip, or nobody asks for it`,
       );
     }
+  });
+
+  test("no two chips look like the same question (PM request 2026-12-03: REMOVE DUPLICATION)", () => {
+    const labels = ABOUT_YOU_CHIPS.map((c) => c.label);
+    assert.equal(new Set(labels).size, labels.length, "every chip label is unique");
+    /* The merged pairs: what used to be two chips is now one, and its
+       answer covers BOTH topics' questions. */
+    assert.ok(!labels.includes("Where I'm staying"), "merged into My place");
+    assert.ok(!labels.includes("My work"), "merged into What I do");
+    assert.ok(!labels.includes("My office or college"), "reworded for anyone, not only the working");
+  });
+
+  test("a merged chip's one sentence answers BOTH questions it covers", () => {
+    /* "My place": whether they have a place AND where it is. */
+    const place = "About my place: I'm staying in a PG in Koramangala";
+    assert.ok(coveredBy(place, "housing"));
+    assert.ok(coveredBy(place, "where_you_live"));
+    const afterPlace = keys({ ...newcomer, about_you: place });
+    assert.ok(!afterPlace.includes("has_place"), "the have-you-found-a-place question was answered");
+    assert.ok(!afterPlace.includes("home_area"), "and so was the area question");
+    /* "What I do": the category AND the exact work. */
+    const work = "What I do: I work as a product manager";
+    assert.ok(coveredBy(work, "occupation"));
+    assert.ok(coveredBy(work, "profession"));
+    const working = { ...newcomer, occupation: "Working professional" };
+    const afterWork = keys({ ...working, about_you: work });
+    assert.ok(!afterWork.includes("profession"), "the exact-work question was answered");
+    /* "What I do" is honest for someone NOT working too (PM request
+       2026-12-03: "can't anyone be not working?"). */
+    const home = "What I do: I am a homemaker, not working right now";
+    assert.ok(coveredBy(home, "occupation"));
+    const afterHome = keys({ ...newcomer, about_you: home });
+    assert.ok(!afterHome.includes("occupation"), "the occupation question was answered");
+    assert.ok(afterHome.includes("profession") === false, "no work question for someone not working");
+  });
+
+  test("where the day happens is asked of anyone, working or not", () => {
+    const anchor = questionByKey("anchor_address")!;
+    /* The chip answer anyone can give, office or not. */
+    const day = "My day is usually in Koramangala";
+    assert.ok(coveredBy(day, "where_you_work"));
+    const after = keys({ ...newcomer, about_you: day });
+    assert.ok(!after.includes("anchor_address"), "the anchor question was answered in the text");
+    assert.equal(anchorIn(day), "Koramangala", "and the anchor was pinned from it");
+    /* The occupation categories include not-working lives. */
+    const occupation = questionByKey("occupation")!;
+    assert.ok((occupation.options ?? []).includes("Currently not working"));
+    assert.ok((occupation.options ?? []).includes("Retired"));
+    /* A homemaker is asked where their DAY happens, not where their office is. */
+    assert.equal(
+      anchor.promptFor!({ moved_reason: "I'm a homemaker, not working right now" }),
+      "Where does your day usually happen?",
+    );
   });
 });
 
@@ -686,7 +740,12 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
 
   test("every topic has a chip that asks for it, and a label to report it by", () => {
     for (const k of TOPICS) {
-      assert.ok(ABOUT_YOU_CHIPS.some((c) => c.key === k), `topic "${k}" needs a chip`);
+      /* "profession" is asked for by the merged "What I do" chip
+         (its `also` list), not by a chip of its own. */
+      assert.ok(
+        ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
+        `topic "${k}" needs a chip`,
+      );
       assert.ok(COVERAGE_LABEL[k], `topic "${k}" needs a human label`);
     }
   });

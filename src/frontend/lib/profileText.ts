@@ -85,6 +85,7 @@ const SEED_TO_YOU: Record<string, string> = {
   "I speak ": "You speak ",
   "Single or married: I'm ": "You're ",
   "What I do: I'm a ": "You're a ",
+  "What I do: I ": "What you do: you ",
   "Work-wise, ": "Work-wise, ",
   "I'm passionate about ": "You're passionate about ",
   "I moved here because ": "You moved here because ",
@@ -94,8 +95,10 @@ const SEED_TO_YOU: Record<string, string> = {
   "Meeting people through Ally (for outings, not dating): ": "Meeting people through Ally, ",
   "I'm originally from ": "You're originally from ",
   "About a place: ": "About where you live, you ",
+  "About my place: I'm staying in ": "About your place: you're staying in ",
   "I'm staying in ": "You're staying in ",
   "My office or college is in ": "Your office or college is in ",
+  "My day is usually in ": "Your day is usually in ",
 };
 
 /* A chip answered with nothing: dropped, never shown. */
