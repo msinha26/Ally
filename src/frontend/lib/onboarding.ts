@@ -29,7 +29,7 @@
 
 import { coveredBy } from "./coverage.ts";
 
-export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time";
+export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city";
 export type Answers = Record<string, string>;
 
 export interface Question {
@@ -49,25 +49,144 @@ export interface Question {
   /** False when an earlier answer makes this question irrelevant. */
   appliesWhen?: (a: Answers) => boolean;
   privateNote?: boolean;
+  /** A hard rule on the answer, in the person's words when it fails. The
+      page shows the message and keeps Next disabled until it passes. */
+  validate?: (value: string) => string | null;
 }
 
 export const IS_NEW_YES = "Yes, I'm new here";
-export const IS_NEW_NO = "No, I've lived here a while";
+export const IS_NEW_NO = "No, I've been living here a while";
 
 const isNew = (a: Answers) => a.is_new === IS_NEW_YES;
 const notCovered = (key: string) => (a: Answers) => !coveredBy(a.about_you ?? "", key);
 
+/* ------------------------------------------------- name and place rules --- */
+
+/** Letters only — no digits, no symbols. Spaces between words are fine,
+    because names are more than one word; a trailing space is not. */
+export const NAME_RE = /^[A-Za-z]+(?:[ ][A-Za-z]+)*$/;
+
+export const NAME_ERROR = "Letters only — no numbers or symbols.";
+
+/** Where people move from: the city and state, picked from a list so the
+    name of the place is one Ally can actually validate and show. In the
+    shipped product this list is served by the Places API; here it is fixed,
+    with the same contract: what is stored is a real place, spelled one way. */
+export const MOVE_FROM_CITIES: { city: string; state: string }[] = [
+  { city: "Mumbai", state: "Maharashtra" },
+  { city: "Pune", state: "Maharashtra" },
+  { city: "Nagpur", state: "Maharashtra" },
+  { city: "Nashik", state: "Maharashtra" },
+  { city: "Delhi", state: "Delhi" },
+  { city: "Gurugram", state: "Haryana" },
+  { city: "Noida", state: "Uttar Pradesh" },
+  { city: "Lucknow", state: "Uttar Pradesh" },
+  { city: "Kanpur", state: "Uttar Pradesh" },
+  { city: "Varanasi", state: "Uttar Pradesh" },
+  { city: "Agra", state: "Uttar Pradesh" },
+  { city: "Jaipur", state: "Rajasthan" },
+  { city: "Udaipur", state: "Rajasthan" },
+  { city: "Jodhpur", state: "Rajasthan" },
+  { city: "Kolkata", state: "West Bengal" },
+  { city: "Chennai", state: "Tamil Nadu" },
+  { city: "Coimbatore", state: "Tamil Nadu" },
+  { city: "Madurai", state: "Tamil Nadu" },
+  { city: "Hyderabad", state: "Telangana" },
+  { city: "Warangal", state: "Telangana" },
+  { city: "Visakhapatnam", state: "Andhra Pradesh" },
+  { city: "Vijayawada", state: "Andhra Pradesh" },
+  { city: "Kochi", state: "Kerala" },
+  { city: "Thiruvananthapuram", state: "Kerala" },
+  { city: "Kozhikode", state: "Kerala" },
+  { city: "Mangaluru", state: "Karnataka" },
+  { city: "Mysuru", state: "Karnataka" },
+  { city: "Hubballi", state: "Karnataka" },
+  { city: "Ahmedabad", state: "Gujarat" },
+  { city: "Surat", state: "Gujarat" },
+  { city: "Vadodara", state: "Gujarat" },
+  { city: "Rajkot", state: "Gujarat" },
+  { city: "Indore", state: "Madhya Pradesh" },
+  { city: "Bhopal", state: "Madhya Pradesh" },
+  { city: "Jabalpur", state: "Madhya Pradesh" },
+  { city: "Patna", state: "Bihar" },
+  { city: "Bhagalpur", state: "Bihar" },
+  { city: "Ranchi", state: "Jharkhand" },
+  { city: "Jamshedpur", state: "Jharkhand" },
+  { city: "Bhubaneswar", state: "Odisha" },
+  { city: "Cuttack", state: "Odisha" },
+  { city: "Guwahati", state: "Assam" },
+  { city: "Shillong", state: "Meghalaya" },
+  { city: "Dehradun", state: "Uttarakhand" },
+  { city: "Chandigarh", state: "Chandigarh" },
+  { city: "Ludhiana", state: "Punjab" },
+  { city: "Amritsar", state: "Punjab" },
+  { city: "Jammu", state: "Jammu and Kashmir" },
+  { city: "Srinagar", state: "Jammu and Kashmir" },
+  { city: "Shimla", state: "Himachal Pradesh" },
+  { city: "Raipur", state: "Chhattisgarh" },
+  { city: "Goa", state: "Goa" },
+];
+
+/** "Pune, Maharashtra" — the one stored shape for a place of origin. */
+export const cityState = (c: { city: string; state: string }) => `${c.city}, ${c.state}`;
+
+export const MOVE_FROM_OPTIONS = MOVE_FROM_CITIES.map(cityState);
+
+export const MOVE_FROM_ERROR = "Pick your city and state from the list.";
+
+/* ------------------------------------- the topic chips on question three --- */
+
+/** What "tell us something about yourself" wants covered, as tappable
+    prompts instead of a paragraph of subtext nobody reads. Each chip drops
+    a starter into the answer box; whatever it covers, Ally won't ask again.
+    The list matches what the Profile tab shows back: weekdays, weekends,
+    free time, food, drink, how you meet people, what you want from the city
+    (basics and the summary-at-a-glance fields all come from these). */
+export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
+  { key: "weekdays", label: "My weekdays", seed: "Weekdays, I usually " },
+  { key: "weekends", label: "Weekends", seed: "Weekends, I like to " },
+  { key: "free_time", label: "A free evening", seed: "A free evening for me is " },
+  { key: "food_veg", label: "Food", seed: "Food: I'm " },
+  { key: "food_drink", seed: "Coffee or tea: ", label: "Coffee or tea" },
+  { key: "meeting_people", label: "Meeting people", seed: "With new people, I " },
+  { key: "hopes", label: "What I want here", seed: "What I'm hoping for here: " },
+];
+
+/* ------------------------------- what Ally suggests for "looking for" ----- */
+
+/** Suggestions for the mandatory "what are you looking for right now?",
+    derived from what the person already told Ally: the same coverage
+    keywords, read the other way. Each is a starting point, never an answer
+    they must accept — typing or speaking over it always wins. */
+export function suggestFor(aboutYou: string): string[] {
+  const out: string[] = [];
+  const has = (re: RegExp) => re.test(aboutYou);
+
+  if (has(/caf[eé]|coffee|read|book|quiet/i)) out.push("A quiet café to read or work in, this weekend");
+  if (has(/\bgym\b|fitness|workout|run(ning)?|yoga/i)) out.push("A gym or a class I can get to before or after work");
+  if (has(/friend|people|introvert|lonely|meet/i)) out.push("Introduce me to one or two people nearby");
+  if (has(/food|eat|restaurant|veg/i)) out.push("Good food near me, nothing too crowded");
+  if (has(/walk|park|outdoors|cycle|trek/i)) out.push("A park or a walk for weekends");
+  if (has(/work|office|job|commute/i)) out.push("Places near my office for after work");
+
+  /* Never empty and never more than three: two ways to say "start here", and
+     the person's own words do the rest. */
+  if (out.length === 0) out.push("A few regular places near me", "Introduce me to people nearby");
+  return out.slice(0, 3);
+}
+
 export const ABOUT_YOU_HELP =
-  "Whatever you'd tell someone you just met. It helps to cover: what your weekdays look like, how you " +
-  "like to spend a weekend, what you'd do with a free evening, whether you're vegetarian, how you take " +
-  "your coffee or tea, how easily you talk to new people, and what you're hoping for in this city. " +
-  "Anything you cover here, Ally won't ask again.";
+  "Whatever you'd tell someone you just met. Tap a chip below if you're stuck — " +
+  "anything you cover here, Ally won't ask again.";
 
 export const QUESTIONS: Question[] = [
   /* --- 1. who you are. Mandatory. --- */
   {
     key: "name", group: "essential", mandatory: true,
-    prompt: "What should we call you?", type: "text",
+    prompt: "What should we call you?",
+    help: "Letters only — no numbers or symbols.",
+    type: "text",
+    validate: (v) => (NAME_RE.test(v.trim()) ? null : NAME_ERROR),
   },
 
   /* --- 2. new or settled. Mandatory, and it branches everything after it. --- */
@@ -79,8 +198,11 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: "moved_from", group: "essential", mandatory: true,
-    prompt: "Where did you move from?", type: "text",
+    prompt: "Where did you move from?",
+    help: "Start typing your city — pick the city and state from the list.",
+    type: "city",
     appliesWhen: isNew,
+    validate: (v) => (MOVE_FROM_OPTIONS.includes(v.trim()) ? null : MOVE_FROM_ERROR),
   },
   {
     key: "arrived_on", group: "essential", mandatory: true,
@@ -104,11 +226,14 @@ export const QUESTIONS: Question[] = [
     type: "long", voice: true,
   },
 
-  /* --- what you want right now --- */
+  /* --- what you want right now. Mandatory: it is the first thing Ally
+         shows on Home, so an empty answer there is a broken promise. The
+         chips are derived from what the person just told Ally; their own
+         words or voice always win over a chip. --- */
   {
-    key: "looking_for", group: "essential",
+    key: "looking_for", group: "essential", mandatory: true,
     prompt: "What are you looking for right now?",
-    help: "In your own words. This is what Ally shows you first, the moment you're done here.",
+    help: "Pick one to start, or type it in your own words. This is what Ally shows you first, the moment you're done here.",
     type: "long", voice: true,
   },
 
@@ -189,12 +314,13 @@ export const QUESTIONS: Question[] = [
   {
     key: "food_veg", group: "you",
     prompt: "Vegetarian, or not?", type: "choice",
-    options: ["Vegetarian", "Vegetarian, eggs are fine", "I eat everything", "Rather not say"],
+    options: ["Vegetarian", "Eggitarian", "Non-vegetarian", "Rather not say"],
     appliesWhen: notCovered("food_veg"),
   },
   {
     key: "food_drink", group: "you",
     prompt: "Coffee or tea, and how do you take it?", type: "text",
+    help: "For example: filter coffee, chai, green tea, black coffee, or none of it.",
     appliesWhen: notCovered("food_drink"),
   },
 

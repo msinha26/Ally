@@ -27,8 +27,8 @@ const MEETING_LINE: Record<string, string> = {
 
 const FOOD_LINE: Record<string, string> = {
   "Vegetarian": "You're vegetarian.",
-  "Vegetarian, eggs are fine": "You're vegetarian, eggs are fine.",
-  "I eat everything": "You eat everything.",
+  "Eggitarian": "You're vegetarian, eggs are fine.",
+  "Non-vegetarian": "You eat non-vegetarian food.",
 };
 
 function sentence(s: string): string {

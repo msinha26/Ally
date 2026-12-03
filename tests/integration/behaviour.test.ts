@@ -1376,8 +1376,11 @@ describe("the nearest landmark, typed, refines what the area means (item 45)", (
 
 describe("the app consumes API results, not the seed (item 46)", () => {
   test("a pick's facts come from the client's payload", async () => {
+    /* arriveAtMinutes is pinned: the seeded cafés open at 10, so leaving it
+       to the host clock makes this test fail whenever it runs before
+       10:00 or after closing, whatever the code did. */
     const { request } = await store.createRequest({
-      questionText: "a quiet cafe to read", areaId: "area-hsr",
+      questionText: "a quiet cafe to read", areaId: "area-hsr", arriveAtMinutes: 11 * 60,
     });
     const pk = request.picks.find((p) => p.placeId);
     assert.ok(pk);

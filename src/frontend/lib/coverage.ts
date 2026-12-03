@@ -26,9 +26,9 @@ export const COVERS: Record<string, RegExp> = {
   hopes:
     /\b(hope|hoping|looking forward|i want to|i'd like to|wish|aiming|goal)s?\b/i,
   food_veg:
-    /\b(vegetarian|vegan|non-?veg|eggetarian|jain food|i eat meat|meat eater|i eat everything)\b/i,
+    /\b(vegetarian|vegan|non-?veg(etarian)?|eggitarian|eggetarian|jain food|i eat meat|meat eater|i eat everything|eggs are fine)\b/i,
   food_drink:
-    /\b(coffee|tea|chai|filter coffee|espresso|cappuccino|latte)\b/i,
+    /\b(coffee|tea|chai|filter coffee|espresso|cappuccino|latte|green tea|black coffee|herbal tea)\b/i,
   // "introverted" must match as well as "introvert": a trailing \b after the
   // bare stem fails on the inflected form, which is the one people write.
   meeting_people:

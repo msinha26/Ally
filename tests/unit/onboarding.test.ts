@@ -8,8 +8,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, QUESTIONS, applicableFor, questionByKey,
-  type Answers,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, QUESTIONS,
+  applicableFor, questionByKey, suggestFor, type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
@@ -58,15 +58,18 @@ describe("question order", () => {
 
 /* ------------------------------------------------------------ mandatory --- */
 
-describe("the five mandatory questions", () => {
-  test("exactly five, and they are the right five", () => {
-    assert.deepEqual(MANDATORY_KEYS, ["name", "is_new", "moved_from", "arrived_on", "about_you"]);
+describe("the six mandatory questions", () => {
+  test("exactly six, and they are the right six", () => {
+    assert.deepEqual(
+      MANDATORY_KEYS,
+      ["name", "is_new", "moved_from", "arrived_on", "about_you", "looking_for"],
+    );
   });
 
   test("they all come first, before anything optional", () => {
     const order = keys(newcomer);
     for (const k of MANDATORY_KEYS) {
-      assert.ok(order.indexOf(k) < 5, `${k} is in the first five`);
+      assert.ok(order.indexOf(k) < 6, `${k} is in the first six`);
     }
   });
 
@@ -269,11 +272,17 @@ describe("coverage: a question is never asked twice", () => {
   });
 
   test("the prompt tells the person what to cover", () => {
+    /* The wordy subtext is gone; the topics live in the chips now. The rule
+       the subtext carried survives: every topic, plus the promise. */
     const help = questionByKey("about_you")!.help!;
-    for (const word of ["weekday", "weekend", "free evening", "vegetarian", "coffee", "talk to new people", "hoping"]) {
-      assert.ok(help.toLowerCase().includes(word), `the prompt should mention "${word}"`);
+    assert.match(help, /chip/i, "it points at the chips, not a paragraph");
+    assert.match(help, /won't ask again/i, "and it promises not to ask twice");
+    for (const k of Object.keys(COVERS)) {
+      assert.ok(
+        ABOUT_YOU_CHIPS.some((c) => c.key === k),
+        `topic "${k}" needs a chip, or nobody asks for it`,
+      );
     }
-    assert.match(help, /won't ask again/i, "and should promise not to ask twice");
   });
 });
 
@@ -331,5 +340,68 @@ describe("catalogue integrity", () => {
     for (const banned of ["religion", "caste", "health condition", "disability", "medical"]) {
       assert.ok(!text.includes(banned), `onboarding must not ask about ${banned}`);
     }
+  });
+});
+
+/* ------------------------------------------------- name and place rules --- */
+
+describe("the name is letters only", () => {
+  const v = questionByKey("name")!.validate!;
+
+  test("a plain name passes, one word or two", () => {
+    assert.equal(v("Aarav"), null);
+    assert.equal(v("Meera Iyer"), null);
+  });
+
+  test("digits, symbols and a lone space fail, with a message a person can act on", () => {
+    for (const bad of ["Aarav1", "Aarav_Sharma", "A@rav", "  "]) {
+      assert.ok(v(bad), `"${bad}" must not pass`);
+    }
+    assert.match(v("Aarav1"), /letters only/i);
+  });
+});
+
+describe("where you moved from is a validated city and state", () => {
+  const q = questionByKey("moved_from")!;
+  const v = q.validate!;
+
+  test("the options are real places, spelled one way", () => {
+    assert.ok(MOVE_FROM_OPTIONS.includes("Pune, Maharashtra"));
+    assert.ok(MOVE_FROM_OPTIONS.includes("Chennai, Tamil Nadu"));
+    assert.ok(MOVE_FROM_OPTIONS.every((o) => /^[A-Za-z ]+, [A-Za-z ]+$/.test(o)));
+  });
+
+  test("picking from the list passes; a made-up or half-typed place does not", () => {
+    assert.equal(v("Pune, Maharashtra"), null);
+    assert.ok(v("Narnia"), "an invented city must not be stored");
+    assert.ok(v("Pune"), "a city without the state is not a pick yet");
+    assert.match(v("Narnia"), /pick/i);
+  });
+
+  test("a settled person is never asked", () => {
+    assert.ok(!keys(settled).includes("moved_from"));
+  });
+});
+
+/* --------------------------------------------- what Ally suggests today --- */
+
+describe("what are you looking for is mandatory, and Ally suggests from what it knows", () => {
+  test("it is mandatory, right after tell us about yourself", () => {
+    const q = questionByKey("looking_for")!;
+    assert.equal(q.mandatory, true);
+    const order = keys(newcomer);
+    assert.equal(order.indexOf("looking_for"), order.indexOf("about_you") + 1);
+  });
+
+  test("the suggestions read the person's own answer back to them", () => {
+    const s = suggestFor("I love a quiet café where I can read. Weekends I cycle.");
+    assert.ok(s.some((x) => /quiet café/i.test(x)), "a café person is offered a café");
+    assert.ok(s.some((x) => /park or a walk/i.test(x) || /gym or a class/i.test(x)), "a cyclist is offered something outdoors");
+  });
+
+  test("a sparse answer still gets a way to start", () => {
+    const s = suggestFor("");
+    assert.ok(s.length >= 2, "never an empty list of starting points");
+    assert.ok(s.length <= 3, "never a wall of chips");
   });
 });

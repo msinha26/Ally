@@ -13,7 +13,8 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics, listSentence } from "@/lib/coverage";
 import {
-  AREAS, GROUP_LABEL, SAMPLE_SPEECH, applicableFor, type Answers,
+  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, SAMPLE_SPEECH, applicableFor,
+  suggestFor, type Answers,
 } from "@/lib/onboarding";
 
 export default function OnboardingPage() {
@@ -36,8 +37,26 @@ export default function OnboardingPage() {
   const options = q.optionsFor ? q.optionsFor(answers) : q.options;
   const current = draft !== "" ? draft : answers[q.key] ?? "";
   const needsDetail = q.needsDetailWhen !== undefined && current === q.needsDetailWhen;
-  const canContinue = current.trim() !== "" && (!needsDetail || detail.trim() !== "");
+  /* A hard rule on the answer (letters only for a name, a real city for a
+     place) shows its own message and keeps Next disabled. Only judged once
+     there is something to judge, so an empty field is not "wrong". */
+  const ruleError = current.trim() !== "" && q.validate ? q.validate(current) : null;
+  const canContinue =
+    current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "");
   const isLast = index + 1 >= applicable.length;
+
+  /* City suggestions for "where did you move from": typed prefix, capped,
+     so the list is never a wall. The datalist covers keyboard users too. */
+  const cityMatches = useMemo(() => {
+    if (q.key !== "moved_from" || !current.trim()) return [];
+    const needle = current.trim().toLowerCase();
+    return MOVE_FROM_OPTIONS.filter((o) => o.toLowerCase().startsWith(needle)).slice(0, 6);
+  }, [q.key, current]);
+
+  /* Ally's suggestions for "what are you looking for", read out of what the
+     person already told it in question 3. Chips start the sentence; the
+     person's own words or voice always win. */
+  const suggestions = q.key === "looking_for" ? suggestFor(answers.about_you ?? "") : [];
 
   function commit(value: string | null) {
     const stored = value !== null && needsDetail ? `${value} — ${detail.trim()}` : value;
@@ -146,6 +165,45 @@ export default function OnboardingPage() {
               />
             )}
 
+            {/* City and state, picked from a validated list: what is stored
+                is a real place, spelled one way. */}
+            {q.type === "city" && (
+              <>
+                <input
+                  className="input"
+                  list="move-from-cities"
+                  placeholder="Start typing your city"
+                  value={current}
+                  onChange={(e) => setDraft(e.target.value)}
+                  aria-label={q.prompt}
+                />
+                <datalist id="move-from-cities">
+                  {MOVE_FROM_OPTIONS.map((o) => <option key={o} value={o} />)}
+                </datalist>
+                {cityMatches.length > 0 && cityMatches.every((o) => o !== current.trim()) && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {cityMatches.map((o) => (
+                      <button
+                        key={o} type="button"
+                        className={current === o ? "chip chip-on" : "chip"}
+                        onClick={() => setDraft(o)} aria-pressed={current === o}
+                      >
+                        {o}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* The rule's own words, so the person is never left guessing
+                what "invalid" means. */}
+            {ruleError && (
+              <span className="notice notice-warn" role="alert" style={{ padding: "8px 12px", fontSize: 13 }}>
+                {ruleError}
+              </span>
+            )}
+
             {q.type === "time" && (
               <input
                 className="input" type="time" value={current}
@@ -181,6 +239,40 @@ export default function OnboardingPage() {
                   <span className="muted" style={{ fontSize: 12 }}>
                     Check this reads right before you continue. You can edit it.
                   </span>
+                )}
+                {/* Topic chips on question 3: the subtext's asks, as prompts
+                    a person taps instead of a paragraph they skip. Each chip
+                    drops a starter into the answer box; whatever it covers,
+                    Ally won't ask again. */}
+                {q.key === "about_you" && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {ABOUT_YOU_CHIPS.map((c) => (
+                      <button
+                        key={c.key} type="button"
+                        className="chip"
+                        title={`Add "${c.label}" to your answer`}
+                        onClick={() => setDraft((d) => (d ? `${d.trim()} ${c.seed}` : c.seed))}
+                      >
+                        ✎ {c.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {/* Ally's own suggestions on "looking for", derived from what
+                    the person just told it. Tapping one starts the sentence;
+                    typing over it always wins. */}
+                {q.key === "looking_for" && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                    {suggestions.map((s) => (
+                      <button
+                        key={s} type="button"
+                        className={current === s ? "chip chip-on" : "chip"}
+                        onClick={() => setDraft(s)} aria-pressed={current === s}
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </>
             )}
@@ -293,7 +385,7 @@ export default function OnboardingPage() {
           </div>
 
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-            Ally asks up front because more answers mean better suggestions. Five questions are
+            Ally asks up front because more answers mean better suggestions. Six questions are
             mandatory; the rest you can skip, and you can change any answer later in How Ally sees you.
           </p>
         </div>
