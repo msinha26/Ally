@@ -127,6 +127,12 @@ function fromSeed(googlePlaceId: string): PlaceResult | null {
 
 /* ------------------------------------------------------------------ stub --- */
 
+/* PM rule 2026-12-03: NO SEEDED DATA is shown to a person as real. The
+   seed-backed client below is a TEST FIXTURE, injected explicitly by the
+   suites that need deterministic places; it is never reachable in
+   production. What a person sees is the live Google call, and when the
+   key is absent the honest answer is an empty, degraded result - never
+   a fake place pretending to be Google's. */
 const stub: PlacesClient = {
   async searchNearby({ centre, radiusM, includedTypes, maxResultCount }) {
     const places = seed.places
@@ -244,7 +250,35 @@ function mapOpeningHours(raw: unknown): Record<number, [string, string] | null> 
   return out;
 }
 
+/** The client a test injected, so the suites have deterministic places
+ *  without the product ever shipping them. */
+let placesClientForTests: PlacesClient | null = null;
+export function setPlacesClientForTests(c: PlacesClient | null): void {
+  placesClientForTests = c;
+}
+
+/** The seed-backed fixtures, for tests to inject. Not reachable in
+ *  production: placesClient() serves this ONLY when a test set it. */
+export const seedBackedPlacesStubForTests: PlacesClient = stub;
+
+/** No key: nothing is fetched and nothing is faked (PM rule
+ *  2026-12-03). The screen says places cannot load right now. */
+const notConfigured: PlacesClient = {
+  async searchNearby() {
+    return {
+      places: [] as PlaceResult[],
+      sourceName: PLACES_SOURCE_NAME,
+      attributionUrl: PLACES_ATTRIBUTION_URL,
+      degraded: true,
+    };
+  },
+  async placeDetails() {
+    return null;
+  },
+};
+
 export function placesClient(): PlacesClient {
+  if (placesClientForTests) return placesClientForTests;
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
-  return key ? live(key) : stub;
+  return key ? live(key) : notConfigured;
 }

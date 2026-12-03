@@ -22,10 +22,19 @@ import { routesClient } from "./routes.ts";
 import { eventsClient } from "./events.ts";
 
 export * from "./types.ts";
-export { placesClient, qualitiesFromSummary, toGoogleTypes } from "./places.ts";
-export { geocodingClient, matchAreaName } from "./geocoding.ts";
+export {
+  placesClient, qualitiesFromSummary, toGoogleTypes,
+  setPlacesClientForTests, seedBackedPlacesStubForTests,
+} from "./places.ts";
+export {
+  geocodingClient, matchAreaName,
+  setGeocodingClientForTests, seedBackedGeocodingStubForTests,
+} from "./geocoding.ts";
 export { routesClient } from "./routes.ts";
-export { eventsClient, eventFromSearchResult } from "./events.ts";
+export {
+  eventsClient, eventFromSearchResult,
+  setEventsClientForTests, seedBackedEventsStubForTests,
+} from "./events.ts";
 export { PLACES_SOURCE_NAME, PLACES_ATTRIBUTION_URL } from "./places.ts";
 export { EVENTS_SOURCE_NAME } from "./events.ts";
 
@@ -94,7 +103,7 @@ export function integrationModes(): IntegrationMode[] {
       mode: live ? "live" : "stub",
       reason: live
         ? `${api.envKey} is set, so the live call is used`
-        : `${api.envKey} is unset, so the seeded stand-in is used`,
+        : `${api.envKey} is unset, so NOTHING is fetched and NOTHING seeded is shown (PM rule 2026-12-03)`,
     });
   }
   return out;

@@ -61,20 +61,44 @@ function live(key: string): GeocodingClient {
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${point.lat},${point.lng}` +
         `&result_type=sublocality&key=${encodeURIComponent(key)}`;
       const res = await fetch(url);
-      if (!res.ok) return stub.reverseToArea(point);
+      if (!res.ok) return notConfigured.reverseToArea(point);
 
       /* Matched against Ally's own areas across every component Google
          returns. An area Ally does not cover is not one it can answer for,
          so it falls back to the nearest one it does. */
+      /* PM rule 2026-12-03: the live call answers with an area the
+         person's city actually has, or with nothing. The old code fell
+         back to the NEAREST SEEDED area when Google's answer matched
+         nothing Ally covers - a fake area shown as real. It answers or
+         it abstains. */
       const name = matchAreaName(await res.json());
-      const a = (name ? areas.areaByName(name) : undefined) ?? nearestArea(point);
+      const a = name ? areas.areaByName(name) : undefined;
       if (!a) return { areaId: null, areaName: null, outsideCity: true };
       return { areaId: a.id, areaName: a.name, outsideCity: false };
     },
   };
 }
 
+/** The client a test injected, so the suites have deterministic areas
+ *  without the product ever shipping them. */
+let geocodingClientForTests: GeocodingClient | null = null;
+export function setGeocodingClientForTests(c: GeocodingClient | null): void {
+  geocodingClientForTests = c;
+}
+
+/** The seed-backed fixtures, for tests to inject. */
+export const seedBackedGeocodingStubForTests: GeocodingClient = stub;
+
+/** No key: a point resolves to nothing (PM rule 2026-12-03). The person
+ *  picks their area from the list instead - the PRD's own fallback. */
+const notConfigured: GeocodingClient = {
+  async reverseToArea() {
+    return { areaId: null, areaName: null, outsideCity: false };
+  },
+};
+
 export function geocodingClient(): GeocodingClient {
+  if (geocodingClientForTests) return geocodingClientForTests;
   const key = process.env.GOOGLE_MAPS_SERVER_KEY;
-  return key ? live(key) : stub;
+  return key ? live(key) : notConfigured;
 }

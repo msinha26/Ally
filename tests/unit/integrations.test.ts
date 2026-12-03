@@ -17,6 +17,19 @@ import {
   placesClient, geocodingClient,
   routesClient, eventsClient,
 } from "../../src/frontend/lib/integrations/index.ts";
+/* PM rule 2026-12-03: seeded curation data is a TEST FIXTURE, injected
+   here explicitly. Production never sees it: without a key the clients
+   return nothing rather than fake data. */
+import {
+  setPlacesClientForTests, seedBackedPlacesStubForTests,
+  setGeocodingClientForTests, seedBackedGeocodingStubForTests,
+  setEventsClientForTests, seedBackedEventsStubForTests,
+} from "../../src/frontend/lib/integrations/index.ts";
+
+setPlacesClientForTests(seedBackedPlacesStubForTests);
+setGeocodingClientForTests(seedBackedGeocodingStubForTests);
+setEventsClientForTests(seedBackedEventsStubForTests);
+
 
 describe("the APIs curation depends on are declared, not implicit", () => {
   test("each one names its host, its key and what it supplies", () => {

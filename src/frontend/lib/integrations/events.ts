@@ -113,7 +113,26 @@ function live(key: string): EventsClient {
   };
 }
 
+/** The client a test injected, so the suites have deterministic events. */
+let eventsClientForTests: EventsClient | null = null;
+export function setEventsClientForTests(c: EventsClient | null): void {
+  eventsClientForTests = c;
+}
+
+/** The seed-backed fixtures, for tests to inject. */
+export const seedBackedEventsStubForTests: EventsClient = stub;
+
+/** No key: NO seeded events are shown (PM rule 2026-12-03, and the PRD's
+ *  own fallback: without a search provider the product runs with places
+ *  only). */
+const notConfigured: EventsClient = {
+  async search() {
+    return { events: [], sourceName: EVENTS_SOURCE_NAME };
+  },
+};
+
 export function eventsClient(): EventsClient {
-  const key = process.env.BRAVE_SEARCH_API_KEY;
-  return key ? live(key) : stub;
+  if (eventsClientForTests) return eventsClientForTests;
+  const key = process.env.GOOGLE_MAPS_SERVER_KEY;
+  return key ? live(key) : notConfigured;
 }
