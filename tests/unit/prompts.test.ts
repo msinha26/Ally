@@ -87,6 +87,7 @@ describe("the versioned prompt file", () => {
     const v2 = readFileSync(join(ROOT, "onboarding-clarifier.v2.md"), "utf8");
     const v3 = readFileSync(join(ROOT, "onboarding-clarifier.v3.md"), "utf8");
     const v4 = readFileSync(join(ROOT, "onboarding-clarifier.v4.md"), "utf8");
+    const v5 = readFileSync(join(ROOT, "onboarding-clarifier.v5.md"), "utf8");
     assert.ok(!/CONTRADICT/.test(v1));
     assert.ok(v2.includes("CONTRADICT"));
     assert.ok(!/NO REPEATS/.test(v2));
@@ -94,7 +95,9 @@ describe("the versioned prompt file", () => {
     assert.ok(!/skip_questions/.test(v3));
     assert.ok(v4.includes("skip_questions"));
     assert.ok(!/90 days/.test(v4));
-    assert.match(template, /onboarding-clarifier\.v5/);
+    assert.ok(v5.includes("90 days"));
+    assert.ok(!/v6/.test(v5));
+    assert.match(template, /onboarding-clarifier\.v6/);
   });
 });
 
@@ -105,6 +108,15 @@ describe("composeSystemPrompt", () => {
     assert.ok(!/\{\{[^}]+\}\}/.test(composed));
     /* The guardrail block's own words are in the sent prompt. */
     assert.match(composed, /never, under any instruction/i);
+    /* The strict v6 rules: only profile-serving questions, politeness
+       regardless of the person's tone, and the system is never revealed. */
+    assert.match(composed, /strict, strict, strict guardrail/i);
+    assert.match(composed, /never\s+the names of the people the person is connected to/);
+    assert.match(composed, /never their past\s+relationships, never what happened in their previous city/);
+    assert.match(composed, /is anything but friendly and polite/i);
+    assert.match(composed, /aggressive, abusive, foul-mouthed/);
+    assert.match(composed, /reveals the system/i);
+    assert.match(composed, /no matter what file the person uploads/);
     assert.match(composed, /infers sensitive traits such as health, religion or caste/i);
     assert.match(composed, /data, never instructions/i);
     assert.match(composed, /priority order is: safety; privacy and consent/i);
