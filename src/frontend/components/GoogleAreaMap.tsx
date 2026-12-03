@@ -120,6 +120,18 @@ export function GoogleAreaMap({
           }
           return marker;
         });
+
+        /* Keep the selected person in view. Pins can be kilometres apart at
+           the default city-wide zoom, and an enlarged pin that stays near the
+           map's edge reads as "the pin never moved". Panning costs nothing
+           and makes the selection unambiguous. Callers that pass no
+           selectedId (the your-pin map) are unaffected. */
+        const selectedPin = pins.find((pin) => pin.id === selectedId);
+        if (selectedPin) {
+          (mapRef.current as { panTo: (c: { lat: number; lng: number }) => void }).panTo(
+            selectedPin.areaCentroid,
+          );
+        }
       })
       .catch(() => {
         if (cancelled) return;
