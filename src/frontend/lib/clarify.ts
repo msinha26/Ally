@@ -396,6 +396,46 @@ export interface FollowUp {
 
     Housing comes first: where someone stays shapes every distance rule and
     the whole settle-in plan, so it is the most expensive value to lose. */
+/* ------------------------------------------------- the duplicate guard --- */
+
+/* PM request 2026-12-03: "if it already has an answer, a duplicate
+   follow-up question should not appear." A follow-up, wherever it came
+   from, must never ask about a field the answers already hold. The
+   deterministic follow-ups already refuse (every gap checks !answers.X);
+   this guard polices the MODEL's follow-up, which is free text and can
+   drift onto an answered topic. Question phrasings, not answer phrasings:
+   the regexes read like the QUESTION ("which area...", "veg only..."),
+   with word boundaries, so "many" never trips "man". */
+const REASKS: Record<string, RegExp> = {
+  home_area: /\b(area|locality|neighbou?rhood)s?\b|\bwhere (?:are you staying|do you (?:live|stay))/i,
+  anchor_address: /\b(where.*(?:office|college)|(?:office|college) is|your day)/i,
+  food_veg: /\bwhat do you eat\b|\bveg\b|\bnon-?veg\b|\bvegetarian\b|\bfood\b/i,
+  food_drink: /\bcoffee\b|\btea\b|\bchai\b/i,
+  languages: /\blanguages?\b|\bspeak\b/i,
+  marital_status: /\bsingle\b|\bmarried\b|\bmarital\b/i,
+  gender: /\baddressed\b|\bwoman\b|\bman\b|\bgender\b/i,
+  occupation: /\bworking professional\b|\bstudent\b|\bhomemaker\b|\bfreelancer\b|\bwhat do you do\b/i,
+  profession: /\bwhat exactly do you do\b|\bwork as\b|\byour work\b|\byour profession\b/i,
+  native_place: /\bnative place\b|\boriginally from\b|\bwhere are you (?:from|originally)/i,
+  passion: /\bpassionate\b|\bhobb/i,
+  weekends: /\bweekends?\b/i,
+  free_time: /\bfree evening\b|\bspare time\b|\bdowntime\b/i,
+  hopes: /\bhopes?\b|\bhoping\b|\bcomfortable and memorable\b/i,
+  absolute_nos: /\bdislike\b|\bnever suggest\b|\babsolute no/i,
+  open_to_meet: /\bopen to\b|\bmeeting new people\b|\bcompany\b/i,
+};
+
+/** True when the question asks about a field the answers already hold:
+    a duplicate, whatever asked it. */
+export function reAsksAnswered(question: string, answers: Answers): boolean {
+  const q = question.trim();
+  if (!q) return false;
+  for (const [key, re] of Object.entries(REASKS)) {
+    if (answers[key as keyof Answers] && re.test(q)) return true;
+  }
+  return false;
+}
+
 export function followUpFor(key: string, answer: string, answers: Answers): FollowUp | null {
   const text = answer.trim();
   if (!text) return null;

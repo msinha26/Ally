@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { AREAS, MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
-  areasIn, drinkIn, eatingIn, extractFields, followUpFor, mergeExtractions, notedLines, sanitizeExtracted,
+  areasIn, drinkIn, eatingIn, extractFields, followUpFor, mergeExtractions, notedLines, reAsksAnswered, sanitizeExtracted,
   validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, resetAreasForTests, setActiveCity, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
@@ -232,6 +232,28 @@ describe("notedLines", () => {
 
   test("nothing extracted, nothing to say", () => {
     assert.deepEqual(notedLines({}), []);
+  });
+
+  test("a follow-up that re-asks an answered field is a duplicate (PM 2026-12-03)", () => {
+    /* Her rule: "if it already has an answer, a duplicate follow-up
+       question should not appear." The model's free-text question is
+       checked against the answers; a question on an answered topic is a
+       duplicate, whatever phrased it. */
+    const answered = {
+      home_area: "Koramangala", profession: "I work as a content writer",
+      food_veg: "Veg only", marital_status: "Single",
+    } as Answers;
+    assert.ok(reAsksAnswered("Which area are you staying in?", answered));
+    assert.ok(reAsksAnswered("What exactly do you do for work?", answered));
+    assert.ok(reAsksAnswered("Are you veg or non-veg?", answered));
+    assert.ok(reAsksAnswered("Single or married?", answered));
+    /* Unanswered topics stay askable, and so do questions that touch
+       no answered topic at all. */
+    assert.ok(!reAsksAnswered("Which area are you staying in?", { profession: "I work as a content writer" } as Answers));
+    assert.ok(!reAsksAnswered("What are you passionate about?", answered));
+    assert.ok(!reAsksAnswered("And how do you take your coffee?", answered));
+    /* Word boundaries: "many" must not trip the gender "man". */
+    assert.ok(!reAsksAnswered("There are many places nearby - anything else?", answered));
   });
 
   test("the model may now pin the fields it was never asked about (PM 2026-12-03)", () => {

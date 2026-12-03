@@ -33,7 +33,7 @@ import {
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  followUpAskable, followUpFor, mergeExtractions, sanitizeExtracted, extractFields, validSkips,
+  followUpAskable, followUpFor, mergeExtractions, reAsksAnswered, sanitizeExtracted, extractFields, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -129,7 +129,8 @@ function extractionSchema() {
             "ONE short follow-up question in Ally's voice about the single most useful " +
             "detail the answer left out (a stay with no area, food with no veg/non-veg stance, " +
             "a drink with no style). Null when the answer is complete enough. Never a question " +
-            "about health, religion or caste.",
+            "about health, religion or caste, and never about a field the person has already " +
+            "answered (see 'What the person has already told Ally') - duplicates are dropped.",
         },
         skip_questions: {
           type: "array",
@@ -209,7 +210,9 @@ async function callMistral(
               `Eating preferences Ally stores: ${EATING_PREFERENCES.join(", ")}\n` +
               `Languages Ally stores: ${LANGUAGES.join(", ")}\n\n` +
               /* Instruction 5's context: the follow-up must not contradict
-                 or re-ask any of this. */
+                 or re-ask any of this; a question about anything this
+                 context already answers is dropped server-side, so
+                 returning it only wastes the call. */
               (answeredContext(answers, questionKey)
                 ? `What the person has already told Ally:\n${answeredContext(answers, questionKey)}\n\n`
                 : "") +
@@ -293,9 +296,14 @@ export async function POST(request: Request) {
           .trim()
           .slice(0, 160)
       : "";
+    /* PM request 2026-12-03: never a duplicate follow-up. The model's
+       question is dropped when it asks about a field the answers already
+       hold - and the deterministic follow-up, which refuses answered
+       gaps by construction, answers in its place (or nothing does). */
     const usable =
       followUpAskable(followUpText) &&
-      followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2;
+      followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2 &&
+      !reAsksAnswered(followUpText, answers);
     const followUp: FollowUp | null = usable
       ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
       : followUpFor(questionKey, answer, answers);
