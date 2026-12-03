@@ -619,7 +619,13 @@ export const isRealPlace = (v: string): boolean => {
     ("PLS KEEP THEM UNIQUE. REMOVE DUPLICATION"), several: `also` names the
     extra topics its answer covers, so one sentence answers every question
     that used to have its own near-identical chip. */
-export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?: string[] }[] = [
+export const ABOUT_YOU_CHIPS: {
+  key: string; label: string; seed: string; also?: string[];
+  /** When set, the chip appears only for answers this returns true for.
+   *  A chip that asks about the present is dishonest for someone still
+   *  planning the move, so it can hide itself. */
+  onlyWhen?: (a: Answers) => boolean;
+}[] = [
   { key: "weekdays", label: "My weekdays", seed: "Weekdays, I usually " },
   { key: "weekends", label: "Weekends", seed: "Weekends, I like to " },
   { key: "free_time", label: "A free evening", seed: "A free evening for me is " },
@@ -658,9 +664,19 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?:
   { key: "native_place", label: "Where I'm from", seed: "I'm originally from " },
   /* One chip, not two (PM request 2026-12-03): "My place" and "Where I'm
      staying" looked the same. One sentence answers both questions it
-     feeds: "About my place: I'm staying in a PG in Koramangala" says
-     whether they have a place AND where it is. */
-  { key: "housing", also: ["where_you_live"], label: "My place", seed: "About my place: I'm staying in " },
+     feeds: "About my place: I live in a PG in Koramangala" says
+     whether they have a place AND where it is.
+
+     REPHRASED and GATED (PM request 2026-12-03): "I'm staying in"
+     sounded like a hotel; "I live in" is what a person says. And the
+     chip appears ONLY for someone already in the destination city -
+     "I live in" is a question about the present, and someone still
+     planning the move has no present there to describe. */
+  {
+    key: "housing", also: ["where_you_live"], label: "My place",
+    seed: "About my place: I live in ",
+    onlyWhen: (a) => !!a.arrived_on && a.arrived_on !== NOT_ARRIVED_YET,
+  },
   /* Where the day happens — a different thing from where they live, and a
      question of its own if the chips don't say it. Worded for ANYONE
      (PM request 2026-12-03: "why only college/office? can't anyone be
@@ -680,7 +696,8 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?:
 export const ABOUT_YOU_SEEDS: string[] = [
   ...ABOUT_YOU_CHIPS.map((c) => c.seed),
   /* The starters renamed since 2026-12-03, oldest text still stored. */
-  "About a place: ", "I'm staying in ", "My office or college is in ",
+  "About a place: ", "I'm staying in ", "About my place: I'm staying in ",
+  "My office or college is in ",
   "Food: I'm ", "Coffee or tea: ", "Work-wise, ", "What I do: I'm a ",
   "I'm passionate about ",
 ];

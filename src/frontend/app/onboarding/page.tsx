@@ -647,7 +647,7 @@ export default function OnboardingPage() {
                     Ally won't ask again. */}
                 {q.key === "about_you" && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {ABOUT_YOU_CHIPS.map((c) => (
+                    {ABOUT_YOU_CHIPS.filter((c) => !c.onlyWhen || c.onlyWhen(answers)).map((c) => (
                       <button
                         key={c.key} type="button"
                         className="chip"
