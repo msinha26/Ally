@@ -319,15 +319,23 @@ export function followUpFor(key: string, answer: string, answers: Answers): Foll
       ("filter coffee", "black coffee, no sugar") is a real answer; a bare
       "coffee keeps me going" is a mention, and the deep-dive asks how it's
       actually taken. */
+  /* The follow-up says the drink the person already named (PM request
+      2026-12-03): someone who said "coffee" is never offered green tea.
+      The options split by drink — coffee styles for coffee, tea styles
+      for tea and chai. */
+  const drinkMentioned = drinkIn(text);
   if (
     coveredBy(text, "food_drink") &&
-    ["Coffee", "Tea", "Chai"].includes(drinkIn(text) ?? "") &&
+    ["Coffee", "Tea", "Chai"].includes(drinkMentioned ?? "") &&
     !answers.food_drink
   ) {
+    const coffeePrompt =
+      "And how do you take your coffee — filter coffee, black, cappuccino, or with milk and sugar?";
+    const teaPrompt = `And how do you take your ${drinkMentioned!.toLowerCase()} — plain, with milk and sugar, masala, or green tea?`;
     return {
       gap: "food_drink",
-      prompt: "And how do you take it — filter coffee, chai, green tea, black coffee, or none of it?",
-      help: "You mentioned coffee or tea, but not how you take it — and Ally won't ask you again later.",
+      prompt: drinkMentioned === "Coffee" ? coffeePrompt : teaPrompt,
+      help: `You said ${drinkMentioned!.toLowerCase()}, but not how you take it — and Ally won't ask you again later.`,
     };
   }
 

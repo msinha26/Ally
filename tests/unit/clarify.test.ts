@@ -134,6 +134,25 @@ describe("followUpFor", () => {
     assert.equal(fu.gap, "food_drink");
   });
 
+  /* The follow-up says the drink the person named (2026-12-03): coffee
+      mention gets coffee styles only, chai gets tea styles only. */
+  test("a coffee mention is never offered tea options", () => {
+    const fu = followUpFor("about_you", "coffee keeps me going", {});
+    assert.ok(fu);
+    assert.match(fu.prompt, /how do you take your coffee/);
+    assert.ok(!fu.prompt.includes("green tea"), "green tea is never offered to someone who said coffee");
+    assert.ok(!fu.prompt.includes("chai"), "chai is never offered to someone who said coffee");
+    assert.match(fu.help, /You said coffee/);
+  });
+
+  test("a chai mention gets tea styles, never cappuccino", () => {
+    const fu = followUpFor("about_you", "chai keeps me going", {});
+    assert.ok(fu);
+    assert.match(fu.prompt, /how do you take your chai/);
+    assert.ok(fu.prompt.includes("green tea"));
+    assert.ok(!fu.prompt.includes("cappuccino"));
+  });
+
   test("housing comes before food when both gaps are open", () => {
     const text = "I'm staying at a cousin's place for now, and I eat everything";
     const fu = followUpFor("about_you", text, {});
