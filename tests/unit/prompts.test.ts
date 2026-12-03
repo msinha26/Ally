@@ -49,7 +49,14 @@ describe("the versioned prompt file", () => {
     assert.match(template, /distress: boolean/);
   });
 
-  test("the no-repeat rule is in the live version (v3)", () => {
+  test("the screen rule is in the live version (v4)", () => {
+    assert.match(template, /Questions Ally may ask next/);
+    assert.match(template, /Evaluate EVERY one for\s+duplicity and irrelevance BEFORE it is shown/);
+    assert.match(template, /Never name a\s+mandatory question/);
+    assert.match(template, /skip_questions/);
+  });
+
+  test("the no-repeat rule is in the live version (v3 rule, carried into v4)", () => {
     assert.match(template, /NO REPEATS: the follow-up may not repeat the question it deep-dives/);
     assert.match(template, /Rephrasing counts as repeating/);
     assert.match(template, /probed at most once/);
@@ -62,15 +69,18 @@ describe("the versioned prompt file", () => {
     assert.match(template, /What the person has already told Ally/);
   });
 
-  test("earlier versions are kept, not edited in place (PRD 12.8)", () => {
+  test("the version history is intact (PRD 12.8)", () => {
     /* The versioned history: each version still exists, and each carries
        only the rules it had — that is what makes a version a version. */
     const v1 = readFileSync(join(ROOT, "onboarding-clarifier.v1.md"), "utf8");
     const v2 = readFileSync(join(ROOT, "onboarding-clarifier.v2.md"), "utf8");
+    const v3 = readFileSync(join(ROOT, "onboarding-clarifier.v3.md"), "utf8");
     assert.ok(!/CONTRADICT/.test(v1));
     assert.ok(v2.includes("CONTRADICT"));
     assert.ok(!/NO REPEATS/.test(v2));
-    assert.match(template, /onboarding-clarifier\.v3/);
+    assert.ok(v3.includes("NO REPEATS"));
+    assert.ok(!/skip_questions/.test(v3));
+    assert.match(template, /onboarding-clarifier\.v4/);
   });
 });
 

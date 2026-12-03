@@ -12,6 +12,7 @@ import { AREAS, MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
   areasIn, drinkIn, eatingIn, extractFields, followUpFor, notedLines, sanitizeExtracted,
+  validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
 
 /* ------------------------------------------------------- extraction --- */
@@ -235,5 +236,34 @@ describe("sanitizeExtracted", () => {
   test("multi fields join with the multi separator", () => {
     const out = sanitizeExtracted({ food_veg: ["Veg only", "Jain food"] }, {});
     assert.equal(out.food_veg, joinedMulti(["Veg only", "Jain food"]));
+  });
+});
+
+/* ------------------------------------ screening the upcoming wired questions --- */
+
+const UPCOMING: UpcomingQuestion[] = [
+  { key: "has_place", prompt: "Have you found a place to stay yet?", mandatory: false },
+  { key: "home_area", prompt: "What areas are you planning to stay at?", mandatory: false },
+  { key: "about_you", prompt: "Tell us something about yourself", mandatory: true },
+];
+
+describe("validSkips", () => {
+  test("a skip is honored only for a real, skippable upcoming question", () => {
+    assert.deepEqual(validSkips(["has_place"], UPCOMING), ["has_place"]);
+  });
+
+  test("never a mandatory question — that is the PM's decision, not the model's", () => {
+    assert.deepEqual(validSkips(["about_you", "home_area"], UPCOMING), ["home_area"]);
+  });
+
+  test("never a question that is not in the upcoming list", () => {
+    assert.deepEqual(validSkips(["moved_from", "nonsense", "has_place"], UPCOMING), ["has_place"]);
+  });
+
+  test("duplicates collapse, garbage in is empty out", () => {
+    assert.deepEqual(validSkips(["has_place", "has_place"], UPCOMING), ["has_place"]);
+    assert.deepEqual(validSkips("has_place", UPCOMING), []);
+    assert.deepEqual(validSkips(null, UPCOMING), []);
+    assert.deepEqual(validSkips(undefined, UPCOMING), []);
   });
 });

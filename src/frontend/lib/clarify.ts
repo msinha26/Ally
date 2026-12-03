@@ -255,6 +255,31 @@ export interface ClarifyResult {
       nothing was extracted and no follow-up is asked; the page shows the
       helplines instead. Absent/undefined means no such signal. */
   distress?: boolean;
+  /** Wired questions to skip because the answer already covered them or
+      they cannot matter to this person (prompt v4's screen). Keys only,
+      already validated against the upcoming list by validSkips. */
+  skip?: string[];
+}
+
+/* ------------------------------------------------ screening upcoming questions --- */
+
+/** A wired question the model may be asked to screen, reduced to what the
+    screen and the validation need. */
+export interface UpcomingQuestion {
+  key: string;
+  prompt: string;
+  mandatory: boolean;
+}
+
+/** The model's proposed skips, reduced to what the flow can honor: keys
+    that really are in the upcoming list, never a mandatory question (the
+    R-03 divergence is a PM decision, not the model's), never a duplicate.
+    Everything else is dropped — the same rule as every other model
+    output: the model proposes, the rules decide. */
+export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): string[] {
+  if (!Array.isArray(requested)) return [];
+  const skippable = new Set(upcoming.filter((q) => !q.mandatory).map((q) => q.key));
+  return [...new Set(requested)].filter((k): k is string => typeof k === "string" && skippable.has(k));
 }
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE RULE:

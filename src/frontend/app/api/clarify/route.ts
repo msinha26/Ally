@@ -32,7 +32,8 @@ import {
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import {
-  followUpFor, sanitizeExtracted, extractFields, type ClarifyResult, type FollowUp,
+  followUpFor, sanitizeExtracted, extractFields, validSkips,
+  type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
 /** Server-only env: never NEXT_PUBLIC_, so the key never reaches the browser
@@ -85,8 +86,16 @@ function extractionSchema() {
             "a drink with no style). Null when the answer is complete enough. Never a question " +
             "about health, religion or caste.",
         },
+        skip_questions: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Keys from 'Questions Ally may ask next' that are already answered or irrelevant " +
+            "to this person (instruction 6's screen). Empty when none. Never a mandatory " +
+            "question, never a key not in the list.",
+        },
       },
-      required: ["home_area", "food_veg", "languages", "food_drink", "distress", "follow_up"],
+      required: ["home_area", "food_veg", "languages", "food_drink", "distress", "follow_up", "skip_questions"],
       additionalProperties: false,
     },
   };
@@ -124,7 +133,9 @@ function answeredContext(answers: Answers, exceptKey: string): string {
     .join("\n");
 }
 
-async function callMistral(questionKey: string, prompt: string, answer: string, answers: Answers): Promise<unknown> {
+async function callMistral(
+  questionKey: string, prompt: string, answer: string, answers: Answers, upcoming: UpcomingQuestion[]
+): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
@@ -152,6 +163,11 @@ async function callMistral(questionKey: string, prompt: string, answer: string, 
               (answeredContext(answers, questionKey)
                 ? `What the person has already told Ally:\n${answeredContext(answers, questionKey)}\n\n`
                 : "") +
+              /* Instruction 6's screen: the wired questions that would come
+                 next, each evaluated before it is shown. */
+              (upcoming.length
+                ? `Questions Ally may ask next (key — question):\n${upcoming.map((u) => `${u.key} — ${u.prompt}`).join("\n")}\n\n`
+                : "") +
               `The person's answer:\n"""${answer.slice(0, 2000)}"""`,
           },
         ],
@@ -172,7 +188,7 @@ async function callMistral(questionKey: string, prompt: string, answer: string, 
 }
 
 export async function POST(request: Request) {
-  let body: { key?: string; prompt?: string; answer?: string; answers?: Answers };
+  let body: { key?: string; prompt?: string; answer?: string; answers?: Answers; upcoming?: UpcomingQuestion[] };
   try {
     body = await request.json();
   } catch {
@@ -191,7 +207,7 @@ export async function POST(request: Request) {
   if (!API_KEY) return Response.json(rulesResult(questionKey, answer, answers));
 
   try {
-    const raw = await callMistral(questionKey, prompt, answer, answers);
+    const raw = await callMistral(questionKey, prompt, answer, answers, body.upcoming ?? []);
     /* Real distress (PRD 8.6): report it, ask nothing, extract nothing.
        The page shows the helplines; the flow carries on gently. */
     if ((raw as Record<string, unknown>).distress === true) {
@@ -213,7 +229,12 @@ export async function POST(request: Request) {
     const followUp: FollowUp | null = usable
       ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
       : null;
-    const result: ClarifyResult = { extracted, followUp, source: "mistral" };
+    const result: ClarifyResult = {
+      extracted,
+      followUp,
+      source: "mistral",
+      skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? []),
+    };
     return Response.json(result);
   } catch {
     /* Timeout, bad status, refusal, malformed JSON: the person should never
