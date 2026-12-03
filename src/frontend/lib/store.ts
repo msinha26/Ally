@@ -1023,7 +1023,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       void persist.persistPickFeedback(
         actingUserId(),
         { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
-        action, reason
+        action, reason, owning
       );
   }
 
@@ -1534,7 +1534,11 @@ function mirrorThreadAndMessage(t: Thread, msg: Message): void {
     [
       { userId: t.participantIds[0], role: "asker" },
       ...t.participantIds.slice(1).map((pid) => ({ userId: pid, role: "helper" })),
-    ]
+    ],
+    /* The REAL request, so the requests row the thread references exists
+       before the thread is written - and carries the real question, kind,
+       area and status instead of a placeholder. */
+    t.requestId ? requestById(t.requestId) : null
   );
   void persist.persistMessage({
     id: msg.id, threadId: msg.threadId, senderId: msg.senderId,

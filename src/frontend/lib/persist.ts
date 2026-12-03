@@ -122,26 +122,55 @@ export async function persistPublicSummary(
   }], "user_id");
 }
 
+/** One requests row, with every id mirrored and the REAL values kept.
+    Pure, so tests pin it. PM question 2026-12-03 ("are the columns in the
+    table matching what is asked?"): the old pick-feedback stub hardcoded
+    kind "places" and an empty question, so a housing or company request
+    landed in the ledger as a blank places row - and worse, threads
+    referenced request ids whose row never existed, so those thread and
+    message mirrors failed the foreign key. The thread mirror now writes
+    the real request row first, and this builder keeps the real question,
+    kind, area and status. */
+export function requestRow(req: {
+  id: string; userId: string; kind: string; questionText: string;
+  areaId: string | null; status: string;
+}): Record<string, unknown> {
+  return {
+    id: mirrorUuid(req.id),
+    user_id: mirrorUuid(req.userId),
+    kind: req.kind,
+    question_text: req.questionText,
+    area_id: req.areaId,
+    status: req.status,
+    updated_at: nowIso(),
+  };
+}
+
+/** A feedback reason maps onto the schema's enum; NO reason (a like, a
+    save) is null, never a fake "other" - the old expression turned every
+    like's null into "other". */
+export function feedbackReasonForDb(reason: string | null): string | null {
+  if (!reason) return null;
+  return ["too_far", "too_loud", "too_costly", "other"].includes(reason) ? reason : "other";
+}
+
 /** For this question, this was suggested; here is what the person did. */
 export async function persistPickFeedback(
   userId: string,
   pick: { id: string; requestId: string; rank: number; name: string; reason: string },
   action: string,
-  reason: string | null
+  reason: string | null,
+  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string }
 ): Promise<void> {
   if (!supabaseOn()) return;
   /* The pick and its request ride along, so the ledger joins without the
-     app having to have written them earlier. rank is NOT NULL in the
-     schema: without it the picks upsert is a 400 (found while auditing
-     every payload against the schema, 2026-12-03). */
-  await sbUpsert("requests", [{
-    id: mirrorUuid(pick.requestId),
-    user_id: mirrorUuid(userId),
-    kind: "places",
-    question_text: "",
-    status: "answered",
-    updated_at: nowIso(),
-  }], "id");
+     app having to have written them earlier - and the request row carries
+     the REAL kind, question, area and status (the "places"/"" stub would
+     overwrite a row the thread mirror already wrote, because
+     merge-duplicates updates every column the request names). rank is
+     NOT NULL in the schema: without it the picks upsert is a 400 (found
+     while auditing every payload against the schema, 2026-12-03). */
+  await sbUpsert("requests", [requestRow(request)], "id");
   await sbUpsert("picks", [{
     id: mirrorUuid(pick.id),
     request_id: mirrorUuid(pick.requestId),
@@ -153,7 +182,7 @@ export async function persistPickFeedback(
     pick_id: mirrorUuid(pick.id),
     user_id: mirrorUuid(userId),
     action: action as never,
-    reason: reason && ["too_far", "too_loud", "too_costly", "other"].includes(reason) ? reason : "other",
+    reason: feedbackReasonForDb(reason),
   }]);
 }
 
@@ -163,9 +192,22 @@ export async function persistThread(
     id: string; requestId: string | null; kind: string; state: string;
     startedAt: string; lastMessageAt?: string | null; endedAt?: string | null;
   },
-  participants: Array<{ userId: string; role: string }>
+  participants: Array<{ userId: string; role: string }>,
+  request: {
+    id: string; userId: string; kind: string; questionText: string;
+    areaId: string | null; status: string;
+  } | null
 ): Promise<void> {
   if (!supabaseOn()) return;
+  /* The request row is written BEFORE the thread that references it, and
+     the thread waits for it: threads.request_id references requests(id),
+     and requests rows were only ever written by pick feedback - so a
+     conversation opened before any feedback (the normal case, and ALWAYS
+     for housing, company and ask-locals requests) failed the foreign key,
+     and its messages failed theirs in turn. Chained, the same lesson as
+     the onboarding answers fix. */
+  if (thread.requestId && request)
+    await sbUpsert("requests", [requestRow(request)], "id");
   await sbUpsert("threads", [{
     id: mirrorUuid(thread.id),
     request_id: thread.requestId ? mirrorUuid(thread.requestId) : null,

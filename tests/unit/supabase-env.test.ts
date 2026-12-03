@@ -10,7 +10,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import { mirrorUuid, preferHeader, resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
-import { lanternEventRow } from "../../src/frontend/lib/persist.ts";
+import { feedbackReasonForDb, lanternEventRow, requestRow } from "../../src/frontend/lib/persist.ts";
 
 const URL_ = "https://demo.supabase.co";
 const KEY_ = "service-role-key";
@@ -97,5 +97,48 @@ describe("the lantern ledger row", () => {
   test("a system award with no thread writes null, never a raw id", () => {
     const row = lanternEventRow("u-meha", -3, "conduct_reset", null);
     assert.equal(row.thread_id, null);
+  });
+});
+
+/* PM question 2026-12-03 ("are the columns in the table matching what is
+ * asked?"): the request row the mirror writes must carry the REAL question,
+ * kind, area and status - the old stub hardcoded kind "places" and an empty
+ * question, so a housing request landed as a blank places row. */
+describe("the requests row the mirror writes", () => {
+  const req = {
+    id: "r-housing-1", userId: "u-meha", kind: "housing",
+    questionText: "A 1BHK near HSR under 30k?", areaId: "area-osm-42", status: "routing",
+  };
+
+  test("keeps the real question, kind, area and status, ids mirrored", () => {
+    const row = requestRow(req);
+    assert.equal(row.kind, "housing");
+    assert.equal(row.question_text, "A 1BHK near HSR under 30k?");
+    assert.equal(row.area_id, "area-osm-42");
+    assert.equal(row.status, "routing");
+    assert.equal(row.id, mirrorUuid("r-housing-1"));
+    assert.equal(row.user_id, mirrorUuid("u-meha"));
+    assert.ok(row.updated_at);
+  });
+
+  test("a null area stays null - the column is nullable, not faked", () => {
+    const row = requestRow({ ...req, areaId: null });
+    assert.equal(row.area_id, null);
+  });
+});
+
+/* The pick_feedback reason maps onto the schema's enum, and NO reason (a
+ * like, a save) is null - the old expression turned every like's null
+ * reason into a fake "other". */
+describe("the feedback reason mapping", () => {
+  test("a like's null reason stays null, never a fake other", () => {
+    assert.equal(feedbackReasonForDb(null), null);
+    assert.equal(feedbackReasonForDb(""), null);
+  });
+
+  test("a known reason passes through, an unknown one becomes other", () => {
+    assert.equal(feedbackReasonForDb("too_loud"), "too_loud");
+    assert.equal(feedbackReasonForDb("too_costly"), "too_costly");
+    assert.equal(feedbackReasonForDb("did not like it"), "other");
   });
 });
