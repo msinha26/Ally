@@ -239,36 +239,19 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
 
 /* ------------------------------- what Ally suggests for "looking for" ----- */
 
-/** Suggestions for the mandatory "what are you looking for right now?",
-    derived from what the person already told Ally: the same coverage
-    keywords, read the other way. Each is a starting point, never an answer
-    they must accept — typing or speaking over it always wins. */
-/** Short options for "what are you looking for from Ally", as a multi-select:
-    one row each, tappable, several at once. The person's own words can be
-    typed in beside the chips — the chips are starting points, never answers
-    they must accept. */
-export function suggestFor(aboutYou: string): string[] {
-  const out: string[] = [];
-  const has = (re: RegExp) => re.test(aboutYou);
-
-  if (has(/caf[eé]|coffee|read|book|quiet/i)) out.push("A quiet café");
-  if (has(/\bgym\b|fitness|workout|run(ning)?|yoga/i)) out.push("A gym or a class");
-  if (has(/friend|people|introvert|lonely|meet/i)) out.push("Meeting people");
-  if (has(/food|eat|restaurant|veg/i)) out.push("Good food nearby");
-  if (has(/walk|park|outdoors|cycle|trek/i)) out.push("A park or a walk");
-  /* "Near my office" is gone as a suggestion (PM request 2026-12-03): it
-      is a location filter, not something the person is looking for, and
-      Ally does not ask where the office is on this screen. The commute
-      still matters later — the ask screen and the area filters own it. */
-  if (has(/nightlife|club|dance|party/i)) out.push("Nightlife");
-
-  /* Never empty: two short ways to say "start here" when the rich answer
-     said nothing Ally can read yet. */
-  if (out.length === 0) out.push("Regular places", "Meeting people");
-  return out.slice(0, 4);
-}
-
-export const LOOKING_FOR_EXTRA = ["A place to stay", "Weekend plans", "Events this week"];
+/** What are you looking for from Ally? HIGH-LEVEL THEMES, not a list of
+    places (PM request 2026-12-03). The old chips enumerated a tiny slice
+    of the world (a quiet cafe, a gym, good food) - a person who needed
+    wifi, a medical store or a grocery run fit none of them, and no
+    derived list can ever be complete. Themes cover the ground: setup,
+    nearby places, what's happening, company. The specific ask always
+    belongs to the person's own words (typed below) or the ask screen. */
+export const LOOKING_FOR_THEMES: string[] = [
+  "Help me set up - house, wifi, the basics",
+  "Help me know the places nearby",
+  "Help me know what's happening around",
+  "Help me find company for errands",
+];
 
 /** Languages offered. Profile stores these, so the options match what the
     Profile tab shows back. */
@@ -339,11 +322,11 @@ export const QUESTIONS: Question[] = [
   {
     key: "looking_for", group: "essential", mandatory: true,
     prompt: "What are you looking for from Ally?",
-    help: "Pick as many as fit, or type your own below. This is what Ally shows you first, the moment you're done here.",
+    help: "Pick the themes that fit - you can always ask for anything specific, or type it below. This is what Ally shows you first, the moment you're done here.",
     type: "multi", allowCustom: true,
-    // Short options, one row each: derived from what the person already told
-    // Ally, plus the standing few. The person's own words sit beside them.
-    optionsFor: (a) => [...new Set([...suggestFor(a.about_you ?? ""), ...LOOKING_FOR_EXTRA])],
+    // The four themes, one row each. The person's own words sit beside
+    // them, and the specific asks arrive on the ask screen.
+    optionsFor: () => LOOKING_FOR_THEMES,
   },
 
   /* --- where you are. Asked ONLY if the rich answer did not already say:

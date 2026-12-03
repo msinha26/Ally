@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import {
   ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES,
-  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, suggestFor,
+  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, LOOKING_FOR_THEMES,
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
 import {
@@ -510,17 +510,24 @@ describe("what are you looking for is mandatory, and Ally suggests from what it 
     assert.equal(order.indexOf("looking_for"), order.indexOf("about_you") + 1);
   });
 
-  test("the options are SHORT and read the person's own answer back to them", () => {
-    const s = suggestFor("I love a quiet café where I can read. Weekends I cycle.");
-    assert.ok(s.some((x) => /quiet café/i.test(x)), "a café person is offered a café");
-    assert.ok(s.some((x) => /park or a walk/i.test(x)), "a cyclist is offered something outdoors");
-    for (const o of s) assert.ok(o.length <= 20, `"${o}" must be short enough for one row`);
+  /* Themes, not a list of places (2026-12-03): the chips used to
+      enumerate a tiny slice of the world and could never be complete.
+      The four themes are stable and cover the ground. */
+  test("the options are the four high-level themes", () => {
+    assert.deepEqual(LOOKING_FOR_THEMES, [
+      "Help me set up - house, wifi, the basics",
+      "Help me know the places nearby",
+      "Help me know what's happening around",
+      "Help me find company for errands",
+    ]);
+    for (const o of LOOKING_FOR_THEMES) assert.ok(o.length <= 45, `"${o}" must be short enough for one row`);
   });
 
-  test("a sparse answer still gets a way to start", () => {
-    const s = suggestFor("");
-    assert.ok(s.length >= 2, "never an empty list of starting points");
-    assert.ok(s.length <= 4, "never a wall of chips");
+  test("the same themes for everyone - no derived place list", () => {
+    const a = questionByKey("looking_for")!.optionsFor!({ about_you: "I love a quiet café and I cycle" });
+    const b = questionByKey("looking_for")!.optionsFor!({ about_you: "" });
+    assert.deepEqual(a, b);
+    assert.equal(a.length, 4, "exactly the four themes, no more");
   });
 
   test("looking for is a multi-select of short options, not long sentences", () => {
@@ -528,7 +535,7 @@ describe("what are you looking for is mandatory, and Ally suggests from what it 
     assert.equal(q.type, "multi");
     assert.equal(q.prompt, "What are you looking for from Ally?");
     for (const o of q.optionsFor!({ about_you: "" })) {
-      assert.ok(o.length <= 18, `"${o}" must be short enough to share a row`);
+      assert.ok(o.length <= 45, `"${o}" must be short enough to share a row`);
     }
   });
 });
