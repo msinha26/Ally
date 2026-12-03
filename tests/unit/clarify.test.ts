@@ -449,3 +449,30 @@ describe("notedLines: the whole-person fields", () => {
     assert.ok(lines.some((l) => /woman/.test(l)));
   });
 });
+
+import { followUpAskable } from "../../src/frontend/lib/clarify.ts";
+
+describe("followUpAskable: a model follow-up is typed, never picked", () => {
+  /* The live defect: the model wrote "Which languages do you speak? Pick
+     all that fit." for the follow-up card, which shows a plain text box —
+     a person reading it sees a question with no options to pick. Such a
+     follow-up is dropped, and the deterministic pass asks the same gap in
+     Ally's own voice instead. */
+
+  test("a plain spoken question is askable as it stands", () => {
+    assert.equal(followUpAskable("And which languages do you speak?"), true);
+    assert.equal(followUpAskable("Whereabouts is that? An area name is plenty."), true);
+  });
+
+  test("wording that describes a chip form is not — the card has no chips", () => {
+    assert.equal(followUpAskable("Which languages do you speak? Pick all that fit."), false);
+    assert.equal(followUpAskable("Select all that apply"), false);
+    assert.equal(followUpAskable("Choose from the list"), false);
+    assert.equal(followUpAskable("Tap the ones you like"), false);
+  });
+
+  test("empty is never askable", () => {
+    assert.equal(followUpAskable(""), false);
+    assert.equal(followUpAskable("   "), false);
+  });
+});

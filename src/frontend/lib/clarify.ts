@@ -514,7 +514,22 @@ export interface ClarifyResult {
   skip?: string[];
 }
 
-/* ------------------------------------------------ screening upcoming questions --- */
+/* ------------------------------------------- a model follow-up, judged askable --- */
+
+/** A follow-up is asked over a plain text box, answered in a few typed
+    words. One that tells the person to "pick all that fit", "select" or
+    "choose from the list" describes a chip form Ally never shows on that
+    card — a person reading it over an empty text box sees a broken
+    question (the live defect of 2026-12-03). Such a follow-up is DROPPED,
+    never reworded: the deterministic pass asks the same gap in Ally's own
+    voice, or nothing. The model proposes, the rules decide. */
+const PICKING_RE = /\b(pick|select|choose|tap|check)\b/i;
+
+/** True when a model-written follow-up can be asked over the plain text
+    box as it stands. */
+export function followUpAskable(text: string): boolean {
+  return text.trim() !== "" && !PICKING_RE.test(text);
+}
 
 /** A wired question the model may be asked to screen, reduced to what the
     screen and the validation need. */

@@ -32,7 +32,7 @@ import {
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import {
-  followUpFor, sanitizeExtracted, extractFields, validSkips,
+  followUpAskable, followUpFor, sanitizeExtracted, extractFields, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -215,8 +215,12 @@ export async function POST(request: Request) {
       return Response.json({ ...escalated, distress: true });
     }
     const extracted = sanitizeExtracted(raw, answers);
-    /* The model's follow-up, only if it is a short plain sentence. Anything
-       longer than two sentences is off-spec and is not asked. */
+    /* The model's follow-up, only if it is a short plain sentence a person
+       can answer in a few typed words. Anything longer than two sentences
+       is off-spec, and anything that tells them to pick or select from a
+       list describes a form this card never shows (followUpAskable) — both
+       are dropped, and the deterministic pass asks the same gap in Ally's
+       own voice instead, or nothing. */
     const asked = typeof (raw as Record<string, unknown>).follow_up === "string";
     const followUpText = asked
       ? String((raw as Record<string, unknown>).follow_up)
@@ -225,10 +229,12 @@ export async function POST(request: Request) {
           .trim()
           .slice(0, 160)
       : "";
-    const usable = followUpText !== "" && followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2;
+    const usable =
+      followUpAskable(followUpText) &&
+      followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2;
     const followUp: FollowUp | null = usable
       ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
-      : null;
+      : followUpFor(questionKey, answer, answers);
     const result: ClarifyResult = {
       extracted,
       followUp,

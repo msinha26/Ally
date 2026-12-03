@@ -105,7 +105,11 @@ describe("the versioned prompt file", () => {
     const v7 = readFileSync(join(ROOT, "onboarding-clarifier.v7.md"), "utf8");
     assert.ok(v7.includes("The bar is SAID, not likely"));
     assert.ok(v7.includes("Never name the private or preference questions"));
-    assert.match(template, /onboarding-clarifier\.v7/);
+    assert.ok(!/ANSWERED IN A FEW TYPED WORDS/.test(v7), "v7 predates the v8 wording rule");
+    const v8 = readFileSync(join(ROOT, "onboarding-clarifier.v8.md"), "utf8");
+    assert.ok(v8.includes("ANSWERED IN A FEW TYPED WORDS"));
+    assert.ok(v8.includes('never say "pick all that fit"'));
+    assert.match(template, /onboarding-clarifier\.v8/);
   });
 });
 
