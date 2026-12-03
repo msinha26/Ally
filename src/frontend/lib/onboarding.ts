@@ -650,7 +650,10 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?:
   { key: "passion", label: "Passion and hobbies", seed: "My hobbies and passions: " },
   { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
   { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
-  { key: "gender", label: "How to address me", seed: "I'm a " },
+  /* PM request 2026-12-03: the chip says "Gender" plainly now - the
+     label names the thing, the question below still does the polite
+     work ("How should we address you?"). */
+  { key: "gender", label: "Gender", seed: "I'm a " },
   { key: "open_to_meet", label: "Open to meeting", seed: "Meeting people through Ally (for outings, not dating): " },
   { key: "native_place", label: "Where I'm from", seed: "I'm originally from " },
   /* One chip, not two (PM request 2026-12-03): "My place" and "Where I'm

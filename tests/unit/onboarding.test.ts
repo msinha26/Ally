@@ -494,6 +494,11 @@ describe("coverage: a question is never asked twice", () => {
     }
   });
 
+  test("the gender chip is labelled Gender, plainly (PM request 2026-12-03)", () => {
+    const chip = ABOUT_YOU_CHIPS.find((c) => c.key === "gender")!;
+    assert.equal(chip.label, "Gender");
+  });
+
   test("no two chips look like the same question (PM request 2026-12-03: REMOVE DUPLICATION)", () => {
     const labels = ABOUT_YOU_CHIPS.map((c) => c.label);
     assert.equal(new Set(labels).size, labels.length, "every chip label is unique");
