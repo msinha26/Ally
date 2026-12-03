@@ -49,6 +49,15 @@ export interface Question {
   /** False when an earlier answer makes this question irrelevant. */
   appliesWhen?: (a: Answers) => boolean;
   privateNote?: boolean;
+  /** The chips are starting points, and the person's own words go beside
+      them: a multi-select question with this flag renders a type-your-own
+      box under the chips, and anything typed in joins the selection as it
+      is, verbatim — typed answers always win, exactly as the "looking for"
+      question always worked. Only for questions where a real answer can
+      honestly fall outside the list: cuisines and preferences, languages.
+      Never for questions whose options are a contract the app depends on
+      (areas, personality types, occupation labels). */
+  allowCustom?: boolean;
   /** A hard rule on the answer, in the person's words when it fails. The
       page shows the message and keeps Next disabled until it passes. */
   validate?: (value: string) => string | null;
@@ -320,7 +329,7 @@ export const QUESTIONS: Question[] = [
     key: "looking_for", group: "essential", mandatory: true,
     prompt: "What are you looking for from Ally?",
     help: "Pick as many as fit, or type your own below. This is what Ally shows you first, the moment you're done here.",
-    type: "multi",
+    type: "multi", allowCustom: true,
     // Short options, one row each: derived from what the person already told
     // Ally, plus the standing few. The person's own words sit beside them.
     optionsFor: (a) => [...new Set([...suggestFor(a.about_you ?? ""), ...LOOKING_FOR_EXTRA])],
@@ -426,6 +435,8 @@ export const QUESTIONS: Question[] = [
     key: "languages", group: "you",
     prompt: "Which languages do you speak? Pick all that fit.",
     type: "multi", options: LANGUAGES,
+    allowCustom: true,
+    help: "Pick from the list and type anything else you speak — Ally keeps your words.",
     appliesWhen: notCovered("languages"),
   },
   {
@@ -484,6 +495,8 @@ export const QUESTIONS: Question[] = [
     key: "food_veg", group: "you",
     prompt: "Tell us about your eating preferences — pick all that fit.",
     type: "multi", options: EATING_PREFERENCES,
+    allowCustom: true,
+    help: "Anything you eat that isn't here, type it in below — Ally keeps your words.",
     appliesWhen: notCovered("food_veg"),
   },
   {

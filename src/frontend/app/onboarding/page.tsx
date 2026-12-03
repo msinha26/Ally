@@ -605,10 +605,11 @@ export default function OnboardingPage() {
                     {multiNow.length} picked. Tap one again to take it off.
                   </span>
                 )}
-                {/* "What are you looking for from Ally": the chips are short
-                    starting points, and the person's own words go beside
-                    them — typed in, added to the same selection. */}
-                {q.key === "looking_for" && (
+                {/* On a question whose options are starting points rather
+                    than a contract (looking for, eating preferences,
+                    languages), the person's own words go beside the chips —
+                    typed in, added to the same selection, kept verbatim. */}
+                {q.allowCustom && (
                   <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 4 }}>
                     <input
                       className="input"
@@ -621,7 +622,7 @@ export default function OnboardingPage() {
                           addCustom();
                         }
                       }}
-                      aria-label="Type what you're looking for"
+                      aria-label="Type your own, if the list doesn't have it"
                     />
                     <button type="button" className="btn2" onClick={addCustom}>Add</button>
                   </div>

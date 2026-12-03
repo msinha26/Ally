@@ -8,8 +8,8 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, QUESTIONS,
-  applicableFor, questionByKey, suggestFor, type Answers,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MULTI_SEP, QUESTIONS,
+  applicableFor, joinedMulti, questionByKey, suggestFor, type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
@@ -593,5 +593,31 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.ok(questionByKey("occupation")!.options!.includes("Currently not working"));
     assert.ok(questionByKey("occupation")!.options!.includes("Homemaker"));
     assert.ok(questionByKey("open_to_meet")!.options!.some((o) => /preferably women who are working professionals/.test(o)));
+  });
+});
+
+/* ------------------------------------ type your own, where the list can't have it all --- */
+
+describe("multi questions: the chips are starting points, or a contract", () => {
+  test("eating preferences and languages take the person's own words", () => {
+    assert.equal(questionByKey("food_veg")!.allowCustom, true, "cuisines and stances vary by household");
+    assert.equal(questionByKey("languages")!.allowCustom, true, "India speaks far more than twelve languages");
+    assert.equal(questionByKey("looking_for")!.allowCustom, true, "as it always was");
+  });
+
+  test("questions whose options the app depends on take none", () => {
+    /* Areas feed the distance rules, the occupation and personality labels
+       feed Profile and Settings: a value outside the list is a value the
+       app cannot honour, so the list stays closed. */
+    for (const key of ["home_area", "occupation", "meeting_people"]) {
+      assert.notEqual(questionByKey(key)!.allowCustom, true, `${key} is a contract, not a starting point`);
+    }
+  });
+
+  test("a typed entry joins the selection verbatim — MULTI_SEP keeps it whole", () => {
+    const picked = joinedMulti(["Veg only", "Odia food, no onion garlic"]);
+    const back = picked.split(MULTI_SEP);
+    assert.equal(back[0], "Veg only");
+    assert.equal(back[1], "Odia food, no onion garlic");
   });
 });
