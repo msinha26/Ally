@@ -276,6 +276,12 @@ export default function OnboardingPage() {
       if (noted.length > 0) setJustNoted(noted);
       setAnswers(nextAnswers);
     }
+    /* The covered-topics recap showed once, with the question that
+        covered them (and the follow-up it spawned). It never repeats on
+        later screens (PM request 2026-12-03) — the "Ally noted" section
+        below carries what the follow-up pinned, so the two never say
+        the same thing on one screen. */
+    if (justCovered.length > 0) setJustCovered([]);
     setFollowUp(null);
     setFollowReply("");
     advance(nextAnswers, skipped, entry.key);
