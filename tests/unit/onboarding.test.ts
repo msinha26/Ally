@@ -502,6 +502,17 @@ describe("coverage: a question is never asked twice", () => {
     assert.match(help, /chip/i, "it points at the chips, not a paragraph");
     assert.match(help, /won't ask again/i, "and it promises not to ask twice");
     for (const k of Object.keys(COVERS)) {
+      /* where_you_work is the one exception (PM request 2026-12-03: the
+         "My day is usually in" chip was badly and confusingly phrased, so
+         the chip is gone). The topic is not lost: the anchor question
+         asks it on its own wired screen, "Where's your office?" for a
+         working person and "Where does your day usually happen?" for
+         anyone else. */
+      if (k === "where_you_work") {
+        assert.equal(questionByKey("anchor_address")!.type, "area",
+          "where_you_work has a wired question of its own, chip or not");
+        continue;
+      }
       assert.ok(
         ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
         `topic "${k}" needs a chip, or nobody asks for it`,

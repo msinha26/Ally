@@ -683,7 +683,6 @@ export const ABOUT_YOU_CHIPS: {
      not working?"): a homemaker, someone between jobs or retired all
      have a day that happens somewhere, and the office/college wording
      assumed none of them could. */
-  { key: "where_you_work", label: "Where my day happens", seed: "My day is usually in " },
 ];
 
 /* Every starter a chip has EVER dropped, including the renamed ones (the
@@ -697,6 +696,7 @@ export const ABOUT_YOU_SEEDS: string[] = [
   ...ABOUT_YOU_CHIPS.map((c) => c.seed),
   /* The starters renamed since 2026-12-03, oldest text still stored. */
   "About a place: ", "I'm staying in ", "About my place: I'm staying in ",
+  "My day is usually in ",
   "My office or college is in ",
   "Food: I'm ", "Coffee or tea: ", "Work-wise, ", "What I do: I'm a ",
   "I'm passionate about ",
