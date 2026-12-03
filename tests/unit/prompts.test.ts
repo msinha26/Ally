@@ -49,19 +49,28 @@ describe("the versioned prompt file", () => {
     assert.match(template, /distress: boolean/);
   });
 
-  test("the no-contradiction rule is in the live version (v2)", () => {
+  test("the no-repeat rule is in the live version (v3)", () => {
+    assert.match(template, /NO REPEATS: the follow-up may not repeat the question it deep-dives/);
+    assert.match(template, /Rephrasing counts as repeating/);
+    assert.match(template, /probed at most once/);
+  });
+
+  test("the no-contradiction rule is in the live version (v2 rule, carried into v3)", () => {
     assert.match(template, /must not CONTRADICT it and must not ask what it already/);
     assert.match(template, /staying with friends, you never ask who/);
     assert.match(template, /living in the city for a while, you never ask whether/);
     assert.match(template, /What the person has already told Ally/);
   });
 
-  test("v1 is kept, not edited in place (PRD 12.8)", () => {
-    /* The versioned history: the previous version still exists, and it does
-       not carry the rule — that is what makes v2 a version, not an edit. */
+  test("earlier versions are kept, not edited in place (PRD 12.8)", () => {
+    /* The versioned history: each version still exists, and each carries
+       only the rules it had — that is what makes a version a version. */
     const v1 = readFileSync(join(ROOT, "onboarding-clarifier.v1.md"), "utf8");
+    const v2 = readFileSync(join(ROOT, "onboarding-clarifier.v2.md"), "utf8");
     assert.ok(!/CONTRADICT/.test(v1));
-    assert.match(template, /onboarding-clarifier\.v2/);
+    assert.ok(v2.includes("CONTRADICT"));
+    assert.ok(!/NO REPEATS/.test(v2));
+    assert.match(template, /onboarding-clarifier\.v3/);
   });
 });
 
