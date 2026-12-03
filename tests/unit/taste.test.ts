@@ -209,7 +209,10 @@ describe("a reason names the signal it actually came from", () => {
       { question: "somewhere to sit", signals: s, budgetMinor: null },
     );
     assert.ok(!f.because.some((b) => /liked before/.test(b)), `claimed a like: ${JSON.stringify(f.because)}`);
-    assert.ok(f.because.some((b) => /told Ally|learned/i.test(b)), `no honest wording: ${JSON.stringify(f.because)}`);
+    /* PM request 2026-12-03: the meta-commentary is gone - the reason is
+       named from the person's side, and never mentions Ally's bookkeeping. */
+    assert.ok(f.because.some((b) => /your preferences/i.test(b)), `no honest wording: ${JSON.stringify(f.because)}`);
+    assert.ok(!f.because.some((b) => /told Ally/i.test(b)), `still says "told Ally": ${JSON.stringify(f.because)}`);
   });
 
   test("with neither, nothing of the sort is claimed", () => {
@@ -218,7 +221,7 @@ describe("a reason names the signal it actually came from", () => {
       { name: "X", categories: ["cafe"], qualities: ["quiet"], distanceM: 900, priceMinor: null, rating: 4.4, reviewCount: 300 },
       { question: "somewhere to sit", signals: s, budgetMinor: null },
     );
-    assert.ok(!f.because.some((b) => /liked before|told Ally/.test(b)));
+    assert.ok(!f.because.some((b) => /liked before|your preferences|told Ally/.test(b)));
   });
 });
 

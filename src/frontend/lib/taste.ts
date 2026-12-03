@@ -198,8 +198,10 @@ export function fitFor(
   }
   if (likedLift > 0) {
     score += Math.min(0.2, likedLift);
-    /* Name the signal that actually applied. */
-    because.push(fromALike ? "like the places you've liked before" : "what you told Ally you prefer");
+    /* Name the signal that actually applied. PM request 2026-12-03:
+       the meta-commentary ("what you told Ally you prefer") is gone;
+       the reason is named from the person's side, not Ally's. */
+    because.push(fromALike ? "like the places you've liked before" : "your preferences");
   }
 
   /* ---- 3. who they are ----
