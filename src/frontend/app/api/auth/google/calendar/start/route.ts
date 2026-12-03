@@ -17,9 +17,10 @@ import * as store from "@/lib/store";
 import { requireUser } from "@/lib/session";
 import {
   CALENDAR_STATE_COOKIE, CALENDAR_VERIFIER_COOKIE, CALENDAR_FLOW_TTL_S,
-  calendarConfigured, calendarConsentUrl, encodeCalendarState, googleOAuthConfig,
+  calendarConfigured, calendarConsentUrl, encodeCalendarState,
   pkcePair,
 } from "@/lib/google-calendar";
+import { googleOAuthConfig } from "@/lib/google-oauth";
 
 export async function GET(request: Request) {
   if (!calendarConfigured()) {

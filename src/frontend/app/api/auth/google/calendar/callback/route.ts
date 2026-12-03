@@ -26,9 +26,10 @@ import { sessionAccount } from "@/lib/auth";
 import * as store from "@/lib/store";
 import {
   CALENDAR_STATE_COOKIE, CALENDAR_VERIFIER_COOKIE,
-  createWeeklyEvent, exchangeCalendarCode, googleOAuthConfig, parseCalendarState,
+  createWeeklyEvent, exchangeCalendarCode, parseCalendarState,
   refreshAccessToken,
 } from "@/lib/google-calendar";
+import { googleOAuthConfig } from "@/lib/google-oauth";
 
 export async function GET(request: Request) {
   /* The gate on every signed-in screen, answered with a redirect instead of

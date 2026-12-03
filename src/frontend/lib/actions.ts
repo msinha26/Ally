@@ -21,8 +21,9 @@ import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 import {
   calendarConfigured, decryptRefreshToken, deleteEvent,
-  googleOAuthConfig, refreshAccessToken,
+  refreshAccessToken,
 } from "./google-calendar";
+import { googleOAuthConfig } from "./google-oauth";
 
 /* ------------------------------------------------------------------ auth --- */
 
