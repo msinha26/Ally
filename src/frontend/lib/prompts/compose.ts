@@ -24,6 +24,9 @@ export const VOICE_FILE = "_voice.md";
 /* The live version. Earlier versions stay in the folder, untouched: a
    change to a prompt is a new version, never an edit in place (PRD 12.8). */
 export const CLARIFYER_PROMPT = "onboarding-clarifier.v8.md";
+/* The profile-writing call's live version (PRD 12.8: a change is a new
+   version file, never an edit in place). v1 is its first version. */
+export const PROFILE_WRITER_PROMPT = "profile-writer.v1.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

@@ -531,7 +531,7 @@ export const QUESTIONS: Question[] = [
     key: "gender", group: "private",
     prompt: "How should we address you?", type: "choice",
     options: ["Woman", "Man", "Other", "Prefer not to say"],
-    help: "Private, never shown. Ally keeps this only so you, or someone else, can ask to hear from women only.",
+    help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
     privateNote: true,
     appliesWhen: notCovered("gender"),
   },

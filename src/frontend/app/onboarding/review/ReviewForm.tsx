@@ -9,7 +9,7 @@
    them: the summaries are natural sentences, never label-and-fragment
    output. */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { buildParagraphs, buildPublic } from "@/lib/profileText";
@@ -28,6 +28,32 @@ export function ReviewForm() {
   const [publicSummary, setPublicSummary] = useState(buildPublic(answers));
   const [showPublic, setShowPublic] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+
+  /* The live profile-writer: with a key set, the server has the model write
+     the two summaries and the sanitizer judges them; without one, the same
+     deterministic composition the screen already had comes back. Either way
+     the reply replaces the initial text ONCE, and only if the person has
+     not typed over it — their own fix beats any writing, model or code. */
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/summarize", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { summaryPrivate?: string; summaryPublic?: string } | null) => {
+        if (!alive || dirty || !data?.summaryPrivate || !data.summaryPublic) return;
+        setParagraphs(data.summaryPrivate.split(/\n{2,}/));
+        setPublicSummary(data.summaryPublic);
+      })
+      .catch(() => {
+        /* The deterministic text is already on screen; nothing to do. */
+      });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* "Looks right" is the confirmation (R-04): until it is pressed, nothing
      from onboarding is kept anywhere. Only then do the answers and the
@@ -75,7 +101,7 @@ export function ReviewForm() {
               className="textarea"
               style={{ minHeight: 200 }}
               value={paragraphs.join("\n\n")}
-              onChange={(e) => setParagraphs(e.target.value.split(/\n{2,}/))}
+              onChange={(e) => { setDirty(true); setParagraphs(e.target.value.split(/\n{2,}/)); }}
               aria-label="Your profile in Ally's words, editable"
             />
           </div>
@@ -87,7 +113,7 @@ export function ReviewForm() {
               className="textarea"
               style={{ minHeight: 80 }}
               value={publicSummary}
-              onChange={(e) => setPublicSummary(e.target.value)}
+              onChange={(e) => { setDirty(true); setPublicSummary(e.target.value); }}
               aria-label="Your public summary"
             />
             <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5 }}>
@@ -100,8 +126,8 @@ export function ReviewForm() {
               Show this summary to others
             </label>
             <span className="muted" style={{ fontSize: 12 }}>
-              Until you turn this on, nobody sees it. Your gender and age group are never shown,
-              whatever you choose here.
+              Until you turn this on, nobody sees it. Your age group is never shown, whatever you
+              choose here, and your gender only reaches others if your summary says it.
             </span>
           </div>
 

@@ -135,8 +135,8 @@ export default async function ProfileEditPage() {
 
         <span className="muted" style={{ fontSize: 12 }}>
           Your name and gender are not on this screen. Your name is what your ID says: verify your
-          ID on Settings and the check updates it from the document. Your gender is private,
-          asked once, and never shown to anyone.
+          ID on Settings and the check updates it from the document. Your gender is kept for
+          matching, and reaches your summaries only if your own words say it.
         </span>
       </form>
 

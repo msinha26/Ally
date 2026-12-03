@@ -10,7 +10,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  CLARIFYER_PROMPT, GUARDRAILS_FILE, PROMPT_PARTS, VOICE_FILE, composeSystemPrompt,
+  CLARIFYER_PROMPT, PROFILE_WRITER_PROMPT, GUARDRAILS_FILE, PROMPT_PARTS, VOICE_FILE, composeSystemPrompt,
 } from "../../src/frontend/lib/prompts/compose.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -110,6 +110,58 @@ describe("the versioned prompt file", () => {
     assert.ok(v8.includes("ANSWERED IN A FEW TYPED WORDS"));
     assert.ok(v8.includes('never say "pick all that fit"'));
     assert.match(template, /onboarding-clarifier\.v8/);
+  });
+});
+
+describe("the profile-writer prompt (profile-writer.v1.md)", () => {
+  const template = readFileSync(join(ROOT, PROFILE_WRITER_PROMPT), "utf8");
+
+  test("carries the PRD 12.3 parts, in order", () => {
+    for (const part of PROMPT_PARTS) {
+      if (part === "Guardrails") assert.ok(template.includes(`{{${GUARDRAILS_FILE}}}`));
+      else if (part === "Voice") assert.ok(template.includes(`{{${VOICE_FILE}}}`));
+      else assert.match(template, new RegExp(`## ${part}\\b`));
+    }
+    const idx = (s: string) => template.indexOf(s);
+    assert.ok(idx("## Role") < idx("## Goal"));
+    assert.ok(idx("## Goal") < idx("## Instructions"));
+    assert.ok(idx("## Instructions") < idx("## Constraints"));
+    assert.ok(idx("## Constraints") < idx("## Guardrails"));
+    assert.ok(idx("## Guardrails") < idx(`{{${GUARDRAILS_FILE}}}`));
+    assert.ok(idx(`{{${GUARDRAILS_FILE}}}`) < idx(`{{${VOICE_FILE}}}`));
+    assert.ok(idx(`{{${VOICE_FILE}}}`) < idx("## Examples"));
+    assert.ok(idx("## Examples") < idx("## Output structure"));
+  });
+
+  test("the PM's hard rules are in the prompt at full strength", () => {
+    /* Only, only, only from the answers. */
+    assert.match(template, /ONLY, ONLY, ONLY on\s+the\s+basis of the answers/);
+    assert.match(template, /no\s+referring to any other information whatsoever/);
+    /* Never sexual, derogatory, offensive or foul. */
+    assert.match(template, /NEVER, NEVER show any content which is sexual/);
+    assert.match(template, /polite, friendly and respectful/);
+    /* Gender only when stated, never inferred; age never written. */
+    assert.match(template, /Gender may be written into either summary, but ONLY/);
+    assert.match(template, /NEVER infer gender from a name/);
+    assert.match(template, /never written into a summary, even the private\s+one/);
+    /* Natural sentences, never forms. */
+    assert.match(template, /NEVER a label\s+with a fragment after it/);
+    /* Friendly and honest, not professional, not casual. */
+    assert.match(template, /Not very professional/);
+    assert.match(template, /Not very casual either/);
+    assert.match(template, /Friendly and honest is the register/);
+  });
+
+  test("composes with both shared blocks, gender rule amended", () => {
+    const composed = composeSystemPrompt(PROFILE_WRITER_PROMPT, [ROOT]);
+    assert.ok(!/\{\{[^}]+\}\}/.test(composed));
+    /* The shared guardrail now allows stated gender, never inferred. */
+    assert.match(composed, /shows gender only when the person\s+themselves stated it/);
+    assert.ok(!/shows gender or age group to anyone/.test(composed));
+    assert.match(composed, /never inferred from a\s+name, a place or a profession/);
+    /* The voice block is in this prompt too. */
+    assert.match(composed, /thoughtful local friend: warm, plain, short/i);
+    assert.ok(!/<!--[\s\S]*?-->/.test(composed));
   });
 });
 

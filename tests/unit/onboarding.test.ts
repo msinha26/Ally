@@ -440,12 +440,16 @@ describe("catalogue integrity", () => {
     }
   });
 
-  test("the private questions are marked as never shown", () => {
+  test("the private questions stay private in their own words", () => {
     for (const k of ["gender", "age_band"]) {
       const q = questionByKey(k)!;
       assert.equal(q.group, "private");
-      assert.match(q.help!, /never shown/i);
     }
+    /* Gender may now reach a summary when the person's own words say it,
+       so its help no longer promises "never shown" — but it still promises
+       matching-only, and the age band's help still does. */
+    assert.match(questionByKey("gender")!.help!, /matching only/i);
+    assert.match(questionByKey("age_band")!.help!, /never shown/i);
   });
 
   test("no question asks for health, religion or caste", () => {

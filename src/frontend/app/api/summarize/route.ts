@@ -1,0 +1,154 @@
+/* ---------------------------------------------------------------------------
+   POST /api/summarize — the LIVE half of the profile-writer call.
+
+   The person finished onboarding; Ally writes the two summaries ("How Ally
+   sees you", private, and "What others would see", public) from the
+   confirmed answers. The deterministic composition (lib/profileText.ts) has
+   always done this; this route adds the model path, under the repo's
+   standing pattern (the schematic map when the Maps key is absent):
+
+   - MISTRAL_API_KEY set: the answers go to Mistral chat completions with
+     the PROFILE_WRITER_PROMPT (PRD 12.3, composed with the shared
+     guardrail and voice blocks) and a STRICT JSON schema, and the reply
+     is funnelled through sanitizeSummaries — the model proposes, the
+     rules decide.
+   - No key, a timeout, a refusal, or an off-spec reply: the deterministic
+     composition answers instead. Same response shape, same guarantees,
+     so the demo works offline and the tests stay deterministic.
+
+   WHAT IS SENT TO THE MODEL: the person's own onboarding answers — nothing
+   else. Never other people's data, never the store.
+   The person still edits both texts on the review screen, and nothing is
+   SAVED until "Looks right" (R-04) posts to /api/onboarding/complete; this
+   route only writes words for them to check.
+   --------------------------------------------------------------------------- */
+
+import { composeSystemPrompt, PROFILE_WRITER_PROMPT } from "@/lib/prompts/compose";
+import { rulesSummaries, sanitizeSummaries, type Summaries } from "@/lib/summarize";
+
+/** Server-only env (PRD 10.1: the key never reaches the browser; the
+    shipped product moves this call to the app server). */
+const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
+const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
+const TIMEOUT_MS = 12000;
+
+function writerSchema() {
+  return {
+    name: "profile_writer",
+    schema: {
+      type: "object",
+      properties: {
+        summary_private: {
+          type: "string",
+          description:
+            '"How Ally sees you" — to the person, complete natural sentences, ' +
+            "short paragraphs separated by \\n\\n, at most 4000 characters. Built only " +
+            "from the answers in this message.",
+        },
+        summary_public: {
+          type: "string",
+          description:
+            "The person's own first-person voice, one flowing paragraph, at most 300 " +
+            "characters. Nothing private: no age group, marital status, native place, " +
+            "check-in consent, spend, absolute nos, phone, email or exact address.",
+        },
+        distress: {
+          type: "boolean",
+          description:
+            "True only if an answer carries a clear signal of real distress. When true, " +
+            "the app holds the writing and escalates instead.",
+        },
+      },
+      required: ["summary_private", "summary_public", "distress"],
+      additionalProperties: false,
+    },
+  };
+}
+
+let composedPrompt: string | null = null;
+function systemPrompt(): string {
+  if (composedPrompt === null) composedPrompt = composeSystemPrompt(PROFILE_WRITER_PROMPT);
+  return composedPrompt;
+}
+
+/** The answers as short lines, capped, so the call stays small (PRD 12.7).
+    Only what the person answered; unanswered questions are absent, so the
+    model cannot even see a gap to fill. */
+function answerLines(answers: Record<string, string>): string {
+  return Object.entries(answers)
+    .filter(([, v]) => v && v.trim())
+    .slice(0, 30)
+    .map(([k, v]) => `${k}: ${v.slice(0, 400)}`)
+    .join("\n");
+}
+
+async function callMistral(answers: Record<string, string>): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0,
+        max_tokens: 900,
+        messages: [
+          { role: "system", content: systemPrompt() },
+          {
+            role: "user",
+            content:
+              "The person's confirmed onboarding answers (key: value; use ONLY these " +
+              "and nothing else):\n\n" +
+              answerLines(answers),
+          },
+        ],
+        response_format: { type: "json_schema", json_schema: writerSchema() },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`mistral ${res.status}`);
+    const data = await res.json();
+    const choice = data?.choices?.[0];
+    if (choice?.stop_reason === "refusal" || !choice?.message?.content) throw new Error("no content");
+    return JSON.parse(choice.message.content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function POST(request: Request) {
+  let body: { answers?: Record<string, string> };
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "bad request" }, { status: 400 });
+  }
+  const answers = body.answers ?? {};
+  if (typeof answers !== "object" || Array.isArray(answers))
+    return Response.json({ error: "bad request" }, { status: 400 });
+
+  /* No key (the default, and the offline demo): the deterministic
+     composition, exactly as the review screen always had it. */
+  if (!API_KEY) return Response.json(rulesSummaries(answers));
+
+  try {
+    const raw = await callMistral(answers);
+    /* Real distress (PRD 8.6): hold the writing, escalate. The person's own
+       answers still compose deterministically if the app shows summaries at
+       all — the model wrote nothing worth keeping in that moment. */
+    if ((raw as Record<string, unknown>).distress === true) {
+      return Response.json({ ...rulesSummaries(answers), distress: true });
+    }
+    const sanitized = sanitizeSummaries(raw, answers);
+    /* Off-spec: the deterministic composition answers instead. The person
+       should never see a failure, and never see unjudged model text. */
+    const result: Summaries = sanitized ?? rulesSummaries(answers);
+    return Response.json(result);
+  } catch {
+    return Response.json(rulesSummaries(answers));
+  }
+}
