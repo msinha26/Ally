@@ -43,7 +43,7 @@
    explicit, unambiguous match, and everything uncertain is asked.
    =========================================================================== */
 
-import { AREAS, LANGUAGES, MULTI_SEP, joinedMulti, type Answers } from "./onboarding.ts";
+import { AREAS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
 import { COVERS, coveredBy } from "./coverage.ts";
 
 /* ------------------------------------------------------- area extraction --- */
@@ -242,7 +242,7 @@ export function nosIn(text: string): string | null {
 
 /** "I'm originally from Lucknow" → "Lucknow". A place name, not an address. */
 export function nativePlaceIn(text: string): string | null {
-  return clauseIn(
+  const said = clauseIn(
     text,
     [
       /\boriginally from\s+([^.!?]{2,40})/i,
@@ -252,6 +252,14 @@ export function nativePlaceIn(text: string): string | null {
     ],
     40
   );
+  if (said === null) return null;
+  /* The wired question is a Profile field now, picked from the validated
+     list and stored as one shape, "City, State". Free text is read into
+     the same shape: a bare city the list knows becomes "Lucknow, Uttar
+     Pradesh"; anything else ("a village near Kochi") is kept verbatim —
+     never paraphrased, never guessed. */
+  const hit = MOVE_FROM_CITIES.find((c) => c.city.toLowerCase() === said.trim().toLowerCase());
+  return hit ? cityState(hit) : said;
 }
 
 /* --------------------------------------------------------- the gap pass --- */

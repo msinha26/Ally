@@ -81,6 +81,10 @@ export default async function ProfilePage() {
         <Row label="Native place" value={p.nativePlace ?? "not set yet"} />
         <Row label="Current city" value={city} />
         <Row label="Moved here" value={movedHere ?? "not set yet"} />
+        <Row
+          label="Eating preferences"
+          value={p.eatingPreferences ? p.eatingPreferences.split(" | ").join(", ") : "not set yet"}
+        />
         <Row label="Weekends" value={p.weekends ?? "not set yet"} />
         <Row label="Passion" value={p.passion ?? "not set yet"} />
         <Row label="Goals and aspirations" value={p.goals ?? "not set yet"} />

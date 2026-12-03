@@ -29,7 +29,7 @@
 
 import { coveredBy } from "./coverage.ts";
 
-export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city" | "multi";
+export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city" | "multi" | "place";
 export type Answers = Record<string, string>;
 
 export interface Question {
@@ -187,6 +187,14 @@ export const MOVE_FROM_CITIES: { city: string; state: string }[] = [
 export const cityState = (c: { city: string; state: string }) => `${c.city}, ${c.state}`;
 
 export const MOVE_FROM_OPTIONS = MOVE_FROM_CITIES.map(cityState);
+
+/** The states in that list, in the list's order, never twice — the first
+    dropdown of a place question. */
+export const MOVE_FROM_STATES = [...new Set(MOVE_FROM_CITIES.map((c) => c.state))];
+
+/** The cities of one state, for the second dropdown. */
+export const citiesInState = (state: string): string[] =>
+  MOVE_FROM_CITIES.filter((c) => c.state === state).map((c) => c.city);
 
 export const MOVE_FROM_ERROR = "Pick your city and state from the list.";
 
@@ -467,12 +475,15 @@ export const QUESTIONS: Question[] = [
   },
   {
     /* The one Profile row onboarding never asked (the 2026-12-03 request):
-       home, before here. Free text, in the person's own words — "Lucknow"
-       or "a village near Coimbatore" are both right. */
+       home, before here. A Profile FIELD, so it is picked, not typed — a
+       state dropdown, then a city dropdown from the same validated list
+       "Where did you move from?" uses. What is stored is one shape:
+       "Lucknow, Uttar Pradesh". */
     key: "native_place", group: "you",
-    prompt: "Where's your native place?",
-    help: "Home, before here. For example: Lucknow, or a village near Kochi.",
-    type: "text",
+    prompt: "What is your native place?",
+    help: "Home, before here. Pick the state, then the city.",
+    type: "place",
+    validate: (v) => (MOVE_FROM_OPTIONS.includes(v.trim()) ? null : MOVE_FROM_ERROR),
     appliesWhen: notCovered("native_place"),
   },
   {

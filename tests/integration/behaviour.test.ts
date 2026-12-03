@@ -1420,3 +1420,45 @@ describe("the app consumes API results, not the seed (item 46)", () => {
     assert.ok(liked.some((l) => l.name === pick.name));
   });
 });
+
+/* ------------------------------------------- onboarding becomes the profile -- */
+
+describe("confirming onboarding writes the Profile (R-04)", () => {
+  /* The review screen's "Looks right" is the confirmation: until it
+     happens nothing is kept, and the moment it happens the answers become
+     the fields the Profile tab shows back. The current user is the acting
+     user of the reset store. */
+  test("the answers land on the acting person's own profile, only the answered ones", () => {
+    /* The seed profile carries demo values (native place "Pune"); what is
+       tested is that the person's own answers OVERWRITE them, and that a
+       new field such as eating preferences starts unset. */
+    assert.equal(store.profile().eatingPreferences, undefined, "eating preferences start unset");
+
+    store.applyOnboardingAnswers(
+      {
+        native_place: "Lucknow, Uttar Pradesh",
+        profession: "Accountant",
+        food_veg: "Veg only | South Indian",
+        food_drink: "filter coffee, no sugar",
+        weekends: "napping games",
+        absolute_nos: "malls, crowded bars",
+      },
+      "You're Meha. Work-wise, you're an accountant."
+    );
+
+    const p = store.profile();
+    assert.equal(p.nativePlace, "Lucknow, Uttar Pradesh");
+    assert.equal(p.profession, "Accountant");
+    assert.equal(p.eatingPreferences, "Veg only | South Indian");
+    assert.equal(p.food.drinks, "filter coffee, no sugar");
+    assert.equal(p.weekends, "napping games");
+    assert.deepEqual(p.absoluteNos, ["malls", "crowded bars"]);
+    /* Unanswered questions are never touched: the seed's own values stand,
+       never a guess, never a blank. */
+    assert.equal(p.passion, "reading and long walks", "an unanswered question is never rewritten");
+    assert.equal(p.goals, "to feel settled in Bengaluru — a routine, a few people, a regular café");
+    /* The EDITED summary is the profile, and the confirmation is recorded. */
+    assert.equal(p.summaryPrivate, "You're Meha. Work-wise, you're an accountant.");
+    assert.ok(p.confirmedAt);
+  });
+});

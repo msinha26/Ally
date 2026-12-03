@@ -195,6 +195,9 @@ export interface Profile {
   goals?: string;
   weekends?: string;
   passion?: string;
+  /** The eating preferences picked in onboarding, stored as the person
+      chose them ("Veg only | South Indian"), shown on the Profile tab. */
+  eatingPreferences?: string;
 }
 
 export interface Learning {

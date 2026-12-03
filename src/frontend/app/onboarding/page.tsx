@@ -14,10 +14,20 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics, listSentence } from "@/lib/coverage";
 import {
-  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MULTI_SEP, SAMPLE_SPEECH,
-  applicableFor, questionByKey, type Answers, type Question,
+  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
+  SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+
+/* A place answer is "City, State" once complete, or just the state while
+   the city is still to be picked. These two read the draft either way, so
+   the dropdowns hydrate from a stored answer too. */
+const placeStateOf = (v: string): string | null => {
+  if (v.includes(", ")) return v.split(", ").pop() ?? null;
+  return MOVE_FROM_STATES.includes(v) ? v : null;
+};
+const placeCityOf = (v: string): string | null =>
+  v.includes(", ") ? (v.split(", ")[0] ?? null) : null;
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -453,6 +463,38 @@ export default function OnboardingPage() {
                     ))}
                   </div>
                 )}
+              </>
+            )}
+
+            {/* A Profile field such as native place: two dropdowns, not a
+                text box — the state first, then the cities of that state.
+                The stored value is one shape, "City, State", exactly what
+                the validated list keeps, so the Profile row and matching
+                read one spelling. While only the state is picked, the
+                draft holds it so the city list can follow; the validate
+                rule holds Next until a real "City, State" is in. */}
+            {q.type === "place" && (
+              <>
+                <select
+                  className="input"
+                  value={placeStateOf(current) || ""}
+                  onChange={(e) => setDraft(e.target.value)}
+                  aria-label={`${prompt} — state`}
+                >
+                  <option value="">Select a state</option>
+                  {MOVE_FROM_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                </select>
+                <select
+                  className="input"
+                  value={placeCityOf(current) || ""}
+                  onChange={(e) => setDraft(e.target.value ? `${e.target.value}, ${placeStateOf(current)}` : (placeStateOf(current) ?? ""))}
+                  disabled={!placeStateOf(current)}
+                  aria-label={`${prompt} — city`}
+                >
+                  <option value="">Select a city</option>
+                  {placeStateOf(current) &&
+                    citiesInState(placeStateOf(current)).map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
               </>
             )}
 

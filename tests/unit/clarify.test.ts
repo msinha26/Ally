@@ -352,7 +352,9 @@ describe("status, work and identity in free text", () => {
     assert.equal(passionIn("my hobbies are badminton and sketching"), "badminton and sketching");
     assert.equal(nosIn("I hate crowded malls"), "I hate crowded malls");
     assert.equal(nosIn("strictly no loud bars"), "strictly no loud bars");
-    assert.equal(nativePlaceIn("I'm originally from Lucknow"), "Lucknow");
+    /* The wired question stores "City, State" now, so free text is read
+       into the same shape: a bare city the list knows gains its state. */
+    assert.equal(nativePlaceIn("I'm originally from Lucknow"), "Lucknow, Uttar Pradesh");
     assert.equal(nativePlaceIn("my hometown is a village near Kochi"), "a village near Kochi");
     assert.equal(nativePlaceIn("no place like this one"), null);
   });
@@ -370,7 +372,7 @@ describe("extractFields: the whole-person fields", () => {
     assert.equal(out.occupation, "Working professional");
     assert.equal(out.profession, "I work as a product manager");
     assert.equal(out.gender, "Woman");
-    assert.equal(out.native_place, "Lucknow");
+    assert.equal(out.native_place, "Lucknow, Uttar Pradesh");
     assert.equal(out.passion, "trekking");
     assert.equal(out.absolute_nos, "I hate crowded malls");
     assert.equal(out.open_to_meet, "Yes, open to both");

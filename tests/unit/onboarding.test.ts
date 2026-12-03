@@ -8,8 +8,9 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MULTI_SEP, QUESTIONS,
-  applicableFor, joinedMulti, questionByKey, suggestFor, type Answers,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES,
+  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, suggestFor,
+  type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
@@ -579,9 +580,18 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     }
   });
 
-  test("native place is asked for the first time, and it is optional", () => {
+  test("native place: a Profile field, picked from two dropdowns, and optional", () => {
     const q = questionByKey("native_place")!;
-    assert.equal(q.type, "text");
+    /* A place question, not free text: a state dropdown, then a city
+       dropdown, and the stored value is one shape, "City, State". */
+    assert.equal(q.type, "place");
+    assert.equal(q.prompt, "What is your native place?");
+    assert.ok(q.validate);
+    assert.equal(q.validate!("Lucknow, Uttar Pradesh"), null, "a real City, State passes");
+    assert.ok(q.validate!("Lucknow"), "a city without a state does not pass");
+    assert.ok(q.validate!("Narnia, Narnia"), "a made-up place does not pass");
+    assert.ok(MOVE_FROM_STATES.includes("Uttar Pradesh"), "the state dropdown's data");
+    assert.deepEqual(citiesInState("Uttar Pradesh"), ["Noida", "Lucknow", "Kanpur", "Varanasi", "Agra"]);
     assert.notEqual(q.mandatory, true, "the R-03 mandatory set is still six");
     assert.ok(!MANDATORY_KEYS.includes("native_place"));
     assert.ok(keys(settled).includes("native_place"), "a settled person has one too");

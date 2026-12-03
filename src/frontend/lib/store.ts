@@ -2219,6 +2219,33 @@ export function setPublicSummaryText(text: string): void {
   me.publicSummary.summary = text.trim().slice(0, 300);
 }
 
+/** Onboarding is confirmed: the answers become the Profile the person
+    (and only they) see. Written ONCE, at the review screen's "Looks
+    right" — the whole point of that screen is that nothing is kept until
+    the person says it is right. Each field is copied only when the answer
+    exists; an unanswered question leaves the field unset, and the Profile
+    tab says "not set yet", never a guess. The summary text is the EDITED
+    one: if the person fixed a word on the review screen, that is the
+    profile, not the composition. */
+export function applyOnboardingAnswers(
+  answers: Record<string, string>,
+  summaryPrivate: string
+): void {
+  const p = profile();
+  if (answers.profession) p.profession = answers.profession;
+  if (answers.moved_from) p.movedFrom = answers.moved_from;
+  if (answers.native_place) p.nativePlace = answers.native_place;
+  if (answers.weekends) p.weekends = answers.weekends;
+  if (answers.passion) p.passion = answers.passion;
+  if (answers.hopes) p.goals = answers.hopes;
+  if (answers.food_veg) p.eatingPreferences = answers.food_veg;
+  if (answers.food_drink) p.food.drinks = answers.food_drink;
+  if (answers.absolute_nos)
+    p.absoluteNos = answers.absolute_nos.split(",").map((x) => x.trim()).filter(Boolean);
+  p.confirmedAt = nowIso();
+  if (summaryPrivate.trim()) p.summaryPrivate = summaryPrivate.trim();
+}
+
 /** Open to being a helper, as one yes/no toggle (R-33).
     Yes opens (or re-opens) the helper row; no stops it. The weekly limit
     and kind are NOT asked at the toggle: a first yes starts at the default
