@@ -181,7 +181,6 @@ export function ReviewForm() {
   const [paragraphs, setParagraphs] = useState<string[]>(buildParagraphs(answers));
   const [publicSummary, setPublicSummary] = useState(buildPublic(answers));
   const [showPublic, setShowPublic] = useState(false);
-  const [editing, setEditing] = useState(false);
 
   return (
     <div className="app">
@@ -190,8 +189,9 @@ export function ReviewForm() {
           <Logo width={60} />
           <h1 className="h1" style={{ fontSize: 26 }}>Is this right?</h1>
           <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55 }} className="muted">
-            This is what Ally understood. Change anything that isn&apos;t you. Nothing is saved until
-            you say it looks right.
+            This is what Ally understood. Rather than going back over questions, edit anything
+            that isn&apos;t you right here, in your own words. Nothing is saved until you say it
+            looks right.
           </p>
 
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -200,23 +200,20 @@ export function ReviewForm() {
               <span className="pill pill-neutral">Private to you</span>
             </div>
 
-            {editing ? (
-              <textarea
-                className="textarea"
-                style={{ minHeight: 160 }}
-                value={paragraphs.join("\n\n")}
-                onChange={(e) => setParagraphs(e.target.value.split(/\n{2,}/))}
-                aria-label="Your profile in Ally's words"
-              />
-            ) : (
-              paragraphs.map((p, i) => (
-                <p key={i} style={{ margin: 0, fontSize: 15, lineHeight: 1.6 }}>{p}</p>
-              ))
-            )}
-
-            <button type="button" className="btn2" onClick={() => setEditing((v) => !v)}>
-              {editing ? "Done editing" : "Edit this"}
-            </button>
+            {/* Editable in place, no toggle: the person fixes a wrong word
+                the way they fix a wrong word anywhere — by typing over it.
+                Blank lines keep the paragraphs; the empty-paragraph answer
+                is an edit, not a blocker. */}
+            <textarea
+              className="textarea"
+              style={{ minHeight: 200 }}
+              value={paragraphs.join("\n\n")}
+              onChange={(e) => setParagraphs(e.target.value.split(/\n{2,}/))}
+              aria-label="Your profile in Ally's words, editable"
+            />
+            <span className="muted" style={{ fontSize: 12 }}>
+              This stays private. Blank lines between paragraphs, exactly as you see them.
+            </span>
           </div>
 
           {/* The public summary is a SEPARATE agreement. Off until taken. */}
@@ -245,7 +242,9 @@ export function ReviewForm() {
           </div>
 
           <Link href="/home" className="btn">Looks right</Link>
-          <Link href="/onboarding" className="btn2">Go back and change an answer</Link>
+          {/* No "go back and change an answer": both summaries are editable
+              right here, which is the way a person actually corrects a
+              misunderstanding — not re-walking twenty questions. */}
         </div>
       </main>
     </div>
