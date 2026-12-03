@@ -16,6 +16,7 @@ import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as rules from "../../src/frontend/lib/rules.ts";
 import * as areas from "../../src/frontend/lib/areas.ts";
+import { formatTravel, preferredTravelMode, TRAVEL_MODE_LABEL } from "../../src/frontend/lib/format.ts";
 /* PM rule 2026-12-03: seeded curation data is a TEST FIXTURE, injected
    here explicitly. Production never sees it: without a key the clients
    return nothing rather than fake data. */
@@ -1588,6 +1589,32 @@ describe("the nearest landmark, typed, refines what the area means (item 45)", (
   test("a search landmark is a typed label, never a suggested seed name (PM rule 2026-12-03)", () => {
     store.setSearchLandmark("Agara Lake");
     assert.equal(store.currentUser().searchLandmark, "Agara Lake", "whatever was typed, kept verbatim");
+  });
+});
+
+describe("a pick's time names HOW it is measured (PM rule 2026-12-03)", () => {
+  test("every place pick carries a time AND a mode, and the line says 'by <mode>'", async () => {
+    /* PM: "user needs to know whether time is for foot or 2 wheeler or
+       car". A bare "N min away" is meaningless in a city where the same
+       trip is 10 min by 2-wheeler and 40 by car. */
+    const { request } = await store.createRequest({
+      questionText: "a quiet cafe to read in", areaId: "area-hsr",
+    });
+    assert.ok(request.picks.length > 0, "picks were built");
+    for (const pk of request.picks) {
+      if (!pk.placeId) continue; /* events carry no travel time */
+      assert.ok(pk.travelTimeS !== null && pk.travelTimeS > 0, `${pk.name} has a travel time`);
+      assert.ok(pk.travelMode !== null, `${pk.name} has a mode`);
+      assert.ok(pk.travelMode in TRAVEL_MODE_LABEL, "the mode is one of the three");
+      const line = formatTravel(pk.travelTimeS, pk.travelMode, pk.travelTimeEstimated);
+      assert.match(line, /^\d+ min away by (walk|2-wheeler|car)( \(estimated\))?$/,
+        `${pk.name} renders "${line}"`);
+    }
+    /* The mode worth naming: a walk if genuinely walkable, else the
+       2-wheeler, else the car. */
+    const chosen = preferredTravelMode({ walk: 1900, twoWheeler: 600, car: 900 });
+    assert.equal(chosen?.mode, "twoWheeler");
+    assert.equal(TRAVEL_MODE_LABEL[chosen!.mode], "2-wheeler");
   });
 });
 
