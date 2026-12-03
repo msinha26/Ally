@@ -1026,7 +1026,9 @@ export const QUESTIONS: Question[] = [
   /* --- private. Shown once, and never to anyone else. --- */
   {
     key: "gender", group: "private",
-    prompt: "How should we address you?", type: "choice",
+    /* PM request 2026-12-03: the prompt says "Gender" plainly, like its
+       chip; the help line does the polite work of saying what it is for. */
+    prompt: "Gender", type: "choice",
     options: ["Woman", "Man", "Other", "Prefer not to say"],
     help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
     privateNote: true,

@@ -371,7 +371,7 @@ describe("the private and preference questions talk like a person", () => {
   });
 
   test("gender is asked as how to address you, age as which group you fall in", () => {
-    assert.equal(questionByKey("gender")!.prompt, "How should we address you?");
+    assert.equal(questionByKey("gender")!.prompt, "Gender");
     assert.equal(questionByKey("age_band")!.prompt, "Which age group do you fall in?");
   });
 
