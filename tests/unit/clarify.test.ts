@@ -234,6 +234,22 @@ describe("notedLines", () => {
     assert.deepEqual(notedLines({}), []);
   });
 
+  test("a stated profession answers the occupation question (PM 2026-12-03)", () => {
+    /* Her report: "I already specified I am a content writer - why was I
+       asked whether I am working professional, student, etc.?" The chip
+       answer pins the profession; the occupation LABEL is derived from
+       it, so the label question never appears. */
+    const out = extractFields("What I do: I am a content writer. I'm passionate about gardening.", {});
+    assert.equal(out.profession, "I work as a content writer");
+    assert.equal(out.occupation, "Working professional");
+
+    /* The map still decides when the profession names a label. */
+    const out2 = extractFields("What I do: I'm a freelance writer.", {});
+    assert.equal(out2.occupation, "Freelancer");
+    const out3 = extractFields("What I do: I'm a student.", {});
+    assert.equal(out3.occupation, "Student");
+  });
+
   test("no line carries a \"noted\" or \"already answered\" tail (PM 2026-12-03)", () => {
     const lines = notedLines({
       home_area: "Koramangala",

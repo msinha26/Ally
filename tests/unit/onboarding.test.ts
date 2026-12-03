@@ -808,11 +808,14 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
       const after = keys({ ...base, about_you: SAYS[k] });
       assert.ok(!after.includes(k), `${k} is NOT asked after the rich answer said it`);
       /* And it removed ONLY what the answer said: mostly exactly one
-         question. Two exceptions, both honest: "I work as a product
-         manager" answers what they do AND their work; and "I'm open to
-         meeting new people" says how they meet people as well, so the
-         personality question is honestly covered by it too. */
-      const expectGone = k === "profession" || k === "open_to_meet" ? 2 : 1;
+         question. One honest exception: "I'm open to meeting new people"
+         says how they meet people as well, so the personality question is
+         honestly covered by it too. Profession used to be the second
+         exception; since 2026-12-03 an answered field removes its own
+         question from the flow, so the profession fixture (whose
+         occupation is already answered) starts without the occupation
+         question and the rich answer removes just the one. */
+      const expectGone = k === "open_to_meet" ? 2 : 1;
       assert.equal(before.length - after.length, expectGone, `${k}: only what it said is skipped`);
     }
   });
@@ -877,6 +880,17 @@ describe("multi questions: the chips are starting points, or a contract", () => 
     for (const key of ["home_area", "occupation", "meeting_people"]) {
       assert.notEqual(questionByKey(key)!.allowCustom, true, `${key} is a contract, not a starting point`);
     }
+  });
+
+  test("the occupation question never appears once the field is answered (PM 2026-12-03)", () => {
+    /* Her report: "I already specified I am a content writer - why was I
+       asked whether I am working professional, student, etc.?" The
+       reading derives Working professional from the stated profession;
+       the question leaves the flow instead of asking twice. */
+    const before = screenFlow({ about_you: "A free evening for me is reading." } as Answers);
+    assert.ok(before.some((q) => q.key === "occupation"));
+    const after = screenFlow({ occupation: "Working professional", profession: "I work as a content writer" } as Answers);
+    assert.ok(!after.some((q) => q.key === "occupation"), "answered: never asked again");
   });
 
   test("a typed entry joins the selection verbatim — MULTI_SEP keeps it whole", () => {

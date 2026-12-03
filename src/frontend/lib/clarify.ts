@@ -588,6 +588,21 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
     const profession = professionIn(text);
     if (profession) out.profession = profession;
   }
+  /* PM report 2026-12-03: "I already specified I am a content writer -
+     why was I asked whether I am working professional, student, etc.?"
+     A stated profession IS the answer to the occupation question, even
+     when its words match no occupation label. The label is derived from
+     the profession itself: the map first ("freelance writer" is
+     Freelancer, "a student" is Student), and any other stated work is
+     Working professional, because a profession is work. Deterministic:
+     the model proposes the profession, the rules decide the label. */
+  if (!answers.occupation && (out.profession ?? answers.profession)) {
+    const said = out.profession ?? answers.profession ?? "";
+    /* A specific label wins on its own: "a freelance writer" is
+       Freelancer, never "Working professional | Freelancer". */
+    const specific = occupationIn(said).filter((l) => l !== "Working professional");
+    out.occupation = joinedMulti(specific.length > 0 ? specific : ["Working professional"]);
+  }
   if (!answers.native_place) {
     const nativePlace = nativePlaceIn(text);
     if (nativePlace) out.native_place = nativePlace;

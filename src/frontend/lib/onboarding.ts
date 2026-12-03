@@ -949,7 +949,11 @@ export const QUESTIONS: Question[] = [
     prompt: "Which of these describe you? Pick all that fit.",
     type: "multi",
     options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
-    appliesWhen: notCovered("occupation"),
+    /* PM report 2026-12-03: a question whose field is already answered
+       never appears - the reading derived "Working professional" from
+       her stated profession, so asking the labels again was the same
+       question twice. */
+    appliesWhen: (a) => !coveredBy(a.about_you ?? "", "occupation") && !a.occupation,
   },
   {
     key: "profession", group: "you",
