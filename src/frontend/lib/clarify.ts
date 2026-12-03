@@ -677,6 +677,26 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   return lines;
 }
 
+/* ------------------------------------------------ both passes, one result --- */
+
+/** PM question 2026-12-03: "isn't AI evaluating all the previous answers
+    before surfacing next questions? Why is only keyword search done?"
+    The answer is BOTH, and this is the join. The model pass returns the
+    four STRUCTURED picks (validated against the stored option lists);
+    the deterministic pass pins the FREE-TEXT fields (profession, passion,
+    native place, weekends, hopes, and the label derivations) from the
+    person's own words. Without this merge, turning the model ON would
+    LOSE every free-text pin - the keyword pass never ran on that path.
+    Merge rule: a key both passes claim keeps the DETERMINISTIC value,
+    because it is text-supported by construction; the model adds only
+    what the rules missed (a phrasing the patterns do not know). */
+export function mergeExtractions(
+  model: Partial<Answers>,
+  rules: Partial<Answers>,
+): Partial<Answers> {
+  return { ...model, ...rules };
+}
+
 /* ------------------------------------------- model output, made safe to store --- */
 
 /** The stored eating labels, one canonical spelling — what the model's

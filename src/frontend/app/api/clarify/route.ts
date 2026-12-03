@@ -33,7 +33,7 @@ import {
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  followUpAskable, followUpFor, sanitizeExtracted, extractFields, validSkips,
+  followUpAskable, followUpFor, mergeExtractions, sanitizeExtracted, extractFields, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -219,7 +219,17 @@ export async function POST(request: Request) {
       const escalated: ClarifyResult = { extracted: {}, followUp: null, source: "mistral" };
       return Response.json({ ...escalated, distress: true });
     }
-    const extracted = sanitizeExtracted(raw, answers, "mistral", answer);
+    /* PM question 2026-12-03: BOTH passes run, never just the model's.
+       The model's structured picks are validated by sanitizeExtracted;
+       the deterministic pass pins the free-text fields the schema does
+       not carry (profession, passion, native place, ...). Merged, the
+       rules win any key both claim - the model adds, it never
+       overwrites. Without this, enabling the model would LOSE every
+       free-text pin the keyword read would have caught. */
+    const extracted = mergeExtractions(
+      sanitizeExtracted(raw, answers, "mistral", answer),
+      extractFields(answer, answers),
+    );
     /* The model's follow-up, only if it is a short plain sentence a person
        can answer in a few typed words. Anything longer than two sentences
        is off-spec, and anything that tells them to pick or select from a

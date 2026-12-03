@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { AREAS, MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
-  areasIn, drinkIn, eatingIn, extractFields, followUpFor, notedLines, sanitizeExtracted,
+  areasIn, drinkIn, eatingIn, extractFields, followUpFor, mergeExtractions, notedLines, sanitizeExtracted,
   validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, resetAreasForTests, setActiveCity, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
@@ -232,6 +232,20 @@ describe("notedLines", () => {
 
   test("nothing extracted, nothing to say", () => {
     assert.deepEqual(notedLines({}), []);
+  });
+
+  test("the model's picks and the rules' pins merge, rules winning their keys (PM 2026-12-03)", () => {
+    /* Her question: "isn't AI evaluating all the previous answers?" The
+       answer is both passes run. The model adds a structured pick the
+       rules missed; the rules pin the free-text fields; a key both claim
+       keeps the deterministic, text-supported value. */
+    const model = { home_area: "Indiranagar", languages: "English" };
+    const rules = extractFields("What I do: I am a content writer. I'm staying in Koramangala.", {});
+    const merged = mergeExtractions(model, rules);
+    assert.equal(merged.languages, "English", "the model adds what the rules missed");
+    assert.equal(merged.home_area, "Koramangala", "the same claim from both keeps the deterministic value");
+    assert.equal(merged.profession, "I work as a content writer", "free-text pins survive the model being on");
+    assert.equal(merged.occupation, "Working professional");
   });
 
   test("a stated profession answers the occupation question (PM 2026-12-03)", () => {
