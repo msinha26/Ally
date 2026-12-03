@@ -17,14 +17,14 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { sbInsert, sbUpsert, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbInsert, sbUpsert, supabaseOn } from "./supabase.ts";
 
 const nowIso = () => new Date().toISOString();
 
 /** A minimal user row, mirrored so every other table's foreign key holds. */
 export async function persistUser(user: { id: string; email: string; name: string; isNew: boolean }): Promise<void> {
   await sbUpsert("users", [{
-    id: user.id,
+    id: mirrorUuid(user.id),
     email: user.email,
     display_name: user.name,
     member_kind: user.isNew ? "newcomer" : "settled",
@@ -41,7 +41,7 @@ export async function persistOnboardingAnswers(
   const rows = Object.entries(answers)
     .filter(([, v]) => v && v.trim())
     .map(([questionKey, value]) => ({
-      user_id: userId,
+      user_id: mirrorUuid(userId),
       question_key: questionKey,
       value_text: value.slice(0, 4000),
       modality: "typed",
@@ -64,7 +64,7 @@ export async function persistProfile(
   }
 ): Promise<void> {
   await sbUpsert("profiles", [{
-    user_id: userId,
+    user_id: mirrorUuid(userId),
     summary_private: profile.summaryPrivate,
     profession: profile.profession ?? null,
     moved_from: profile.movedFrom ?? null,
@@ -96,13 +96,13 @@ export async function persistProfileVersion(
   changedByLabel: "you" | "ally"
 ): Promise<void> {
   await sbInsert("profile_history", [{
-    user_id: userId,
+    user_id: mirrorUuid(userId),
     version,
     fields,
     summary_private: summaryPrivate,
     summary_public: summaryPublic,
     source,
-    changed_by: changedBy,
+    changed_by: changedBy ? mirrorUuid(changedBy) : null,
     changed_by_label: changedByLabel,
   }]);
 }
@@ -114,7 +114,7 @@ export async function persistPublicSummary(
   visible: boolean
 ): Promise<void> {
   await sbUpsert("profile_public_summaries", [{
-    user_id: userId,
+    user_id: mirrorUuid(userId),
     summary,
     visible,
     agreed_at: visible ? nowIso() : null,
@@ -125,30 +125,33 @@ export async function persistPublicSummary(
 /** For this question, this was suggested; here is what the person did. */
 export async function persistPickFeedback(
   userId: string,
-  pick: { id: string; requestId: string; name: string; reason: string },
+  pick: { id: string; requestId: string; rank: number; name: string; reason: string },
   action: string,
   reason: string | null
 ): Promise<void> {
   if (!supabaseOn()) return;
   /* The pick and its request ride along, so the ledger joins without the
-     app having to have written them earlier. */
+     app having to have written them earlier. rank is NOT NULL in the
+     schema: without it the picks upsert is a 400 (found while auditing
+     every payload against the schema, 2026-12-03). */
   await sbUpsert("requests", [{
-    id: pick.requestId,
-    user_id: userId,
+    id: mirrorUuid(pick.requestId),
+    user_id: mirrorUuid(userId),
     kind: "places",
     question_text: "",
     status: "answered",
     updated_at: nowIso(),
   }], "id");
   await sbUpsert("picks", [{
-    id: pick.id,
-    request_id: pick.requestId,
+    id: mirrorUuid(pick.id),
+    request_id: mirrorUuid(pick.requestId),
+    rank: pick.rank,
     name: pick.name,
     reason: pick.reason,
   }], "id");
   await sbInsert("pick_feedback", [{
-    pick_id: pick.id,
-    user_id: userId,
+    pick_id: mirrorUuid(pick.id),
+    user_id: mirrorUuid(userId),
     action: action as never,
     reason: reason && ["too_far", "too_loud", "too_costly", "other"].includes(reason) ? reason : "other",
   }]);
@@ -164,8 +167,8 @@ export async function persistThread(
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsert("threads", [{
-    id: thread.id,
-    request_id: thread.requestId,
+    id: mirrorUuid(thread.id),
+    request_id: thread.requestId ? mirrorUuid(thread.requestId) : null,
     kind: thread.kind as never,
     state: thread.state as never,
     started_at: thread.startedAt,
@@ -174,8 +177,8 @@ export async function persistThread(
     updated_at: nowIso(),
   }], "id");
   await sbUpsert("thread_participants", participants.map((p) => ({
-    thread_id: thread.id,
-    user_id: p.userId,
+    thread_id: mirrorUuid(thread.id),
+    user_id: mirrorUuid(p.userId),
     role: p.role,
   })), "thread_id,user_id");
 }
@@ -185,9 +188,9 @@ export async function persistMessage(
   msg: { id: string; threadId: string; senderId: string; body: string; status: string; createdAt: string }
 ): Promise<void> {
   await sbUpsert("messages", [{
-    id: msg.id,
-    thread_id: msg.threadId,
-    sender_id: msg.senderId,
+    id: mirrorUuid(msg.id),
+    thread_id: mirrorUuid(msg.threadId),
+    sender_id: mirrorUuid(msg.senderId),
     body: msg.body,
     status: msg.status,
     created_at: msg.createdAt,
@@ -199,8 +202,8 @@ export async function persistOutcome(
   threadId: string, userId: string, helped: boolean, answeredAt: string
 ): Promise<void> {
   await sbUpsert("thread_outcomes", [{
-    thread_id: threadId,
-    user_id: userId,
+    thread_id: mirrorUuid(threadId),
+    user_id: mirrorUuid(userId),
     helped,
     answered_at: answeredAt,
   }], "thread_id,user_id");
@@ -212,9 +215,9 @@ export async function persistReplyAssessment(
   meaningful: boolean, rationale: string, model: string | null
 ): Promise<void> {
   await sbUpsert("helper_reply_assessments", [{
-    thread_id: threadId,
-    message_id: messageId,
-    helper_id: helperId,
+    thread_id: mirrorUuid(threadId),
+    message_id: mirrorUuid(messageId),
+    helper_id: mirrorUuid(helperId),
     meaningful,
     rationale,
     model,
@@ -226,7 +229,7 @@ export async function persistLanternEvent(
   userId: string, delta: number, reason: string, threadId: string | null
 ): Promise<void> {
   await sbInsert("lantern_events", [{
-    user_id: userId,
+    user_id: mirrorUuid(userId),
     delta,
     reason: reason as never,
     thread_id: threadId,

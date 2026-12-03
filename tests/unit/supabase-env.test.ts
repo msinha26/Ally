@@ -9,7 +9,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { preferHeader, resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
+import { mirrorUuid, preferHeader, resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
 
 const URL_ = "https://demo.supabase.co";
 const KEY_ = "service-role-key";
@@ -60,5 +60,19 @@ describe("the upsert contract with PostgREST", () => {
   test("an upsert announces merge-duplicates, a plain insert does not", () => {
     assert.match(preferHeader(true), /resolution=merge-duplicates/);
     assert.match(preferHeader(false), /^return=minimal$/);
+  });
+});
+
+/* PM report 2026-12-03: the demo ids ("u-priya") are not uuids and the
+   schema types every id column as uuid, so every write 400'd. The mirror
+   converts each demo id to a DETERMINISTIC uuid: same id in, same uuid
+   out, forever - so upserts join - and two ids never collide. */
+describe("the demo id to database uuid conversion", () => {
+  test("a valid uuid, stable across calls, distinct across ids", () => {
+    const u = mirrorUuid("u-priya");
+    assert.match(u, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    assert.equal(u, mirrorUuid("u-priya"), "the same demo id maps to the same uuid forever");
+    assert.notEqual(u, mirrorUuid("u-priya2"), "two demo ids never collide");
+    assert.match(mirrorUuid("r-essentials-1"), /^[0-9a-f-]{36}$/);
   });
 });

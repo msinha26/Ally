@@ -56,6 +56,26 @@ export function supabaseOn(): boolean {
   return resolved.on;
 }
 
+/* PM report 2026-12-03 ("All the credentials are correct. Why is data
+   not getting saved"): they were - and every write still 400'd. The demo's
+   ids are short strings ("u-priya", "r-essentials-1", "t-1"); the schema
+   types every id column as UUID, and PostgREST refuses a non-uuid string
+   with "invalid input syntax for type uuid". The mirror therefore
+   converts every demo id to a DETERMINISTIC UUID: the same demo id maps
+   to the same database uuid forever, so upserts join (a person's answers,
+   profile, threads and lanterns all hang off one stable row), and two
+   demo ids never collide. This is a mirror-side detail only - the app
+   keeps its own ids untouched. */
+import { createHash } from "node:crypto";
+
+export function mirrorUuid(demoId: string): string {
+  const h = createHash("sha256").update(`ally:${demoId}`).digest("hex");
+  return [
+    h.slice(0, 8), h.slice(8, 12), h.slice(12, 16),
+    h.slice(16, 20), h.slice(20, 32),
+  ].join("-");
+}
+
 /* The Prefer header, per call. PM report 2026-12-03 ("No data in supabase
    still"): every upsert is a POST with ?on_conflict=..., and PostgREST
    answers 400 "on_conflict ... is only allowed when Prefer:

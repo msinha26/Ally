@@ -1047,7 +1047,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     if (owning)
       void persist.persistPickFeedback(
         actingUserId(),
-        { id: pk.id, requestId: owning.id, name: pk.name, reason: pk.reason },
+        { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
         action, reason
       );
   }
