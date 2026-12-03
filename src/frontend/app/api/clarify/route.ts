@@ -43,6 +43,14 @@ import {
     this route is that call's demo-shaped stand-in on the Next.js server). */
 const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
+
+/* Say it once, where the dev server log is already being read (the same
+   pattern as the supabase mirror): a key that is set but silently failing
+   is indistinguishable from no key at all (PM 2026-12-03: "MISTRAL_API_KEY
+   is already set" - the question became WHICH path actually runs). */
+if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "production") {
+  console.log(API_KEY ? `clarify: Mistral live (${MODEL}, both passes merged)` : "clarify: Mistral off - MISTRAL_API_KEY is not set; the deterministic pass reads every answer");
+}
 const TIMEOUT_MS = 8000;
 
 /* The strict schema the model must answer in. Only values from the option
@@ -257,9 +265,16 @@ export async function POST(request: Request) {
       skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? [], answer),
     };
     return Response.json(result);
-  } catch {
+  } catch (e) {
     /* Timeout, bad status, refusal, malformed JSON: the person should never
-       see a failure, so the deterministic pass answers instead. */
+       see a failure, so the deterministic pass answers instead. But the
+       dev server log says WHICH failure it was (never the key): a key that
+       is set and silently falling back looks exactly like no key at all,
+       and "isn't AI evaluating my answers?" cannot be answered from the
+       outside (PM 2026-12-03). */
+    console.warn(`clarify: Mistral failed for question ${questionKey || "(none)"} - ${
+      e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+    }; the deterministic pass answered instead`);
     return Response.json(rulesResult(questionKey, answer, answers));
   }
 }
