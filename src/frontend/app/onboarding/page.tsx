@@ -48,7 +48,6 @@ export default function OnboardingPage() {
   /* Wired questions the reading screen found already answered or
      irrelevant (prompt v4): skipped before they are ever shown, and named
      here so a shorter flow is legible, never mysterious. */
-  const [justSkipped, setJustSkipped] = useState<string[]>([]);
   /* The deep-dive follow-up owed by the answer just given, if any: the
      question card is replaced by one targeted question about the gap, and
      it is never chained — a reply is not itself followed up. */
@@ -169,7 +168,6 @@ export default function OnboardingPage() {
     if (q.key === "about_you" && stored) setJustCovered(coveredTopics(stored));
     else if (justCovered.length > 0) setJustCovered([]);
     if (justNoted.length > 0) setJustNoted([]);
-    if (justSkipped.length > 0) setJustSkipped([]);
     setDistress(false);
 
     /* A free-text answer is also READ, not just stored: the clarify route
@@ -203,12 +201,12 @@ export default function OnboardingPage() {
          each by its key (validated against the upcoming list and never a
          mandatory one, server-side). Named in the notice, so the shorter
          flow says why it is shorter. */
+      /* Skipped silently (PM request 2026-12-03): the person is never
+          shown the questions that were skipped — the flow is simply
+          shorter. The "Thanks, that covered a lot" recap already says
+          why, without reciting the internal question bank. */
       if (r.skip && r.skip.length > 0) {
         for (const k of r.skip) nextSkipped[k] = true;
-        const named = r.skip
-          .map((k) => questionByKey(k)?.prompt)
-          .filter((t): t is string => Boolean(t));
-        if (named.length > 0) setJustSkipped(named);
       }
 
       /* And if the answer covered a topic but left the structured part
@@ -290,7 +288,6 @@ export default function OnboardingPage() {
     setDetail("");
     setJustCovered([]);
     setJustNoted([]);
-    setJustSkipped([]);
     setDistress(false);
     setFollowUp(null);
     setFollowReply("");
@@ -345,16 +342,6 @@ export default function OnboardingPage() {
                 If you&apos;re finding this hard to handle, Tele-MANAS (India&apos;s mental health
                 helpline) is a free call: 14416. For an emergency: 112. Ally is here whenever
                 you&apos;re ready to carry on — nothing is being timed.
-              </span>
-            </div>
-          )}
-
-          {followUp === null && justSkipped.length > 0 && (
-            <div className="notice notice-info" role="status">
-              <strong>Ally won&apos;t ask you these.</strong>
-              <span style={{ display: "block", marginTop: 4 }}>
-                You already covered them, or they don&apos;t fit where you are:{" "}
-                {justSkipped.map((t) => `"${t}"`).join(", ")}.
               </span>
             </div>
           )}
