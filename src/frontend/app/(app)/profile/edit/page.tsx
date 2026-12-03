@@ -124,8 +124,10 @@ export default async function ProfileEditPage() {
             defaultValue={m.absoluteNos.join(", ")}
             placeholder="For example: malls, crowded bars"
           />
+          {/* The person gets the behaviour, not the rule number: the (R-13)
+              tag was design-doc jargon on a screen. */}
           <span className="muted" style={{ fontSize: 12 }}>
-            A hard filter: anything here never reaches a suggestion (R-13).
+            A hard filter: anything here never reaches a suggestion.
           </span>
         </label>
 

@@ -161,10 +161,12 @@ export default async function ProfilePage({
             <LearningRow key={l.id} id={l.id} statement={l.statement} source={l.source} />
           ))
         )}
-        <span className="muted" style={{ fontSize: 12 }}>
-          Remove any line here and Ally stops using it, and will not work it out again from the same
-          evidence (R-07).
-        </span>
+        {/* No help text under the learnings on purpose. The behaviour it
+            would describe — remove a line and Ally stops using it, and never
+            re-derives it from the same evidence — is a design rule (R-07),
+            not something the person needs spelled out; the Remove button on
+            each line says it. Rule references are for the code and the PRD,
+            never for a screen (the R-07 tag here was user-visible copy). */}
       </div>
 
       {/* ---------- sign out ---------- */}
