@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 
 import {
   ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
-  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, LOOKING_FOR_THEMES,
+  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, screenFlow,
+  LOOKING_FOR_THEMES,
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
 import { CITY_OPTIONS } from "../../src/frontend/lib/cities.ts";
@@ -60,6 +61,49 @@ describe("question order", () => {
     const order = QUESTIONS.map((q) => q.key);
     assert.ok(order.indexOf("about_you") < order.indexOf("weekends"));
     assert.ok(order.indexOf("occupation") < order.indexOf("profession"), "what they do is asked before exactly what");
+  });
+});
+
+/* ------------------------------------------------- the screens walked (2026-12-03) --- */
+
+describe("the destination city is asked on the move-from screen (PM request 2026-12-03)", () => {
+  const screens = (a: Answers, skip: Record<string, boolean> = {}) =>
+    screenFlow(a, skip).map((q) => q.key);
+
+  test("the move-from question carries the city question on its screen", () => {
+    assert.equal(questionByKey("moved_from")!.asksAlongside, "city");
+  });
+
+  test("a NEWCOMER never sees the city on a screen of its own", () => {
+    const order = screens(newcomer);
+    assert.ok(!order.includes("city"), "the city rides the move-from screen");
+    assert.equal(order.indexOf("moved_from"), 2, "name, is_new, then the move screen");
+    assert.equal(
+      order.indexOf("moved_from") + 1, order.indexOf("arrived_on"),
+      "the move screen sits where the move-from question always did",
+    );
+  });
+
+  test("a SETTLED local still answers the city, on its own screen", () => {
+    const order = screens(settled);
+    assert.ok(order.includes("city"), "no move-from screen, so the city needs its own");
+    assert.equal(order.indexOf("city"), 1, "still second, right after the name");
+  });
+
+  test("a move the reading covered puts the city back on its own screen", () => {
+    const order = screens(newcomer, { moved_from: true });
+    assert.ok(!order.includes("moved_from"), "covered, so no move screen");
+    assert.ok(order.includes("city"), "the city is never lost with it");
+  });
+
+  test("the city answer the reading already pinned is not asked again", () => {
+    const order = screens({ ...newcomer, city: "Pune" });
+    assert.ok(!order.includes("city"), "the screen shows it as answered, never asks it again");
+  });
+
+  test("the paired city is mandatory on the screen it shares", () => {
+    assert.equal(questionByKey("city")!.mandatory, true);
+    assert.equal(questionByKey("moved_from")!.mandatory, true);
   });
 });
 

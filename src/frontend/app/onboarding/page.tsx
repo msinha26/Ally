@@ -14,8 +14,8 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics } from "@/lib/coverage";
 import {
-  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
-  SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, type Answers, type Question,
+  ABOUT_YOU_CHIPS, AREAS, CITY_OPTIONS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
+  SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 
@@ -62,6 +62,9 @@ export default function OnboardingPage() {
   const [multi, setMulti] = useState<string[]>([]);
   /* A custom entry typed beside the chips on "looking for". */
   const [custom, setCustom] = useState("");
+  /* The paired question's draft (the destination city on the move-from
+     screen): hydrates from the stored answer, exactly like `draft`. */
+  const [sideDraft, setSideDraft] = useState("");
 
   const addCustom = () => {
     const v = custom.trim();
@@ -77,8 +80,13 @@ export default function OnboardingPage() {
      these" notice names them, so asking one right after that notice is
      a broken promise (the live defect of 2026-12-03: the notice listed
      "Which languages do you speak?" and the very next screen asked it). */
-  const flow = (ans: Answers, skip: Record<string, boolean>): Question[] =>
-    applicableFor(ans).filter((x) => !skip[x.key]);
+  /* A question asked alongside another (moved_from asks the destination
+     city on its own screen, PM request 2026-12-03) never gets a screen
+     of its own while its host is in the flow — but the moment the host
+     leaves the flow (a settled local, or a move the reading covered),
+     the paired question takes its own screen back, so it is never lost
+     and never asked twice. */
+  const flow = (ans: Answers, skip: Record<string, boolean>): Question[] => screenFlow(ans, skip);
 
   const applicable = useMemo(() => flow(answers, skipped), [answers, skipped]);
   const index = Math.min(i, applicable.length - 1);
@@ -99,8 +107,20 @@ export default function OnboardingPage() {
      place) shows its own message and keeps Next disabled. Only judged once
      there is something to judge, so an empty field is not "wrong". */
   const ruleError = current.trim() !== "" && q.validate ? q.validate(current) : null;
+  /* The question riding this screen, if there is one and it still needs
+     an answer: the destination city on the move-from screen. Already
+     answered (the reading pinned it, say) or skipped by the reading, it
+     is neither shown nor required — but it is only ever skipped by a
+     rule, never silently dropped. */
+  const pairKey =
+    q.asksAlongside && answers[q.asksAlongside] === undefined && !skipped[q.asksAlongside]
+      ? q.asksAlongside
+      : null;
+  const pairQ = pairKey ? questionByKey(pairKey) : undefined;
+  const side = sideDraft !== "" ? sideDraft : (pairKey ? answers[pairKey] ?? "" : "");
   const canContinue =
-    current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "");
+    current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "") &&
+    (pairKey === null || side.trim() !== "");
   const isLast = index + 1 >= applicable.length;
 
   /* City suggestions for "where did you move from": typed prefix, capped,
@@ -161,6 +181,12 @@ export default function OnboardingPage() {
     } else {
       nextAnswers[q.key] = stored;
       nextSkipped[q.key] = false;
+    }
+    /* The paired question (the destination city on this screen) is
+       stored with the same press of Next — one screen, two answers. */
+    if (pairKey && side.trim() !== "") {
+      nextAnswers[pairKey] = side.trim();
+      nextSkipped[pairKey] = false;
     }
 
     /* Report what question 3 covered, so the shorter flow is legible rather
@@ -235,6 +261,7 @@ export default function OnboardingPage() {
     setCustom("");
     setDetail("");
     setListening(false);
+    setSideDraft("");
 
     advance(nextAnswers, nextSkipped, q.key);
   }
@@ -292,6 +319,7 @@ export default function OnboardingPage() {
     setMulti([]);
     setCustom("");
     setDetail("");
+    setSideDraft("");
     setJustCovered([]);
     setJustNoted([]);
     setDistress(false);
@@ -409,6 +437,39 @@ export default function OnboardingPage() {
               <h1 className="h1" style={{ fontSize: 22 }}>{prompt}</h1>
               {q.mandatory && <span className="pill pill-accent">Mandatory</span>}
             </div>
+
+            {/* The question riding this screen (the destination city on
+                the move-from screen, PM request 2026-12-03): asked ABOVE
+                the host, because "where are you headed" reads before
+                "where did you come from". Both answers leave with the
+                same press of Next. */}
+            {pairQ && pairKey && (
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 8 }}
+                aria-label={pairQ.prompt}
+              >
+                <label className="label" style={{ fontSize: 14 }} htmlFor="pair-chips">
+                  {pairQ.prompt}
+                </label>
+                {pairQ.help && (
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
+                    {pairQ.help}
+                  </p>
+                )}
+                <div id="pair-chips" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                  {(pairQ.options ?? []).map((o) => (
+                    <button
+                      key={o} type="button"
+                      className={side === o ? "chip chip-on" : "chip"}
+                      onClick={() => setSideDraft(o)} aria-pressed={side === o}
+                    >
+                      {o}
+                    </button>
+                  ))}
+                </div>
+                <hr style={{ margin: "4px 0 0", border: 0, borderTop: "1px solid var(--line, #e5e5e5)", width: "100%" }} />
+              </div>
+            )}
 
             {q.help && (
               q.privateNote ? (

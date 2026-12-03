@@ -65,6 +65,15 @@ export interface Question {
   /** The prompt can depend on an earlier answer — the office question is
       worded for a student, a homemaker's spouse, or whoever fits. */
   promptFor?: (a: Answers) => string;
+  /** Another question's key asked ON THIS SCREEN, above this question:
+      two prompts, two answers, one card (PM request 2026-12-03: the
+      destination city is asked on the move-from screen, never on a
+      screen of its own when a move is being described). The paired
+      question keeps its own place in the catalogue: when this question
+      is not in the flow (the person is settled, or the reading covered
+      the move), the paired question is asked on its own screen, so it
+      is never lost and never asked twice. */
+  asksAlongside?: string;
 }
 
 /** A money answer is whole rupees: digits only, no decimals, no symbols.
@@ -289,7 +298,11 @@ export const QUESTIONS: Question[] = [
   /* The destination city. Any city (PM scope 2026-12-03) — this is the
      question the whole app reads: the areas registry, the map, the prose
      and the company search all take the city from here, never from a
-     constant. Someone planning a move answers it before they land. */
+     constant. Someone planning a move answers it before they land.
+     For a NEWCOMER it is asked on the same screen as "Where did you move
+     from?" (moved_from.asksAlongside) — a move is one story, told once.
+     On its own screen it is shown only when the move-from question is
+     not in the flow, so a settled local still answers it here. */
   {
     key: "city", group: "essential", mandatory: true,
     prompt: "Which city are you setting up in?",
@@ -308,6 +321,10 @@ export const QUESTIONS: Question[] = [
   {
     key: "moved_from", group: "essential", mandatory: true,
     prompt: "Where did you move from?",
+    /* The destination city rides on this screen (PM request 2026-12-03):
+       one card asks where you are headed and where you came from, the
+       two ends of the same move. */
+    asksAlongside: "city",
     help: "Start typing your city — pick the city and state from the list.",
     type: "city",
     appliesWhen: isNew,
@@ -595,6 +612,20 @@ export const QUESTIONS: Question[] = [
 /** The questions that apply, in order, for a given set of answers. */
 export function applicableFor(a: Answers): Question[] {
   return QUESTIONS.filter((q) => !q.appliesWhen || q.appliesWhen(a));
+}
+
+/** The screens the person actually walks (PM request 2026-12-03): the
+    applicable questions minus the reading's skips, minus any question
+    another question asks on its own screen (moved_from asks the
+    destination city). A paired question returns to its own screen the
+    moment its host leaves the flow — a settled local, or a move the
+    reading covered — so it is never lost and never asked twice. */
+export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Question[] {
+  const inFlow = applicableFor(a).filter((x) => !skip[x.key]);
+  const pairedAway = new Set(
+    inFlow.filter((x) => x.asksAlongside).map((x) => x.asksAlongside!)
+  );
+  return inFlow.filter((x) => !pairedAway.has(x.key));
 }
 
 export function questionByKey(key: string): Question | undefined {
