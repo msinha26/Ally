@@ -15,7 +15,7 @@ import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics, listSentence } from "@/lib/coverage";
 import {
   ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MULTI_SEP, SAMPLE_SPEECH,
-  applicableFor, questionByKey, type Answers,
+  applicableFor, questionByKey, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 
@@ -62,7 +62,16 @@ export default function OnboardingPage() {
     setDraft(" ");
   };
 
-  const applicable = useMemo(() => applicableFor(answers), [answers]);
+  /* The flow the person walks: the catalogue's own rules (appliesWhen)
+     MINUS the questions the reading skipped. A question named as skipped
+     must actually disappear from the flow — the "Ally won't ask you
+     these" notice names them, so asking one right after that notice is
+     a broken promise (the live defect of 2026-12-03: the notice listed
+     "Which languages do you speak?" and the very next screen asked it). */
+  const flow = (ans: Answers, skip: Record<string, boolean>): Question[] =>
+    applicableFor(ans).filter((x) => !skip[x.key]);
+
+  const applicable = useMemo(() => flow(answers, skipped), [answers, skipped]);
   const index = Math.min(i, applicable.length - 1);
   const q = applicable[index];
 
@@ -219,15 +228,21 @@ export default function OnboardingPage() {
     setDetail("");
     setListening(false);
 
-    advance(nextAnswers, q.key);
+    advance(nextAnswers, nextSkipped, q.key);
   }
 
   /* Move to the next applicable question, or to the review when the flow
      is done. Recomputed against the NEW answers: answering question 3 can
      remove several later questions, so the old list is the wrong thing to
      count. */
-  function advance(nextAnswers: Answers, fromKey: string) {
-    const nextApplicable = applicableFor(nextAnswers);
+  function advance(nextAnswers: Answers, nextSkipped: Record<string, boolean>, fromKey: string) {
+    /* Same two rules as the rendered flow — the branch rules AND the
+       skips — so "next question" always means the next question the
+       person will actually see. The skips are PASSED IN, not read from
+       state: a setSkipped in the same tick has not landed yet, and a
+       just-named skip that does not steer the flow is how a question
+       got asked right after the notice said it wouldn't be. */
+    const nextApplicable = flow(nextAnswers, nextSkipped);
     const here = nextApplicable.findIndex((x) => x.key === fromKey);
     const next = here === -1 ? index : here + 1;
 
@@ -255,7 +270,7 @@ export default function OnboardingPage() {
     }
     setFollowUp(null);
     setFollowReply("");
-    advance(nextAnswers, entry.key);
+    advance(nextAnswers, skipped, entry.key);
   }
 
   function goBack() {
