@@ -78,7 +78,8 @@ const SEED_TO_YOU: Record<string, string> = {
   "Weekdays, I usually ": "On weekdays, you usually ",
   "Weekends, I like to ": "On weekends, you like to ",
   "A free evening for me is ": "A free evening for you is ",
-  "Food: I'm ": "Food-wise, you're ",
+  "Food: I'm ": "Food-wise, you're ", /* old seed: text stored before 2026-12-03 */
+  "Food: I love ": "Food-wise, you love ",
   "Coffee or tea: ": "To drink, ",
   "With new people, I ": "With new people, you ",
   "What I'm hoping for here: ": "What you're hoping for here is ",

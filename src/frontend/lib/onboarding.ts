@@ -623,7 +623,9 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?:
   { key: "weekdays", label: "My weekdays", seed: "Weekdays, I usually " },
   { key: "weekends", label: "Weekends", seed: "Weekends, I like to " },
   { key: "free_time", label: "A free evening", seed: "A free evening for me is " },
-  { key: "food_veg", label: "Food", seed: "Food: I'm " },
+  /* PM request 2026-12-03: "Food: I'm" -> "Food: I love" - the starter
+     opens better ("Food: I love Thai food" reads like a person). */
+  { key: "food_veg", label: "Food", seed: "Food: I love " },
   { key: "food_drink", seed: "Coffee or tea: ", label: "Coffee or tea" },
   { key: "meeting_people", label: "Meeting people", seed: "With new people, I " },
   { key: "hopes", label: "What I want here", seed: "What I'm hoping for here: " },
