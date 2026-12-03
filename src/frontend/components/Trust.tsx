@@ -18,6 +18,7 @@ import { likeAction } from "@/lib/actions";
 import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, formatTravel, languageLine } from "@/lib/format";
+import { VerifyBadge } from "./VerifyBadge";
 
 /** An event's date, substituted in code. A fact never reaches a card through
     a writer-produced string (PRD 13.2). */
@@ -289,9 +290,7 @@ export function PersonSheet({
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
             <strong className="h2" style={{ fontSize: 17 }}>{person.displayName}</strong>
-            <span className={person.verified ? "pill pill-safe" : "pill pill-warn"}>
-              {person.verified ? "Verified" : "Unverified"}
-            </span>
+            <VerifyBadge verified={person.verified} />
             {person.labels.map((l) => (
               <span key={l.code} className="pill pill-neutral">{l.text}</span>
             ))}

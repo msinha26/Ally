@@ -14,6 +14,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/Trust";
 import { OutcomeButtons } from "./OutcomeButtons";
+import { VerifyBadge } from "@/components/VerifyBadge";
 
 export type RowStatus = "helped" | "didnt_help" | "awaiting";
 
@@ -81,9 +82,7 @@ export function ChatRow({
       {open && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <span className={verified ? "pill pill-safe" : "pill pill-warn"}>
-              {verified ? "Verified" : "Unverified"}
-            </span>
+            <VerifyBadge verified={verified} />
             {labels.map((l) => (
               <span key={l.code} className="pill pill-neutral">{l.text}</span>
             ))}

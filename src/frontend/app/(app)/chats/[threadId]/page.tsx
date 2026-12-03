@@ -13,6 +13,7 @@ import { currentUser, messagesIn, myThreads, publicPerson, requestById, threadBy
 import { threadStatus } from "@/lib/rules";
 import { Avatar } from "@/components/Trust";
 import { ChatPane } from "./ChatPane";
+import { VerifyBadge } from "@/components/VerifyBadge";
 
 export default async function ChatPage({
   params,
@@ -98,9 +99,7 @@ export default async function ChatPage({
                 <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 16 }}>
                   {person.displayName}
                 </strong>{" "}
-                <span className={person.verified ? "pill pill-safe" : "pill pill-warn"}>
-                  {person.verified ? "Verified" : "Unverified"}
-                </span>
+                <VerifyBadge verified={person.verified} />
                 {person.labels.map((l) => (
                   <span key={l.code} className="pill pill-neutral" style={{ marginLeft: 4 }}>{l.text}</span>
                 ))}

@@ -15,6 +15,7 @@ import { currentUser, meView, profile, seed } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
 import { LanternIcon } from "@/components/Lantern";
 import { LearningRow } from "../me/Controls";
+import { VerifyBadge } from "@/components/VerifyBadge";
 import { savePrivateSummaryAction } from "@/lib/actions";
 
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", ur: "Urdu" };
@@ -63,7 +64,11 @@ export default async function ProfilePage({
             >
               {m.basics.areaName && <span>{m.basics.areaName}</span>}
               {m.basics.areaName && <span aria-hidden="true">·</span>}
-              <span>{m.verification.state === "verified" ? "Verified" : "Unverified"}</span>
+              {/* The verification state is a small icon, not a word:
+                  green check = verified, grey = not yet (the PM's rule).
+                  The title and aria-label keep the words for hover and
+                  screen readers. */}
+              <VerifyBadge verified={m.verification.state === "verified"} />
               <span aria-hidden="true">·</span>
               <LanternIcon size={15} />
               <span>{m.lanterns} {m.lanterns === 1 ? "Lantern" : "Lanterns"}</span>

@@ -1418,3 +1418,181 @@ describe("the app consumes API results, not the seed (item 46)", () => {
     });
     const returned = await store.candidateIdsFor(request.id);
     for (const pk of request.picks) {
+      if (pk.placeId) assert.ok(returned.includes(pk.placeId), `${pk.name} was never fetched`);
+    }
+  });
+
+  test("qualities are Ally's own records, cited as such, not attributed to Google", async () => {
+    const q = store.allyQualitiesFor("gp-reading-cafe");
+    assert.ok(q.length > 0);
+    const { request } = await store.createRequest({
+      questionText: "a quiet cafe to read", areaId: "area-hsr",
+    });
+    assert.ok(store.sourcesFor(request.id).some((s) => s.kind === "ally_records"));
+  });
+
+  test("likes are read back from fetched picks, not from the seed table", async () => {
+    store.resetStore();
+    const pick = (await store.forYou())[0];
+    store.recordFeedback(pick.id, "like", null);
+    const liked = store.likedPlaces();
+    assert.ok(liked.some((l) => l.name === pick.name));
+  });
+});
+
+/* ------------------------------------------- onboarding becomes the profile -- */
+
+describe("confirming onboarding writes the Profile (R-04)", () => {
+  /* The review screen's "Looks right" is the confirmation: until it
+     happens nothing is kept, and the moment it happens the answers become
+     the fields the Profile tab shows back. The current user is the acting
+     user of the reset store. */
+  test("the answers land on the acting person's own profile, only the answered ones", () => {
+    /* The seed profile carries demo values (native place "Pune"); what is
+       tested is that the person's own answers OVERWRITE them, and that a
+       new field such as eating preferences starts unset. */
+    assert.equal(store.profile().eatingPreferences, undefined, "eating preferences start unset");
+
+    store.applyOnboardingAnswers(
+      {
+        native_place: "Lucknow, Uttar Pradesh",
+        profession: "Accountant",
+        food_veg: "Veg only | South Indian",
+        food_drink: "filter coffee, no sugar",
+        weekends: "napping games",
+        absolute_nos: "malls, crowded bars",
+      },
+      "You're Meha. Work-wise, you're an accountant."
+    );
+
+    const p = store.profile();
+    assert.equal(p.nativePlace, "Lucknow, Uttar Pradesh");
+    assert.equal(p.profession, "Accountant");
+    assert.equal(p.eatingPreferences, "Veg only | South Indian");
+    assert.equal(p.food.drinks, "filter coffee, no sugar");
+    assert.equal(p.weekends, "napping games");
+    assert.deepEqual(p.absoluteNos, ["malls", "crowded bars"]);
+    /* Unanswered questions are never touched: the seed's own values stand,
+       never a guess, never a blank. */
+    assert.equal(p.passion, "reading and long walks", "an unanswered question is never rewritten");
+    assert.equal(p.goals, "to feel settled in Bengaluru — a routine, a few people, a regular café");
+    /* The EDITED summary is the profile, and the confirmation is recorded. */
+    assert.equal(p.summaryPrivate, "You're Meha. Work-wise, you're an accountant.");
+    assert.ok(p.confirmedAt);
+  });
+});
+
+/* ------------------------------------ the ID check, and editing the profile -- */
+
+describe("the ID verification check reads the name and the date of birth (R-06)", () => {
+  const DOB_27 = "1999-06-15";
+
+  test("a submission carries the document's name and DOB, and a mismatch is named", () => {
+    /* 1980 puts the person in 45_plus, where the seeded profile (25_34) is
+       not — so BOTH halves of the check, name and age, are seen to mismatch. */
+    store.submitVerification(
+      { type: "image/png", size: 1024 },
+      { name: "Meha A Sinha", dob: "1980-01-01" }
+    );
+    const me = store.currentUser();
+    assert.equal(me.verificationState, "submitted");
+    assert.deepEqual(me.idDetails, { name: "Meha A Sinha", dob: "1980-01-01" });
+    /* The queue names exactly what the check is checking. */
+    const c = store.queue().find((x) => x.kind === "id_check" && x.subjectId === store.currentUser().id)!;
+    assert.ok(c, "the person's own ID check is in the queue");
+    assert.match(c.triageReason, /differs from the profile name/);
+    assert.match(c.triageReason, /differs from the profile's/);
+  });
+
+  test("a pass verifies the person and updates name and age group BY DEFAULT", () => {
+    const before = store.currentUser();
+    const nameBefore = before.displayName;
+    store.submitVerification({ type: "image/png", size: 1024 }, { name: "Meha A Sinha", dob: DOB_27 });
+    const c = store.queue().find((x) => x.kind === "id_check" && x.subjectId === store.currentUser().id)!;
+
+    store.decideCase(c.id, "verify_id", "ID matches the person.");
+
+    const me = store.currentUser();
+    assert.equal(me.verificationState, "verified");
+    /* The document outranks the profile: the name and the age group come
+       from the ID, with no second confirmation. The DOB itself never
+       reaches the profile — only the band does. */
+    assert.equal(me.displayName, "Meha A Sinha");
+    assert.equal(me.initials, "ME");
+    const view = store.meView();
+    assert.equal(
+      view.privateAttributes.ageBand,
+      rules.ageBandFromDob(DOB_27),
+      "the age group comes from the ID's date of birth"
+    );
+    assert.notEqual(me.displayName, nameBefore);
+  });
+
+  test("a rejection returns the person to unverified and drops the reading", () => {
+    store.submitVerification({ type: "image/png", size: 1024 }, { name: "Meha A Sinha", dob: DOB_27 });
+    const c = store.queue().find((x) => x.kind === "id_check" && x.subjectId === store.currentUser().id)!;
+    store.decideCase(c.id, "reject_id", "The photo was unreadable.");
+    const me = store.currentUser();
+    assert.equal(me.verificationState, "unverified");
+    assert.equal(me.idDetails, null, "a fresh document can be submitted");
+  });
+});
+
+describe("the Profile tab's edit (everything but name and gender)", () => {
+  test("the person changes their own details, and a bad value is ignored", () => {
+    const nameBefore = store.currentUser().displayName;
+    store.updateProfileDetails({
+      profession: "I work as an accountant",
+      nativePlace: "Lucknow, Uttar Pradesh",
+      eatingPreferences: "Veg only | South Indian",
+      spendRupees: 400,
+      homeAreaName: "Koramangala",
+      neverSuggest: ["malls", "crowded bars"],
+    });
+    const p = store.profile();
+    const m = store.meView();
+    assert.equal(p.profession, "I work as an accountant");
+    assert.equal(p.nativePlace, "Lucknow, Uttar Pradesh");
+    assert.equal(p.eatingPreferences, "Veg only | South Indian");
+    assert.equal(m.basics.budgetMinor, 40000, "₹400 stored in paise");
+    assert.equal(m.basics.areaName, "Koramangala");
+    assert.deepEqual(m.absoluteNos, ["malls", "crowded bars"]);
+
+    /* A name or gender is not even an input the function accepts — and a
+       value outside the city's own lists is ignored, never coerced. */
+    store.updateProfileDetails({ homeAreaName: "Narnia" });
+    assert.equal(store.meView().basics.areaName, "Koramangala", "a made-up area never lands");
+    assert.equal(store.currentUser().displayName, nameBefore, "the name is not the profile edit's to change");
+
+    /* And the edited private summary is saved from the Profile tab. */
+    store.setPrivateSummary("You're Meha. Food-wise, you're south indian.");
+    assert.equal(store.profile().summaryPrivate, "You're Meha. Food-wise, you're south indian.");
+  });
+});
+
+/* ---------------------------------------------- the profile version ledger -- */
+
+describe("the profile version history (the PM's continuity rule)", () => {
+  test("onboarding writes version 1 as Ally's, an edit writes version 2 as the user's", () => {
+    store.applyOnboardingAnswers(
+      { profession: "accountant", weekends: "napping games", passion: "talk to people" },
+      "You are an accountant. Your weekends are napping games."
+    );
+    /* The raw answers are the source; the version rows are the proof. */
+    store.updateProfileDetails({ profession: "chartered accountant" });
+
+    const me = store.currentUser();
+    const rows = store.db().profileHistory.filter((h) => h.userId === me.id);
+    assert.equal(rows.length, 2, "two versions, never overwritten");
+    assert.equal(rows[0].version, 1);
+    assert.equal(rows[0].source, "onboarding");
+    assert.equal(rows[0].changedByLabel, "ally");
+    assert.equal(rows[1].version, 2);
+    assert.equal(rows[1].source, "user_edit");
+    assert.equal(rows[1].changedByLabel, "you");
+    assert.ok(rows[1].at >= rows[0].at, "the edit is stamped after the onboarding");
+    /* The snapshot holds what changed, per version. */
+    assert.equal(rows[0].fields.profession, "accountant");
+    assert.equal(rows[1].fields.profession, "chartered accountant");
+  });
+});

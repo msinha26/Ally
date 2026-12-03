@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { myReports, publicPerson, threadById } from "@/lib/store";
 import { reportAction } from "@/lib/actions";
+import { VerifyBadge } from "@/components/VerifyBadge";
 
 const REASONS = [
   { id: "harassment", label: "Harassment" },
@@ -53,9 +54,7 @@ export default async function ReportsPage({
 
           <div className="row">
             <strong className="h2">About {subjectPerson.displayName}</strong>
-            <span className={subjectPerson.verified ? "pill pill-safe" : "pill pill-warn"}>
-              {subjectPerson.verified ? "Verified" : "Unverified"}
-            </span>
+            <VerifyBadge verified={subjectPerson.verified} />
           </div>
 
           <fieldset style={{ border: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
