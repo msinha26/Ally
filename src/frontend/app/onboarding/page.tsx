@@ -95,10 +95,14 @@ export default function OnboardingPage() {
 
 
   /* The clarify route reads the answer back: extraction + the deep-dive
-     follow-up, from the live model when MISTRAL_API_KEY is set, from the
-     deterministic pass otherwise. The route itself falls back to the same
-     rules, and this local result is the last resort if even the route is
-     unreachable — the person's flow never depends on a network call. */
+     follow-up, from the live model when MISTRAL_API_KEY is set, deterministic
+     rules otherwise. The LOCAL extraction always runs too and is merged
+     under the route's result: the model's schema covers its own four fields
+     (area, food, drink, languages), while the whole-person set (marital
+     status, what you do, your work, native place, gender, and the rest,
+     2026-12-03) is read by rules only — so whichever path answers, every
+     field the text pins lands, and the person's flow never depends on a
+     network call. */
   async function clarifyAnswer(
     questionKey: string, promptText: string, answer: string, ans: Answers,
     upcoming: UpcomingQuestion[]
@@ -116,7 +120,12 @@ export default function OnboardingPage() {
       });
       if (!res.ok) return local;
       const data = await res.json();
-      if (data?.extracted && (!data.followUp || typeof data.followUp.prompt === "string")) return data;
+      if (data?.extracted && (!data.followUp || typeof data.followUp.prompt === "string")) {
+        /* Rules under model: both sides only fill still-unanswered fields and
+           both are validated against the same option lists, so the merge is
+           safe whichever value wins a shared key. */
+        return { ...data, extracted: { ...local.extracted, ...data.extracted } };
+      }
       return local;
     } catch {
       return local;
@@ -147,11 +156,13 @@ export default function OnboardingPage() {
     /* A free-text answer is also READ, not just stored: the clarify route
        reads it back — live model when a key is set, deterministic rules
        otherwise — and whatever it pins down (an area, what they eat, how
-       they take their coffee, their languages) is mapped onto the
-       structured fields Ally keeps, so the coverage skip never costs the
-       value itself. Extraction only fills fields still unanswered, and the
-       route validates every model value against the same option lists the
-       chips show: the model proposes, the rules decide. */
+       they take their coffee, their languages, single or married, what they
+       do, their work, their native place, how to address them, what they
+       dislike) is mapped onto the structured fields Ally keeps, so the
+       coverage skip never costs the value itself. Extraction only fills
+       fields still unanswered, and every value is validated against the
+       same option lists the chips show: the model proposes, the rules
+       decide, and the whole-person set never touches the model at all. */
     if (stored !== null && q.type === "long") {
       setThinking(true);
       /* The wired questions that would come next, for the reading's

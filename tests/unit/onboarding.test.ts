@@ -333,13 +333,25 @@ describe("coverage: a question is never asked twice", () => {
       assert.ok(before.includes(k), `${k} is asked without the rich answer`);
       assert.ok(!after.includes(k), `${k} is NOT asked after the rich answer`);
     }
-    assert.equal(before.length - after.length, PROMPT_TOPICS.length);
+    /* "I moved here for work" covers why they moved, so that question goes
+       too (the 2026-12-03 whole-person request: the chips ask for it). */
+    assert.ok(!after.includes("moved_reason"), "why they moved was answered in the text");
+    assert.equal(before.length - after.length, PROMPT_TOPICS.length + 1);
   });
 
-  test("a sparse answer covers nothing, so nothing is skipped", () => {
+  test("a sparse answer covers only what it actually says", () => {
+    /* "I work in software" states what they do, and since the whole-person
+       request the rich answer can carry that: it covers the occupation —
+       and nothing else. The bias stays towards asking: their exact work is
+       still asked, because "in software" is not "a product manager". */
     const sparse = "I am 27 and I work in software.";
-    assert.deepEqual(coveredTopics(sparse), []);
-    assert.equal(keys({ ...newcomer, about_you: sparse }).length, keys(newcomer).length);
+    const covered = coveredTopics(sparse);
+    assert.deepEqual(covered, ["occupation"]);
+    const after = keys({ ...newcomer, about_you: sparse });
+    assert.ok(!after.includes("occupation"), "what they do was answered in the text");
+    assert.ok(after.includes("languages"), "but the languages question is still asked");
+    assert.ok(after.includes("marital_status"), "and single or married");
+    assert.equal(after.length, keys(newcomer).length - 1);
   });
 
   test("a partial answer skips only what it actually covered", () => {
@@ -513,5 +525,73 @@ describe("what are you looking for is mandatory, and Ally suggests from what it 
     for (const o of q.optionsFor!({ about_you: "" })) {
       assert.ok(o.length <= 18, `"${o}" must be short enough to share a row`);
     }
+  });
+});
+
+/* --------------------------------------- the whole-person topics (2026-12-03) --- */
+
+describe("the whole-person topics: coverable in the rich answer, never asked twice", () => {
+  const TOPICS = [
+    "languages", "marital_status", "occupation", "profession", "passion", "moved_reason",
+    "absolute_nos", "gender", "open_to_meet", "native_place",
+  ];
+
+  /* One thing a person could say, per topic, the way they'd say it in the
+     rich answer after tapping the chip. */
+  const SAYS: Record<string, string> = {
+    languages: "I speak Hindi, English and a bit of Tamil.",
+    marital_status: "I'm married.",
+    occupation: "I'm a working professional.",
+    profession: "I work as a product manager.",
+    passion: "I'm passionate about reading and long treks.",
+    moved_reason: "I moved here for work.",
+    absolute_nos: "I hate crowded malls, never suggest them.",
+    gender: "I'm a woman.",
+    open_to_meet: "I'm open to meeting new people.",
+    native_place: "I'm originally from Lucknow.",
+  };
+
+  test("every topic has a chip that asks for it, and a label to report it by", () => {
+    for (const k of TOPICS) {
+      assert.ok(ABOUT_YOU_CHIPS.some((c) => c.key === k), `topic "${k}" needs a chip`);
+      assert.ok(COVERAGE_LABEL[k], `topic "${k}" needs a human label`);
+    }
+  });
+
+  test("each is a wired question that DISAPPEARS once the rich answer covered it", () => {
+    for (const k of TOPICS) {
+      /* Profession is only wired for someone who said they work, so its
+         "before" fixture carries an occupation — the coverage then removes
+         it, exactly as it does live. */
+      const base: Answers =
+        k === "profession" ? { ...newcomer, occupation: "Working professional" } : newcomer;
+      const before = keys(base);
+      assert.ok(before.includes(k), `${k} is asked without the rich answer`);
+      const after = keys({ ...base, about_you: SAYS[k] });
+      assert.ok(!after.includes(k), `${k} is NOT asked after the rich answer said it`);
+      /* And it removed ONLY what the answer said: mostly exactly one
+         question. Two exceptions, both honest: "I work as a product
+         manager" answers what they do AND their work; and "I'm open to
+         meeting new people" says how they meet people as well, so the
+         personality question is honestly covered by it too. */
+      const expectGone = k === "profession" || k === "open_to_meet" ? 2 : 1;
+      assert.equal(before.length - after.length, expectGone, `${k}: only what it said is skipped`);
+    }
+  });
+
+  test("native place is asked for the first time, and it is optional", () => {
+    const q = questionByKey("native_place")!;
+    assert.equal(q.type, "text");
+    assert.notEqual(q.mandatory, true, "the R-03 mandatory set is still six");
+    assert.ok(!MANDATORY_KEYS.includes("native_place"));
+    assert.ok(keys(settled).includes("native_place"), "a settled person has one too");
+  });
+
+  test("the questions themselves keep their own wording, for someone who does not write it", () => {
+    assert.equal(questionByKey("marital_status")!.prompt, "Single or married?");
+    assert.equal(questionByKey("languages")!.prompt, "Which languages do you speak? Pick all that fit.");
+    assert.ok(questionByKey("occupation")!.options!.includes("Currently not working"));
+    assert.ok(questionByKey("occupation")!.options!.includes("Homemaker"));
+    assert.ok(questionByKey("open_to_meet")!.options!.some((o) => /preferably women who are working professionals/.test(o)));
   });
 });

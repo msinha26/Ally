@@ -186,9 +186,13 @@ export const MOVE_FROM_ERROR = "Pick your city and state from the list.";
 /** What "tell us something about yourself" wants covered, as tappable
     prompts instead of a paragraph of subtext nobody reads. Each chip drops
     a starter into the answer box; whatever it covers, Ally won't ask again.
-    The list matches what the Profile tab shows back: weekdays, weekends,
-    free time, food, drink, how you meet people, what you want from the city
-    (basics and the summary-at-a-glance fields all come from these). */
+    The list matches what the Profile tab shows back AND the whole-person
+    question set: weekdays, weekends, free time, food, drink, how you meet
+    people, what you want from the city — and who you are: languages,
+    single or married, what you do, your work, your passions, why you moved,
+    what you'd never want suggested, how to address you, meeting people
+    through Ally, and where you're from. Every coverage key has a chip, or
+    nobody asks for the topic (a unit test pins this). */
 export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
   { key: "weekdays", label: "My weekdays", seed: "Weekdays, I usually " },
   { key: "weekends", label: "Weekends", seed: "Weekends, I like to " },
@@ -197,6 +201,19 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
   { key: "food_drink", seed: "Coffee or tea: ", label: "Coffee or tea" },
   { key: "meeting_people", label: "Meeting people", seed: "With new people, I " },
   { key: "hopes", label: "What I want here", seed: "What I'm hoping for here: " },
+  /* Who you are: the whole-person set (2026-12-03). Say it here and the
+     question is never asked again — the deterministic read (clarify.ts)
+     pins the stored value from the text. */
+  { key: "languages", label: "Languages I speak", seed: "I speak " },
+  { key: "marital_status", label: "Single or married", seed: "Single or married: I'm " },
+  { key: "occupation", label: "What I do", seed: "What I do: I'm a " },
+  { key: "profession", label: "My work", seed: "Work-wise, " },
+  { key: "passion", label: "Passion and hobbies", seed: "I'm passionate about " },
+  { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
+  { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
+  { key: "gender", label: "How to address me", seed: "I'm a " },
+  { key: "open_to_meet", label: "Open to meeting", seed: "Meeting people through Ally: " },
+  { key: "native_place", label: "Where I'm from", seed: "I'm originally from " },
   /* These two feed the "only if not provided prior" rule: say them here
      and the place questions never appear. */
   { key: "housing", label: "My place", seed: "About a place: " },
@@ -338,7 +355,7 @@ export const QUESTIONS: Question[] = [
     options: ["I moved for a job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
-    appliesWhen: isNew,
+    appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "moved_reason"),
   },
   {
     key: "stay_length", group: "situation",
@@ -401,22 +418,28 @@ export const QUESTIONS: Question[] = [
   },
 
   /* --- more of who they are, matching what Profile and Settings store:
-         languages, marital status, occupation, the work itself, passion. --- */
+         languages, marital status, occupation, the work itself, passion.
+         EACH is skipped if the rich answer covered it — the chips on
+         question 3 ask for these by name, and the deterministic read
+         (clarify.ts) pins the stored value out of the text. --- */
   {
     key: "languages", group: "you",
     prompt: "Which languages do you speak? Pick all that fit.",
     type: "multi", options: LANGUAGES,
+    appliesWhen: notCovered("languages"),
   },
   {
     key: "marital_status", group: "you",
     prompt: "Single or married?", type: "choice",
     options: ["Single", "Married", "Prefer not to say"],
+    appliesWhen: notCovered("marital_status"),
   },
   {
     key: "occupation", group: "you",
     prompt: "Which of these describe you? Pick all that fit.",
     type: "multi",
     options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
+    appliesWhen: notCovered("occupation"),
   },
   {
     key: "profession", group: "you",
@@ -424,15 +447,29 @@ export const QUESTIONS: Question[] = [
     help: "For example: I work as a product manager.",
     type: "text",
     /* Only meaningful for someone who said they work; a student's college
-       is asked separately, and a homemaker has already said it. */
+       is asked separately, and a homemaker has already said it. The rich
+       answer can answer it directly ("I work as a product manager"), which
+       both pins the value and skips this. */
     appliesWhen: (a) =>
+      !coveredBy(a.about_you ?? "", "profession") &&
       /Working professional|Freelancer/.test(a.occupation ?? ""),
+  },
+  {
+    /* The one Profile row onboarding never asked (the 2026-12-03 request):
+       home, before here. Free text, in the person's own words — "Lucknow"
+       or "a village near Coimbatore" are both right. */
+    key: "native_place", group: "you",
+    prompt: "Where's your native place?",
+    help: "Home, before here. For example: Lucknow, or a village near Kochi.",
+    type: "text",
+    appliesWhen: notCovered("native_place"),
   },
   {
     key: "passion", group: "you",
     prompt: "What are you passionate about? What do you do for fun?",
     help: "Hobbies, side projects, the thing you lose track of time doing.",
     type: "long", voice: true,
+    appliesWhen: notCovered("passion"),
   },
   {
     key: "meeting_people", group: "you",
@@ -462,6 +499,7 @@ export const QUESTIONS: Question[] = [
     prompt: "Anything you dislike and would never want Ally to suggest?",
     help: "For example: never a mall, never a crowded bar, never a big ticketed event, never anything that needs booking weeks ahead. Ally will never put these in front of you.",
     type: "tags",
+    appliesWhen: notCovered("absolute_nos"),
   },
 
   /* --- private. Shown once, and never to anyone else. --- */
@@ -471,6 +509,7 @@ export const QUESTIONS: Question[] = [
     options: ["Woman", "Man", "Other", "Prefer not to say"],
     help: "Private, never shown. Ally keeps this only so you, or someone else, can ask to hear from women only.",
     privateNote: true,
+    appliesWhen: notCovered("gender"),
   },
   {
     key: "age_band", group: "private",
@@ -499,6 +538,7 @@ export const QUESTIONS: Question[] = [
       "Yes, preferably men who are working professionals",
       "Not right now",
     ],
+    appliesWhen: notCovered("open_to_meet"),
   },
   {
     key: "checkin_ok", group: "preferences",

@@ -267,3 +267,166 @@ describe("validSkips", () => {
     assert.deepEqual(validSkips(undefined, UPCOMING), []);
   });
 });
+
+/* --------------------------- the whole-person set, read by rules only (2026-12-03) --- */
+
+import {
+  maritalIn, nativePlaceIn, nosIn, occupationIn, openToMeetIn, passionIn, professionIn,
+  reasonIn, genderIn,
+} from "../../src/frontend/lib/clarify.ts";
+
+describe("status, work and identity in free text", () => {
+  test("single or married, stated or implied, and never overwritten by inference", () => {
+    assert.equal(maritalIn("I'm single"), "Single");
+    assert.equal(maritalIn("not married, and no plans"), "Single");
+    assert.equal(maritalIn("I moved with my husband"), "Married");
+    assert.equal(maritalIn("I am married"), "Married");
+    assert.equal(maritalIn("divorced, if it matters"), null, "the stored options are Single/Married only");
+    assert.equal(maritalIn("nothing to say"), null);
+  });
+
+  test("what they do maps to the stored labels, several at once", () => {
+    assert.deepEqual(occupationIn("I'm a working professional"), ["Working professional"]);
+    assert.deepEqual(occupationIn("I work as a product manager"), ["Working professional"]);
+    assert.deepEqual(occupationIn("a student at Christ College"), ["Student"]);
+    assert.deepEqual(occupationIn("homemaker, and freelancing on the side"), ["Homemaker", "Freelancer"]);
+    assert.deepEqual(occupationIn("not working right now, between jobs"), ["Currently not working"]);
+    assert.deepEqual(occupationIn("retired last year"), ["Retired"]);
+    assert.deepEqual(occupationIn("I read a lot"), []);
+  });
+
+  test("how to address them — woman and man, and never a guess beyond that", () => {
+    assert.equal(genderIn("I'm a woman"), "Woman");
+    assert.equal(genderIn("as a female engineer"), "Woman");
+    assert.equal(genderIn("I'm a man"), "Man");
+    assert.equal(genderIn("I'm vegetarian"), null, "'vegetarian' is not a gender");
+    assert.equal(genderIn("prefer not to say anything"), null, "'Other' and 'prefer not to say' are never guessed");
+  });
+
+  test("open to meeting, with the preference honoured exactly as asked", () => {
+    assert.equal(openToMeetIn("I'm open to meeting new people"), "Yes, I'm open to it");
+    assert.equal(
+      openToMeetIn("I'd prefer to meet women who are working professionals"),
+      "Yes, preferably women who are working professionals"
+    );
+    assert.equal(
+      openToMeetIn("preferably men working in offices"),
+      "Yes, preferably men who are working professionals"
+    );
+    assert.equal(openToMeetIn("not right now, I keep to myself"), "Not right now");
+    assert.equal(openToMeetIn("nothing about people here"), null);
+  });
+
+  test("why they moved, in the words of the wired options", () => {
+    assert.equal(reasonIn("I moved here for work"), "I moved for a job");
+    assert.equal(reasonIn("transferred by my company"), "I moved for a job");
+    assert.equal(reasonIn("I came here for my studies"), "I moved for my studies");
+    assert.equal(reasonIn("just travelling through for a while"), "I'm here on a staycation or travelling");
+    assert.equal(reasonIn("I moved because my family is here"), null, "'something else' is never guessed");
+  });
+
+  test("their work, passion, dislikes and native place, in their own words", () => {
+    assert.equal(professionIn("I work as a product manager"), "I work as a product manager");
+    assert.equal(professionIn("my job is teaching maths"), "I work as teaching maths");
+    assert.equal(professionIn("I study at Christ College"), null);
+    assert.equal(passionIn("I'm passionate about reading and long treks"), "reading and long treks");
+    assert.equal(passionIn("my hobbies are badminton and sketching"), "badminton and sketching");
+    assert.equal(nosIn("I hate crowded malls"), "I hate crowded malls");
+    assert.equal(nosIn("strictly no loud bars"), "strictly no loud bars");
+    assert.equal(nativePlaceIn("I'm originally from Lucknow"), "Lucknow");
+    assert.equal(nativePlaceIn("my hometown is a village near Kochi"), "a village near Kochi");
+    assert.equal(nativePlaceIn("no place like this one"), null);
+  });
+});
+
+describe("extractFields: the whole-person fields", () => {
+  test("a paragraph of who-they-are pins every field it states", () => {
+    const out = extractFields(
+      "I'm married, a working professional. I work as a product manager. I'm a woman, " +
+      "originally from Lucknow. I'm passionate about trekking. I hate crowded malls. " +
+      "I'm open to meeting new people, and I speak Hindi and English.",
+      {}
+    );
+    assert.equal(out.marital_status, "Married");
+    assert.equal(out.occupation, "Working professional");
+    assert.equal(out.profession, "I work as a product manager");
+    assert.equal(out.gender, "Woman");
+    assert.equal(out.native_place, "Lucknow");
+    assert.equal(out.passion, "trekking");
+    assert.equal(out.absolute_nos, "I hate crowded malls");
+    assert.equal(out.open_to_meet, "Yes, I'm open to it");
+    assert.equal(out.languages, joinedMulti(["English", "Hindi"]));
+  });
+
+  test("an already-answered field is never overwritten — the whole-person set too", () => {
+    const answers: Answers = { marital_status: "Single", profession: "I work as a teacher" };
+    const out = extractFields("I'm married, and I work as a product manager", answers);
+    assert.equal(out.marital_status, undefined);
+    assert.equal(out.profession, undefined);
+  });
+
+  test("nothing stated, nothing pinned", () => {
+    assert.deepEqual(extractFields("just moved here, finding my feet", {}), {});
+  });
+});
+
+describe("followUpFor: the whole-person gaps", () => {
+  test("languages mentioned but not named asks exactly which", () => {
+    const fu = followUpFor("about_you", "I speak a few languages at home", {});
+    assert.ok(fu);
+    assert.equal(fu.gap, "languages");
+  });
+
+  test("it came up, but not in a way the rules can pin — so they're asked, once", () => {
+    /* "Divorced" tells Ally the topic was covered, but the stored options are
+       Single / Married / Prefer not to say: exactly the case the one
+       deep-dive exists for. "My spouse" pins Married outright, so that asks
+       nothing (pinned is better than asked). */
+    const fu = followUpFor("about_you", "divorced, and new to the city", {});
+    assert.ok(fu);
+    assert.equal(fu.gap, "marital_status");
+    assert.equal(followUpFor("about_you", "moved here with my spouse", {}), null);
+  });
+
+  test("what they do: stated work pins, and only an unpinnable mention would ask", () => {
+    /* The occupation patterns pin every phrase the coverage rule matches,
+       so a covered answer never leaves a gap — extraction is the better
+       half of the pair. */
+    const out = extractFields("I'm between jobs at the moment", {});
+    assert.equal(out.occupation, "Currently not working");
+    assert.equal(followUpFor("about_you", "I'm between jobs at the moment", out), null);
+  });
+
+  test("why they moved, for a newcomer, when the reason stayed vague", () => {
+    const fu = followUpFor("about_you", "I moved because things changed back home", { is_new: "Yes, I'm new here" });
+    assert.ok(fu);
+    assert.equal(fu.gap, "moved_reason");
+  });
+
+  test("no gap once the rules pinned the value out of the same text", () => {
+    assert.equal(followUpFor("about_you", "I'm married", {}), null);
+    assert.equal(followUpFor("about_you", "I speak Hindi and Tamil", {}), null);
+  });
+
+  test("the stay and the plate still outrank the whole-person gaps", () => {
+    const text = "I'm staying at a PG for now, I eat everything, and I'm married";
+    const fu = followUpFor("about_you", text, {});
+    assert.equal(fu!.gap, "home_area", "housing beats marital status");
+  });
+});
+
+describe("notedLines: the whole-person fields", () => {
+  test("each whole-person field gets its own plain line, private ones included", () => {
+    const lines = notedLines({
+      marital_status: "Married",
+      profession: "I work as a product manager",
+      native_place: "Lucknow",
+      gender: "Woman",
+    });
+    assert.equal(lines.length, 4);
+    assert.ok(lines.some((l) => /married/.test(l)));
+    assert.ok(lines.some((l) => /product manager/.test(l)));
+    assert.ok(lines.some((l) => /Lucknow/.test(l)));
+    assert.ok(lines.some((l) => /woman/.test(l)));
+  });
+});

@@ -40,6 +40,33 @@ export const COVERS: Record<string, RegExp> = {
     /\b(apartment|flat|1bhk|bhk|pg|hostel|co-?living|rent(ing)?|lease|airbnb|hotel|homestay|found a place|staying at|staying with)\b/i,
   where_you_live:
     /\b(stay|staying|live|living|rent|renting)\w*[^.!?]{0,40}?\b(in|at)\b/i,
+  /* The whole-person topics (the 2026-12-03 PM request): each is a wired
+     question in the catalogue, and each can now be covered in the rich
+     answer too — the chips on question 3 ask for them by name. The regexes
+     stay deliberately tight, because COVERED here means the question that
+     asks it is about to be skipped: the deterministic read in clarify.ts
+     must be able to pin the stored value from anything these match (or, for
+     the looser ones, followUpFor asks the one deep-dive instead). */
+  languages:
+    /\bi speak\b|\blanguages?\b/i,
+  marital_status:
+    /\b(single|unmarried|married|divorced|widowed|my (wife|husband|spouse))\b/i,
+  occupation:
+    /\b(student|studying|working professional|homemaker|housewife|househusband|freelanc(?:e|er|ing)|not working|between jobs|retired|i work (as|at|in))\b/i,
+  profession:
+    /\bi work as\b|\bmy (job|role|work) is\b/i,
+  passion:
+    /\bpassionate about\b|\bhobb(?:y|ies)\b/i,
+  moved_reason:
+    /\bmoved (here )?(for|because)\b|\btransferred\b|\bnew job\b/i,
+  absolute_nos:
+    /\bi (hate|dislike|can'?t stand|never want)\b|\bstrictly no\b/i,
+  gender:
+    /\bi'?m (a )?(woman|man|girl|guy|female|male)\b/i,
+  open_to_meet:
+    /\bopen to (meet|meeting)\b|\b(looking|hoping|happy|would like|would love) to meet\b/i,
+  native_place:
+    /\bnative place\b|\boriginally from\b|\bmy hometown\b|\bi'?m from\b/i,
 };
 
 /** What Ally calls each topic when it reports having skipped the question. */
@@ -53,6 +80,16 @@ export const COVERAGE_LABEL: Record<string, string> = {
   meeting_people: "how you meet people",
   housing: "whether you have a place",
   where_you_live: "where you're staying",
+  languages: "the languages you speak",
+  marital_status: "single or married",
+  occupation: "what you do",
+  profession: "your work",
+  passion: "what you're passionate about",
+  moved_reason: "why you moved",
+  absolute_nos: "what you'd never want suggested",
+  gender: "how to address you",
+  open_to_meet: "meeting people through Ally",
+  native_place: "your native place",
 };
 
 export function coveredBy(aboutYou: string, key: string): boolean {

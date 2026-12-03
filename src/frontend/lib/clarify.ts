@@ -10,9 +10,14 @@
    This module closes that hole, in two halves:
 
    1. extractFields — free text mapped back to the STRUCTURED fields Ally
-      stores (home_area, food_veg, food_drink, languages). "I found a flat in
+      stores (home_area, food_veg, food_drink, languages — and, since the
+      2026-12-03 whole-person request, marital_status, occupation, gender,
+      open_to_meet, moved_reason, profession, native_place, passion and
+      absolute_nos, all by deterministic rules only). "I found a flat in
       Koramangala" becomes home_area = "Koramangala"; "I'm vegetarian, filter
-      coffee" becomes food_veg = "Veg only", food_drink = "Filter coffee".
+      coffee" becomes food_veg = "Veg only", food_drink = "Filter coffee";
+      "I'm married, I work as a product manager" becomes marital_status =
+      "Married", profession = "I work as a product manager".
       It only fills fields the person has not already answered — a typed or
       picked answer always wins over a guess out of a paragraph.
 
@@ -102,6 +107,144 @@ export function drinkIn(text: string): string | null {
   return null;
 }
 
+/* ------------------------------------------ who you are, in the same words --- */
+
+/** The whole-person set (2026-12-03): the topics the question-3 chips now
+    ask for by name, read out of free text by RULES only — the model path
+    keeps to its own four fields and the page merges the two. Every value
+    comes from the stored option lists verbatim; nothing is guessed, and
+    anything the rules cannot pin is left for the wired question or the one
+    deep-dive follow-up. */
+
+const MARITAL_MAP: [RegExp, string][] = [
+  /* "Not married" before "married": the bare word lives inside it. */
+  [/\bnot (yet )?married\b|\bsingle\b|\bunmarried\b/i, "Single"],
+  [/\bmarried\b|\bmy (wife|husband|spouse)\b/i, "Married"],
+];
+/** "Prefer not to say" is never guessed: no pattern maps to it. */
+export function maritalIn(text: string): string | null {
+  for (const [re, label] of MARITAL_MAP) if (re.test(text)) return label;
+  return null;
+}
+
+const OCCUPATION_ALLOWED = ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"];
+const OCCUPATION_MAP: [RegExp, string][] = [
+  [/\bstudent\b|\bstudying\b|\bin college\b/i, "Student"],
+  [/\bhomemaker\b|\bhousewife\b|\bhousehusband\b|\bstay-at-home\b/i, "Homemaker"],
+  [/\bfreelanc/i, "Freelancer"],
+  [/\bnot working\b|\bbetween jobs\b|\bcareer break\b|\blooking for work\b/i, "Currently not working"],
+  [/\bretired\b/i, "Retired"],
+  [/\bworking professional\b|\bi work (as|at|in)\b|\bmy (job|work)\b/i, "Working professional"],
+];
+/** The occupation labels the text pins, catalogue order, never twice. */
+export function occupationIn(text: string): string[] {
+  const hits = OCCUPATION_MAP.filter(([re]) => re.test(text)).map(([, label]) => label);
+  return OCCUPATION_ALLOWED.filter((l) => hits.includes(l));
+}
+
+const GENDER_MAP: [RegExp, string][] = [
+  /* "Woman" and "female" before "man" and "male": the word boundaries keep
+     them apart anyway ("woman" is not "man"), the order is belt and braces. */
+  [/\bwoman\b|\bfemale\b|\bgirl\b/i, "Woman"],
+  [/\bman\b|\bmale\b|\bguy\b/i, "Man"],
+];
+/** "Other" and "Prefer not to say" are never guessed from free text. */
+export function genderIn(text: string): string | null {
+  for (const [re, label] of GENDER_MAP) if (re.test(text)) return label;
+  return null;
+}
+
+const OPEN_TO_MEET_OPTIONS = [
+  "Yes, I'm open to it",
+  "Yes, preferably women who are working professionals",
+  "Yes, preferably men who are working professionals",
+  "Not right now",
+] as const;
+/** The stored open-to-meet option the text pins, or null. A stated
+    preference wins over plain openness; "preferably women" plus anything
+    work-related is the women-professionals option, exactly as asked. */
+export function openToMeetIn(text: string): string | null {
+  const prefers = (who: RegExp) =>
+    (/\bpreferabl\w*\s+/i.test(text) || /\bprefer\b/i.test(text)) && who.test(text) &&
+    /\bwork|professional|office\b/i.test(text);
+  if (prefers(/\bwomen\b|\bfemale\b/i)) return OPEN_TO_MEET_OPTIONS[1];
+  if (prefers(/\bmen\b|\bmale\b/i)) return OPEN_TO_MEET_OPTIONS[2];
+  if (/\bopen to (meet|meeting)\b|\b(looking|hoping|happy|would like|would love) to meet\b/i.test(text))
+    return OPEN_TO_MEET_OPTIONS[0];
+  if (/\bnot (open to meeting|looking to meet|right now)\b|\brather not\b/i.test(text))
+    return OPEN_TO_MEET_OPTIONS[3];
+  return null;
+}
+
+const REASON_MAP: [RegExp, string][] = [
+  [/\bstaycation\b|\btravell?ing\b|\bon holiday\b/i, "I'm here on a staycation or travelling"],
+  [/\bfor (my )?studies\b|\bto study\b|\bfor college\b/i, "I moved for my studies"],
+  [/\bhomemaker\b|\bhousewife\b/i, "I'm a homemaker, not working right now"],
+  [/\bfor (a )?(job|work)\b|\bnew job\b|\btransferred\b/i, "I moved for a job"],
+];
+/** "Something else" is never guessed; the wired question has free text for it. */
+export function reasonIn(text: string): string | null {
+  for (const [re, label] of REASON_MAP) if (re.test(text)) return label;
+  return null;
+}
+
+/** The first clause a set of patterns captures from free text, cleaned and
+    capped, or null. Free-text fields (profession, passion, dislikes, native
+    place) are stored in the person's own words; a clause the patterns can
+    bracket verbatim is those words, and anything they cannot bracket is
+    left for the wired question — never paraphrased, never summarised. */
+function clauseIn(text: string, patterns: RegExp[], cap: number): string | null {
+  for (const re of patterns) {
+    const m = text.match(re);
+    const raw = m?.[1] ?? m?.[0];
+    if (!raw) continue;
+    const clause = raw.replace(/\s+/g, " ").trim().slice(0, cap).trim();
+    if (clause.length >= 2) return clause;
+  }
+  return null;
+}
+
+/** "I work as a product manager" → stored exactly that way, whatever the
+    phrasing ("my job is product management" means the same thing here). */
+export function professionIn(text: string): string | null {
+  const m =
+    text.match(/\bi work as\s+([^.!?]{2,80})/i) ??
+    text.match(/\bmy (?:job|role|work) is\s+([^.!?]{2,80})/i);
+  if (!m) return null;
+  const what = m[1].replace(/\s+/g, " ").trim().slice(0, 80).trim();
+  return what.length >= 2 ? `I work as ${what}` : null;
+}
+
+/** "I'm passionate about reading and trekking" → the clause, their words. */
+export function passionIn(text: string): string | null {
+  return clauseIn(text, [/\bpassionate about\s+([^.!?]{2,80})/i, /\bhobb(?:y|ies) (?:are|is)\s+([^.!?]{2,80})/i], 80);
+}
+
+/** "I hate crowded malls" → the whole statement, verb and all, so it reads
+    back the way the review screen prints it ("Ally will never suggest: …"). */
+export function nosIn(text: string): string | null {
+  const m =
+    text.match(/\bstrictly no\s+([^.!?]{2,80})/i) ??
+    text.match(/\bi (?:hate|dislike|can'?t stand|never want)\s+([^.!?]{2,80})/i);
+  if (!m) return null;
+  const statement = m[0].replace(/\s+/g, " ").trim().slice(0, 90).trim();
+  return statement.length >= 2 ? statement : null;
+}
+
+/** "I'm originally from Lucknow" → "Lucknow". A place name, not an address. */
+export function nativePlaceIn(text: string): string | null {
+  return clauseIn(
+    text,
+    [
+      /\boriginally from\s+([^.!?]{2,40})/i,
+      /\bnative place is\s+([^.!?]{2,40})/i,
+      /\bmy hometown is\s+([^.!?]{2,40})/i,
+      /\bi'?m from\s+([^.!?]{2,40})/i,
+    ],
+    40
+  );
+}
+
 /* --------------------------------------------------------- the gap pass --- */
 
 export interface FollowUp {
@@ -171,6 +314,57 @@ export function followUpFor(key: string, answer: string, answers: Answers): Foll
     };
   }
 
+  /* The whole-person gaps (2026-12-03), each AFTER the stay/food/drink
+     trio: those shape the plan, these enrich the profile. Same rule as
+     above — the gap counts only when coverage was hit (so the wired
+     question is about to be skipped) AND the stored value is still
+     unknown. */
+  if (
+    coveredBy(text, "languages") &&
+    !LANGUAGES.some((l) => new RegExp(`\\b${l}\\b`, "i").test(text)) &&
+    !answers.languages
+  ) {
+    return {
+      gap: "languages",
+      prompt: "And which languages do you speak?",
+      help: "Languages came up, but not which ones — and Ally won't ask you again later.",
+    };
+  }
+  if (
+    coveredBy(text, "marital_status") &&
+    !maritalIn(text) &&
+    !answers.marital_status
+  ) {
+    return {
+      gap: "marital_status",
+      prompt: "And are you single or married?",
+      help: "It came up, but not which — and Ally won't ask you again later.",
+    };
+  }
+  if (
+    coveredBy(text, "occupation") &&
+    occupationIn(text).length === 0 &&
+    !answers.occupation
+  ) {
+    return {
+      gap: "occupation",
+      prompt: "And what do you do — studying, working, at home, or something else?",
+      help: "Your work came up, but not what you do — and Ally won't ask you again later.",
+    };
+  }
+  if (
+    answers.is_new === "Yes, I'm new here" &&
+    coveredBy(text, "moved_reason") &&
+    !reasonIn(text) &&
+    !answers.moved_reason
+  ) {
+    return {
+      gap: "moved_reason",
+      prompt: "And what brought you here — work, studies, or something else?",
+      help: "You said you moved, but not why — and Ally won't ask you again later.",
+    };
+  }
+
   return null;
 }
 
@@ -204,6 +398,47 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
     if (langs.length > 0) out.languages = joinedMulti(langs);
   }
 
+  /* The whole-person set (2026-12-03): rules only, never the model. The
+     same rule as the four above — a field the person already answered is
+     never second-guessed, and anything the patterns cannot pin exactly is
+     left for the wired question (or the one follow-up below). */
+  if (!answers.marital_status) {
+    const marital = maritalIn(text);
+    if (marital) out.marital_status = marital;
+  }
+  if (!answers.occupation) {
+    const occupation = occupationIn(text);
+    if (occupation.length > 0) out.occupation = joinedMulti(occupation);
+  }
+  if (!answers.gender) {
+    const gender = genderIn(text);
+    if (gender) out.gender = gender;
+  }
+  if (!answers.open_to_meet) {
+    const open = openToMeetIn(text);
+    if (open) out.open_to_meet = open;
+  }
+  if (!answers.moved_reason) {
+    const reason = reasonIn(text);
+    if (reason) out.moved_reason = reason;
+  }
+  if (!answers.profession) {
+    const profession = professionIn(text);
+    if (profession) out.profession = profession;
+  }
+  if (!answers.native_place) {
+    const nativePlace = nativePlaceIn(text);
+    if (nativePlace) out.native_place = nativePlace;
+  }
+  if (!answers.passion) {
+    const passion = passionIn(text);
+    if (passion) out.passion = passion;
+  }
+  if (!answers.absolute_nos) {
+    const nos = nosIn(text);
+    if (nos) out.absolute_nos = nos;
+  }
+
   return out;
 }
 
@@ -223,6 +458,24 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     lines.push(`Your ${extracted.food_drink === "None" ? "preference is no coffee or tea" : extracted.food_drink.toLowerCase()} — noted, so the drink question is already answered.`);
   if (extracted.languages)
     lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")} — noted.`);
+  if (extracted.marital_status)
+    lines.push(`You're ${extracted.marital_status.toLowerCase()} — noted, so the single-or-married question is already answered.`);
+  if (extracted.occupation)
+    lines.push(`What you do: ${extracted.occupation.split(MULTI_SEP).join(", ")} — noted, so that question is already answered.`);
+  if (extracted.gender)
+    lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"} — noted, private as always.`);
+  if (extracted.open_to_meet)
+    lines.push(`You're open to meeting new people through Ally — noted, so that question is already answered.`);
+  if (extracted.moved_reason)
+    lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()} — noted.`);
+  if (extracted.profession)
+    lines.push(`${extracted.profession.replace(/^I work as/, "You work as")} — noted, so the work question is already answered.`);
+  if (extracted.native_place)
+    lines.push(`Your native place is ${extracted.native_place} — noted.`);
+  if (extracted.passion)
+    lines.push(`What you're passionate about: ${extracted.passion} — noted.`);
+  if (extracted.absolute_nos)
+    lines.push(`Ally will never suggest: ${extracted.absolute_nos} — noted, so the dislikes question is already answered.`);
   return lines;
 }
 

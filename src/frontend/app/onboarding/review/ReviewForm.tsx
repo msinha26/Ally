@@ -123,6 +123,7 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.marital_status === "Married") where.push("You're married.");
   if (a.occupation) where.push(`You'd describe yourself as ${proseList(a.occupation).toLowerCase()}.`);
   if (a.profession) where.push(sentence(a.profession));
+  if (a.native_place) where.push(`Your native place is ${a.native_place.replace(/\.$/, "")}.`);
   const anchor = anchorLine(a);
   if (anchor) where.push(anchor);
   if (where.length) paragraphs.push(where);
