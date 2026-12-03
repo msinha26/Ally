@@ -14,10 +14,11 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics } from "@/lib/coverage";
 import {
-  ABOUT_YOU_CHIPS, AREAS, CITY_OPTIONS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
+  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import { STATES_COVERED, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
 /* A place answer is "City, State" once complete, or just the state while
    the city is still to be picked. These two read the draft either way, so
@@ -28,6 +29,51 @@ const placeStateOf = (v: string): string | null => {
 };
 const placeCityOf = (v: string): string | null =>
   v.includes(", ") ? (v.split(", ")[0] ?? null) : null;
+
+/* The state → city cascade (PM request 2026-12-03): the state is picked
+   first, then only that state's cities are offered. What the caller's
+   `value` holds is the CITY, exactly as the question always stored it —
+   the state is a way to reach the city, never a second answer. The state
+   derives from the value when one is already stored, so coming back to
+   the question rehydrates the cascade. */
+function StateCityPicker({ value, onValue, state, onState }: {
+  value: string; onValue: (city: string) => void;
+  state: string; onState: (state: string) => void;
+}) {
+  const activeState = state || stateOfCity(value) || "";
+  const cityChips = activeState ? registryCitiesInState(activeState) : [];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {STATES_COVERED.map((st) => (
+          <button
+            key={st} type="button"
+            className={activeState === st ? "chip chip-on" : "chip"}
+            onClick={() => onState(st)} aria-pressed={activeState === st}
+          >
+            {st}
+          </button>
+        ))}
+      </div>
+      {activeState && (
+        <>
+          <span className="muted" style={{ fontSize: 12 }}>Now pick your city in {activeState}:</span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {cityChips.map((c) => (
+              <button
+                key={c} type="button"
+                className={value === c ? "chip chip-on" : "chip"}
+                onClick={() => onValue(c)} aria-pressed={value === c}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -65,6 +111,9 @@ export default function OnboardingPage() {
   /* The paired question's draft (the destination city on the move-from
      screen): hydrates from the stored answer, exactly like `draft`. */
   const [sideDraft, setSideDraft] = useState("");
+  /* The state half of the state → city cascade. UI-only: the stored
+     answer is the city; the state is the road to it. */
+  const [cityState, setCityState] = useState("");
 
   const addCustom = () => {
     const v = custom.trim();
@@ -262,6 +311,7 @@ export default function OnboardingPage() {
     setDetail("");
     setListening(false);
     setSideDraft("");
+    setCityState("");
 
     advance(nextAnswers, nextSkipped, q.key);
   }
@@ -320,6 +370,7 @@ export default function OnboardingPage() {
     setCustom("");
     setDetail("");
     setSideDraft("");
+    setCityState("");
     setJustCovered([]);
     setJustNoted([]);
     setDistress(false);
@@ -456,17 +507,12 @@ export default function OnboardingPage() {
                     {pairQ.help}
                   </p>
                 )}
-                <div id="pair-chips" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                  {(pairQ.options ?? []).map((o) => (
-                    <button
-                      key={o} type="button"
-                      className={side === o ? "chip chip-on" : "chip"}
-                      onClick={() => setSideDraft(o)} aria-pressed={side === o}
-                    >
-                      {o}
-                    </button>
-                  ))}
-                </div>
+                <StateCityPicker
+                  value={side}
+                  onValue={(c) => setSideDraft(c)}
+                  state={cityState}
+                  onState={setCityState}
+                />
                 <hr style={{ margin: "4px 0 0", border: 0, borderTop: "1px solid var(--line, #e5e5e5)", width: "100%" }} />
               </div>
             )}
@@ -623,6 +669,18 @@ export default function OnboardingPage() {
                   </div>
                 )}
               </>
+            )}
+
+            {/* A state → city cascade: the state first, then only that
+                state's cities — never a flat list that cannot scale
+                (PM request 2026-12-03). */}
+            {q.type === "state-city" && (
+              <StateCityPicker
+                value={current}
+                onValue={(c) => setDraft(c)}
+                state={cityState}
+                onState={setCityState}
+              />
             )}
 
             {q.type === "choice" && (

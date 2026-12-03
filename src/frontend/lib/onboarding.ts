@@ -30,7 +30,14 @@
 import { coveredBy } from "./coverage.ts";
 import { CITY_OPTIONS } from "./cities.ts";
 
-export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city" | "multi" | "place";
+export type QType =
+  | "text" | "long" | "choice" | "boolean" | "money" | "tags"
+  | "area" | "time" | "city" | "multi" | "place"
+  /* A state → city cascade (PM request 2026-12-03): the state is picked
+     first, then the city from that state's. What is STORED is the city
+     name, exactly as before — the state is a way to reach it, not an
+     answer in itself. */
+  | "state-city";
 export type Answers = Record<string, string>;
 
 export interface Question {
@@ -306,8 +313,12 @@ export const QUESTIONS: Question[] = [
   {
     key: "city", group: "essential", mandatory: true,
     prompt: "Which city are you setting up in?",
-    help: "Ally curates for this city — its areas, its places, its people. If you haven't moved yet, pick where you're headed.",
-    type: "choice",
+    help: "Ally curates for this city — its areas, its places, its people. If you haven't moved yet, pick where you're headed. Pick your state first, then your city.",
+    /* A cascade, not a flat list (PM request 2026-12-03): there can be
+       many cities, so the state is chosen first and only that state's
+       cities are offered. `options` stays for validation and tests —
+       what is stored is still a registry city name. */
+    type: "state-city",
     options: CITY_OPTIONS,
   },
 

@@ -13,7 +13,7 @@ import {
   LOOKING_FOR_THEMES,
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
-import { CITY_OPTIONS } from "../../src/frontend/lib/cities.ts";
+import { CITY_OPTIONS, STATES_COVERED, registryCitiesInState, stateOfCity } from "../../src/frontend/lib/cities.ts";
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
 } from "../../src/frontend/lib/coverage.ts";
@@ -99,6 +99,37 @@ describe("the destination city is asked on the move-from screen (PM request 2026
   test("the city answer the reading already pinned is not asked again", () => {
     const order = screens({ ...newcomer, city: "Pune" });
     assert.ok(!order.includes("city"), "the screen shows it as answered, never asks it again");
+  });
+
+  test("the destination city is a STATE-CITY cascade, not a flat list (PM request 2026-12-03)", () => {
+    assert.equal(questionByKey("city")!.type, "state-city");
+  });
+
+  test("every registry city has a state, and the state list is derived, never typed in", () => {
+    assert.deepEqual(
+      STATES_COVERED,
+      ["Karnataka", "Maharashtra", "Delhi", "Telangana", "Tamil Nadu", "West Bengal", "Gujarat"],
+      "registry order, deduplicated",
+    );
+    /* Maharashtra is listed once and carries both its cities. */
+    assert.ok(STATES_COVERED.filter((s) => s === "Maharashtra").length === 1);
+  });
+
+  test("picking a state shows only that state's cities", () => {
+    assert.deepEqual(registryCitiesInState("Maharashtra"), ["Mumbai", "Pune"]);
+    assert.deepEqual(registryCitiesInState("Karnataka"), ["Bengaluru"]);
+    assert.deepEqual(registryCitiesInState("Narnia"), [], "an unknown state has no cities to show");
+  });
+
+  test("a stored city rehydrates its state, so coming back never re-asks the state", () => {
+    assert.equal(stateOfCity("Bengaluru"), "Karnataka");
+    assert.equal(stateOfCity("Pune"), "Maharashtra");
+    assert.equal(stateOfCity("Atlantis"), null, "an unknown city grounds no state");
+  });
+
+  test("the stored answer is still the city name — the state is the road, not a second answer", () => {
+    /* What the question may store is exactly the validated city list. */
+    assert.deepEqual(questionByKey("city")!.options, CITY_OPTIONS);
   });
 
   test("the paired city is mandatory on the screen it shares", () => {
