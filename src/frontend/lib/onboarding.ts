@@ -256,7 +256,10 @@ export function suggestFor(aboutYou: string): string[] {
   if (has(/friend|people|introvert|lonely|meet/i)) out.push("Meeting people");
   if (has(/food|eat|restaurant|veg/i)) out.push("Good food nearby");
   if (has(/walk|park|outdoors|cycle|trek/i)) out.push("A park or a walk");
-  if (has(/work|office|job|commute/i)) out.push("Near my office");
+  /* "Near my office" is gone as a suggestion (PM request 2026-12-03): it
+      is a location filter, not something the person is looking for, and
+      Ally does not ask where the office is on this screen. The commute
+      still matters later — the ask screen and the area filters own it. */
   if (has(/nightlife|club|dance|party/i)) out.push("Nightlife");
 
   /* Never empty: two short ways to say "start here" when the rich answer
