@@ -12,7 +12,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { COVERAGE_LABEL, coveredTopics, listSentence } from "@/lib/coverage";
+import { COVERAGE_LABEL, coveredTopics } from "@/lib/coverage";
 import {
   ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, MULTI_SEP,
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, type Answers, type Question,
@@ -318,12 +318,20 @@ export default function OnboardingPage() {
           {justCovered.length > 0 && (
             <div className="notice notice-info" role="status">
               <strong>Thanks, that covered a lot.</strong>
-              <span style={{ display: "block", marginTop: 4 }}>
-                You told Ally about {listSentence(justCovered.map((k) => COVERAGE_LABEL[k]))}, so{" "}
+              {/* Bullets, not a paragraph: several per row, scannable
+                  (PM request 2026-12-03). Pills reuse .chip, but these are
+                  statements, not buttons. */}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
+                {justCovered.map((k) => (
+                  <span key={k} className="chip" style={{ cursor: "default", minHeight: 28, padding: "0 10px", fontSize: 12 }}>
+                    {COVERAGE_LABEL[k]}
+                  </span>
+                ))}
+              </div>
+              <span style={{ display: "block", marginTop: 8 }}>
                 {justCovered.length === 1
-                  ? "that question is"
-                  : `those ${justCovered.length} questions are`}{" "}
-                skipped.
+                  ? "That question is skipped."
+                  : `Those ${justCovered.length} questions are skipped.`}
               </span>
             </div>
           )}
