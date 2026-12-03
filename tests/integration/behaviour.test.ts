@@ -1563,6 +1563,35 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.equal(p.summaryPrivate, "You're Meha. Work-wise, you're an accountant.");
     assert.ok(p.confirmedAt);
   });
+
+  /* The arrival answer ("Ally counts your first 90 days from here") used to
+     be dropped on the floor, so a fresh signup kept arrivedOn null and
+     Reports said "Day 0 in Bengaluru" forever. */
+  test("the arrival answer becomes the counted-from date, never a downgrade", () => {
+    store.resetStore();
+    const me = store.currentUser();
+    assert.ok(me.arrivedOn, "the seeded person carries an arrival date");
+    me.arrivedOn = null;
+    store.applyOnboardingAnswers({ arrived_on: "This week" }, "");
+    const set = store.currentUser().arrivedOn;
+    assert.ok(set, "the arrival answer is finally stored");
+    assert.equal(set, new Date().toISOString().slice(0, 10), "\"This week\" counts from today");
+    assert.ok(store.dayCount() >= 1, "Reports no longer says Day 0 for someone who arrived");
+
+    /* An existing date is never downgraded, and an unknown option is
+       ignored, never coerced. */
+    const existing = set!;
+    store.applyOnboardingAnswers({ arrived_on: "More than five years ago" }, "");
+    assert.equal(store.currentUser().arrivedOn, existing, "an existing arrival date is kept");
+    me.arrivedOn = null;
+    store.applyOnboardingAnswers({ arrived_on: "time immemorial" }, "");
+    assert.equal(store.currentUser().arrivedOn, null, "an unknown option never becomes a date");
+
+    /* The long-ago options store their conservative end, so the 30/60/90
+       checkpoints and the day-90 NPS can finally fire for them too. */
+    store.applyOnboardingAnswers({ arrived_on: "One to three years ago" }, "");
+    assert.ok(store.dayCount() >= 366, "\"One to three years ago\" counts from at least a year");
+  });
 });
 
 /* ------------------------------------ the ID check, and editing the profile -- */

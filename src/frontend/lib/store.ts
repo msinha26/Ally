@@ -2461,6 +2461,33 @@ export function applyOnboardingAnswers(
     const area = areas.areaByName(answers.anchor_address.trim());
     if (area) u.anchorAreaId = area.id;
   }
+  /* The arrival date. The question's own help line says "Ally counts your
+     first 90 days from here" — but the answer was dropped on the floor, so
+     a fresh signup kept arrivedOn null, dayCount() returned 0, and Reports
+     said "Day 0 in Bengaluru" forever: no Moved here on the Profile, and the
+     30/60/90 settle-in checkpoints and the day-90 NPS never fired. The
+     option is a RANGE, so the date stored is its conservative end — the
+     earliest arrival the answer allows, never a day more than the person
+     said. An unknown option is ignored; an existing date is never
+     downgraded. */
+  if (answers.arrived_on && !u.arrivedOn) {
+    const ARRIVED_DAYS_AGO: Record<string, number> = {
+      /* Someone new to the city. */
+      "This week": 0,
+      "Earlier this month": 7,
+      "One to three months ago": 30,
+      "More than three months ago": 91,
+      /* Someone not new: past the newcomer window at the very least. */
+      "Within the last year": 92,
+      "One to three years ago": 366,
+      "Three to five years ago": 1096,
+      "More than five years ago": 1827,
+    };
+    const daysAgo = ARRIVED_DAYS_AGO[answers.arrived_on.trim()];
+    if (daysAgo !== undefined) {
+      u.arrivedOn = new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10);
+    }
+  }
   /* Spend: digits only, minor units. */
   const spendDigits = answers.spend_max?.replace(/[^0-9]/g, "");
   if (spendDigits) p.budgetDefaultMinor = Math.round(parseInt(spendDigits, 10) * 100);

@@ -15,8 +15,9 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
-  IMPACT_MIN_COHORT, impactView, planView, progressView, rhythmDays, rhythmProgress,
+  IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView, rhythmDays, rhythmProgress,
 } from "@/lib/store";
+import { cities as seedCities } from "@/lib/seed";
 import { RhythmCharts } from "@/components/RhythmCharts";
 import { RhythmProgress } from "@/components/RhythmProgress";
 import { LanternIcon } from "@/components/Lantern";
@@ -47,7 +48,12 @@ export default async function ReportsPage({
       <div className="page-head">
         <div>
           <h1 className="h1">Reports</h1>
-          <p className="meta" style={{ margin: 0 }}>Day {v.dayCount} in Bengaluru</p>
+          {/* The city is never asked in onboarding — Ally covers one city —
+              so the label reads the person's own city record, not a typed-in
+              name that would survive the second city by mistake. */}
+          <p className="meta" style={{ margin: 0 }}>
+            Day {v.dayCount} in {seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city"}
+          </p>
         </div>
       </div>
 
