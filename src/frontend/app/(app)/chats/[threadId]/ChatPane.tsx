@@ -15,11 +15,14 @@ interface Msg {
 }
 
 export function ChatPane({
-  threadId, person, pinnedQuestion, messages, header, closed, frozen, frozenReason,
+  threadId, person, pinnedQuestion, messages, header, closed, frozen, frozenReason, requestId,
 }: {
   threadId: string;
   person: PublicPersonView;
   pinnedQuestion: string | null;
+  /** The ask this chat belongs to, when it belongs to one — the way back to
+      the people screen the conversation was started from. */
+  requestId: string | null;
   messages: Msg[];
   header: React.ReactNode;
   closed: boolean;
@@ -125,10 +128,23 @@ export function ChatPane({
 
       <div style={{ flex: 1, overflowY: "auto", padding: "12px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
         {/* The request stays pinned at the top (PRD 7.2 S12). */}
-        {pinnedQuestion && (
+        {(pinnedQuestion || requestId) && (
           <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 14, padding: "10px 12px", fontSize: 13 }}>
             <span className="muted">Your question</span>
-            <strong style={{ display: "block", fontSize: 14 }}>{pinnedQuestion}</strong>
+            {pinnedQuestion && <strong style={{ display: "block", fontSize: 14 }}>{pinnedQuestion}</strong>}
+            {/* The way back to the people screen. A chat opened from a request
+                used to be a dead end: no header back link on desktop, no
+                Requests entry in the nav, so starting a chat with a second
+                person meant retyping a URL. One link, same screen, no new
+                chrome (item 10: pin -> profile -> chat, both directions). */}
+            {requestId && (
+              <Link
+                href={`/requests/${requestId}/people`}
+                style={{ display: "inline-block", marginTop: 6, fontSize: 13, color: "var(--accent-deep)" }}
+              >
+                ← Everyone who replied to this ask
+              </Link>
+            )}
           </div>
         )}
 

@@ -82,6 +82,7 @@ export default async function ChatPage({
           frozenReason={frozenReason}
           person={person}
           pinnedQuestion={req?.questionText ?? null}
+          requestId={thread.requestId ?? null}
           messages={msgs.map((m) => ({
             id: m.id,
             mine: m.senderId === me.id,
