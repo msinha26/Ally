@@ -233,6 +233,31 @@ describe("notedLines", () => {
   test("nothing extracted, nothing to say", () => {
     assert.deepEqual(notedLines({}), []);
   });
+
+  test("no line carries a \"noted\" or \"already answered\" tail (PM 2026-12-03)", () => {
+    const lines = notedLines({
+      home_area: "Koramangala",
+      anchor_address: "the office in Whitefield",
+      food_veg: "Non-veg, red meat too",
+      food_drink: "Coffee lover",
+      languages: "English",
+      marital_status: "Single",
+      occupation: "Product Manager",
+      gender: "Woman",
+      open_to_meet: "yes",
+      moved_reason: "Work",
+      profession: "I work as a content writer",
+      native_place: "Lucknow",
+      passion: "photography",
+      absolute_nos: "smoking",
+    });
+    assert.ok(lines.length > 0);
+    for (const l of lines) {
+      assert.ok(!/noted/i.test(l), `line still says noted: ${l}`);
+      assert.ok(!/already answered/i.test(l), `line still says already answered: ${l}`);
+      assert.ok(!/private as always/i.test(l), `line still says private as always: ${l}`);
+    }
+  });
 });
 
 /* ------------------------------------- the follow-up reply, end to end --- */

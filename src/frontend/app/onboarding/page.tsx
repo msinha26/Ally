@@ -92,8 +92,7 @@ export default function OnboardingPage() {
   const [detail, setDetail] = useState("");
   const [justCovered, setJustCovered] = useState<string[]>([]);
   /* What extraction pulled out of a free-text answer, as one-line notices
-     ("You're staying in Koramangala — noted, so the area question is
-     already answered"), shown on the next screen. */
+     ("You're staying in Koramangala"), shown on the next screen. */
   const [justNoted, setJustNoted] = useState<string[]>([]);
   /* The answer signalled real distress (PRD 8.6): show the helplines, ask
      no follow-up, suggest nothing. Cleared like the other notices. */

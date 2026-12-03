@@ -619,42 +619,45 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
   return out;
 }
 
+/* PM request 2026-12-03: no "— noted, so the ... question is already
+   answered" tails, no "— noted", no "private as always". Each line is just
+   the plain fact, in the person's words. */
 /** What a follow-up (or a plain extraction) filled, in the person's words,
-    for the "Ally noted" notice. "Staying in Koramangala" style, one line. */
+    for the "Ally noted" notice. "You're staying in Koramangala", one line. */
 export function notedLines(extracted: Partial<Answers>): string[] {
   const lines: string[] = [];
   if (extracted.home_area) {
     const areas = extracted.home_area.split(MULTI_SEP);
     lines.push(areas.length > 1
-      ? `You're considering ${areas.join(", ")} — noted, so the area question is already answered.`
-      : `You're staying in ${areas[0]} — noted, so the area question is already answered.`);
+      ? `You're considering ${areas.join(", ")}.`
+      : `You're staying in ${areas[0]}.`);
   }
   if (extracted.anchor_address)
-    lines.push(`Where your day happens: ${extracted.anchor_address} — noted, so the office question is already answered.`);
+    lines.push(`Where your day happens: ${extracted.anchor_address}.`);
   if (extracted.food_veg)
-    lines.push(`What you eat: ${extracted.food_veg.split(MULTI_SEP).join(", ")} — noted, so the food question is already answered.`);
+    lines.push(`What you eat: ${extracted.food_veg.split(MULTI_SEP).join(", ")}.`);
   if (extracted.food_drink)
-    lines.push(`Your ${extracted.food_drink === "None" ? "preference is no coffee or tea" : extracted.food_drink.toLowerCase()} — noted, so the drink question is already answered.`);
+    lines.push(`Your ${extracted.food_drink === "None" ? "preference is no coffee or tea" : extracted.food_drink.toLowerCase()}.`);
   if (extracted.languages)
-    lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")} — noted.`);
+    lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")}.`);
   if (extracted.marital_status)
-    lines.push(`You're ${extracted.marital_status.toLowerCase()} — noted, so the single-or-married question is already answered.`);
+    lines.push(`You're ${extracted.marital_status.toLowerCase()}.`);
   if (extracted.occupation)
-    lines.push(`What you do: ${extracted.occupation.split(MULTI_SEP).join(", ")} — noted, so that question is already answered.`);
+    lines.push(`What you do: ${extracted.occupation.split(MULTI_SEP).join(", ")}.`);
   if (extracted.gender)
-    lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"} — noted, private as always.`);
+    lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"}.`);
   if (extracted.open_to_meet)
-    lines.push(`You're open to finding company for everyday things — noted, so that question is already answered.`);
+    lines.push(`You're open to finding company for everyday things.`);
   if (extracted.moved_reason)
-    lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()} — noted.`);
+    lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()}.`);
   if (extracted.profession)
-    lines.push(`${extracted.profession.replace(/^I work as/, "You work as")} — noted, so the work question is already answered.`);
+    lines.push(`${extracted.profession.replace(/^I work as/, "You work as")}.`);
   if (extracted.native_place)
-    lines.push(`Your native place is ${extracted.native_place} — noted.`);
+    lines.push(`Your native place is ${extracted.native_place}.`);
   if (extracted.passion)
-    lines.push(`What you're passionate about: ${extracted.passion} — noted.`);
+    lines.push(`What you're passionate about: ${extracted.passion}.`);
   if (extracted.absolute_nos)
-    lines.push(`Ally will never suggest: ${extracted.absolute_nos} — noted, so the dislikes question is already answered.`);
+    lines.push(`Ally will never suggest: ${extracted.absolute_nos}.`);
   return lines;
 }
 
