@@ -584,6 +584,60 @@ export function idUploadRejection(file: { type: string; size: number }): string 
   }
   return null;
 }
+
+/** The name as it is printed on an ID, checked the way the file is checked:
+    letters, spaces, dots and hyphens only — the shapes names have on a
+    document. Rejections are in the screen's own voice. */
+export function nameOnIdProblem(name: string): string | null {
+  const t = name.trim();
+  if (t.length < 2) return "Enter the name exactly as it is printed on your ID.";
+  if (t.length > 60) return "That name is too long to read off an ID.";
+  if (!/^[a-zA-Z][a-zA-Z .'-]*$/.test(t)) return "A name on an ID has letters, spaces, dots and hyphens only.";
+  return null;
+}
+
+/** A date of birth as the ID prints it: a real date, and the person must be
+    18 — Ally is an adults-only service. The band is what the profile keeps;
+    the exact date never leaves the verification check. */
+export function ageBandFromDob(dob: string): "18_24" | "25_34" | "35_44" | "45_plus" | null {
+  const d = new Date(`${dob}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return null;
+  /* Age in years, as of today, UTC — a fixed rule with no clock of its own
+     beyond the date the check runs on. */
+  const now = new Date();
+  let age = now.getUTCFullYear() - d.getUTCFullYear();
+  const beforeBirthday =
+    now.getUTCMonth() < d.getUTCMonth() ||
+    (now.getUTCMonth() === d.getUTCMonth() && now.getUTCDate() < d.getUTCDate());
+  if (beforeBirthday) age -= 1;
+  if (age < 18) return null;
+  if (age < 25) return "18_24";
+  if (age < 35) return "25_34";
+  if (age < 45) return "35_44";
+  return "45_plus";
+}
+
+/** Initials for a name, the one shape the avatar shows. Same rule as
+    sign-up (auth.ts), in one place so the ID check can reuse it. */
+export function initialsFor(displayName: string): string {
+  return displayName.replace(/[^a-zA-Z]/g, "").slice(0, 2).toUpperCase() || "AL";
+}
+
+/** What the ID says about the person, against what the profile shows, in
+    one line the moderator reads before deciding. Empty string when the two
+    agree. */
+export function idMismatchLine(
+  id: { name: string; dob: string },
+  profile: { displayName: string; ageBand: string }
+): string {
+  const band = ageBandFromDob(id.dob);
+  const bits: string[] = [];
+  if (id.name.trim() !== profile.displayName.trim())
+    bits.push(`ID name "${id.name.trim()}" differs from the profile name "${profile.displayName}"`);
+  if (band && band !== profile.ageBand)
+    bits.push(`ID age group ${band} differs from the profile's ${profile.ageBand}`);
+  return bits.join("; ");
+}
 /* -------------------------------------------------------------- geometry --- */
 
 /**

@@ -18,6 +18,14 @@ const ACTIONS = [
   { id: "uphold_remove", label: "Uphold and remove", tone: "danger" },
 ];
 
+/* The ID check's own outcomes. A pass verifies the person and writes the
+   document's name and age group onto their profile BY DEFAULT — the
+   document is the source of truth, so there is no second confirmation. */
+const ID_ACTIONS = [
+  { id: "verify_id", label: "Verify — accept the ID", tone: "btn" },
+  { id: "reject_id", label: "Reject the ID", tone: "danger" },
+];
+
 /* This route reads live application state, so it is rendered per request.
    A statically prerendered copy would bake the seed in and lose every
    interaction. */
@@ -126,6 +134,31 @@ export default async function CaseDetailPage({
             </div>
           )}
 
+          {/* ---------- the ID, when this is the ID check ---------- */}
+          {c.idRead && (
+            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <strong className="h2">The ID they submitted</strong>
+              <span style={{ fontSize: 15 }}>Name on the ID: <strong>{c.idRead.name}</strong></span>
+              <span style={{ fontSize: 15 }}>
+                Date of birth on the ID: <strong>{c.idRead.dob}</strong> (age group {c.idRead.band})
+              </span>
+              {c.idRead.mismatch ? (
+                <span className="notice notice-warn" style={{ fontSize: 13 }}>
+                  {c.idRead.mismatch}. Verifying updates the profile to the ID by default.
+                </span>
+              ) : (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  The name and the age group match the profile.
+                </span>
+              )}
+              <span className="muted" style={{ fontSize: 12 }}>
+                In this build the name and date of birth are typed from the photo at upload; in the
+                shipped product the document reader reads them. Either way the bytes of the
+                document are not kept here.
+              </span>
+            </div>
+          )}
+
           {/* ---------- decide ---------- */}
           <form action={decideCaseAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <input type="hidden" name="caseId" value={c.case.id} />
@@ -137,7 +170,7 @@ export default async function CaseDetailPage({
             </label>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {ACTIONS.map((a) => (
+              {(c.case.kind === "id_check" ? [...ID_ACTIONS, ...ACTIONS] : ACTIONS).map((a) => (
                 <button
                   key={a.id}
                   type="submit"

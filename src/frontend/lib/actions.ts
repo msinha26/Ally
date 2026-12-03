@@ -15,6 +15,7 @@ import { redirect } from "next/navigation";
 import * as store from "./store";
 import * as auth from "./auth";
 import * as rules from "./rules";
+import { MOVE_FROM_OPTIONS } from "./onboarding";
 import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 import {
@@ -593,14 +594,86 @@ export async function uploadIdAction(formData: FormData) {
   const why = rules.idUploadRejection({ type: file.type, size: file.size });
   if (why) redirect(`/verify?error=${encodeURIComponent(why)}`);
 
-  /* Metadata only. The bytes are never read and never stored — see
-     store.submitVerification for why. */
-  store.submitVerification({ type: file.type, size: file.size });
+  /* The verification check is a check of the NAME and the DATE OF BIRTH
+     on the document, so both are read at upload — typed from the photo
+     here, read by the document reader in the shipped product. The browser
+     requiring them is a courtesy; these are the checks that decide. */
+  const nameOnId = String(formData.get("nameOnId") ?? "");
+  const dobOnId = String(formData.get("dobOnId") ?? "");
+  const nameProblem = rules.nameOnIdProblem(nameOnId);
+  if (nameProblem) redirect(`/verify?error=${encodeURIComponent(nameProblem)}`);
+  const band = rules.ageBandFromDob(dobOnId);
+  if (!band)
+    redirect(
+      `/verify?error=${encodeURIComponent(
+        "Enter the date of birth printed on your ID — Ally is only for people 18 or older."
+      )}`
+    );
+
+  /* Metadata and the document's own words only. The bytes are never read
+     and never stored — see store.submitVerification for why. */
+  store.submitVerification({ type: file.type, size: file.size }, { name: nameOnId, dob: dobOnId });
 
   revalidatePath("/verify");
   revalidatePath("/settings");
   revalidatePath("/home");
   redirect("/verify?uploaded=1");
+}
+
+/**
+ * The Profile tab's Edit page. Everything EXCEPT the name and the gender:
+ * the name is what the ID verification check confirms (the document
+ * outranks a typed field), and gender is the private attribute asked
+ * once. Values that fail their rule are dropped here, not coerced — the
+ * profile keeps what it had.
+ */
+export async function saveProfileDetailsAction(formData: FormData) {
+  await requireUser();
+
+  const text = (key: string): string => String(formData.get(key) ?? "").trim();
+  const list = (key: string): string[] =>
+    text(key)
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+  /* The two place fields come from the same validated list onboarding
+     uses; anything else is ignored, keeping the previous value. */
+  const place = (key: string): string | undefined => {
+    const v = text(key);
+    return v === "" || MOVE_FROM_OPTIONS.includes(v) ? v : undefined;
+  };
+  const spend = text("spendRupees");
+  const spendRupees = spend === "" ? undefined : Number(spend.replace(/[^\d.]/g, ""));
+
+  store.updateProfileDetails({
+    profession: text("profession"),
+    movedFrom: place("movedFrom"),
+    nativePlace: place("nativePlace"),
+    weekends: text("weekends"),
+    passion: text("passion"),
+    goals: text("goals"),
+    eatingPreferences: list("eatingPreferences").join(" | "),
+    neverSuggest: list("neverSuggest"),
+    spendRupees,
+    homeAreaName: text("homeAreaName"),
+    anchorAreaName: text("anchorAreaName"),
+  });
+
+  revalidatePath("/profile");
+  revalidatePath("/home");
+  redirect("/profile?saved=1");
+}
+
+/** The Profile tab's "How Ally sees you", edited in place — the same way
+ * the review screen works: type over the words that aren't you. */
+export async function savePrivateSummaryAction(formData: FormData) {
+  await requireUser();
+  const text = String(formData.get("summaryPrivate") ?? "");
+  store.setPrivateSummary(text);
+  revalidatePath("/profile");
+  revalidatePath("/home");
+  redirect("/profile?saved=1");
 }
 
 export async function submitVerificationAction() {

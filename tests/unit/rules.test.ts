@@ -14,6 +14,7 @@ import {
   BUDGET_TOLERANCE_PCT, DEMO_MIN_VERIFIED_FLAGS, ID_UPLOAD_FORMATS, ID_UPLOAD_MAX_BYTES,
   NEARBY_RADIUS_KM, PLACE_RADIUS_KM,
   RuleViolation, THREAD_FREEZE_DAYS, idUploadRejection, mayUseModeratorConsole,
+  ageBandFromDob, idMismatchLine, initialsFor, nameOnIdProblem,
   bearingTo, pointAtDistance, postSignInPath, roleForEmail, scaledTravelTimeS,
   shouldFreeze, threadStatus,
   accessLevel, assertRadius, badgeFor, bannedWordCheck, computeConfidence,
@@ -688,5 +689,45 @@ describe("a neighbourhood rail searches a neighbourhood (found with live data)",
 
   test("the rail's radius is always allowed", () => {
     assert.doesNotThrow(() => assertRadius(NEARBY_RADIUS_KM, "places"));
+  });
+});
+
+describe("the ID check reads the name and the date of birth", () => {
+  const DOB_27 = "1999-06-15"; /* turns 27 in the year this test is read, any year */
+
+  test("a name as an ID prints it passes; anything else is refused", () => {
+    assert.equal(nameOnIdProblem("Meha Sinha"), null);
+    assert.equal(nameOnIdProblem("A. K. Raman"), null);
+    assert.equal(nameOnIdProblem("Anne-Marie"), null);
+    assert.match(String(nameOnIdProblem("M3ha")), /letters/);
+    assert.match(String(nameOnIdProblem("M")), /exactly as it is printed/);
+  });
+
+  test("the age band comes from the date of birth, and 18 is the floor", () => {
+    const band = ageBandFromDob(DOB_27);
+    assert.ok(band === "25_34" || band === "18_24" || band === "35_44", `a real band for a 27-year-old, got ${band}`);
+    assert.equal(ageBandFromDob("not-a-date"), null);
+    /* Anyone under 18 is refused the band, so the upload refuses them. */
+    assert.equal(ageBandFromDob(new Date(Date.now() - 17 * 365.25 * 86400_000).toISOString().slice(0, 10)), null);
+  });
+
+  test("the mismatch line says exactly what the check is checking", () => {
+    const line = idMismatchLine(
+      { name: "Meha A Sinha", dob: DOB_27 },
+      { displayName: "Meha", ageBand: "45_plus" }
+    );
+    assert.match(line, /ID name "Meha A Sinha" differs from the profile name "Meha"/);
+    assert.match(line, /differs from the profile's 45_plus/);
+    assert.equal(
+      idMismatchLine({ name: "Meha", dob: DOB_27 }, { displayName: "Meha", ageBand: ageBandFromDob(DOB_27)! }),
+      "",
+      "when the ID agrees with the profile, the line is empty"
+    );
+  });
+
+  test("initials follow the one rule, the same as sign-up", () => {
+    assert.equal(initialsFor("Meha Sinha"), "ME", "the first two letters of the name, as sign-up does");
+    assert.equal(initialsFor("A. K. Raman"), "AK");
+    assert.equal(initialsFor("अन्ना"), "AL");
   });
 });

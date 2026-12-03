@@ -1617,6 +1617,26 @@ export function caseById(cid: string) {
       ? messagesIn(report.threadId).map((m) => ({ ...m, senderName: userById(m.senderId)!.displayName }))
       : null;
 
+  /* The ID check's own material, for the moderator's eyes only: what the
+     document says, the age group it implies, and any mismatch with the
+     profile — the last as one computed line, because the stored age band
+     itself is the owner's private view and leaves it only as this
+     comparison. */
+  const subjectUser = userById(c.subjectId);
+  const privRow = db().privateAttributes.find((x) => x.userId === c.subjectId);
+  const idRead =
+    c.kind === "id_check" && subjectUser?.idDetails && privRow
+      ? {
+          name: subjectUser.idDetails.name,
+          dob: subjectUser.idDetails.dob,
+          band: rules.ageBandFromDob(subjectUser.idDetails.dob),
+          mismatch: rules.idMismatchLine(subjectUser.idDetails, {
+            displayName: subjectUser.displayName,
+            ageBand: privRow.ageBand,
+          }),
+        }
+      : null;
+
   return {
     case: { ...c, nearBreach: rules.isNearBreach(c), breaching: rules.isBreaching(c) },
     subject: publicPerson(c.subjectId)!,
@@ -1624,6 +1644,7 @@ export function caseById(cid: string) {
     report,
     conversation,
     priorReports: db().reports.filter((r) => r.subjectId === c.subjectId).length - (report ? 1 : 0),
+    idRead,
   };
 }
 
@@ -1643,6 +1664,31 @@ export function decideCase(cid: string, action: string, rationale: string): void
   }
   if (action === "relabel_broker" && !subject.accountFlags.includes("broker")) subject.accountFlags.push("broker");
   if (action === "relabel_business" && !subject.accountFlags.includes("business")) subject.accountFlags.push("business");
+
+  /* The ID check's own two outcomes. A pass VERIFIES the person and, by
+     default, writes what the ID says onto the profile: the name printed
+     on the document, and the age group the printed date of birth puts
+     them in. There is no second confirmation — that is the point of the
+     check; the document outranks whatever the profile said before. A
+     fail returns the person to unverified and drops the ID's reading, so
+     a fresh document can be submitted. */
+  if (c.kind === "id_check") {
+    if (action === "verify_id") {
+      subject.verificationState = "verified";
+      const read = subject.idDetails;
+      if (read) {
+        subject.displayName = read.name;
+        subject.initials = rules.initialsFor(read.name);
+        const band = rules.ageBandFromDob(read.dob);
+        const priv = db().privateAttributes.find((x) => x.userId === subject.id);
+        if (band && priv) priv.ageBand = band;
+      }
+    }
+    if (action === "reject_id") {
+      subject.verificationState = "unverified";
+      subject.idDetails = null;
+    }
+  }
 
   if (c.reportId) {
     const r = db().reports.find((x) => x.id === c.reportId);
@@ -2246,6 +2292,69 @@ export function applyOnboardingAnswers(
   if (summaryPrivate.trim()) p.summaryPrivate = summaryPrivate.trim();
 }
 
+/** The person edits their own profile from the Profile tab. NAME and
+    GENDER are deliberately absent: the name is confirmed by the ID
+    verification check (the document is the source of truth), and gender
+    is the private attribute asked once. Everything else is theirs.
+    Every value is validated against the same lists the pickers use, and
+    anything that does not validate is IGNORED, never coerced — the
+    profile keeps its previous value rather than take a guess. */
+export interface ProfileDetailsInput {
+  profession?: string;
+  movedFrom?: string;
+  nativePlace?: string;
+  weekends?: string;
+  passion?: string;
+  goals?: string;
+  eatingPreferences?: string;
+  neverSuggest?: string[];
+  spendRupees?: number;
+  homeAreaName?: string;
+  anchorAreaName?: string;
+}
+
+/** "How Ally sees you" in the person's own edited words, saved from the
+    Profile tab the same way the review screen saves it. Capped, because a
+    private profile is a note, not a book. */
+export function setPrivateSummary(text: string): void {
+  const t = text.trim();
+  if (t) profile().summaryPrivate = t.slice(0, 4000);
+}
+
+export function updateProfileDetails(input: ProfileDetailsInput): void {
+  const me = currentUser();
+  const p = profile();
+
+  if (input.profession !== undefined) p.profession = input.profession.trim() || undefined;
+  if (input.movedFrom !== undefined) p.movedFrom = input.movedFrom.trim() || undefined;
+  if (input.nativePlace !== undefined) p.nativePlace = input.nativePlace.trim() || undefined;
+  if (input.weekends !== undefined) p.weekends = input.weekends.trim() || undefined;
+  if (input.passion !== undefined) p.passion = input.passion.trim() || undefined;
+  if (input.goals !== undefined) p.goals = input.goals.trim() || undefined;
+  if (input.eatingPreferences !== undefined)
+    p.eatingPreferences = input.eatingPreferences.trim() || undefined;
+  if (input.neverSuggest !== undefined) p.absoluteNos = input.neverSuggest;
+
+  /* A spend of ₹0 is a real answer ("free things only"); only a value the
+    money rule refuses is ignored. */
+  if (input.spendRupees !== undefined && Number.isFinite(input.spendRupees) && input.spendRupees >= 0)
+    p.budgetDefaultMinor = Math.round(input.spendRupees * 100);
+
+  /* Areas by NAME, matched against the city's own list: what the person
+     sees on the screen is what the rules score by, and a name outside the
+     list cannot become a pin. */
+  if (input.homeAreaName !== undefined) {
+    const area = seed.areas.find((a) => a.name === input.homeAreaName);
+    me.homeAreaId = area ? area.id : me.homeAreaId;
+  }
+  if (input.anchorAreaName !== undefined) {
+    const area = input.anchorAreaName
+      ? seed.areas.find((a) => a.name === input.anchorAreaName)
+      : undefined;
+    me.anchorAreaId = area ? area.id : null;
+  }
+}
+
 /** Open to being a helper, as one yes/no toggle (R-33).
     Yes opens (or re-opens) the helper row; no stops it. The weekly limit
     and kind are NOT asked at the toggle: a first yes starts at the default
@@ -2309,15 +2418,38 @@ export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings
  * This is the seam where the real system hands the file to S3 with a KMS key
  * and queues the verification check.
  */
-export function submitVerification(meta?: { type: string; size: number }): void {
-  currentUser().verificationState = "submitted";
+export function submitVerification(
+  meta?: { type: string; size: number },
+  idRead?: { name: string; dob: string }
+): void {
+  const me = currentUser();
+  me.verificationState = "submitted";
   if (meta) db().idUploads.push({ type: meta.type, size: meta.size, at: nowIso() });
 
+  /* What the ID says, kept for the check. The verification CHECK is a check
+     of the NAME and the DATE OF BIRTH on the document: the moderator (in
+     the shipped product, the document reader) compares them with the
+     profile, and on a pass the profile takes the ID's name and age group
+     BY DEFAULT — the document is the source of truth for who someone is.
+     The exact date of birth never reaches the profile; only the band does. */
+  me.idDetails = idRead ? { name: idRead.name.trim(), dob: idRead.dob } : null;
+
+  const priv = db().privateAttributes.find((x) => x.userId === me.id);
+  const mismatch =
+    idRead && priv
+      ? rules.idMismatchLine(idRead, { displayName: me.displayName, ageBand: priv.ageBand })
+      : "";
+
   /* The check is a moderator queue item, as it was before the upload became
-     real: an ID still gets looked at by a person. */
+     real: an ID still gets looked at by a person. A name or age mismatch is
+     named in the triage line, because that is exactly what the check
+     is checking. */
   db().cases.unshift({
     id: id("case"), kind: "id_check", subjectId: actingUserId(), reportId: null,
-    urgency: 25, triageReason: "ID submitted, awaiting review.",
+    urgency: 25,
+    triageReason: mismatch
+      ? `ID submitted, awaiting review. ${mismatch}.`
+      : "ID submitted, awaiting review.",
     slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
   });
 }

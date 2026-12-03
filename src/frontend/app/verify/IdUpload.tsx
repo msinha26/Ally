@@ -45,6 +45,40 @@ export function IdUpload() {
         />
       </label>
 
+      {/* The check is a check of the NAME and the DATE OF BIRTH on the
+          document. In this build they are typed from the photo; in the
+          shipped product the document reader reads them. Either way, on a
+          pass the profile takes the ID's name and age group BY DEFAULT. */}
+      <label className="field">
+        Name exactly as printed on your ID
+        <input
+          type="text"
+          name="nameOnId"
+          className="input"
+          placeholder="As printed, spelling included"
+          required
+          maxLength={60}
+          autoComplete="name"
+        />
+      </label>
+
+      <label className="field">
+        Date of birth as printed on your ID
+        <input
+          type="date"
+          name="dobOnId"
+          className="input"
+          required
+          max={new Date().toISOString().slice(0, 10)}
+        />
+      </label>
+
+      <span className="muted" style={{ fontSize: 12 }}>
+        The verification check reads the name and date of birth on your ID. If the check passes,
+        your profile takes the name and the age group from your ID — the document is the source
+        of truth. Your date of birth itself is never shown to anyone.
+      </span>
+
       {chosen && !problem && (
         <span className="muted" style={{ fontSize: 12 }}>
           {chosen} · under the {Math.round(ID_UPLOAD_MAX_BYTES / (1024 * 1024))} MB limit.

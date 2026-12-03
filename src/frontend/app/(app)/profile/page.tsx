@@ -15,17 +15,23 @@ import { currentUser, meView, profile, seed } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
 import { LanternIcon } from "@/components/Lantern";
 import { LearningRow } from "../me/Controls";
+import { savePrivateSummaryAction } from "@/lib/actions";
 
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", ur: "Urdu" };
 const GENDER: Record<string, string> = { woman: "Woman", man: "Man", other: "Other", undisclosed: "Prefer not to say" };
 const AGE: Record<string, string> = { "18_24": "18 to 24", "25_34": "25 to 34", "35_44": "35 to 44", "45_plus": "45 or over" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-export default async function ProfilePage() {
+export default async function ProfilePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ saved?: string }>;
+}) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  const { saved } = await searchParams;
 
   const me = currentUser();
   const m = meView();
@@ -48,6 +54,9 @@ export default async function ProfilePage() {
           <Avatar initials={m.initials} size={56} />
           <div style={{ minWidth: 0 }}>
             <h1 className="h1" style={{ fontSize: 26 }}>{m.displayName}</h1>
+            {/* The name is NOT editable here: the ID verification check
+                owns it, and a pass writes the document's name onto the
+                profile by default. Everything else is Edit's to change. */}
             <span
               className="meta"
               style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}
@@ -64,18 +73,38 @@ export default async function ProfilePage() {
         </div>
       </div>
 
-      {/* ---------- how Ally sees you ---------- */}
-      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      {saved && (
+        <div role="status" className="notice notice-info">Saved. Your profile shows the new details.</div>
+      )}
+
+      {/* ---------- how Ally sees you, EDITED IN PLACE ---------- */}
+      <form action={savePrivateSummaryAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="row">
           <strong className="h2">How Ally sees you</strong>
           <span className="pill pill-neutral">Private to you</span>
         </div>
-        <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6 }}>{p.summaryPrivate}</p>
-      </div>
+        <textarea
+          name="summaryPrivate"
+          className="textarea"
+          style={{ minHeight: 140, fontSize: 15, lineHeight: 1.6 }}
+          defaultValue={p.summaryPrivate}
+          aria-label="How Ally sees you, editable"
+        />
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <span className="muted" style={{ fontSize: 12 }}>
+            Type over anything that isn&apos;t you — the same way as the review screen. Nothing here
+            is shown to anyone.
+          </span>
+          <button type="submit" className="btn2" style={{ minWidth: 100 }}>Save summary</button>
+        </div>
+      </form>
 
-      {/* ---------- summary at a glance ---------- */}
+      {/* ---------- summary at a glance, and the edit that changes it ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <strong className="h2">Summary at a glance</strong>
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <strong className="h2">Summary at a glance</strong>
+          <Link href="/profile/edit" className="btn2" style={{ minWidth: 100 }}>Edit details</Link>
+        </div>
         <Row label="Profession" value={p.profession ?? "not set yet"} />
         <Row label="Moved from" value={p.movedFrom ?? "not set yet"} />
         <Row label="Native place" value={p.nativePlace ?? "not set yet"} />

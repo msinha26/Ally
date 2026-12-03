@@ -118,6 +118,11 @@ export interface User {
   languages: Array<{ code: string; level: "basic" | "conversational" | "fluent" }>;
   interests: string[];
   publicSummary: { summary: string; visible: boolean; agreedAt: string | null };
+  /** What the submitted ID says, as typed from the document at upload:
+      the name printed on it and the date of birth printed on it. Kept
+      until the check decides, then applied or dropped. The exact date of
+      birth is NEVER stored on the profile — only the age band is. */
+  idDetails?: { name: string; dob: string } | null;
 }
 
 /** A way in. The role is derived from the email (rules.roleForEmail) and is
