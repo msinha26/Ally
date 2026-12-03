@@ -592,7 +592,15 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.equal(questionByKey("languages")!.prompt, "Which languages do you speak? Pick all that fit.");
     assert.ok(questionByKey("occupation")!.options!.includes("Currently not working"));
     assert.ok(questionByKey("occupation")!.options!.includes("Homemaker"));
-    assert.ok(questionByKey("open_to_meet")!.options!.some((o) => /preferably women who are working professionals/.test(o)));
+    /* The meeting choice is gender only: women, men, open to both. A job
+       or student status is never part of it — matching reads those from
+       the profile, so the question must not re-ask. */
+    const meet = questionByKey("open_to_meet")!.options!;
+    assert.ok(meet.includes("Yes, preferably women"));
+    assert.ok(meet.includes("Yes, preferably men"));
+    assert.ok(meet.includes("Yes, open to both"));
+    assert.ok(meet.includes("Not right now"));
+    assert.ok(!meet.some((o) => /working|student|profession/i.test(o)), "no occupation in the meeting choice");
   });
 });
 

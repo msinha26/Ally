@@ -153,7 +153,7 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.absolute_nos) rules.push(`Ally will never suggest: ${a.absolute_nos}.`);
   if (a.spend_max) rules.push(`The most you'd spend at a time on food or coffee is about ₹${a.spend_max.replace(/[^\d]/g, "")}.`);
   if (a.checkin_ok && CHECKIN_LINE[a.checkin_ok]) rules.push(CHECKIN_LINE[a.checkin_ok]);
-  if (a.open_to_meet === "Yes, I'm open to it") rules.push("You're open to Ally introducing you to new people.");
+  if (a.open_to_meet === "Yes, open to both") rules.push("You're open to Ally introducing you to new people.");
   if (a.open_to_meet?.startsWith("Yes, preferably")) rules.push(`You're open to meeting new people — ${a.open_to_meet.replace("Yes, preferably ", "preferably ")}.`);
   if (a.open_to_meet === "Not right now") rules.push("You'd rather Ally didn't introduce you to anyone for now.");
   if (!isNew && a.helper_role && HELPER_LINE[a.helper_role]) rules.push(HELPER_LINE[a.helper_role]);

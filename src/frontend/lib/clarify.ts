@@ -155,22 +155,31 @@ export function genderIn(text: string): string | null {
 }
 
 const OPEN_TO_MEET_OPTIONS = [
-  "Yes, I'm open to it",
-  "Yes, preferably women who are working professionals",
-  "Yes, preferably men who are working professionals",
+  "Yes, preferably women",
+  "Yes, preferably men",
+  "Yes, open to both",
   "Not right now",
 ] as const;
-/** The stored open-to-meet option the text pins, or null. A stated
-    preference wins over plain openness; "preferably women" plus anything
-    work-related is the women-professionals option, exactly as asked. */
+/** The stored open-to-meet option the text pins, or null. This is a
+    gender preference ONLY (2026-12-03): occupation, student status and the
+    rest are never part of the choice — matching layers those on later from
+    the profile, so asking for them here would double-ask. A stated
+    preference wins over plain openness; plain openness with no gender said
+    means both are welcome, which is exactly what "open to both" stores. */
 export function openToMeetIn(text: string): string | null {
-  const prefers = (who: RegExp) =>
-    (/\bpreferabl\w*\s+/i.test(text) || /\bprefer\b/i.test(text)) && who.test(text) &&
-    /\bwork|professional|office\b/i.test(text);
-  if (prefers(/\bwomen\b|\bfemale\b/i)) return OPEN_TO_MEET_OPTIONS[1];
-  if (prefers(/\bmen\b|\bmale\b/i)) return OPEN_TO_MEET_OPTIONS[2];
-  if (/\bopen to (meet|meeting)\b|\b(looking|hoping|happy|would like|would love) to meet\b/i.test(text))
-    return OPEN_TO_MEET_OPTIONS[0];
+  /* \bmen\b does not match inside "women" — the word boundary sees to it. */
+  const women = /\bwomen\b|\bfemale\b/i.test(text);
+  const men = /\bmen\b|\bmale\b/i.test(text);
+  const either = /\bboth\b|\beither\b|\bany gender\b|\bmen or women\b/i.test(text);
+  const open =
+    /\bopen to (meet|meeting)\b|\b(looking|hoping|happy|would like|would love) to meet\b/i.test(text) ||
+    /\bprefer/i.test(text);
+  if (open) {
+    if (either || (women && men)) return OPEN_TO_MEET_OPTIONS[2];
+    if (women) return OPEN_TO_MEET_OPTIONS[0];
+    if (men) return OPEN_TO_MEET_OPTIONS[1];
+    return OPEN_TO_MEET_OPTIONS[2];
+  }
   if (/\bnot (open to meeting|looking to meet|right now)\b|\brather not\b/i.test(text))
     return OPEN_TO_MEET_OPTIONS[3];
   return null;

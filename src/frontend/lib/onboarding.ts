@@ -545,12 +545,12 @@ export const QUESTIONS: Question[] = [
     prompt: "Are you open to meeting new people through Ally?",
     help: "Ally only ever introduces people who said yes. Your preference is private.",
     type: "choice",
-    options: [
-      "Yes, I'm open to it",
-      "Yes, preferably women who are working professionals",
-      "Yes, preferably men who are working professionals",
-      "Not right now",
-    ],
+    /* Gender preference ONLY (2026-12-03). Occupation, student status and
+       the like are deliberately absent: matching reads those from the
+       profile, so this question never re-asks what the profile already
+       owns. "Open to both" is the default yes for anyone with no gender
+       preference. */
+    options: ["Yes, preferably women", "Yes, preferably men", "Yes, open to both", "Not right now"],
     appliesWhen: notCovered("open_to_meet"),
   },
   {

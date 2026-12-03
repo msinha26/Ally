@@ -322,16 +322,16 @@ describe("status, work and identity in free text", () => {
     assert.equal(genderIn("prefer not to say anything"), null, "'Other' and 'prefer not to say' are never guessed");
   });
 
-  test("open to meeting, with the preference honoured exactly as asked", () => {
-    assert.equal(openToMeetIn("I'm open to meeting new people"), "Yes, I'm open to it");
+  test("open to meeting: a gender preference ONLY, never a job description", () => {
+    assert.equal(openToMeetIn("I'm open to meeting new people"), "Yes, open to both");
+    /* Work words in the answer are read, not stored: the choice is gender only. */
     assert.equal(
       openToMeetIn("I'd prefer to meet women who are working professionals"),
-      "Yes, preferably women who are working professionals"
+      "Yes, preferably women"
     );
-    assert.equal(
-      openToMeetIn("preferably men working in offices"),
-      "Yes, preferably men who are working professionals"
-    );
+    assert.equal(openToMeetIn("preferably men working in offices"), "Yes, preferably men");
+    assert.equal(openToMeetIn("I'm open to meeting either men or women"), "Yes, open to both");
+    assert.equal(openToMeetIn("open to meeting both"), "Yes, open to both");
     assert.equal(openToMeetIn("not right now, I keep to myself"), "Not right now");
     assert.equal(openToMeetIn("nothing about people here"), null);
   });
@@ -373,7 +373,7 @@ describe("extractFields: the whole-person fields", () => {
     assert.equal(out.native_place, "Lucknow");
     assert.equal(out.passion, "trekking");
     assert.equal(out.absolute_nos, "I hate crowded malls");
-    assert.equal(out.open_to_meet, "Yes, I'm open to it");
+    assert.equal(out.open_to_meet, "Yes, open to both");
     assert.equal(out.languages, joinedMulti(["English", "Hindi"]));
   });
 
