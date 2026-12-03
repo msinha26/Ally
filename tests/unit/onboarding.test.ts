@@ -109,15 +109,18 @@ describe("the destination city is asked on the move-from screen (PM request 2026
   test("every registry city has a state, and the state list is derived, never typed in", () => {
     assert.deepEqual(
       STATES_COVERED,
-      ["Karnataka", "Maharashtra", "Delhi", "Telangana", "Tamil Nadu", "West Bengal", "Gujarat"],
+      ["Karnataka", "Maharashtra", "Delhi", "Telangana", "Tamil Nadu", "West Bengal", "Gujarat",
+       "Haryana", "Uttar Pradesh", "Rajasthan", "Kerala", "Madhya Pradesh", "Punjab", "Chandigarh",
+       "Uttarakhand", "Himachal Pradesh", "Jammu and Kashmir", "Odisha", "Bihar", "Jharkhand",
+       "Chhattisgarh", "Assam", "Goa", "Andhra Pradesh"],
       "registry order, deduplicated",
     );
-    /* Maharashtra is listed once and carries both its cities. */
+    /* Maharashtra is listed once and carries all three of its cities. */
     assert.ok(STATES_COVERED.filter((s) => s === "Maharashtra").length === 1);
   });
 
   test("picking a state shows only that state's cities", () => {
-    assert.deepEqual(registryCitiesInState("Maharashtra"), ["Mumbai", "Pune"]);
+    assert.deepEqual(registryCitiesInState("Maharashtra"), ["Mumbai", "Pune", "Nagpur"]);
     assert.deepEqual(registryCitiesInState("Karnataka"), ["Bengaluru"]);
     assert.deepEqual(registryCitiesInState("Narnia"), [], "an unknown state has no cities to show");
   });
@@ -126,6 +129,9 @@ describe("the destination city is asked on the move-from screen (PM request 2026
     assert.equal(stateOfCity("Bengaluru"), "Karnataka");
     assert.equal(stateOfCity("Pune"), "Maharashtra");
     assert.equal(stateOfCity("Atlantis"), null, "an unknown city grounds no state");
+    /* A registry city outside the original seven works end to end. */
+    assert.equal(stateOfCity("Lucknow"), "Uttar Pradesh");
+    assert.ok(registryCitiesInState("Kerala").includes("Kochi"));
   });
 
   test("the stored answer is still the city name — the state is the road, not a second answer", () => {
