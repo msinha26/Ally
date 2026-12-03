@@ -234,6 +234,51 @@ describe("notedLines", () => {
     assert.deepEqual(notedLines({}), []);
   });
 
+  test("the model may now pin the fields it was never asked about (PM 2026-12-03)", () => {
+    /* Her question: the key was set, the model read the answer, but the
+       schema never carried profession, native place or passion - so the
+       model could not say what it read. Now it can, and a claim backed
+       by the person's own words is stored in their words. */
+    const out = sanitizeExtracted(
+      {
+        home_area: [], food_veg: [], languages: [], food_drink: null,
+        profession: "I work as a content writer",
+        native_place: "Lucknow",
+        passion: "photography",
+        weekends: null, hopes: null,
+        marital_status: "Single", gender: null,
+        distress: false, follow_up: null, skip_questions: [],
+      },
+      {},
+      "mistral",
+      "What I do: I am a content writer. I'm originally from Lucknow, and I'm passionate about photography. I'm single.",
+    );
+    assert.equal(out.profession, "I work as a content writer");
+    assert.equal(out.native_place, "Lucknow");
+    assert.equal(out.passion, "photography");
+    assert.equal(out.marital_status, "Single");
+  });
+
+  test("an unsupported model claim is dropped, exactly like the food labels", () => {
+    /* The model proposes "product manager" from an answer that never
+       says it, marital status the text never states: nothing is stored,
+       and the questions ask instead. */
+    const out = sanitizeExtracted(
+      {
+        home_area: [], food_veg: [], languages: [], food_drink: null,
+        profession: "I work as a product manager",
+        native_place: null, passion: null, weekends: null, hopes: null,
+        marital_status: "Married", gender: null,
+        distress: false, follow_up: null, skip_questions: [],
+      },
+      {},
+      "mistral",
+      "What I do: I am a content writer.",
+    );
+    assert.equal(out.profession, undefined, "claim without support is dropped");
+    assert.equal(out.marital_status, undefined, "label the text never said is dropped");
+  });
+
   test("the model's picks and the rules' pins merge, rules winning their keys (PM 2026-12-03)", () => {
     /* Her question: "isn't AI evaluating all the previous answers?" The
        answer is both passes run. The model adds a structured pick the

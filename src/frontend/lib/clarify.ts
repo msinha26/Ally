@@ -866,6 +866,57 @@ export function sanitizeExtracted(
     if (drink) out.food_drink = drink;
   }
 
+  /* ---- the free-text and whole-person fields (PM 2026-12-03: "WHY WAS
+     THE AI NOT CALLED" - the model was never asked; now it may propose,
+     and these rules decide). A model claim on a FREE-TEXT field counts
+     only when the person's own words support it: every word of the claim
+     (three letters or more) must appear in the answer. The rules pass
+     is exempt, being built FROM the answer text. */
+  const freeTextFields: [keyof Answers, number][] = [
+    ["profession", 120], ["native_place", 80], ["passion", 160],
+    ["weekends", 160], ["hopes", 200],
+  ];
+  /* Scaffolding the model adds while re-voicing ("I work as...", "I'm
+     originally from...") must not fail the support test: the CONTENT
+     words must be the person's, the connective ones are Ally's. */
+  const SCAFFOLD = new Set([
+    "work", "works", "working", "from", "about", "with",
+    "like", "likes", "hoping", "passionate", "originally",
+  ]);
+  const supports = (claim: string): boolean => {
+    if (source !== "mistral") return true;
+    if (!answer.trim()) return false;
+    const said = answer.toLowerCase();
+    return claim
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 3 && !SCAFFOLD.has(w))
+      .every((w) => said.includes(w));
+  };
+  for (const [field, cap] of freeTextFields) {
+    const key = field as string;
+    if (answers[field]) continue;
+    const v = r[key];
+    if (typeof v !== "string") continue;
+    const claim = v
+      .replace(/[<>`*_]/g, "")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, cap);
+    if (claim && supports(claim)) out[field] = claim;
+  }
+  /* Whole-person labels: the model may only name what the deterministic
+     read of the same text already finds (the 2026-12-03 false-pin rule,
+     applied to marital status and gender exactly as to food). */
+  if (!answers.marital_status && typeof r.marital_status === "string") {
+    const found = maritalIn(answer);
+    if (found === r.marital_status) out.marital_status = found;
+  }
+  if (!answers.gender && typeof r.gender === "string") {
+    const found = genderIn(answer);
+    if (found === r.gender) out.gender = found;
+  }
+
   return out;
 }
 

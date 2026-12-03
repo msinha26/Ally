@@ -81,6 +81,42 @@ function extractionSchema() {
           type: ["string", "null"],
           description: "How they take their coffee or tea, in their words. Null if not said.",
         },
+        /* PM 2026-12-03 ("MISTRAL_API_KEY was set yesterday. WHY WAS THE AI
+           NOT CALLED"): these fields were never in the schema, so the model
+           could not pin them even when it read them. Now it can propose,
+           and sanitizeExtracted decides: a free-text claim counts only
+           when the person's own words support it, marital status and
+           gender only when the deterministic read agrees. */
+        profession: {
+          type: ["string", "null"],
+          description: "Their work, in their own words from the answer (e.g. 'I work as a content writer'). Null if not said.",
+        },
+        native_place: {
+          type: ["string", "null"],
+          description: "Where they are originally from, as they wrote it ('Lucknow'). Null if not said.",
+        },
+        passion: {
+          type: ["string", "null"],
+          description: "What they are passionate about or do for fun, in their own words. Null if not said.",
+        },
+        weekends: {
+          type: ["string", "null"],
+          description: "How they spend weekends, in their own words. Null if not said.",
+        },
+        hopes: {
+          type: ["string", "null"],
+          description: "What they hope their stay here will be, in their own words. Null if not said.",
+        },
+        marital_status: {
+          type: ["string", "null"],
+          enum: ["Single", "Married", "Prefer not to say", null],
+          description: "Only if the answer states it. Null otherwise.",
+        },
+        gender: {
+          type: ["string", "null"],
+          enum: ["Woman", "Man", "Prefer not to say", null],
+          description: "How they'd like to be addressed, only if the answer states it. Null otherwise.",
+        },
         distress: {
           type: "boolean",
           description:
@@ -104,7 +140,12 @@ function extractionSchema() {
             "question, never a key not in the list.",
         },
       },
-      required: ["home_area", "food_veg", "languages", "food_drink", "distress", "follow_up", "skip_questions"],
+      required: [
+        "home_area", "food_veg", "languages", "food_drink",
+        "profession", "native_place", "passion", "weekends", "hopes",
+        "marital_status", "gender",
+        "distress", "follow_up", "skip_questions",
+      ],
       additionalProperties: false,
     },
   };
