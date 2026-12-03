@@ -587,11 +587,25 @@ const MODEL_SKIPPABLE = new Set(Object.keys(COVERS));
     whose topic a free-text answer cannot state, never a duplicate.
     Everything else is dropped — the same rule as every other model
     output: the model proposes, the rules decide. */
-export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): string[] {
+export function validSkips(
+  requested: unknown,
+  upcoming: UpcomingQuestion[],
+  answer: string
+): string[] {
   if (!Array.isArray(requested)) return [];
   const skippable = new Set(upcoming.filter((q) => !q.mandatory).map((q) => q.key));
+  /* Grounded in the person's own words (PM request 2026-12-03): a skip
+      counts only if the deterministic coverage regex for that topic
+      actually matched the answer. "About a place: NA NA" is a chip tapped
+      and left empty — it grounds nothing, so the model cannot use it to
+      skip the housing questions, and they are asked later as usual.
+      The model proposes; the rules decide. */
   return [...new Set(requested)].filter(
-    (k): k is string => typeof k === "string" && skippable.has(k) && MODEL_SKIPPABLE.has(k)
+    (k): k is string =>
+      typeof k === "string" &&
+      skippable.has(k) &&
+      MODEL_SKIPPABLE.has(k) &&
+      coveredBy(answer, k)
   );
 }
 

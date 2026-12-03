@@ -271,16 +271,47 @@ const UPCOMING: UpcomingQuestion[] = [
 ];
 
 describe("validSkips", () => {
-  test("a skip is honored only for a real, skippable upcoming question", () => {
-    assert.deepEqual(validSkips(["weekends", "languages"], UPCOMING), ["weekends", "languages"]);
+  /* Every call passes the person's answer: a skip is grounded in what
+     they actually said, never the model's judgment alone (2026-12-03). */
+  test("a skip is honored only for a real, skippable, covered question", () => {
+    assert.deepEqual(
+      validSkips(["weekends", "languages"], UPCOMING, "Weekends, I like to read. I speak Hindi and English."),
+      ["weekends", "languages"]
+    );
+  });
+
+  test("an unmentioned topic grounds nothing — the model proposes, the rules decide", () => {
+    /* "About a place: NA NA" is a chip tapped and left empty. The model
+       may still name housing as covered; the rules refuse, and the wired
+       questions are asked later as usual. */
+    const withHousing: UpcomingQuestion[] = [
+      ...UPCOMING,
+      { key: "housing", prompt: "Do you have a place to stay?", mandatory: false },
+      { key: "where_you_live", prompt: "Where are you staying?", mandatory: false },
+    ];
+    assert.deepEqual(
+      validSkips(["housing", "where_you_live"], withHousing, "About a place: NA NA"),
+      []
+    );
+  });
+
+  test("a real housing answer grounds the housing skip", () => {
+    const withHousing: UpcomingQuestion[] = [
+      ...UPCOMING,
+      { key: "housing", prompt: "Do you have a place to stay?", mandatory: false },
+    ];
+    assert.deepEqual(
+      validSkips(["housing"], withHousing, "I found a flat in Koramangala"),
+      ["housing"]
+    );
   });
 
   test("never a mandatory question — that is the PM's decision, not the model's", () => {
-    assert.deepEqual(validSkips(["about_you", "weekends"], UPCOMING), ["weekends"]);
+    assert.deepEqual(validSkips(["about_you", "weekends"], UPCOMING, "Weekends, I like to read."), ["weekends"]);
   });
 
   test("never a question that is not in the upcoming list", () => {
-    assert.deepEqual(validSkips(["moved_from", "nonsense", "languages"], UPCOMING), ["languages"]);
+    assert.deepEqual(validSkips(["moved_from", "nonsense", "languages"], UPCOMING, "I speak Hindi"), ["languages"]);
   });
 
   test("never a private or preference question — the over-skip guard (2026-12-03)", () => {
@@ -288,21 +319,21 @@ describe("validSkips", () => {
        including questions no free-text answer can state. Those keys are
        dropped here, whatever the model proposes: age group, spend, the
        check-in consent, how to address you. */
-    assert.deepEqual(validSkips(["age_band", "checkin_ok"], UPCOMING), []);
+    assert.deepEqual(validSkips(["age_band", "checkin_ok"], UPCOMING, "I speak Hindi and English"), []);
   });
 
   test("never a situational question — irrelevance there is a rule, not a judgment", () => {
     /* has_place for a settled resident is removed by the catalogue's own
        appliesWhen; a model naming it is second-guessing the rule, and the
        flow's notice would list a question the person needed. */
-    assert.deepEqual(validSkips(["has_place", "home_area"], UPCOMING), []);
+    assert.deepEqual(validSkips(["has_place", "home_area"], UPCOMING, "I found a flat in Koramangala"), []);
   });
 
   test("duplicates collapse, garbage in is empty out", () => {
-    assert.deepEqual(validSkips(["weekends", "weekends"], UPCOMING), ["weekends"]);
-    assert.deepEqual(validSkips("weekends", UPCOMING), []);
-    assert.deepEqual(validSkips(null, UPCOMING), []);
-    assert.deepEqual(validSkips(undefined, UPCOMING), []);
+    assert.deepEqual(validSkips(["weekends", "weekends"], UPCOMING, "Weekends, I like to read."), ["weekends"]);
+    assert.deepEqual(validSkips("weekends", UPCOMING, "Weekends"), []);
+    assert.deepEqual(validSkips(null, UPCOMING, "Weekends"), []);
+    assert.deepEqual(validSkips(undefined, UPCOMING, "Weekends"), []);
   });
 });
 

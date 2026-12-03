@@ -239,7 +239,7 @@ export async function POST(request: Request) {
       extracted,
       followUp,
       source: "mistral",
-      skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? []),
+      skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? [], answer),
     };
     return Response.json(result);
   } catch {
