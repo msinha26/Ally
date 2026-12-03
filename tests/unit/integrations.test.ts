@@ -109,8 +109,52 @@ describe("the geocoding client", () => {
     const r = await geocodingClient().reverseToArea({ lat: 12.9352, lng: 77.6245 });
     assert.equal(r.areaId, "area-kora");
     assert.ok(r.areaName.length > 0);
+    /* The point is used once and dropped: no coordinate survives the
+       call (PRD 10.3, R-08). */
     assert.equal("lat" in r, false);
     assert.equal("lng" in r, false);
+  });
+
+  /* PM rule 2026-12-03: "Find my location must work." The next tests pin
+     the paths a real tap can take: NO key at all, and a key whose Google
+     answer names nothing Ally covers. Both must resolve to the city's
+     RUNTIME area, because the runtime list is real data. */
+
+  test("with NO key, a point still resolves to the nearest runtime area (find my location works)", async () => {
+    const hadKey = process.env.GOOGLE_MAPS_SERVER_KEY;
+    delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    setGeocodingClientForTests(null);
+    try {
+      const r = await geocodingClient().reverseToArea({ lat: 12.9352, lng: 77.6245 });
+      assert.equal(r.areaId, "area-kora", "the runtime list answers, no key needed");
+      assert.equal(r.outsideCity, false);
+      const far = await geocodingClient().reverseToArea({ lat: 19.07, lng: 72.87 }); // Mumbai
+      assert.equal(far.areaId, null, "a point outside the city resolves to nothing");
+      assert.equal(far.outsideCity, true, "and says so");
+    } finally {
+      if (hadKey !== undefined) process.env.GOOGLE_MAPS_SERVER_KEY = hadKey;
+      setGeocodingClientForTests(seedBackedGeocodingStubForTests);
+    }
+  });
+
+  test("a key whose Google answer names nothing Ally covers falls back to the nearest runtime area", async () => {
+    /* The Geocoding API can be disabled or refuse the key (REQUEST_DENIED
+       arrives as HTTP 200 with no results). The tap must still work: the
+       nearest runtime area resolves the point. */
+    process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
+    setGeocodingClientForTests(null);
+    const realFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () =>
+        Response.json({ status: "REQUEST_DENIED", results: [] })) as typeof fetch;
+      const r = await geocodingClient().reverseToArea({ lat: 12.9352, lng: 77.6245 });
+      assert.equal(r.areaId, "area-kora", "the runtime list answered when Google didn't");
+      assert.equal(r.outsideCity, false);
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.GOOGLE_MAPS_SERVER_KEY;
+      setGeocodingClientForTests(seedBackedGeocodingStubForTests);
+    }
   });
 });
 

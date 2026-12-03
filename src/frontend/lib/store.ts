@@ -1129,11 +1129,14 @@ export async function resolvePosition(
  * own fallback and by anything that already has an area rather than a point;
  * prefer resolvePosition() for anything that starts from a person.
  */
-export function areaNearest(point: { lat: number; lng: number }): Area {
-  /* The full runtime list, so a position inside any area of the city —
-     not only one with checked content — resolves to the right one. */
+export function areaNearest(point: { lat: number; lng: number }): Area | null {
+  /* The full RUNTIME list, so a position inside any area of the city —
+     not only one with checked content — resolves to the right one. PM
+     rule 2026-12-03 ("no test data"): there is no seeded fallback any
+     more; an empty list has no honest nearest area, so it answers null
+     and the caller says the position couldn't be placed. */
   const cityAreas = areas.areasSnapshot();
-  let best = seed.areas[0];
+  let best: Area | null = null;
   let bestM = Infinity;
   for (const a of cityAreas) {
     const m = rules.metresBetween(point, a.centroid);

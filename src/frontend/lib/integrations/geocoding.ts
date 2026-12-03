@@ -12,14 +12,9 @@
    nothing and the caller is told, rather than being handed the closest
    Bengaluru centroid 800 km away — see lib/map.ts areaForPosition. */
 
-import * as seed from "../seed.ts";
 import * as areas from "../areas.ts";
 import { areaForPosition } from "../map.ts";
 import type { GeocodingClient } from "./types.ts";
-
-function nearestArea(point: { lat: number; lng: number }) {
-  return areaForPosition(point).area;
-}
 
 /**
  * Finds the Ally area named anywhere in a Geocoding response.
@@ -46,11 +41,25 @@ export function matchAreaName(body: unknown): string | null {
   return null;
 }
 
+/* PM rule 2026-12-03 ("Find my location must work"): every client resolves
+   a point against the city's RUNTIME areas (live list, real centroids,
+   CITY_RADIUS_M boundary) — with a key, Google's own answer is preferred
+   and the nearest runtime area is the fallback; without one, the nearest
+   runtime area IS the answer, because the runtime list is real data, not
+   a seed. */
+function resolve(point: { lat: number; lng: number }): Promise<{
+  areaId: string | null;
+  areaName: string | null;
+  outsideCity: boolean;
+}> {
+  const r = areaForPosition(point);
+  if (!r.area) return { areaId: null, areaName: null, outsideCity: true };
+  return { areaId: r.area.id, areaName: r.area.name, outsideCity: false };
+}
+
 const stub: GeocodingClient = {
   async reverseToArea(point) {
-    const a = nearestArea(point);
-    if (!a) return { areaId: null, areaName: null, outsideCity: true };
-    return { areaId: a.id, areaName: a.name, outsideCity: false };
+    return resolve(point);
   },
 };
 
@@ -61,20 +70,20 @@ function live(key: string): GeocodingClient {
         `https://maps.googleapis.com/maps/api/geocode/json?latlng=${point.lat},${point.lng}` +
         `&result_type=sublocality&key=${encodeURIComponent(key)}`;
       const res = await fetch(url);
-      if (!res.ok) return notConfigured.reverseToArea(point);
+      /* Google down, key refused, or the Geocoding API not enabled on the
+         key: the nearest RUNTIME area answers instead, so a tap on
+         "Find my location" still works (PM rule 2026-12-03). */
+      if (!res.ok) return resolve(point);
 
       /* Matched against Ally's own areas across every component Google
-         returns. An area Ally does not cover is not one it can answer for,
-         so it falls back to the nearest one it does. */
-      /* PM rule 2026-12-03: the live call answers with an area the
-         person's city actually has, or with nothing. The old code fell
-         back to the NEAREST SEEDED area when Google's answer matched
-         nothing Ally covers - a fake area shown as real. It answers or
-         it abstains. */
+         returns. Google's named area wins when Ally covers it; when
+         Google names nothing Ally knows, the nearest runtime area
+         resolves the point honestly — real areas, real centroids,
+         never a seed. */
       const name = matchAreaName(await res.json());
       const a = name ? areas.areaByName(name) : undefined;
-      if (!a) return { areaId: null, areaName: null, outsideCity: true };
-      return { areaId: a.id, areaName: a.name, outsideCity: false };
+      if (a) return { areaId: a.id, areaName: a.name, outsideCity: false };
+      return resolve(point);
     },
   };
 }
@@ -89,11 +98,12 @@ export function setGeocodingClientForTests(c: GeocodingClient | null): void {
 /** The seed-backed fixtures, for tests to inject. */
 export const seedBackedGeocodingStubForTests: GeocodingClient = stub;
 
-/** No key: a point resolves to nothing (PM rule 2026-12-03). The person
- *  picks their area from the list instead - the PRD's own fallback. */
+/** No key: the nearest RUNTIME area answers. The runtime list is the
+ *  city's real areas now (PM rule 2026-12-03: no test data), so a shared
+ *  position resolves to a real neighbourhood without any key at all. */
 const notConfigured: GeocodingClient = {
-  async reverseToArea() {
-    return { areaId: null, areaName: null, outsideCity: false };
+  async reverseToArea(point) {
+    return resolve(point);
   },
 };
 

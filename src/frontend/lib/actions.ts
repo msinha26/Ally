@@ -197,7 +197,7 @@ export async function shareNearestAreaAction(requestId: string, lat: number, lng
   if (outsideCity || !areaId) {
     redirect(`/requests/${requestId}/people?location=outside`);
   }
-  store.setAskingFrom(requestId, { areaId, landmarkId: null });
+  store.setAskingFrom(requestId, { areaId, landmarkName: null });
   revalidatePath(`/requests/${requestId}/people`);
 }
 
