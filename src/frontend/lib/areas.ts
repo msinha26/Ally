@@ -219,10 +219,21 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
   const city = cityById(activeCityId)!;
   const b = city.bbox;
   const out: RawCityArea[] = [];
-  let pageToken: string | undefined;
-  for (let page = 0; page < 3; page++) {
-    try {
-      const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+  /* Two phrasings, because Text Search answers the WORDS, not the type
+     filter: "residential areas..." matches Google's area wording best,
+     and "neighbourhoods in ..." is the wider net for the same bbox. The
+     second runs only when the first keeps nothing, so the normal case
+     costs one call set, and a text result Google typed as a shop never
+     pads the dropdown. */
+  const queries = [
+    `residential areas and neighbourhoods in ${city.name}`,
+    `neighbourhoods and localities in ${city.name}`,
+  ];
+  for (const textQuery of queries) {
+    let pageToken: string | undefined;
+    for (let page = 0; page < 3; page++) {
+      try {
+        const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
         method: "POST",
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         headers: {
@@ -231,7 +242,7 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
           "X-Goog-FieldMask": "places.displayName,places.location,places.types,nextPageToken",
         },
         body: JSON.stringify({
-          textQuery: `residential areas and neighbourhoods in ${city.name}`,
+          textQuery,
           locationRestriction: {
             rectangle: {
               low: { latitude: b.south, longitude: b.west },
@@ -246,7 +257,8 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
            how "areas aren't loaded yet" became undiagnosable (PM report
            2026-12-03). 403 means the key or the API, 429 the quota. */
         console.warn(`[areas] Google fallback for ${activeCityId}: http ${res.status}`);
-        break;
+        return null; /* 403 is the key or the API, 429 the quota: the
+           second phrasing will answer the same, so it is not spent. */
       }
       const data = (await res.json()) as {
         places?: Array<{
@@ -267,9 +279,11 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
       }
       pageToken = data.nextPageToken;
       if (!pageToken) break;
-    } catch {
-      break; /* Google down too: the degradation rules below take over. */
+      } catch {
+        break; /* Google down too: the degradation rules below take over. */
+      }
     }
+    if (out.length > 0) break;
   }
   if (out.length === 0)
     console.warn(`[areas] Google fallback for ${activeCityId}: no result passed the area filter`);
@@ -284,7 +298,10 @@ async function overpassFetch(): Promise<RawCityArea[] | null> {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
         headers: { "User-Agent": OVERPASS_USER_AGENT },
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        statuses.push(`${endpoint}: http ${res.status}`);
+        continue;
+      }
       const data = (await res.json()) as {
         elements?: Array<{ id: number; lat?: number; lon?: number; tags?: { name?: string } }>;
       };

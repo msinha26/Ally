@@ -128,6 +128,82 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
     assert.deepEqual(list, []);
   });
 
+  test("the GOOGLE FALLBACK fills the dropdown when every Overpass mirror is down (PM: no blank dropdown)", async () => {
+    /* PM rule 2026-12-03: "I do not want to see a blank dropdown or a
+       message that location couldn't be fetched." The mirrors were DOWN
+       the day this was written - HTTP 200 with an HTML ERROR PAGE
+       (their database backend, not our request). The chain this pins:
+       Overpass first (all mirrors fail, JSON parse of the error page
+       throws), Google second (Places API (New) Text Search, paginated,
+       type-filtered), and the dropdown list comes back NON-EMPTY with
+       stable area-g- ids. */
+    const realFetch = globalThis.fetch;
+    const calls: string[] = [];
+    const googlePages = [
+      {
+        places: [
+          { displayName: { text: "Andheri West" }, location: { latitude: 19.1364, longitude: 72.8296 }, types: ["neighborhood", "sublocality_level_1"] },
+          { displayName: { text: "Bandra West" }, location: { latitude: 19.0596, longitude: 72.8296 }, types: ["sublocality_level_1"] },
+          /* A text match Google typed as a shop: must NOT pad the list. */
+          { displayName: { text: "Linking Road Shopping Market" }, location: { latitude: 19.055, longitude: 72.83 }, types: ["shopping_mall"] },
+        ],
+        nextPageToken: "page-2",
+      },
+      {
+        places: [
+          { displayName: { text: "Juhu" }, location: { latitude: 19.099, longitude: 72.826 }, types: ["neighborhood"] },
+        ],
+      },
+    ];
+    process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
+    try {
+      globalThis.fetch = (async (url: string | URL | Request, init?: Request) => {
+        const u = String(url);
+        if (u.includes("overpass")) {
+          calls.push(`overpass ${u.split("/")[2]}`);
+          /* The real failure mode: HTTP 200, HTML error body. */
+          return new Response(
+            '<?xml version="1.0"?><html><body><p><strong>Error</strong>: runtime error: open64</p></body></html>',
+            { status: 200, headers: { "content-type": "text/html" } },
+          );
+        }
+        if (u.includes("places.googleapis.com")) {
+          const body = JSON.parse(String(init?.body));
+          calls.push(`google page ${body.pageToken ? 2 : 1}`);
+          return Response.json(googlePages[body.pageToken ? 1 : 0]);
+        }
+        return Response.error();
+      }) as typeof fetch;
+      const list = await getAreas();
+      assert.ok(list.length >= 3, "the fallback filled the dropdown");
+      assert.ok(list.some((a) => a.id === "area-g-andheri-west" && a.name === "Andheri West"), "stable id minted from the name");
+      assert.ok(!list.some((a) => a.name === "Linking Road Shopping Market"), "a shop never becomes an area");
+      assert.deepEqual(list.map((a) => a.name).slice().sort(), list.map((a) => a.name), "sorted for the dropdown");
+      assert.ok(calls.some((c) => c.startsWith("google page")), "Google was asked");
+      assert.deepEqual(calls.filter((c) => c.startsWith("google")), ["google page 1", "google page 2"], "pagination followed");
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    }
+  });
+
+  test("a Google http failure names itself on the console and degrades honestly", async () => {
+    const realFetch = globalThis.fetch;
+    process.env.GOOGLE_MAPS_SERVER_KEY = "test-key";
+    try {
+      globalThis.fetch = (async (url: string | URL | Request) => {
+        const u = String(url);
+        if (u.includes("overpass")) return new Response("down", { status: 503 });
+        return new Response("API key not valid", { status: 403 });
+      }) as typeof fetch;
+      const list = await getAreas();
+      assert.deepEqual(list, [], "no invented areas when both sources fail");
+    } finally {
+      globalThis.fetch = realFetch;
+      delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    }
+  });
+
   test("a good fetch is cached, not refetched on every render", async () => {
     let calls = 0;
     setAreaFetcherForTests(async () => {
