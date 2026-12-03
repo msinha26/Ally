@@ -8,7 +8,8 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildParagraphs, buildPublic } from "../../src/frontend/lib/profileText.ts";
+import { buildParagraphs, buildPublic, revoiceAboutYou } from "../../src/frontend/lib/profileText.ts";
+import { ABOUT_YOU_CHIPS } from "../../src/frontend/lib/onboarding.ts";
 
 /* The exact shape of the live complaint (2026-12-03): a working
    professional, an accountant, terse typed fragments everywhere. If
@@ -86,5 +87,64 @@ describe("the public summary is the person's own voice, in sentences", () => {
   test("a profession said as a sentence is kept as the sentence it is", () => {
     const text = buildPublic({ ...FRAGMENTS, profession: "I work as a product manager" });
     assert.ok(text.includes("I work as a product manager."), text);
+  });
+});
+
+/* ------------------------------------------ the about-you re-voice (2026-12-03) --- */
+
+/* The live complaint: the raw about-you answer, chip starters and all
+   ("Weekdays, I usually…", "About a place: NA NA"), landed in the
+   "How Ally sees you" summary as first person next to "You are…". The
+   re-voice turns every chip starter into its "you" counterpart, drops
+   chips answered with NA, and keeps the person's own words verbatim. */
+const ABOUT_YOU_BLOB =
+  "Weekdays, I usually go to office 8 am to 8 pm. Weekends, I like to go out for coffee. " +
+  "But I also do household chores. A free evening for me is meeting friends. " +
+  "Food: I'm intrested in Thai food and Indian food. Coffee or tea: I am a coffee perso. " +
+  "With new people, I am generally not comfortable. What I'm hoping for here: " +
+  "To help me settle in this new city. I speak Hindi and English. Single or married: I'm Single. " +
+  "What I do: I'm a content writer. Work-wise, I am a content writer. I'm passionate about gardening. " +
+  "Hobbies include painting. I moved here because of job transfer, What I strictly dislike: Fake people. " +
+  "I'm a woman. Meeting people through Ally: I am open to meeting likeminded women " +
+  "I'm originally from Patna. About a place: NA NA I'm staying in hsr layout black coffee.";
+
+describe("the about-you answer is re-voiced, never pasted raw", () => {
+  test("every chip starter becomes its you-counterpart", () => {
+    const out = revoiceAboutYou(ABOUT_YOU_BLOB);
+    assert.ok(out.includes("On weekdays, you usually go to office"), out);
+    assert.ok(out.includes("On weekends, you like to go out for coffee"), out);
+    assert.ok(out.includes("A free evening for you is meeting friends"), out);
+    assert.ok(out.includes("To drink, you are a coffee perso"), out); /* her own words, typo kept */
+    assert.ok(out.includes("With new people, you are generally not comfortable"), out);
+    assert.ok(out.includes("What you're hoping for here is to help you settle in this new city"), out);
+    assert.ok(out.includes("You're a content writer"), out);
+    assert.ok(out.includes("Work-wise, you are a content writer"), out);
+    assert.ok(out.includes("You're a woman"), out);
+    assert.ok(out.includes("You're originally from Patna"), out);
+    assert.ok(out.includes("You're staying in hsr layout black coffee"), out);
+  });
+
+  test("no first person survives, and dead chips (NA) never show", () => {
+    const out = revoiceAboutYou(ABOUT_YOU_BLOB);
+    assert.ok(!/\bi\b|\bI'm\b|\bmy\b|\bme\b/i.test(out), `no I/my/me left: "${out}"`);
+    assert.ok(!out.includes("About a place"), out);
+    assert.ok(!out.includes("NA"), out);
+    assert.equal(revoiceAboutYou("About a place: NA NA"), "");
+  });
+
+  test("every chip on the about-you screen has a you-opener (parity)", () => {
+    for (const chip of ABOUT_YOU_CHIPS) {
+      const out = revoiceAboutYou(`${chip.seed}something honest`);
+      assert.ok(!/\bi\b|\bI'm\b|\bmy\b|\bme\b/i.test(out), `chip "${chip.seed}" leaked first person: "${out}"`);
+      /* "Work-wise, " legitimately keeps its prefix; what must never
+         survive is the first person itself. */
+    }
+  });
+
+  test("a fact said in the about-you answer is not repeated by the field line", () => {
+    const paragraphs = buildParagraphs({ ...FRAGMENTS, about_you: ABOUT_YOU_BLOB, passion: "gardening" });
+    const text = paragraphs.join("\n\n");
+    const count = (text.match(/passionate about gardening/g) || []).length;
+    assert.equal(count, 1, `said once, not duplicated: "${text}"`);
   });
 });

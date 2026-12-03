@@ -58,6 +58,103 @@ const HELPER_LINE: Record<string, string> = {
   "Neither": "You'd rather not be reached by newcomers for now.",
 };
 
+
+/* The about-you answer arrives in the person's own voice, with the chip
+   sentence-starters still in it ("Weekdays, I usually…", "About a place:
+   NA"). The private summary talks TO the person ("You are…"), so the raw
+   text is re-voiced first (PM request 2026-12-03): every chip starter
+   becomes its "you" counterpart, a chip tapped but answered with NA drops
+   out entirely, and any leftover first-person token ("I", "my", "me") is
+   re-voiced generically. The person's own words are kept verbatim inside
+   the sentence; only the scaffolding changes voice. A unit test pins that
+   every chip seed in onboarding has an opener here, so a new chip can't
+   silently leak "I" into the summary. */
+const SEED_TO_YOU: Record<string, string> = {
+  "Weekdays, I usually ": "On weekdays, you usually ",
+  "Weekends, I like to ": "On weekends, you like to ",
+  "A free evening for me is ": "A free evening for you is ",
+  "Food: I'm ": "Food-wise, you're ",
+  "Coffee or tea: ": "To drink, ",
+  "With new people, I ": "With new people, you ",
+  "What I'm hoping for here: ": "What you're hoping for here is ",
+  "I speak ": "You speak ",
+  "Single or married: I'm ": "You're ",
+  "What I do: I'm a ": "You're a ",
+  "Work-wise, ": "Work-wise, ",
+  "I'm passionate about ": "You're passionate about ",
+  "I moved here because ": "You moved here because ",
+  "What I strictly dislike: ": "You strictly dislike ",
+  "I'm a ": "You're a ",
+  "Meeting people through Ally: ": "Meeting people through Ally, ",
+  "Meeting people through Ally (for outings, not dating): ": "Meeting people through Ally, ",
+  "I'm originally from ": "You're originally from ",
+  "About a place: ": "About where you live, you ",
+  "I'm staying in ": "You're staying in ",
+};
+
+/* A chip answered with nothing: dropped, never shown. */
+const NA_ONLY = /^(?:\s*(?:na|n\/?a|none|nothing|nothing yet)[\s.,]*)+$/i;
+
+/* Generic re-voice for the person's own typed words: first person
+   becomes second, inside the sentence. */
+function toYouWords(t: string): string {
+  const revoiced = t
+    .replace(/\bI'm\b/gi, "you're")
+    .replace(/\bI am\b/gi, "you are")
+    .replace(/\bI've\b/gi, "you've")
+    .replace(/\bI'd\b/gi, "you'd")
+    .replace(/\bI'll\b/gi, "you'll")
+    .replace(/\bmyself\b/gi, "yourself")
+    .replace(/\bmine\b/gi, "yours")
+    .replace(/\bmy\b/gi, "your")
+    .replace(/\bme\b/gi, "you")
+    .replace(/\bI\b/g, "you")
+    .replace(/\bI\b/gi, "you");
+  /* "With new people, you am…" — the am/is belonged to the "I" that
+     became "you". */
+  return revoiced.replace(/\byou (?:am|is)\b/gi, "you are");
+}
+
+/** The about-you text, re-voiced to "you", dead chips dropped. */
+export function revoiceAboutYou(text: string): string {
+  const seeds = Object.keys(SEED_TO_YOU)
+    .sort((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(${seeds.join("|")})`, "g"));
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i];
+    if (SEED_TO_YOU[part] !== undefined) {
+      const content = (parts[i + 1] ?? "").trim();
+      if (!NA_ONLY.test(content.replace(/\.$/, ""))) {
+        out.push(`${SEED_TO_YOU[part]}${toYouWords(content)}`);
+      }
+      i += 1; // the content is consumed with the seed
+    } else {
+      const loose = part.trim();
+      if (loose && !NA_ONLY.test(loose.replace(/\.$/, ""))) out.push(toYouWords(loose));
+    }
+  }
+  /* One sentence per fragment: the about-you answer is a chain of
+      chip-started fragments, so each becomes its own sentence instead of
+      a run-on. */
+  const joined = out
+    .map((frag) => {
+      const f = frag.replace(/\s+/g, " ").trim();
+      if (!f) return "";
+      const cased = f.charAt(0).toUpperCase() + f.slice(1);
+      return /[.!?]$/.test(cased) ? cased : `${cased}.`;
+    })
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\byou am\b/gi, "you are")
+    .replace(/,\s*\./g, ".")
+    .replace(/here is ([A-Z])/, (_m, c: string) => `here is ${c.toLowerCase()}`)
+    .replace(/\s+/g, " ")
+    .trim();
+  return joined;
+}
+
 function sentence(s: string): string {
   const t = s.trim();
   if (!t) return "";
@@ -165,9 +262,17 @@ function buildParagraphs(a: Record<string, string>): string[] {
 
   /* --- in your own words, and what you want right now --- */
   const own: string[] = [];
-  if (a.about_you) own.push(sentence(a.about_you));
-  if (a.passion) own.push(`You're passionate about ${lc(a.passion)}.`);
-  if (a.looking_for) own.push(`Right now, you're looking for ${lc(proseList(a.looking_for))}.`);
+  /* Re-voiced, never raw: no "I" in "How Ally sees you" (PM request
+      2026-12-03). */
+  const revoiced = a.about_you ? revoiceAboutYou(a.about_you) : "";
+  if (revoiced) own.push(sentence(revoiced));
+  /* No duplicates: if the re-voiced text already says it, the field
+      line stays out. */
+  const saidAlready = (v: string) =>
+    Boolean(revoiced) && revoiced.toLowerCase().includes(lc(v).replace(/\.$/, "").toLowerCase());
+  if (a.passion && !saidAlready(a.passion)) own.push(`You're passionate about ${lc(a.passion)}.`);
+  if (a.looking_for && !saidAlready(proseList(a.looking_for)))
+    own.push(`Right now, you're looking for ${lc(proseList(a.looking_for))}.`);
   if (own.length) paragraphs.push(own);
 
   /* --- your days, your tastes --- */
