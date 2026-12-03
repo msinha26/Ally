@@ -100,9 +100,40 @@ const EATING_MAP: [RegExp, string][] = [
     the map's labels are deduped, and a more specific answer ("red meat too")
     does not remove the plainer one: a person may well mean both, and the
     review screen lets them strike one out. */
+/* The drink labels sit in the SAME option list — the eating question
+    offers "Coffee lover" and "Tea lover" next to "Veg only" — so the
+    coffee or tea the person already said is pre-selected on it too,
+    not asked again (PM report 2026-12-03: "Why is coffee lover not
+    selected although I mentioned earlier I love coffee? It is OK that
+    we show this question because user may have just mentioned one item
+    earlier not full"). An AFFIRMATION is required: "I don't drink
+    coffee" names coffee but refuses it, and must pin nothing. Specific
+    first, like DRINK_MAP: "green tea" and "black coffee" never also
+    pin the plain lover labels. */
+const EATING_DRINK_MAP: [RegExp, string][] = [
+  [/green tea/i, "Green tea"],
+  [/black coffee/i, "Black coffee"],
+  [/coffee lover|coffee perso|love coffee|like coffee|drink coffee|am a coffee|'m a coffee/i, "Coffee lover"],
+  [/tea lover|love tea|like tea|drink tea|am a tea|'m a tea/i, "Tea lover"],
+];
+
 export function eatingIn(text: string): string[] {
-  const hits = new Set(EATING_MAP.filter(([re]) => re.test(text)).map(([, label]) => label));
-  return [...new Set(["Veg only", "Eggitarian", "Non-veg, red meat too", "Chicken and fish, no red meat", "Jain food", "North Indian", "South Indian"])].filter((l) => hits.has(l));
+  /* The refusal is cut out BEFORE the affirmation patterns run:
+     "I don't drink coffee" contains "drink coffee", and a refusal must
+     pin nothing. */
+  const affirmed = text.replace(
+    /\bi don'?t drink (?:coffee|tea|chai)\b|\bno (?:coffee|tea|chai) for me\b/gi,
+    "",
+  );
+  const hits = new Set([
+    ...EATING_MAP.filter(([re]) => re.test(text)).map(([, label]) => label),
+    ...EATING_DRINK_MAP.filter(([re]) => re.test(affirmed)).map(([, label]) => label),
+  ]);
+  return [...new Set([
+    "Veg only", "Eggitarian", "Non-veg, red meat too", "Chicken and fish, no red meat",
+    "Coffee lover", "Tea lover", "Green tea", "Black coffee",
+    "Jain food", "North Indian", "South Indian",
+  ])].filter((l) => hits.has(l));
 }
 
 /** Drink styles, specific first so "black coffee" is never just "coffee".

@@ -50,6 +50,15 @@ describe("eating preferences in free text", () => {
 
   test("food mentioned without a stance matches nothing", () => {
     assert.deepEqual(eatingIn("I love food, I eat everything"), []);
+    /* The coffee or tea already said is pre-selected on the eating
+       question too (PM report 2026-12-03: "Why is coffee lover not
+       selected although I mentioned earlier I love coffee?"). */
+    assert.deepEqual(eatingIn("Coffee or tea: I am a coffee perso"), ["Coffee lover"]);
+    assert.deepEqual(eatingIn("I'm a tea person"), ["Tea lover"]);
+    assert.deepEqual(eatingIn("I love green tea"), ["Green tea"], "specific, not the plain lover");
+    assert.deepEqual(eatingIn("black coffee, no sugar"), ["Black coffee"]);
+    /* A refusal names the drink and pins nothing. */
+    assert.deepEqual(eatingIn("I don't drink coffee"), []);
   });
 });
 
@@ -195,6 +204,13 @@ describe("the follow-up reply maps back to the field", () => {
   test("a food reply pins the eating preference", () => {
     const out = extractFields("veg only, and I cook North Indian at home", {});
     assert.equal(out.food_veg, joinedMulti(["Veg only", "North Indian"]));
+    /* And the chip's own words carry onto the eating question's options:
+       her full answer mentions coffee, so "Coffee lover" rides along. */
+    const hers = extractFields(
+      "Food: I love non-veg and Indian food. Coffee or tea: I am a coffee perso.",
+      {},
+    );
+    assert.ok(hers.food_veg?.split(MULTI_SEP).includes("Coffee lover"), hers.food_veg);
   });
 
   test("a skip leaves the gap open but nothing invented", () => {
