@@ -433,6 +433,12 @@ describe("status, work and identity in free text", () => {
     assert.equal(anchorIn("My office is in Koramangala"), "Koramangala");
     assert.equal(anchorIn("i work in Indiranagar"), "Indiranagar");
     assert.equal(anchorIn("I'm staying in HSR Layout"), null, "where they live is not where they work");
+    /* The anchor mentioned but not pinned gets ONE deep-dive follow-up,
+       before the covered question is skipped with the answer lost
+       (2026-12-03, her payload: "Loweer Parel" - a typo - pinned
+       nothing, so she has no anchor at all). */
+    assert.equal(followUpFor("about_you", "My office or college is in Loweer Parel", {})?.gap, "anchor_address");
+    assert.equal(followUpFor("about_you", "my office is in Whitefield", {}), null, "pinned, so no follow-up");
     assert.equal(anchorIn("I work as a content writer"), null, "a profession is not a place");
     assert.equal(anchorIn("Work-wise, I am a content writer"), null);
     assert.equal(anchorIn("my office is in Narnia"), null, "a name the city does not have grounds nothing");
@@ -443,6 +449,18 @@ describe("status, work and identity in free text", () => {
     assert.equal(nativePlaceIn("I'm originally from Lucknow"), "Lucknow, Uttar Pradesh");
     assert.equal(nativePlaceIn("my hometown is a village near Kochi"), "a village near Kochi");
     assert.equal(nativePlaceIn("no place like this one"), null);
+    /* Her review payload (2026-12-03): chained chip answers, no
+       punctuation, and the capture ran into the next chip - native_place
+       was stored as "Patna About a place: I have moved to Mum". Every
+       clause now cuts at the next chip starter. */
+    assert.equal(
+      nativePlaceIn("I'm originally from Patna About a place: I have moved to Mumbai."),
+      "Patna, Bihar",
+    );
+    assert.equal(professionIn("What I do: I'm a content writer I'm passionate about gardening."),
+      "I work as a content writer");
+    assert.equal(passionIn("My hobbies and passions: gardening About my place: I'm staying in a PG"),
+      "gardening");
   });
 });
 

@@ -43,7 +43,7 @@
    explicit, unambiguous match, and everything uncertain is asked.
    =========================================================================== */
 
-import { AREAS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
+import { ABOUT_YOU_SEEDS, AREAS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
 import { COVERS, coveredBy } from "./coverage.ts";
 import * as areas from "./areas.ts";
 
@@ -253,12 +253,27 @@ export function reasonIn(text: string): string | null {
     place) are stored in the person's own words; a clause the patterns can
     bracket verbatim is those words, and anything they cannot bracket is
     left for the wired question — never paraphrased, never summarised. */
+/* Chip answers are chained in one box, often without punctuation, so a
+    clause capture can run past the end of its chip into the NEXT chip's
+    starter (2026-12-03: her native place was stored as "Patna About a
+    place: I have moved to Mum"). Every captured clause is cut at the
+    first starter it meets — longest starters first, so a prefix of
+    another starter never wins. */
+const SEED_CUT = new RegExp(
+  ABOUT_YOU_SEEDS
+    .map((s) => s.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .sort((a, b) => b.length - a.length)
+    .join("|"),
+  "i",
+);
+const cutAtSeed = (clause: string): string => clause.split(SEED_CUT)[0].trim();
+
 function clauseIn(text: string, patterns: RegExp[], cap: number): string | null {
   for (const re of patterns) {
     const m = text.match(re);
     const raw = m?.[1] ?? m?.[0];
     if (!raw) continue;
-    const clause = raw.replace(/\s+/g, " ").trim().slice(0, cap).trim();
+    const clause = cutAtSeed(raw.replace(/\s+/g, " ").trim()).slice(0, cap).trim();
     if (clause.length >= 2) return clause;
   }
   return null;
@@ -276,7 +291,9 @@ export function professionIn(text: string): string | null {
     text.match(/\bi work as\s+([^.!?]{2,80})/i) ??
     text.match(/\bmy (?:job|role|work) is\s+([^.!?]{2,80})/i);
   if (!m) return null;
-  const what = m[1].replace(/\s+/g, " ").trim().slice(0, 80).trim();
+  /* Cut at the next chip starter: chained answers run on without
+     punctuation ("...content writer I'm passionate about gardening"). */
+  const what = cutAtSeed(m[1].replace(/\s+/g, " ").trim()).slice(0, 80).trim();
   return what.length >= 2 ? `I work as ${what}` : null;
 }
 
@@ -299,7 +316,8 @@ export function passionIn(text: string): string | null {
   for (const re of patterns) {
     const raw = text.match(re)?.[1];
     if (!raw) continue;
-    const clause = raw.replace(/\s+/g, " ").trim().slice(0, 80).trim();
+    /* Cut at the next chip starter, like every clause read. */
+    const clause = cutAtSeed(raw.replace(/\s+/g, " ").trim()).slice(0, 80).trim();
     if (clause.length < 2) continue;
     const key = clause.toLowerCase();
     if (!seen.has(key)) { seen.add(key); clauses.push(clause); }
@@ -453,6 +471,26 @@ export function followUpFor(key: string, answer: string, answers: Answers): Foll
       gap: "occupation",
       prompt: "And what do you do — studying, working, at home, or something else?",
       help: "Your work came up, but not what you do — and Ally won't ask you again later.",
+    };
+  }
+  /* Where the day happens was mentioned but not pinned - "my office or
+     college is in Loweer Parel" covered the anchor question while the
+     typo pinned nothing (2026-12-03, her review payload: no anchor).
+     One deep-dive, before the question is skipped with the answer
+     lost. */
+  if (
+    coveredBy(text, "where_you_work") &&
+    !anchorIn(text) &&
+    !answers.anchor_address &&
+    /* Not when the home area already carries the place: a person who
+       just pinned where they live has their bearings, and a second
+       follow-up on the same screen is pushy, not curious. */
+    !answers.home_area
+  ) {
+    return {
+      gap: "anchor_address",
+      prompt: "And where does your day usually happen - the area?",
+      help: "You mentioned your office or college, but not where - and Ally won't ask you again later.",
     };
   }
   if (

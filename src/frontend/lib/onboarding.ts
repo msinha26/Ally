@@ -670,6 +670,21 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string; also?:
   { key: "where_you_work", label: "Where my day happens", seed: "My day is usually in " },
 ];
 
+/* Every starter a chip has EVER dropped, including the renamed ones (the
+    old text still lives in answers given before a rename). The clause
+    readers in clarify.ts cut their captures at these, because chip
+    answers are chained in one box, often without punctuation, and a
+    capture that runs on bleeds into the next chip's words (2026-12-03:
+    a native place was stored as "Patna About a place: I have moved to
+    Mum" - 80 characters of two answers). */
+export const ABOUT_YOU_SEEDS: string[] = [
+  ...ABOUT_YOU_CHIPS.map((c) => c.seed),
+  /* The starters renamed since 2026-12-03, oldest text still stored. */
+  "About a place: ", "I'm staying in ", "My office or college is in ",
+  "Food: I'm ", "Coffee or tea: ", "Work-wise, ", "What I do: I'm a ",
+  "I'm passionate about ",
+];
+
 /* ------------------------------- what Ally suggests for "looking for" ----- */
 
 /** What are you looking for from Ally? HIGH-LEVEL THEMES, not a list of
