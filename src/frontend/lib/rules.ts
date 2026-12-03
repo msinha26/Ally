@@ -202,9 +202,24 @@ export function mayPromote(): false {
 export const HOST_PLANS_MIN_LANTERNS = 25;
 
 /** Earned ONLY on a yes. Replying alone earns none; no answer is not a yes. */
-export function lanternFor(outcome: { helped: boolean } | null): { delta: number; reason: "helped" } | null {
+/** Configurable Lantern amounts — the PM's rule, a recorded divergence
+    from R-19 ("a yes is the only thing that awards a Lantern"): a
+    meaningful helper reply earns MEANINGFUL_REPLY, and a helped-yes adds
+    HELPED_BONUS more (3 total for a conversation that ended well). The
+    amounts live here so tuning them is one edit, mirrored into the
+    database's lantern_config table. */
+export const LANTERN_CONFIG = { meaningful_reply: 1, helped_bonus: 2 } as const;
+
+/** A helper's reply that the assessment judged a meaningful answer. */
+export function meaningfulReplyFor(): { delta: number; reason: "meaningful_reply" } {
+  return { delta: LANTERN_CONFIG.meaningful_reply, reason: "meaningful_reply" };
+}
+
+/** The asker said the conversation helped: the bonus, on top of whatever
+    the reply already earned. */
+export function lanternFor(outcome: { helped: boolean } | null): { delta: number; reason: "helped_bonus" } | null {
   if (!outcome || !outcome.helped) return null;
-  return { delta: 1, reason: "helped" };
+  return { delta: LANTERN_CONFIG.helped_bonus, reason: "helped_bonus" };
 }
 
 /** An upheld report zeroes the total, by compensating entry, not a wipe. */

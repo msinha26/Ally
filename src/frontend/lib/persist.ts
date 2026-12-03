@@ -1,0 +1,234 @@
+/* The database mirror: every store write that matters to continuity is
+   ALSO written to Supabase when it is configured (lib/supabase.ts). The
+   in-memory store stays the demo's truth; the database is the ledger the
+   PM asked for:
+
+   - onboarding answers stored FIRST, raw, per question key — so the
+     profile can be re-derived without re-asking
+   - the AI's summaries stored against the SAME user's onboarding answers
+   - every later profile change a NEW profile_history row: what changed,
+     who changed it, when — nothing overwritten, the live row is just the
+     newest version
+   - pick feedback (liked / not for me, per question and suggestion)
+   - conversations: the thread, its participants, every message, the
+     outcome, and the lantern ledger
+
+   Nothing here throws into the caller: a mirror write that cannot reach
+   the database is logged and skipped. The functions are fire-and-forget
+   (void-returned promises), because the app never waits on its ledger. */
+
+import { sbInsert, sbUpsert, supabaseOn } from "./supabase.ts";
+
+const nowIso = () => new Date().toISOString();
+
+/** A minimal user row, mirrored so every other table's foreign key holds. */
+export async function persistUser(user: { id: string; email: string; name: string; isNew: boolean }): Promise<void> {
+  await sbUpsert("users", [{
+    id: user.id,
+    email: user.email,
+    display_name: user.name,
+    member_kind: user.isNew ? "newcomer" : "settled",
+    updated_at: nowIso(),
+  }], "id");
+}
+
+/** Step 1 of the continuity ledger: the raw answers, written on confirm. */
+export async function persistOnboardingAnswers(
+  userId: string,
+  answers: Record<string, string>
+): Promise<void> {
+  if (!supabaseOn()) return;
+  const rows = Object.entries(answers)
+    .filter(([, v]) => v && v.trim())
+    .map(([questionKey, value]) => ({
+      user_id: userId,
+      question_key: questionKey,
+      value_text: value.slice(0, 4000),
+      modality: "typed",
+      answered_at: nowIso(),
+      updated_at: nowIso(),
+    }));
+  await sbUpsert("onboarding_answers", rows, "user_id,question_key");
+}
+
+/** Step 2: the profile (AI-written or deterministic) against the same user. */
+export async function persistProfile(
+  userId: string,
+  profile: {
+    summaryPrivate: string;
+    profession?: string; movedFrom?: string; nativePlace?: string;
+    weekends?: string; passion?: string; goals?: string;
+    eatingPreferences?: string; drinks?: string; absoluteNos?: string[];
+    spendRupees?: number; homeArea?: string; anchorArea?: string;
+    confirmedAt: string;
+  }
+): Promise<void> {
+  await sbUpsert("profiles", [{
+    user_id: userId,
+    summary_private: profile.summaryPrivate,
+    profession: profile.profession ?? null,
+    moved_from: profile.movedFrom ?? null,
+    native_place: profile.nativePlace ?? null,
+    weekends: profile.weekends ?? null,
+    passion: profile.passion ?? null,
+    goals: profile.goals ?? null,
+    eating_preferences: profile.eatingPreferences ?? null,
+    drinks: profile.drinks ?? null,
+    absolute_nos: profile.absoluteNos ?? [],
+    spend_rupees: profile.spendRupees ?? null,
+    home_area: profile.homeArea ?? null,
+    anchor_area: profile.anchorArea ?? null,
+    confirmed_at: profile.confirmedAt,
+    updated_at: nowIso(),
+  }], "user_id");
+}
+
+/** Step 3: the version history — append-only, who and when. The live row is
+    the newest version; this row is the proof of what changed. */
+export async function persistProfileVersion(
+  userId: string,
+  version: number,
+  fields: Record<string, unknown>,
+  summaryPrivate: string,
+  summaryPublic: string,
+  source: "onboarding" | "ai_draft" | "user_edit",
+  changedBy: string | null,
+  changedByLabel: "you" | "ally"
+): Promise<void> {
+  await sbInsert("profile_history", [{
+    user_id: userId,
+    version,
+    fields,
+    summary_private: summaryPrivate,
+    summary_public: summaryPublic,
+    source,
+    changed_by: changedBy,
+    changed_by_label: changedByLabel,
+  }]);
+}
+
+/** The public summary is its own agreement (R-04). */
+export async function persistPublicSummary(
+  userId: string,
+  summary: string,
+  visible: boolean
+): Promise<void> {
+  await sbUpsert("profile_public_summaries", [{
+    user_id: userId,
+    summary,
+    visible,
+    agreed_at: visible ? nowIso() : null,
+    updated_at: nowIso(),
+  }], "user_id");
+}
+
+/** For this question, this was suggested; here is what the person did. */
+export async function persistPickFeedback(
+  userId: string,
+  pick: { id: string; requestId: string; name: string; reason: string },
+  action: string,
+  reason: string | null
+): Promise<void> {
+  if (!supabaseOn()) return;
+  /* The pick and its request ride along, so the ledger joins without the
+     app having to have written them earlier. */
+  await sbUpsert("requests", [{
+    id: pick.requestId,
+    user_id: userId,
+    kind: "places",
+    question_text: "",
+    status: "answered",
+    updated_at: nowIso(),
+  }], "id");
+  await sbUpsert("picks", [{
+    id: pick.id,
+    request_id: pick.requestId,
+    name: pick.name,
+    reason: pick.reason,
+  }], "id");
+  await sbInsert("pick_feedback", [{
+    pick_id: pick.id,
+    user_id: userId,
+    action: action as never,
+    reason: reason && ["too_far", "too_loud", "too_costly", "other"].includes(reason) ? reason : "other",
+  }]);
+}
+
+/** A conversation with a local: the thread and who is in it. */
+export async function persistThread(
+  thread: {
+    id: string; requestId: string | null; kind: string; state: string;
+    startedAt: string; lastMessageAt?: string | null; endedAt?: string | null;
+  },
+  participants: Array<{ userId: string; role: string }>
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("threads", [{
+    id: thread.id,
+    request_id: thread.requestId,
+    kind: thread.kind as never,
+    state: thread.state as never,
+    started_at: thread.startedAt,
+    last_message_at: thread.lastMessageAt ?? null,
+    ended_at: thread.endedAt ?? null,
+    updated_at: nowIso(),
+  }], "id");
+  await sbUpsert("thread_participants", participants.map((p) => ({
+    thread_id: thread.id,
+    user_id: p.userId,
+    role: p.role,
+  })), "thread_id,user_id");
+}
+
+/** Every message, persisted with its status (persist-before-deliver). */
+export async function persistMessage(
+  msg: { id: string; threadId: string; senderId: string; body: string; status: string; createdAt: string }
+): Promise<void> {
+  await sbUpsert("messages", [{
+    id: msg.id,
+    thread_id: msg.threadId,
+    sender_id: msg.senderId,
+    body: msg.body,
+    status: msg.status,
+    created_at: msg.createdAt,
+  }], "id");
+}
+
+/** The asker's "did this help?" answer. */
+export async function persistOutcome(
+  threadId: string, userId: string, helped: boolean, answeredAt: string
+): Promise<void> {
+  await sbUpsert("thread_outcomes", [{
+    thread_id: threadId,
+    user_id: userId,
+    helped,
+    answered_at: answeredAt,
+  }], "thread_id,user_id");
+}
+
+/** The AI's (or the rules' fallback) judgement of a helper's reply. */
+export async function persistReplyAssessment(
+  threadId: string, messageId: string, helperId: string,
+  meaningful: boolean, rationale: string, model: string | null
+): Promise<void> {
+  await sbUpsert("helper_reply_assessments", [{
+    thread_id: threadId,
+    message_id: messageId,
+    helper_id: helperId,
+    meaningful,
+    rationale,
+    model,
+  }], "thread_id,helper_id");
+}
+
+/** The Lantern ledger: append-only, one award per reason per thread. */
+export async function persistLanternEvent(
+  userId: string, delta: number, reason: string, threadId: string | null
+): Promise<void> {
+  await sbInsert("lantern_events", [{
+    user_id: userId,
+    delta,
+    reason: reason as never,
+    thread_id: threadId,
+  }]);
+}

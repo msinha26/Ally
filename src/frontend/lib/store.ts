@@ -24,6 +24,8 @@ import * as seed from "./seed.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
+import * as persist from "./persist.ts";
+import { assessReply } from "./replyAssess.ts";
 import {
   EVENTS_SOURCE_NAME, PLACES_ATTRIBUTION_URL, PLACES_SOURCE_NAME,
   eventsClient, geocodingClient, placesClient, routesClient,
@@ -89,6 +91,14 @@ interface State {
   idUploads: Array<{ type: string; size: number; at: string }>;
   blocks: Array<{ blockerId: string; blockedId: string }>;
   lanternEvents: Array<{ userId: string; delta: number; reason: string; threadId: string | null }>;
+  /** Append-only, per user: every profile version, who changed it and when
+      (the PM's continuity rule). The live profile row is the newest
+      version; this is the proof of what changed. */
+  profileHistory: Array<{
+    userId: string; version: number; source: "onboarding" | "ai_draft" | "user_edit";
+    changedBy: string | null; changedByLabel: "you" | "ally"; at: string;
+    fields: Record<string, unknown>;
+  }>;
   feedback: Array<{ pickId: string; placeId: string | null; action: string; reason: string | null; at: string }>;
   strikes: Array<{ userId: string; messageId: string; kind: "warning" | "under_review" }>;
   consent: { version: string; grantedAt: string } | null;
@@ -188,6 +198,7 @@ function build(): State {
     idUploads: [],
     blocks: [],
     lanternEvents: [],
+    profileHistory: [],
     feedback: [],
     strikes: [],
     consent: { version: "2026-11-01", grantedAt: new Date(Date.now() - 12 * DAY_MS).toISOString() },
@@ -1018,6 +1029,17 @@ export function greeting(): string {
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at: nowIso() });
+  /* For this question, this was suggested, and this is what the person did
+     with it — the PM's ledger. */
+  if (pk) {
+    const owning = db().requests.find((r) => r.picks.some((x) => x.id === pickId));
+    if (owning)
+      void persist.persistPickFeedback(
+        actingUserId(),
+        { id: pk.id, requestId: owning.id, name: pk.name, reason: pk.reason },
+        action, reason
+      );
+  }
 
   if (action === "save") {
     if (!db().savedPickIds.includes(pickId)) db().savedPickIds.push(pickId);
@@ -1470,12 +1492,14 @@ export function sendMessage(tid: string, body: string): {
         slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
       });
     }
+    void mirrorThreadAndMessage(t, msg);
     return { message: msg, blocked: true, strike: kind };
   }
 
   msg.status = "sent";
   t.lastUsedAt = nowIso();
   t.state = "open";
+  void mirrorThreadAndMessage(t, msg);
   return { message: msg, blocked: false };
 }
 
@@ -1485,7 +1509,64 @@ export function collapseThread(tid: string): void {
   if (t && t.state === "open") t.state = "collapsed";
 }
 
-/** A yes is the ONLY thing that awards a Lantern, once per thread (R-19). */
+/** The conversation, its participants and the message, to the database
+    mirror — persist-before-deliver, so the ledger holds what actually
+    happened even if the demo restarts. */
+function mirrorThreadAndMessage(t: Thread, msg: Message): void {
+  void persist.persistThread(
+    {
+      id: t.id, requestId: t.requestId, kind: t.kind, state: t.state,
+      startedAt: t.startedAt, lastMessageAt: t.lastUsedAt,
+      endedAt: t.state === "frozen" || t.state === "closed" ? t.lastUsedAt : null,
+    },
+    [
+      { userId: t.participantIds[0], role: "asker" },
+      ...t.participantIds.slice(1).map((pid) => ({ userId: pid, role: "helper" })),
+    ]
+  );
+  void persist.persistMessage({
+    id: msg.id, threadId: msg.threadId, senderId: msg.senderId,
+    body: msg.body, status: msg.status, createdAt: msg.createdAt,
+  });
+}
+
+/** A helper's reply, judged (AI when the key is set, rules otherwise), and
+    the Lantern awarded once per conversation when the reply was a
+    meaningful answer — the PM's rule, a recorded divergence from R-19. */
+export function applyReplyAssessment(
+  threadId: string, messageId: string, helperId: string,
+  meaningful: boolean, rationale: string, model: string | null
+): void {
+  const t = threadById(threadId);
+  if (!t) return;
+  void persist.persistReplyAssessment(threadId, messageId, helperId, meaningful, rationale, model);
+  if (!meaningful) return;
+  const already = db().lanternEvents.some(
+    (e) => e.threadId === threadId && e.reason === "meaningful_reply" && e.userId === helperId
+  );
+  if (already) return;
+  const award = rules.meaningfulReplyFor();
+  db().lanternEvents.push({ userId: helperId, delta: award.delta, reason: award.reason, threadId });
+  void persist.persistLanternEvent(helperId, award.delta, award.reason, threadId);
+}
+
+/** Judge a helper's reply and apply the assessment. Fire-and-forget: the
+    message is already delivered; the judgement lands when it lands. */
+export async function judgeReply(threadId: string, messageId: string): Promise<void> {
+  const t = threadById(threadId);
+  if (!t) return;
+  const msg = db().messages.find((m) => m.id === messageId && m.threadId === threadId);
+  if (!msg || msg.status === "blocked") return;
+  /* Only a HELPER's reply can earn: the asker is the thread's first
+     participant (openThread puts them there). */
+  if (msg.senderId === t.participantIds[0]) return;
+  const a = await assessReply(msg.body);
+  applyReplyAssessment(threadId, messageId, msg.senderId, a.meaningful, a.rationale, a.model);
+}
+
+/** The asker's "did this help?" answer: a yes adds the bonus Lanterns on
+    top of the reply's (recorded divergence from R-19: a yes was the only
+    gate; now a meaningful reply earns too). */
 export function recordOutcome(tid: string, helped: boolean): void {
   const t = threadById(tid);
   if (!t || t.outcome) return;
@@ -1495,11 +1576,15 @@ export function recordOutcome(tid: string, helped: boolean): void {
   t.state = "frozen";
 
   const award = rules.lanternFor({ helped });
+  /* The outcome itself is the ledger too: which conversation, which asker,
+     helped or not, when. */
+  void persist.persistOutcome(tid, actingUserId(), helped, t.outcome.answeredAt);
   if (!award) return;
   const otherId = t.participantIds.find((p) => p !== actingUserId())!;
-  const already = db().lanternEvents.some((e) => e.threadId === tid && e.reason === "helped");
+  const already = db().lanternEvents.some((e) => e.threadId === tid && e.reason === award.reason);
   if (already) return;
   db().lanternEvents.push({ userId: otherId, delta: award.delta, reason: award.reason, threadId: tid });
+  void persist.persistLanternEvent(otherId, award.delta, award.reason, tid);
 }
 
 export function openThread(requestId: string, participantId: string): Thread {
@@ -1530,928 +1615,3 @@ export function openThread(requestId: string, participantId: string): Thread {
   const p = publicPerson(participantId)!;
   db().messages.push({
     id: id("m"), threadId: t.id, senderId: participantId,
-    body: openingLine(req, p), status: "sent", blockReason: null, createdAt: nowIso(),
-  });
-  const n = db().notifications.find((x) => x.requestId === requestId && x.helperId === participantId);
-  if (n) n.repliedAt = nowIso();
-
-  return t;
-}
-
-function openingLine(req: AllyRequest, p: PublicPerson): string {
-  if (req.kind === "housing") return `Hi! I might know a place. What's your budget and when do you need it from?`;
-  if (req.kind === "company") return `Hi! That sounds good. Which day were you thinking?`;
-  if (/safe/i.test(req.questionText)) return `Hi! I've lived in ${p.areaName} a while. Which lane do you mean?`;
-  return `Hi! Happy to help with that. What exactly do you want to know?`;
-}
-
-/* ---------------------------------------------------------- block, report -- */
-
-export function blockUser(uid: string): void {
-  if (db().blocks.some((b) => b.blockerId === actingUserId() && b.blockedId === uid)) return;
-  db().blocks.push({ blockerId: actingUserId(), blockedId: uid });
-  for (const t of db().threads) {
-    if (t.participantIds.includes(uid) && t.participantIds.includes(actingUserId())) t.state = "closed";
-  }
-}
-
-export function isBlocked(uid: string): boolean {
-  return db().blocks.some((b) => b.blockerId === actingUserId() && b.blockedId === uid);
-}
-
-export function fileReport(input: {
-  subjectId: string;
-  threadId: string | null;
-  reason: Report["reason"];
-  details: string | null;
-  conversationShared: boolean;
-  blockToo: boolean;
-}): Report {
-  const r: Report = {
-    id: id("rep"), reporterId: actingUserId(), subjectId: input.subjectId,
-    threadId: input.threadId, reason: input.reason, details: input.details,
-    conversationShared: input.conversationShared && input.threadId !== null,
-    createdAt: nowIso(), status: "received", outcome: null,
-  };
-  db().reports.unshift(r);
-
-  const priorUpheld = 0;
-  db().cases.unshift({
-    id: id("case"), kind: "report", subjectId: input.subjectId, reportId: r.id,
-    urgency: rules.urgencyFor({ kind: "report", reason: input.reason, priorUpheld }),
-    triageReason: `Reported for ${input.reason.replace(/_/g, " ")}. ${priorUpheld} prior upheld reports.`,
-    slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
-  });
-
-  if (input.blockToo) blockUser(input.subjectId);
-  return r;
-}
-
-export function myReports(): Report[] {
-  return db().reports.filter((r) => r.reporterId === actingUserId());
-}
-
-/* ------------------------------------------------------------- moderation -- */
-
-export function queue(): Array<ModerationCase & { nearBreach: boolean; breaching: boolean; subject: PublicPerson }> {
-  return db().cases
-    .filter((c) => c.state !== "decided")
-    .sort((a, b) => b.urgency - a.urgency || a.slaDueAt.localeCompare(b.slaDueAt))
-    .map((c) => ({
-      ...c,
-      nearBreach: rules.isNearBreach(c),
-      breaching: rules.isBreaching(c),
-      subject: publicPerson(c.subjectId)!,
-    }));
-}
-
-export function caseById(cid: string) {
-  const c = db().cases.find((x) => x.id === cid);
-  if (!c) return null;
-  const report = c.reportId ? db().reports.find((r) => r.id === c.reportId) ?? null : null;
-
-  /* The thread is included ONLY when the reporter shared it. It is not fetched
-     and nulled, it is never fetched (PRD 9.4). */
-  const conversation =
-    report && report.conversationShared && report.threadId
-      ? messagesIn(report.threadId).map((m) => ({ ...m, senderName: userById(m.senderId)!.displayName }))
-      : null;
-
-  /* The ID check's own material, for the moderator's eyes only: what the
-     document says, the age group it implies, and any mismatch with the
-     profile — the last as one computed line, because the stored age band
-     itself is the owner's private view and leaves it only as this
-     comparison. */
-  const subjectUser = userById(c.subjectId);
-  const privRow = db().privateAttributes.find((x) => x.userId === c.subjectId);
-  const idRead =
-    c.kind === "id_check" && subjectUser?.idDetails && privRow
-      ? {
-          name: subjectUser.idDetails.name,
-          dob: subjectUser.idDetails.dob,
-          band: rules.ageBandFromDob(subjectUser.idDetails.dob),
-          mismatch: rules.idMismatchLine(subjectUser.idDetails, {
-            displayName: subjectUser.displayName,
-            ageBand: privRow.ageBand,
-          }),
-        }
-      : null;
-
-  return {
-    case: { ...c, nearBreach: rules.isNearBreach(c), breaching: rules.isBreaching(c) },
-    subject: publicPerson(c.subjectId)!,
-    reporter: report ? publicPerson(report.reporterId)! : null,
-    report,
-    conversation,
-    priorReports: db().reports.filter((r) => r.subjectId === c.subjectId).length - (report ? 1 : 0),
-    idRead,
-  };
-}
-
-export function decideCase(cid: string, action: string, rationale: string): void {
-  const c = db().cases.find((x) => x.id === cid);
-  if (!c) return;
-  c.state = "decided";
-
-  const subject = userById(c.subjectId);
-  if (!subject) return;
-
-  if (action === "uphold_remove") {
-    subject.status = "removed";
-    const reset = rules.lanternResetFor({ lanterns: lanternsOf(subject.id) });
-    if (reset) db().lanternEvents.push({ userId: subject.id, delta: reset.delta, reason: reset.reason, threadId: null });
-    for (const t of db().threads) if (t.participantIds.includes(subject.id)) { t.state = "closed"; }
-  }
-  if (action === "relabel_broker" && !subject.accountFlags.includes("broker")) subject.accountFlags.push("broker");
-  if (action === "relabel_business" && !subject.accountFlags.includes("business")) subject.accountFlags.push("business");
-
-  /* The ID check's own two outcomes. A pass VERIFIES the person and, by
-     default, writes what the ID says onto the profile: the name printed
-     on the document, and the age group the printed date of birth puts
-     them in. There is no second confirmation — that is the point of the
-     check; the document outranks whatever the profile said before. A
-     fail returns the person to unverified and drops the ID's reading, so
-     a fresh document can be submitted. */
-  if (c.kind === "id_check") {
-    if (action === "verify_id") {
-      subject.verificationState = "verified";
-      const read = subject.idDetails;
-      if (read) {
-        subject.displayName = read.name;
-        subject.initials = rules.initialsFor(read.name);
-        const band = rules.ageBandFromDob(read.dob);
-        const priv = db().privateAttributes.find((x) => x.userId === subject.id);
-        if (band && priv) priv.ageBand = band;
-      }
-    }
-    if (action === "reject_id") {
-      subject.verificationState = "unverified";
-      subject.idDetails = null;
-    }
-  }
-
-  if (c.reportId) {
-    const r = db().reports.find((x) => x.id === c.reportId);
-    if (r) {
-      r.status = "decided";
-      r.outcome =
-        action === "uphold_remove"
-          ? `This person was removed from Ally on ${new Date().toISOString().slice(0, 10)} and can't come back.`
-          : action === "no_action"
-            ? "We reviewed this and took no action."
-            : "We relabelled this account.";
-    }
-  }
-  void rationale;
-}
-
-/* -------------------------------------------------------------------- plan -- */
-
-export function planView() {
-  const p = profile();
-  const steps = db().planSteps.filter((s) => s.userId === actingUserId());
-
-  const items = steps
-    .map((s) => ({ step: s, item: seed.contentItems.find((c) => c.id === s.contentItemId)! }))
-    // Only steps whose content applies to this person.
-    .filter(({ item }) => appliesTo(item, p));
-
-  const order: ContentItem["group"][] = ["area", "home", "essentials", "transport", "formalities"];
-  const groups = order
-    .map((g) => ({
-      group: g,
-      steps: items
-        .filter(({ item }) => item.group === g)
-        .sort((a, b) => b.item.urgency - a.item.urgency)
-        .map(({ step, item }) => ({
-          id: step.id,
-          title: item.title,
-          status: step.status,
-          hint: item.hint,
-          reorderNote: step.reorderNote,
-          bodyMd: item.bodyMd,
-          phoneNumbers: item.phoneNumbers,
-          officialLinks: item.officialLinks,
-          source: {
-            name: "Ally checked content, Bengaluru",
-            lastCheckedAt: item.lastCheckedAt,
-            stale: new Date(item.reviewDueAt) < new Date(),
-          },
-          ownerName: item.ownerName,
-        })),
-    }))
-    .filter((g) => g.steps.length > 0);
-
-  const all = groups.flatMap((g) => g.steps);
-  return {
-    groups,
-    progress: { done: all.filter((s) => s.status === "done").length, total: all.length },
-  };
-}
-
-function appliesTo(item: ContentItem, p: Profile): boolean {
-  const w = item.appliesWhen;
-  if (w.fromAbroad !== undefined && w.fromAbroad !== p.fromAbroad) return false;
-  if (w.hasPlace !== undefined && w.hasPlace !== p.hasPlace) return false;
-  if (w.movedWith !== undefined && w.movedWith !== p.movedWith) return false;
-  // A short stay has no housing group at all: the company arranged the stay.
-  if (p.stayLength === "short" && item.group === "area") return false;
-  return true;
-}
-
-export function setPlanStep(stepId: string, status: PlanStep["status"]): { note: string | null } {
-  const s = db().planSteps.find((x) => x.id === stepId);
-  if (!s) return { note: null };
-  s.status = status;
-
-  /* A re-rank always carries a user-visible reason. A silent reorder is a bug
-     (PRD 7.2 S13). */
-  if (status === "done" && s.contentItemId === "ci-area") {
-    const p = profile();
-    if (!p.hasPlace) {
-      p.hasPlace = true;
-      for (const other of db().planSteps) {
-        if (other.group === "home" && other.status === "todo") {
-          other.reorderNote = "Moved up because you found a place";
-        }
-      }
-      return { note: "Setting up the home moved up, because you found a place." };
-    }
-  }
-  return { note: null };
-}
-
-/* ------------------------------------------------------------------ rhythm -- */
-
-export function rhythm(): RhythmSlot[] {
-  return db().rhythmSlots.filter((s) => s.userId === actingUserId() && s.active);
-}
-
-export function addSlot(input: {
-  placeId: string | null;
-  title: string;
-  weekday: number;
-  startTime: string;
-  endTime: string;
-}): RhythmSlot {
-  const s: RhythmSlot = {
-    id: id("rs"), userId: actingUserId(), createdAt: nowIso(),
-    placeId: input.placeId, title: input.title,
-    weekday: input.weekday, startTime: input.startTime, endTime: input.endTime,
-    companionUserId: null, companionConsentAt: null,
-    calendarEventId: null, calendarConsentAt: null, active: true,
-  };
-  db().rhythmSlots.push(s);
-  return s;
-}
-
-/**
- * A calendar event cannot exist without its own recorded consent (R-25).
- *
- * In the stub build the event id is the placeholder below, and the write is
- * the whole point of the demo. In the live build the id comes from Google
- * itself (lib/google-calendar.ts createWeeklyEvent, called by the calendar
- * callback route only after the state, the session and the grant all
- * verified) — and recording the id and the consent in the same assignment
- * is what keeps ck_rhythm__calendar_consented true in the real schema too.
- */
-export function connectCalendar(slotId: string, eventId?: string): RhythmSlot | null {
-  const s = db().rhythmSlots.find((x) => x.id === slotId);
-  if (!s) return null;
-  s.calendarConsentAt = nowIso();
-  s.calendarEventId = eventId ?? `gcal-${s.id}`;
-  return s;
-}
-
-/* --------------------------------------------------- the calendar grant ---- */
-
-/**
- * rhythm-and-calendar.md 3.3. The token is ALREADY encrypted by the caller
- * (lib/google-calendar.ts); this store never sees the plaintext, so nothing
- * downstream can leak it. One row per person: a re-grant replaces it.
- */
-export function saveCalendarGrant(userId: string, encryptedRefreshToken: string): void {
-  const existing = db().calendarGrants.find((g) => g.userId === userId);
-  if (existing) {
-    existing.encryptedRefreshToken = encryptedRefreshToken;
-    existing.grantedAt = nowIso();
-    return;
-  }
-  db().calendarGrants.push({
-    userId, encryptedRefreshToken, grantedAt: nowIso(),
-  });
-}
-
-/** The encrypted token, for the one caller that needs it: the write path. */
-export function calendarGrant(userId: string): CalendarGrant | null {
-  return db().calendarGrants.find((g) => g.userId === userId) ?? null;
-}
-
-/**
- * Revoking deletes the token and LEAVES existing events in place — they are
- * the person's events now, not Ally's (3.3). Used by the disconnect control
- * and nowhere else.
- */
-export function revokeCalendarGrant(userId: string): void {
-  db().calendarGrants = db().calendarGrants.filter((g) => g.userId !== userId);
-}
-
-/**
- * The mirror of connectCalendar (item 18). The slot survives; the calendar
- * event and the consent that authorised it are both cleared, so a later write
- * needs its own fresh yes (R-25).
- */
-export function removeFromCalendar(slotId: string): void {
-  const s = db().rhythmSlots.find((x) => x.id === slotId);
-  if (!s) return;
-  s.calendarEventId = null;
-  s.calendarConsentAt = null;
-}
-
-/**
- * Item 19. The rhythm's own progress, and nothing about settling in: that is
- * the plan screen's progress bar, and showing it twice would make two
- * different numbers for one thing.
- */
-export function rhythmProgress(): {
-  perWeekday: number[];
-  withCalendar: number;
-  total: number;
-  streakWeeks: number;
-} {
-  const slots = rhythm();
-  return {
-    perWeekday: Array.from({ length: 7 }, (_, d) => slots.filter((s) => s.weekday === d).length),
-    withCalendar: slots.filter((s) => s.calendarEventId !== null).length,
-    total: slots.length,
-    /* Whole weeks since the earliest slot still standing was added. NOT weeks
-       attended: the records hold no attendance, and Ally deliberately never
-       asks "did you go?" (R-25). NOT weeks since arrival either, which would
-       credit someone who added their first slot today with every week they
-       have been in the city. */
-    streakWeeks: slots.length === 0
-      ? 0
-      : Math.floor(
-          (Date.now() - Math.min(...slots.map((s) => new Date(s.createdAt).getTime())))
-            / (7 * DAY_MS),
-        ),
-  };
-}
-
-export function removeSlot(slotId: string): void {
-  const s = db().rhythmSlots.find((x) => x.id === slotId);
-  if (s) { s.active = false; s.calendarEventId = null; }
-}
-
-/* -------------------------------------------------- the rhythm, day by day -- */
-
-const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** Local YYYY-MM-DD, not UTC: a slot belongs to the day the person had. */
-function dateKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-/**
- * The person's own record of one occurrence (item 41). Ally does not ask for
- * this and never infers it; the control is on the Rhythm screen and using it
- * is entirely optional (R-25).
- */
-export function markRhythm(slotId: string, date: string, outcome: "done" | "missed"): void {
-  const existing = db().rhythmMarks.find((m) => m.slotId === slotId && m.date === date);
-  if (existing) { existing.outcome = outcome; return; }
-  db().rhythmMarks.push({ slotId, date, outcome });
-}
-
-export function clearRhythmMark(slotId: string, date: string): void {
-  db().rhythmMarks = db().rhythmMarks.filter((m) => !(m.slotId === slotId && m.date === date));
-}
-
-export interface RhythmDay {
-  date: string;
-  weekdayShort: string;
-  dayOfMonth: number;
-  isToday: boolean;
-  occurrences: Array<{
-    slotId: string;
-    title: string;
-    startTime: string;
-    /** null means the person has not said. It is NOT a miss. */
-    outcome: "done" | "missed" | null;
-  }>;
-  done: number;
-  missed: number;
-  unmarked: number;
-}
-
-/**
- * Seven days, oldest first, ending `weeksBack * 7` days before today. Zero is
- * today and the six days before it; one is the seven before those, which is
- * how the screen pages backwards.
- *
- * A day lists a slot only if the slot FALLS on that weekday and already
- * existed then. A slot added today does not retroactively appear last week,
- * and cannot be marked missed for a week it did not exist in.
- */
-export function rhythmDays(weeksBack = 0): RhythmDay[] {
-  const slots = rhythm();
-  const marks = db().rhythmMarks;
-  const todayKey = dateKey(new Date());
-
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - (weeksBack * 7 + (6 - i)));
-    const key = dateKey(d);
-
-    const occurrences = slots
-      .filter((s) => s.weekday === d.getDay() && dateKey(new Date(s.createdAt)) <= key)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime))
-      .map((s) => ({
-        slotId: s.id,
-        title: s.title,
-        startTime: s.startTime,
-        outcome: marks.find((m) => m.slotId === s.id && m.date === key)?.outcome ?? null,
-      }));
-
-    return {
-      date: key,
-      weekdayShort: DAY_SHORT[d.getDay()],
-      dayOfMonth: d.getDate(),
-      isToday: key === todayKey,
-      occurrences,
-      done: occurrences.filter((o) => o.outcome === "done").length,
-      missed: occurrences.filter((o) => o.outcome === "missed").length,
-      unmarked: occurrences.filter((o) => o.outcome === null).length,
-    };
-  });
-}
-
-/* ---------------------------------------------------------------- progress -- */
-
-export const SETTLED_QUESTIONS: Array<{ part: SurveyResponse["part"]; question: string }> = [
-  { part: "finding",   question: "Was it easy to find places and services suited to your needs?" },
-  { part: "routine",   question: "Do you have places you go to regularly?" },
-  { part: "company",   question: "Have you found company suited to you?" },
-  { part: "belonging", question: "Do you feel comfortable here, that you belong and could stay, rather than lonely?" },
-];
-
-export function progressView() {
-  const d = dayCount();
-  const checkpoints = ([30, 60, 90] as const)
-    .filter((dayIndex) => d >= dayIndex)
-    .map((dayIndex) => ({
-      dayIndex,
-      parts: SETTLED_QUESTIONS.map((q) => ({
-        part: q.part!,
-        question: q.question,
-        score: db().surveys.find(
-          (s) => s.instrument === "settled" && s.part === q.part && s.dayIndex === dayIndex,
-        )?.score ?? null,
-      })),
-    }));
-
-  const activeSlots = rhythm().length;
-  const companyThreads = db().threads.filter((t) => t.kind === "company").length;
-  const plan = planView();
-
-  const gaps: Array<{ kind: string; suggestion: string; href: string }> = [];
-  if (companyThreads === 0) gaps.push({ kind: "company", suggestion: "You haven't found company yet. Ask for someone to go with.", href: "/ask?mode=company" });
-  if (activeSlots === 0) gaps.push({ kind: "routine", suggestion: "No regular places yet. Turn somewhere you liked into a weekly slot.", href: "/rhythm" });
-  if (plan.progress.done < plan.progress.total) gaps.push({ kind: "finding", suggestion: `${plan.progress.total - plan.progress.done} settle-in steps still to do.`, href: "/plan" });
-
-  return {
-    dayCount: d,
-    weekly: {
-      done: plan.groups.flatMap((g) => g.steps).filter((s) => s.status === "done").map((s) => s.title),
-      pending: plan.groups.flatMap((g) => g.steps).filter((s) => s.status === "todo").map((s) => s.title).slice(0, 4),
-      next: rhythm().map((s) => `${weekdayName(s.weekday)} ${s.startTime} · ${s.title}`),
-    },
-    checkpoints,
-    /* NPS is asked after onboarding and at day 90 only. Never weekly (R-31). */
-    npsDue: d >= 90 && !db().surveys.some((s) => s.instrument === "nps" && s.dayIndex === 90),
-    gaps,
-    report: {
-      regularPlaces: rhythm().map((s) => s.title),
-      peopleMet: db().threads
-        .filter((t) => t.participantIds.includes(actingUserId()))
-        .map((t) => publicPerson(t.participantIds.find((p) => p !== actingUserId())!)!.displayName),
-      helped: db().threads.filter((t) => t.outcome?.helped).length,
-    },
-  };
-}
-
-export function answerSurvey(input: {
-  instrument: SurveyResponse["instrument"];
-  part: SurveyResponse["part"];
-  dayIndex: SurveyResponse["dayIndex"];
-  score: number;
-}): void {
-  // One answer per question per checkpoint.
-  const existing = db().surveys.find(
-    (s) => s.instrument === input.instrument && s.part === input.part && s.dayIndex === input.dayIndex,
-  );
-  if (existing) { existing.score = input.score; return; }
-  db().surveys.push({ id: id("sv"), userId: actingUserId(), ...input, note: null });
-}
-
-export function weekdayName(d: number): string {
-  return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d];
-}
-
-/* ------------------------------------------------------------------ impact -- */
-
-/** Totals only, and the breakdown is suppressed below a small cohort, because
-    "1 of 1 person you helped feels settled" identifies that person (R-32). */
-export const IMPACT_MIN_COHORT = 5;
-
-export function impactView(helperId = "u-priya") {
-  const threads = db().threads.filter((t) => t.participantIds.includes(helperId));
-  const helped = threads.filter((t) => t.outcome?.helped).length;
-  return {
-    helperName: userById(helperId)!.displayName,
-    peopleHelped: helped,
-    lanterns: lanternsOf(helperId),
-    badge: rules.badgeFor(lanternsOf(helperId)),
-    suppressedForSmallCohort: helped < IMPACT_MIN_COHORT,
-    outcomes: helped >= IMPACT_MIN_COHORT
-      ? { foundPlace: 0, keepRhythm: 0, foundCompany: 0, feelSettled: 0 }
-      : null,
-    npsDue: false,
-  };
-}
-
-/* ------------------------------------------------------------------- me ----- */
-
-export function meView() {
-  const me = currentUser();
-  const p = profile();
-  const priv = db().privateAttributes.find((x) => x.userId === me.id)
-    ?? { userId: me.id, gender: "undisclosed" as const, ageBand: "25_34" as const };
-  const hs = db().helperSettings.find((h) => h.userId === me.id) ?? null;
-  const ck = db().checkins.find((c) => c.userId === me.id)!;
-
-  return {
-    displayName: me.displayName,
-    initials: me.initials,
-    /* The person's own Lanterns, shown with the mark on their profile
-       (item 28). Already public via publicPerson, so nothing new is exposed. */
-    lanterns: lanternsOf(me.id),
-    badge: rules.badgeFor(lanternsOf(me.id)),
-    summaryPrivate: p.summaryPrivate,
-    learnings: db().learnings.filter((l) => l.userId === me.id && !l.removedByUser),
-    publicSummary: me.publicSummary,
-    verification: {
-      state: me.verificationState,
-      dueAt: me.verificationDueAt,
-      daysLeft: rules.daysLeft(me.verificationDueAt),
-      accessLevel: rules.accessLevel(),
-    },
-    basics: {
-      budgetMinor: p.budgetDefaultMinor,
-      areaName: seed.areaById(me.homeAreaId ?? "")?.name ?? null,
-      anchorName: seed.areaById(me.anchorAreaId ?? "")?.name ?? null,
-    },
-    openToPeople: p.openToPeople,
-    checkins: ck,
-    connections: connections(),
-    missingConnections: missingConnections(),
-    helperSettings: hs,
-    /* The owner's own view only, and labelled. Present in no other response. */
-    privateAttributes: { gender: priv.gender, ageBand: priv.ageBand },
-    absoluteNos: p.absoluteNos,
-    languages: me.languages,
-    /* What the person told Ally about themselves in onboarding. Shown on the
-       Settings screen so the profile is visible, not just used for ranking:
-       the old Me tab carried these, and moving the tab must not lose them. */
-    personality: p.personality,
-    interests: me.interests,
-  };
-}
-
-/* ------------------------------------------------------------ connections -- */
-
-export function connections(): Connections {
-  return db().connections.find((c) => c.userId === actingUserId())!;
-}
-
-/** What is still unconnected, in the order Ally should ask for it. */
-/**
- * What still needs the person (item 29). Surfaced as one dot on the Settings
- * tab and named on the Settings screen, instead of two standing cards on Home.
- *
- * The dot clears ONLY when every one of these is done: ID verification,
- * WhatsApp, Gmail and Google Calendar all connected. Each missing connection
- * is its own outstanding task — connecting WhatsApp alone never counts as
- * "reachable enough" — and the count says how many are left, so the person
- * is never left guessing what the dot still wants.
- *
- * None of these blocks anything: verification blocks nothing before day 14
- * (R-06), being unreachable blocks nothing at all — it only means Ally
- * cannot check in first — and the calendar is still a per-write yes (R-25).
- * The dot prompts; it never locks.
- */
-export function settingsAlerts(): {
-  verification: boolean;
-  whatsapp: boolean;
-  gmail: boolean;
-  calendar: boolean;
-  count: number;
-} {
-  const verification = currentUser().verificationState !== "verified";
-  const c = connections();
-  const whatsapp = !c.whatsapp.connected;
-  const gmail = !c.email.connected;
-  const calendar = !c.googleCalendar.connected;
-  return {
-    verification,
-    whatsapp,
-    gmail,
-    calendar,
-    count:
-      (verification ? 1 : 0) +
-      (whatsapp ? 1 : 0) +
-      (gmail ? 1 : 0) +
-      (calendar ? 1 : 0),
-  };
-}
-
-export function missingConnections(): ConnectionKey[] {
-  const c = connections();
-  const out: ConnectionKey[] = [];
-  if (!c.whatsapp.connected) out.push("whatsapp");
-  if (!c.email.connected) out.push("email");
-  if (!c.googleCalendar.connected) out.push("googleCalendar");
-  return out;
-}
-
-/**
- * Connecting a channel IS the consent to be reached on it, and each is its own
- * grant: WhatsApp never implies email, and neither implies the calendar
- * (PRD 8.7). A number given here is never shown to another member.
- */
-export function connectChannel(key: ConnectionKey, value?: string): Connections {
-  const c = connections();
-  const at = nowIso();
-
-  if (key === "whatsapp") {
-    const digits = (value ?? "").replace(/\D/g, "");
-    if (digits.length < 10) throw new Error("invalid_number");
-    c.whatsapp = { connected: true, numberHint: `•••• ${digits.slice(-4)}`, connectedAt: at };
-    addChannel("whatsapp");
-  }
-  if (key === "email") {
-    const address = (value ?? "").trim() || currentUser().email;
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) throw new Error("invalid_email");
-    c.email = { connected: true, address, connectedAt: at };
-    addChannel("email");
-  }
-  if (key === "googleCalendar") {
-    c.googleCalendar = { connected: true, connectedAt: at };
-  }
-  return c;
-}
-
-export function disconnectChannel(key: ConnectionKey): Connections {
-  const c = connections();
-  if (key === "whatsapp") {
-    c.whatsapp = { connected: false, numberHint: null, connectedAt: null };
-    removeChannel("whatsapp");
-  }
-  if (key === "email") {
-    c.email = { connected: false, address: null, connectedAt: null };
-    removeChannel("email");
-  }
-  if (key === "googleCalendar") {
-    /* Revoking deletes the token and LEAVES existing events in place: they are
-       the person's events now, not Ally's (rhythm-and-calendar.md 3.3). */
-    revokeCalendarGrant(actingUserId());
-    c.googleCalendar = { connected: false, connectedAt: null };
-    for (const slot of db().rhythmSlots) {
-      if (slot.userId === actingUserId()) slot.calendarEventId = null;
-    }
-  }
-  return c;
-}
-
-function addChannel(ch: "whatsapp" | "email"): void {
-  const ck = db().checkins.find((x) => x.userId === actingUserId())!;
-  if (!ck.channels.includes(ch)) ck.channels.push(ch);
-}
-
-function removeChannel(ch: "whatsapp" | "email"): void {
-  const ck = db().checkins.find((x) => x.userId === actingUserId())!;
-  ck.channels = ck.channels.filter((c) => c !== ch);
-  // Never leave someone unreachable: the in-app surface always exists.
-  if (ck.channels.length === 0) ck.channels = ["app"];
-}
-
-export function removeLearning(lid: string): void {
-  const l = db().learnings.find((x) => x.id === lid);
-  if (l) l.removedByUser = true;
-}
-
-export function setPublicSummaryVisible(visible: boolean): void {
-  const me = currentUser();
-  me.publicSummary.visible = visible;
-  me.publicSummary.agreedAt = visible ? nowIso() : me.publicSummary.agreedAt;
-}
-
-/** The person's own words for what others see. They may edit the summary
-    itself on Settings, not only hide it: it is their statement, and Ally
-    does not rewrite it. Capped, because it is shown beside a pin. */
-export function setPublicSummaryText(text: string): void {
-  const me = currentUser();
-  me.publicSummary.summary = text.trim().slice(0, 300);
-}
-
-/** Onboarding is confirmed: the answers become the Profile the person
-    (and only they) see. Written ONCE, at the review screen's "Looks
-    right" — the whole point of that screen is that nothing is kept until
-    the person says it is right. Each field is copied only when the answer
-    exists; an unanswered question leaves the field unset, and the Profile
-    tab says "not set yet", never a guess. The summary text is the EDITED
-    one: if the person fixed a word on the review screen, that is the
-    profile, not the composition. */
-export function applyOnboardingAnswers(
-  answers: Record<string, string>,
-  summaryPrivate: string
-): void {
-  const p = profile();
-  if (answers.profession) p.profession = answers.profession;
-  if (answers.moved_from) p.movedFrom = answers.moved_from;
-  if (answers.native_place) p.nativePlace = answers.native_place;
-  if (answers.weekends) p.weekends = answers.weekends;
-  if (answers.passion) p.passion = answers.passion;
-  if (answers.hopes) p.goals = answers.hopes;
-  if (answers.food_veg) p.eatingPreferences = answers.food_veg;
-  if (answers.food_drink) p.food.drinks = answers.food_drink;
-  if (answers.absolute_nos)
-    p.absoluteNos = answers.absolute_nos.split(",").map((x) => x.trim()).filter(Boolean);
-  p.confirmedAt = nowIso();
-  if (summaryPrivate.trim()) p.summaryPrivate = summaryPrivate.trim();
-}
-
-/** The person edits their own profile from the Profile tab. NAME and
-    GENDER are deliberately absent: the name is confirmed by the ID
-    verification check (the document is the source of truth), and gender
-    is the private attribute asked once. Everything else is theirs.
-    Every value is validated against the same lists the pickers use, and
-    anything that does not validate is IGNORED, never coerced — the
-    profile keeps its previous value rather than take a guess. */
-export interface ProfileDetailsInput {
-  profession?: string;
-  movedFrom?: string;
-  nativePlace?: string;
-  weekends?: string;
-  passion?: string;
-  goals?: string;
-  eatingPreferences?: string;
-  neverSuggest?: string[];
-  spendRupees?: number;
-  homeAreaName?: string;
-  anchorAreaName?: string;
-}
-
-/** "How Ally sees you" in the person's own edited words, saved from the
-    Profile tab the same way the review screen saves it. Capped, because a
-    private profile is a note, not a book. */
-export function setPrivateSummary(text: string): void {
-  const t = text.trim();
-  if (t) profile().summaryPrivate = t.slice(0, 4000);
-}
-
-export function updateProfileDetails(input: ProfileDetailsInput): void {
-  const me = currentUser();
-  const p = profile();
-
-  if (input.profession !== undefined) p.profession = input.profession.trim() || undefined;
-  if (input.movedFrom !== undefined) p.movedFrom = input.movedFrom.trim() || undefined;
-  if (input.nativePlace !== undefined) p.nativePlace = input.nativePlace.trim() || undefined;
-  if (input.weekends !== undefined) p.weekends = input.weekends.trim() || undefined;
-  if (input.passion !== undefined) p.passion = input.passion.trim() || undefined;
-  if (input.goals !== undefined) p.goals = input.goals.trim() || undefined;
-  if (input.eatingPreferences !== undefined)
-    p.eatingPreferences = input.eatingPreferences.trim() || undefined;
-  if (input.neverSuggest !== undefined) p.absoluteNos = input.neverSuggest;
-
-  /* A spend of ₹0 is a real answer ("free things only"); only a value the
-    money rule refuses is ignored. */
-  if (input.spendRupees !== undefined && Number.isFinite(input.spendRupees) && input.spendRupees >= 0)
-    p.budgetDefaultMinor = Math.round(input.spendRupees * 100);
-
-  /* Areas by NAME, matched against the city's own list: what the person
-     sees on the screen is what the rules score by, and a name outside the
-     list cannot become a pin. */
-  if (input.homeAreaName !== undefined) {
-    const area = seed.areas.find((a) => a.name === input.homeAreaName);
-    me.homeAreaId = area ? area.id : me.homeAreaId;
-  }
-  if (input.anchorAreaName !== undefined) {
-    const area = input.anchorAreaName
-      ? seed.areas.find((a) => a.name === input.anchorAreaName)
-      : undefined;
-    me.anchorAreaId = area ? area.id : null;
-  }
-}
-
-/** Open to being a helper, as one yes/no toggle (R-33).
-    Yes opens (or re-opens) the helper row; no stops it. The weekly limit
-    and kind are NOT asked at the toggle: a first yes starts at the default
-    cap of 4 a week as a "both" helper, and a returning yes keeps whatever
-    limit and kind the person last had — stopped rows survive, so coming
-    back is one move. null stays reserved for "no limit", which only a
-    deliberate edit sets; the toggle never touches it. */
-export function setHelperOpen(
-  open: boolean,
-  weeklyLimit?: number | null,
-  role?: HelperRole,
-  companyFor?: "any" | "men" | "women",
-): void {
-  const meId = actingUserId();
-  const existing = db().helperSettings.find((h) => h.userId === meId);
-  if (!open) {
-    /* Stopped, not deleted: their areas, topics and hours survive, so coming
-       back is one toggle, not onboarding again. */
-    if (existing) existing.stopped = true;
-    return;
-  }
-  if (existing) {
-    existing.stopped = false;
-    if (role) existing.role = role;
-    if (typeof weeklyLimit === "number") existing.weeklyLimit = Math.max(1, weeklyLimit);
-    if (companyFor) existing.companyFor = companyFor;
-    return;
-  }
-  const u = currentUser();
-  db().helperSettings.push({
-    userId: meId,
-    role: role ?? "both",
-    companyFor: companyFor ?? "any",
-    areas: u.homeAreaId ? [u.homeAreaId] : [],
-    topics: [],
-    languages: u.languages.map((l) => l.code),
-    hours: {},
-    channels: ["app"],
-    weeklyLimit: typeof weeklyLimit === "number" ? Math.max(1, weeklyLimit) : 4,
-    pausedUntil: null,
-    stopped: false,
-  });
-}
-
-export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings {
-  const ck = db().checkins.find((c) => c.userId === actingUserId())!;
-  Object.assign(ck, patch);
-  return ck;
-}
-
-/**
- * Records that an ID was submitted, and what kind of file it was.
- *
- * THE BYTES ARE DELIBERATELY NOT KEPT. The screen promises the document is
- * stored encrypted on servers in India, readable only by the verification
- * check and, if a check fails, by a moderator (R-06, ADR-0002). This build
- * cannot do any of that, and keeping the file anyway would make the screen's
- * promise false. So the file is checked against the fixed rules, its type and
- * size are recorded, and the bytes are dropped.
- *
- * This is the seam where the real system hands the file to S3 with a KMS key
- * and queues the verification check.
- */
-export function submitVerification(
-  meta?: { type: string; size: number },
-  idRead?: { name: string; dob: string }
-): void {
-  const me = currentUser();
-  me.verificationState = "submitted";
-  if (meta) db().idUploads.push({ type: meta.type, size: meta.size, at: nowIso() });
-
-  /* What the ID says, kept for the check. The verification CHECK is a check
-     of the NAME and the DATE OF BIRTH on the document: the moderator (in
-     the shipped product, the document reader) compares them with the
-     profile, and on a pass the profile takes the ID's name and age group
-     BY DEFAULT — the document is the source of truth for who someone is.
-     The exact date of birth never reaches the profile; only the band does. */
-  me.idDetails = idRead ? { name: idRead.name.trim(), dob: idRead.dob } : null;
-
-  const priv = db().privateAttributes.find((x) => x.userId === me.id);
-  const mismatch =
-    idRead && priv
-      ? rules.idMismatchLine(idRead, { displayName: me.displayName, ageBand: priv.ageBand })
-      : "";
-
-  /* The check is a moderator queue item, as it was before the upload became
-     real: an ID still gets looked at by a person. A name or age mismatch is
-     named in the triage line, because that is exactly what the check
-     is checking. */
-  db().cases.unshift({
-    id: id("case"), kind: "id_check", subjectId: actingUserId(), reportId: null,
-    urgency: 25,
-    triageReason: mismatch
-      ? `ID submitted, awaiting review. ${mismatch}.`
-      : "ID submitted, awaiting review.",
-    slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
-  });
-}
-
-export { seed };

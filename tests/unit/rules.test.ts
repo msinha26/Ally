@@ -19,7 +19,7 @@ import {
   shouldFreeze, threadStatus,
   accessLevel, assertRadius, badgeFor, bannedWordCheck, computeConfidence,
   daysLeft, distressCheck, helperNotifiable, isNearBreach, labelsFor,
-  lanternFor, lanternResetFor, localAskable, mayPromote, mayShareNumber,
+  LANTERN_CONFIG, lanternFor, lanternResetFor, meaningfulReplyFor, localAskable, mayPromote, mayShareNumber,
   mayWiden, metresBetween, misuseCheck, personMatchable, practicalFit,
   publicSummaryShowable, safetyFlagFor, shouldRemove, stripAbsoluteNos,
   urgencyFor, verificationDueAt, visibleForCompany, visibleForQuestions,
@@ -238,8 +238,18 @@ describe("a helper's own terms (R-33)", () => {
 /* ------------------------------------------------------------- lanterns --- */
 
 describe("Lanterns on a yes only (R-19)", () => {
-  test("a yes awards one", () => {
-    assert.deepEqual(lanternFor({ helped: true }), { delta: 1, reason: "helped" });
+  test("a yes awards the helped bonus (PM rule, R-19 divergence)", () => {
+    assert.deepEqual(lanternFor({ helped: true }), { delta: 2, reason: "helped_bonus" });
+  });
+
+  test("a meaningful reply earns one, once", () => {
+    assert.deepEqual(meaningfulReplyFor(), { delta: 1, reason: "meaningful_reply" });
+  });
+
+  test("the amounts are configurable and total three per conversation", () => {
+    assert.equal(LANTERN_CONFIG.meaningful_reply, 1);
+    assert.equal(LANTERN_CONFIG.helped_bonus, 2);
+    assert.equal(LANTERN_CONFIG.meaningful_reply + LANTERN_CONFIG.helped_bonus, 3);
   });
 
   test("a no awards none", () => {

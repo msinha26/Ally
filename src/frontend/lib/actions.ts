@@ -15,6 +15,7 @@ import { redirect } from "next/navigation";
 import * as store from "./store";
 import * as auth from "./auth";
 import * as rules from "./rules";
+import * as persist from "./persist";
 import { MOVE_FROM_OPTIONS } from "./onboarding";
 import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
@@ -298,7 +299,11 @@ export async function sendMessageAction(formData: FormData) {
   if (!threadId || !body) return;
 
   try {
-    store.sendMessage(threadId, body);
+    const sent = store.sendMessage(threadId, body);
+    /* The reply-assessment call: a helper's meaningful reply earns its
+       Lantern (the PM's rule). Fire-and-forget — the message is already
+       delivered; the judgement lands when it lands. */
+    if (!sent.blocked) void store.judgeReply(threadId, sent.message.id);
   } catch {
     return;
   }
@@ -501,6 +506,10 @@ export async function publicSummaryAction(formData: FormData) {
   const edited = String(formData.get("summary") ?? "").trim();
   if (edited.length > 0) store.setPublicSummaryText(edited);
   store.setPublicSummaryVisible(formData.get("visible") === "on");
+  /* The public summary is its own agreement; the database mirror holds it
+     with its visibility, so the ledger knows what others could see, when. */
+  const me = store.currentUser();
+  void persist.persistPublicSummary(me.id, me.publicSummary.summary, me.publicSummary.visible);
   revalidatePath("/settings");
   revalidatePath("/profile");
 }

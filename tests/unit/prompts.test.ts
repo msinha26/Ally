@@ -10,7 +10,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  CLARIFYER_PROMPT, PROFILE_WRITER_PROMPT, GUARDRAILS_FILE, PROMPT_PARTS, VOICE_FILE, composeSystemPrompt,
+  CLARIFYER_PROMPT, PROFILE_WRITER_PROMPT, REPLY_ASSESSOR_PROMPT, GUARDRAILS_FILE, PROMPT_PARTS, VOICE_FILE, composeSystemPrompt,
 } from "../../src/frontend/lib/prompts/compose.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -162,6 +162,30 @@ describe("the profile-writer prompt (profile-writer.v1.md)", () => {
     /* The voice block is in this prompt too. */
     assert.match(composed, /thoughtful local friend: warm, plain, short/i);
     assert.ok(!/<!--[\s\S]*?-->/.test(composed));
+  });
+});
+
+describe("the helper-reply-assessor prompt (helper-reply-assessor.v1.md)", () => {
+  const template = readFileSync(join(ROOT, REPLY_ASSESSOR_PROMPT), "utf8");
+
+  test("carries the PRD 12.3 parts, in order", () => {
+    for (const part of PROMPT_PARTS) {
+      if (part === "Guardrails") assert.ok(template.includes(`{{${GUARDRAILS_FILE}}}`));
+      else if (part === "Voice") assert.ok(template.includes(`{{${VOICE_FILE}}}`));
+      else assert.match(template, new RegExp(`## ${part}\\b`));
+    }
+  });
+
+  test("judges substance, not length or kindness", () => {
+    assert.match(template, /Length is not substance/);
+    assert.match(template, /meaningful is true only when the reply carries substance/);
+    assert.match(template, /Judge only what is given to you in this message/);
+  });
+
+  test("composes with both shared blocks", () => {
+    const composed = composeSystemPrompt(REPLY_ASSESSOR_PROMPT, [ROOT]);
+    assert.ok(!/\{\{[^}]+\}\}/.test(composed));
+    assert.match(composed, /thoughtful local friend: warm, plain, short/i);
   });
 });
 
