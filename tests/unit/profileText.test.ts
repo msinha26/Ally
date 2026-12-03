@@ -110,6 +110,43 @@ const ABOUT_YOU_BLOB =
   "I'm a woman. Meeting people through Ally: I am open to meeting likeminded women " +
   "I'm originally from Patna. About a place: NA NA I'm staying in hsr layout black coffee.";
 
+describe("the drink is said once, never twice", () => {
+  test("the food line carries food, the drink line the drink (PM report 2026-12-03)", () => {
+    /* Her report, verbatim: "Food-wise, you're north indian and coffee
+       lover. And to drink, it's coffee." - the coffee was said twice,
+       once as a food label and once as the drink. */
+    const a = {
+      name: "Meha", is_new: "Yes, I'm new here",
+      food_veg: "North Indian | Coffee lover",
+      food_drink: "Coffee",
+    };
+    const text = buildParagraphs(a as never).join(" ");
+    assert.ok(text.includes("Food-wise, you're north indian."), text);
+    assert.ok(text.includes("And to drink, it's coffee."), text);
+    assert.ok(!/coffee lover/i.test(text), "the drink label is not repeated in the food line");
+  });
+
+  test("the drink picked on the eating question still gets its line", () => {
+    const a = {
+      name: "Meha", is_new: "Yes, I'm new here",
+      food_veg: "North Indian | Coffee lover",
+      /* no food_drink: the label is all Ally has, and it is enough. */
+    };
+    const text = buildParagraphs(a as never).join(" ");
+    assert.ok(text.includes("And to drink, it's coffee lover."), text);
+  });
+
+  test("the public summary's eating line carries no drink either", () => {
+    const a = {
+      name: "Meha", is_new: "Yes, I'm new here",
+      food_veg: "North Indian | Coffee lover",
+      food_drink: "Coffee",
+    };
+    const pub = buildPublic(a as never);
+    assert.ok(!/coffee/i.test(pub), pub);
+  });
+});
+
 describe("the about-you answer is re-voiced, never pasted raw", () => {
   test("every chip starter becomes its you-counterpart", () => {
     const out = revoiceAboutYou(ABOUT_YOU_BLOB);

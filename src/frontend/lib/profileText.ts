@@ -214,6 +214,13 @@ const OCCUPATION_PHRASE: Record<string, string> = {
   "Retired": "retired",
 };
 
+/* The drink labels ride in the eating multi (the eating question offers
+   "Coffee lover" next to "Veg only"), but they are DRINK vocabulary: said
+   once, in the drink line, never repeated in the food line (PM report
+   2026-12-03: "this has been phrased redundantly - Food-wise, you're
+   north indian and coffee lover. And to drink, it's coffee."). */
+const DRINK_LABELS = ["Coffee lover", "Tea lover", "Green tea", "Black coffee"];
+
 /** A multi-select answer, back to a list. */
 const multi = (v: string | undefined): string[] =>
   (v ?? "").split(" | ").map((x) => x.trim()).filter(Boolean);
@@ -349,9 +356,15 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.hopes) days.push(`What would make your stay comfortable and memorable for you is ${lc(a.hopes)}.`);
   const personality = multi(a.meeting_people).map(shortLabel);
   if (personality.length) days.push(`You'd describe yourself as ${personality.map(lc).join(", ")}.`);
-  const eating = multi(a.food_veg);
-  if (eating.length) days.push(`Food-wise, you're ${proseList(a.food_veg).toLowerCase()}.`);
-  if (a.food_drink) days.push(`${eating.length ? "And to drink" : "To drink"}, it's ${lc(a.food_drink)}.`);
+  const allEating = multi(a.food_veg);
+  const eating = allEating.filter((l) => !DRINK_LABELS.includes(l));
+  const drinkLabels = allEating.filter((l) => DRINK_LABELS.includes(l));
+  if (eating.length) days.push(`Food-wise, you're ${proseList(eating.join(" | ")).toLowerCase()}.`);
+  /* The drink is said once: the drink field's own words when there are
+     any (they can be more specific - "filter coffee"), else the labels
+     picked on the eating question. */
+  const drinkSaid = a.food_drink || drinkLabels.map((l) => l.toLowerCase()).join(" and ");
+  if (drinkSaid) days.push(`${eating.length ? "And to drink" : "To drink"}, it's ${lc(drinkSaid)}.`);
   if (days.length) paragraphs.push(days);
 
   /* --- the rules you set --- */
@@ -388,7 +401,7 @@ function buildPublic(a: Record<string, string>): string {
   const to = a.city?.trim() || "Bengaluru";
   bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
 
-  const eating = multi(a.food_veg);
+  const eating = multi(a.food_veg).filter((l) => !DRINK_LABELS.includes(l));
   if (eating.length) bits.push(`I eat ${eating.slice(0, 2).join(" and ").toLowerCase()}.`);
 
   const leisure = a.weekends || a.free_time || (a.about_you ? leisureFromAbout(a.about_you) : "");
