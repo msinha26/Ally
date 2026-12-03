@@ -92,25 +92,44 @@ export function GoogleAreaMap({
         for (const m of markersRef.current) {
           (m as { setMap: (v: null) => void }).setMap(null);
         }
+        /* The pin shape (PM request 2026-12-03): a classic teardrop marker —
+           a circle with a white dot in it and a point at the bottom. The
+           PERSON'S pin is dark blue; the LOCALS' pins are red. Selection is
+           size, not colour: the selected pin is drawn larger, so a red pin
+           never has to change hue to be "the one you're looking at". The
+           icon is an inline SVG, so the two colours and the white dot are
+           one image, not three stacked markers. */
+        const gMaps = g.maps as unknown as {
+          Marker: new (o: unknown) => unknown;
+          Size: new (w: number, h: number) => unknown;
+          Point: new (x: number, y: number) => unknown;
+        };
+        const PIN_BLUE = "#1b3b6f";
+        const PIN_RED = "#d0312d";
+        const teardrop = (fill: string, width: number) => {
+          const height = Math.round((width * 42) / 30);
+          const svg =
+            `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 30 42">` +
+            `<path d="M15 41.5 C 13 36 3 24.5 3 15 A 12 12 0 1 1 27 15 C 27 24.5 17 36 15 41.5 Z" ` +
+            `fill="${fill}" stroke="#ffffff" stroke-width="1.6"/>` +
+            `<circle cx="15" cy="15" r="4.6" fill="#ffffff"/></svg>`;
+          return {
+            url: "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg),
+            scaledSize: new gMaps.Size(width, height),
+            /* The point of the pin sits ON the area centroid, never the
+               middle of the image floating above it. */
+            anchor: new gMaps.Point(15, 41.5),
+          };
+        };
+
         markersRef.current = pins.map((pin) => {
-          const marker = new (g.maps as unknown as {
-            Marker: new (o: unknown) => unknown;
-          }).Marker({
+          const marker = new gMaps.Marker({
             position: pin.areaCentroid,
             map: mapRef.current,
             title: pin.you
               ? `You, in ${pin.areaName}`
               : `${pin.areaName}${pin.replied ? " · replied" : ""}${pin.chatting ? " · chat started" : ""}`,
-            icon: {
-              path: (g.maps as unknown as { SymbolPath: { CIRCLE: unknown } }).SymbolPath.CIRCLE,
-              scale: pin.id === selectedId ? 12 : 8,
-              /* Three states, one colour each: chatting (deep, thick white
-                 ring) > replied (deep, plain ring) > just notified (mid). */
-              fillColor: pin.you ? "#ffffff" : pin.chatting || pin.replied ? "#8c2f4b" : "#d9708c",
-              fillOpacity: 1,
-              strokeColor: pin.you ? "#8c2f4b" : "#ffffff",
-              strokeWeight: pin.you ? 3 : pin.chatting ? 5 : 2,
-            },
+            icon: teardrop(pin.you ? PIN_BLUE : PIN_RED, pin.id === selectedId ? 40 : 28),
           });
           if (onSelect && !pin.you) {
             (marker as { addListener: (e: string, f: () => void) => void }).addListener(
