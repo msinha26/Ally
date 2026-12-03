@@ -41,35 +41,42 @@ function StateCityPicker({ value, onValue, state, onState }: {
   state: string; onState: (state: string) => void;
 }) {
   const activeState = state || stateOfCity(value) || "";
-  const cityChips = activeState ? registryCitiesInState(activeState) : [];
+  const citiesHere = activeState ? registryCitiesInState(activeState) : [];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {STATES_COVERED.map((st) => (
-          <button
-            key={st} type="button"
-            className={activeState === st ? "chip chip-on" : "chip"}
-            onClick={() => onState(st)} aria-pressed={activeState === st}
-          >
-            {st}
-          </button>
-        ))}
-      </div>
+    /* Two dropdowns, in order (PM request 2026-12-03): the state select
+       first; the city select appears only once a state is chosen and is
+       disabled until then, so the second question is asked only after
+       the first is answered. The city select resets when the state
+       changes, so a stored city of another state is never silently
+       kept. What is stored is still the city name alone. */
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 320 }}>
+      <label className="field" style={{ margin: 0 }}>
+        State
+        <select
+          className="select"
+          value={activeState}
+          onChange={(e) => {
+            onState(e.target.value);
+            /* A new state invalidates the city chosen under the old one. */
+            if (value && stateOfCity(value) !== e.target.value) onValue("");
+          }}
+        >
+          <option value="" disabled>Select your state</option>
+          {STATES_COVERED.map((st) => <option key={st} value={st}>{st}</option>)}
+        </select>
+      </label>
       {activeState && (
-        <>
-          <span className="muted" style={{ fontSize: 12 }}>Now pick your city in {activeState}:</span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {cityChips.map((c) => (
-              <button
-                key={c} type="button"
-                className={value === c ? "chip chip-on" : "chip"}
-                onClick={() => onValue(c)} aria-pressed={value === c}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        </>
+        <label className="field" style={{ margin: 0 }}>
+          City in {activeState}
+          <select
+            className="select"
+            value={citiesHere.includes(value) ? value : ""}
+            onChange={(e) => onValue(e.target.value)}
+          >
+            <option value="" disabled>Select your city</option>
+            {citiesHere.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </label>
       )}
     </div>
   );
