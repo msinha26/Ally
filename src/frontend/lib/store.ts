@@ -2215,7 +2215,7 @@ export function meView() {
     missingConnections: missingConnections(),
     helperSettings: hs,
     /* The owner's own view only, and labelled. Present in no other response. */
-    privateAttributes: { gender: priv.gender, ageBand: priv.ageBand },
+    privateAttributes: { gender: priv.gender, ageBand: priv.ageBand, maritalStatus: priv.maritalStatus ?? "undisclosed" },
     absoluteNos: p.absoluteNos,
     languages: me.languages,
     /* What the person told Ally about themselves in onboarding. Shown on the
@@ -2438,6 +2438,18 @@ export function applyOnboardingAnswers(
   const u = currentUser();
   /* Gender: the private attribute, asked once. "Prefer not to say"
      stays undisclosed — privacy is a choice, not a default to overwrite. */
+  /* Single or married: a Basics row, not just summary prose (PM request
+     2026-12-03 — "why should we not capture details the user provided?").
+     "Prefer not to say" stores nothing, same as gender: privacy is a
+     choice, not a value to overwrite with. */
+  if (answers.marital_status === "Single" || answers.marital_status === "Married") {
+    let priv = db().privateAttributes.find((x) => x.userId === p.userId);
+    if (!priv) {
+      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: "25_34" as const };
+      db().privateAttributes.push(priv);
+    }
+    priv.maritalStatus = answers.marital_status === "Single" ? "single" : "married";
+  }
   if (answers.gender === "Woman" || answers.gender === "Man" || answers.gender === "Other") {
     let priv = db().privateAttributes.find((x) => x.userId === p.userId);
     if (!priv) {

@@ -1542,6 +1542,15 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.equal(store.profile().movedReason, "I moved for a job", "the move reason lands");
     assert.equal(me.openToPeople, true, "openness lands");
 
+    /* Single or married: asked in onboarding, now captured as a Basics row
+       (PM request 2026-12-03) — it used to live only in summary prose. */
+    store.applyOnboardingAnswers({ marital_status: "Single" }, "");
+    assert.equal(store.meView().privateAttributes.maritalStatus, "single", "the marital answer lands on the private attribute");
+    /* "Prefer not to say" stores nothing — privacy is a choice, not a value
+       to overwrite with. */
+    store.applyOnboardingAnswers({ marital_status: "Prefer not to say" }, "");
+    assert.equal(store.meView().privateAttributes.maritalStatus, "single", "prefer-not-to-say never overwrites the stored answer");
+
     /* "Not right now" closes, and an unknown area name never becomes a
        pin: the rules decide, not the raw string. */
     store.applyOnboardingAnswers(

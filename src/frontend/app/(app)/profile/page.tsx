@@ -21,6 +21,7 @@ import { savePrivateSummaryAction } from "@/lib/actions";
 const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", ur: "Urdu" };
 const GENDER: Record<string, string> = { woman: "Woman", man: "Man", other: "Other", undisclosed: "Prefer not to say" };
 const AGE: Record<string, string> = { "18_24": "18 to 24", "25_34": "25 to 34", "35_44": "35 to 44", "45_plus": "45 or over" };
+const MARITAL: Record<string, string> = { single: "Single", married: "Married", undisclosed: "Prefer not to say" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export default async function ProfilePage({
@@ -144,6 +145,12 @@ export default async function ProfilePage({
           label="Personality"
           value={`${m.personality.socialEnergy}, ${m.personality.initiative} initiative, ${m.personality.pace} pace`}
         />
+        {/* The PM's rule (2026-12-03): the user's own answers belong in
+            Basics. Asked in onboarding, stored on the private attributes,
+            shown here — never guessed, "Prefer not to say" is an answer
+            too. The PUBLIC summary still excludes it by design (R-privacy):
+            this row is the person's own view of their own answer. */}
+        <Row label="Single or married" value={MARITAL[m.privateAttributes.maritalStatus ?? "undisclosed"]} />
         <Row label="Gender" value={GENDER[m.privateAttributes.gender]} />
         <Row label="Age group" value={AGE[m.privateAttributes.ageBand]} />
       </div>

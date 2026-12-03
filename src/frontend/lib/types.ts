@@ -70,6 +70,10 @@ export interface PrivateAttributes {
   userId: string;
   gender: "woman" | "man" | "other" | "undisclosed";
   ageBand: "18_24" | "25_34" | "35_44" | "45_plus";
+  /* Optional because the seeded rows and the default row predate it. The
+     person's own answer in onboarding fills it (PM request 2026-12-03):
+     "Single or married?" used to reach only the summary's prose. */
+  maritalStatus?: "single" | "married" | "undisclosed";
 }
 
 export interface HelperSettings {
