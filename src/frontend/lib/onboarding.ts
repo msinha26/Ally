@@ -229,7 +229,7 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
   { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
   { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
   { key: "gender", label: "How to address me", seed: "I'm a " },
-  { key: "open_to_meet", label: "Open to meeting", seed: "Meeting people through Ally: " },
+  { key: "open_to_meet", label: "Open to meeting", seed: "Meeting people through Ally (for outings, not dating): " },
   { key: "native_place", label: "Where I'm from", seed: "I'm originally from " },
   /* These two feed the "only if not provided prior" rule: say them here
      and the place questions never appear. */
