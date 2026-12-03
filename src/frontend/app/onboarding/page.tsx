@@ -253,7 +253,14 @@ export default function OnboardingPage() {
        fields still unanswered, and every value is validated against the
        same option lists the chips show: the model proposes, the rules
        decide, and the whole-person set never touches the model at all. */
-    if (stored !== null && q.type === "long") {
+    /* PM 2026-12-03 ("NO. KEY IS SET." - the AI was never called for most
+       answers, by design): the reading used to run ONLY on long answers.
+       A typed answer (type "text") is just as much the person's own words,
+       so it is read the same way now. Chips, choice and dropdown answers
+       are picks, not prose: the rules read them at once and the model has
+       nothing to interpret. The NAME never goes: it is identity, not
+       preference, and the privacy rule keeps it out of every model call. */
+    if (stored !== null && (q.type === "long" || (q.type === "text" && q.key !== "name"))) {
       setThinking(true);
       /* The wired questions that would come next, for the reading's
          duplicity/irrelevance screen (prompt v4). Their base prompts;
