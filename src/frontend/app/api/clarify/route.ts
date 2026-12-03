@@ -31,6 +31,7 @@ import {
   AREAS, EATING_PREFERENCES, LANGUAGES, type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
+import * as areas from "@/lib/areas";
 import {
   followUpAskable, followUpFor, sanitizeExtracted, extractFields, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
@@ -194,6 +195,10 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
+
+  /* Free text can name any area of the city; the runtime list is what
+     validates those names, so it is warm before any rule reads. */
+  await areas.getAreas();
 
   const questionKey = body.key ?? "";
   const prompt = body.prompt ?? "";

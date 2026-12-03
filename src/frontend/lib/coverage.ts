@@ -40,6 +40,11 @@ export const COVERS: Record<string, RegExp> = {
     /\b(apartment|flat|1bhk|bhk|pg|hostel|co-?living|rent(ing)?|lease|airbnb|hotel|homestay|found a place|staying at|staying with)\b/i,
   where_you_live:
     /\b(stay|staying|live|living|rent|renting)\w*[^.!?]{0,40}?\b(in|at)\b/i,
+  /* Where the day happens: an office, college or campus — a PLACE, not a
+     profession. "I work as a content writer" says nothing about where, and
+     "I'm staying in HSR" says where they live, not where they go. */
+  where_you_work:
+    /\bmy (office|college|campus|workplace)\b|\b(office|college|campus|workplace) (is |was )?(in|at|near)\b/i,
   /* The whole-person topics (the 2026-12-03 PM request): each is a wired
      question in the catalogue, and each can now be covered in the rich
      answer too — the chips on question 3 ask for them by name. The regexes
@@ -80,6 +85,7 @@ export const COVERAGE_LABEL: Record<string, string> = {
   meeting_people: "how you meet people",
   housing: "whether you have a place",
   where_you_live: "where you're staying",
+  where_you_work: "where your office or college is",
   languages: "the languages you speak",
   marital_status: "single or married",
   occupation: "what you do",

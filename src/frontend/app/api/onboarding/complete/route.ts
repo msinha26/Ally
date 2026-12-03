@@ -14,6 +14,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireUser } from "@/lib/session";
 import { applyOnboardingAnswers } from "@/lib/store";
+import * as areas from "@/lib/areas";
 
 /** A cap on the summary, for the same reason every text field has one: a
     profile is a page, not a book. */
@@ -21,6 +22,9 @@ const MAX_SUMMARY = 4000;
 
 export async function POST(request: NextRequest) {
   await requireUser();
+  /* The answers name areas; the city's own list is fetched at run time,
+     so a name the chips never had can still become a pin. */
+  await areas.getAreas();
 
   let body: unknown;
   try {

@@ -340,7 +340,7 @@ describe("validSkips", () => {
 /* --------------------------- the whole-person set, read by rules only (2026-12-03) --- */
 
 import {
-  maritalIn, nativePlaceIn, nosIn, occupationIn, openToMeetIn, passionIn, professionIn,
+  anchorIn, maritalIn, nativePlaceIn, nosIn, occupationIn, openToMeetIn, passionIn, professionIn,
   reasonIn, genderIn,
 } from "../../src/frontend/lib/clarify.ts";
 
@@ -405,6 +405,14 @@ describe("status, work and identity in free text", () => {
     assert.equal(passionIn("Hobbies include painting"), "painting");
     assert.equal(passionIn("for fun, I play badminton"), "badminton");
     assert.equal(passionIn("I'm passionate about painting. Hobbies include painting."), "painting", "said once, not twice");
+    /* The office: a PLACE, never a profession and never where they live. */
+    assert.equal(anchorIn("my office is in Whitefield"), "Whitefield");
+    assert.equal(anchorIn("My office is in Koramangala"), "Koramangala");
+    assert.equal(anchorIn("i work in Indiranagar"), "Indiranagar");
+    assert.equal(anchorIn("I'm staying in HSR Layout"), null, "where they live is not where they work");
+    assert.equal(anchorIn("I work as a content writer"), null, "a profession is not a place");
+    assert.equal(anchorIn("Work-wise, I am a content writer"), null);
+    assert.equal(anchorIn("my office is in Narnia"), null, "a name the city does not have grounds nothing");
     assert.equal(nosIn("I hate crowded malls"), "I hate crowded malls");
     assert.equal(nosIn("strictly no loud bars"), "strictly no loud bars");
     /* The wired question stores "City, State" now, so free text is read

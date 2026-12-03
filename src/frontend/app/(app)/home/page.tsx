@@ -215,15 +215,31 @@ export default async function HomePage({
           {!p.hasPlace && p.stayLength !== "short" && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong className="h2" style={{ fontSize: 15 }}>Looking for a place?</strong>
-              <span className="meta">
-                Areas near your office in {areas.areaById(me.anchorAreaId ?? "")?.name}
-              </span>
-              {["HSR Layout", "Koramangala", "Jayanagar"].map((a) => (
-                <div key={a} className="row" style={{ fontSize: 14 }}>
-                  <span>{a}</span>
-                  <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals instead</Link>
-                </div>
-              ))}
+              {/* The reference is what the person actually said: their
+                  office or college if they named one, otherwise the area
+                  Ally is curating for. Never a claim about an office that
+                  was never asked, and never a list someone typed into the
+                  code — the areas are the city's own, nearest first. */}
+              {(() => {
+                const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
+                const ref = anchor ?? areas.areaById(searchAreaId());
+                if (!ref) return null;
+                return (
+                  <>
+                    <span className="meta">
+                      {anchor
+                        ? `Areas near your office in ${ref.name}`
+                        : `Areas near ${ref.name}`}
+                    </span>
+                    {areas.nearestAreas(ref.id, 3).map((a) => (
+                      <div key={a.id} className="row" style={{ fontSize: 14 }}>
+                        <span>{a.name}</span>
+                        <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals instead</Link>
+                      </div>
+                    ))}
+                  </>
+                );
+              })()}
               <span className="muted" style={{ fontSize: 12 }}>
                 Ally never shows listings itself, and takes no commission.
               </span>

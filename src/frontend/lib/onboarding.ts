@@ -235,6 +235,9 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
      and the place questions never appear. */
   { key: "housing", label: "My place", seed: "About a place: " },
   { key: "where_you_live", label: "Where I'm staying", seed: "I'm staying in " },
+  /* Where the day happens — a different thing from where they live, and a
+     question of its own if the chips don't say it. */
+  { key: "where_you_work", label: "My office or college", seed: "My office or college is in " },
 ];
 
 /* ------------------------------- what Ally suggests for "looking for" ----- */
@@ -392,10 +395,13 @@ export const QUESTIONS: Question[] = [
           : a.moved_reason === "I moved for a job"
             ? "Where's your office?"
             : "Where does your day usually happen?",
+    /* Skipped only when the answer actually says where the day happens —
+        an office, a college, a campus. Where they LIVE is a different
+        question, and saying it must never swallow this one. */
     appliesWhen: (a) =>
       isNew(a) &&
       a.moved_reason !== "I'm here on a staycation or travelling" &&
-      !coveredBy(a.about_you ?? "", "where_you_live"),
+      !coveredBy(a.about_you ?? "", "where_you_work"),
   },
 
   /* --- about you. EACH of these is skipped if question 3 covered it. --- */

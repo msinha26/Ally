@@ -2454,6 +2454,13 @@ export function applyOnboardingAnswers(
     const area = areas.areaByName(name);
     if (area) u.homeAreaId = area.id;
   }
+  /* Anchor — the office, college or wherever the day happens: by NAME,
+     the same rule. It used to be asked and then dropped on the floor,
+     which is why the Profile could never show it. */
+  if (answers.anchor_address) {
+    const area = areas.areaByName(answers.anchor_address.trim());
+    if (area) u.anchorAreaId = area.id;
+  }
   /* Spend: digits only, minor units. */
   const spendDigits = answers.spend_max?.replace(/[^0-9]/g, "");
   if (spendDigits) p.budgetDefaultMinor = Math.round(parseInt(spendDigits, 10) * 100);

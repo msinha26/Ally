@@ -195,11 +195,21 @@ describe("where your day happens", () => {
     assert.ok(!keys({ ...newcomer, moved_reason: "I'm here on a staycation or travelling" }).includes("anchor_address"));
   });
 
-  test("someone who already said where they live in question 3 is not asked again", () => {
+  test("someone whose answer says where their day happens is not asked again", () => {
     const saidIt = { ...newcomer, about_you: "I'm renting a flat in Koramangala and my office is in Whitefield." };
     assert.ok(!keys(saidIt).includes("has_place"));
     assert.ok(!keys(saidIt).includes("home_area"));
     assert.ok(!keys(saidIt).includes("anchor_address"));
+  });
+
+  /* The live complaint: the person said where they LIVE, the office
+     question never fired, and Home then claimed an office anyway. Where
+     they live must never swallow the office question. */
+  test("saying only where you live does not skip the office question", () => {
+    const onlyLives = { ...newcomer, about_you: "I'm renting a flat in Koramangala." };
+    assert.ok(!keys(onlyLives).includes("has_place"));
+    assert.ok(!keys(onlyLives).includes("home_area"));
+    assert.ok(keys(onlyLives).includes("anchor_address"), "the office question is still asked");
   });
 });
 

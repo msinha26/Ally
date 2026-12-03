@@ -45,6 +45,7 @@
 
 import { AREAS, LANGUAGES, MULTI_SEP, cityState, joinedMulti, MOVE_FROM_CITIES, type Answers } from "./onboarding.ts";
 import { COVERS, coveredBy } from "./coverage.ts";
+import * as areas from "./areas.ts";
 
 /* ------------------------------------------------------- area extraction --- */
 
@@ -57,6 +58,24 @@ export function areasIn(text: string): string[] {
   return REAL_AREAS.filter((area) =>
     new RegExp(`\\b${area.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)
   );
+}
+
+/** "My office is in Whitefield" → the area's name, validated against the
+    city's own runtime list. A phrase naming no area the city has grounds
+    nothing, and where they LIVE or what they work AS is not where their
+    day happens. */
+export function anchorIn(text: string): string | null {
+  const m =
+    text.match(/\bmy (?:office|college|campus|workplace) (?:is )?(?:in|at|near)\s+([^.!?]{2,60})/i) ??
+    text.match(/\b(?:office|college|campus|workplace) (?:is )?(?:in|at|near)\s+([^.!?]{2,60})/i) ??
+    text.match(/\bi (?:work|study) (?:at|in)\s+([^.!?]{2,60})/i);
+  if (!m) return null;
+  const said = m[1].replace(/\s+/g, " ").trim().replace(/[,.;].*$/, "").trim();
+  if (!said) return null;
+  const hit = areas.areasSnapshot().find((a) =>
+    said.toLowerCase().includes(a.name.toLowerCase()),
+  );
+  return hit ? hit.name : null;
 }
 
 /* -------------------------------------------------- eating and drinking --- */
@@ -427,6 +446,11 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
     if (areas.length > 0) out.home_area = joinedMulti(areas);
   }
 
+  if (!answers.anchor_address) {
+    const anchor = anchorIn(text);
+    if (anchor) out.anchor_address = anchor;
+  }
+
   if (!answers.food_veg) {
     const eating = eatingIn(text);
     if (eating.length > 0) out.food_veg = joinedMulti(eating);
@@ -496,6 +520,8 @@ export function notedLines(extracted: Partial<Answers>): string[] {
       ? `You're considering ${areas.join(", ")} — noted, so the area question is already answered.`
       : `You're staying in ${areas[0]} — noted, so the area question is already answered.`);
   }
+  if (extracted.anchor_address)
+    lines.push(`Where your day happens: ${extracted.anchor_address} — noted, so the office question is already answered.`);
   if (extracted.food_veg)
     lines.push(`What you eat: ${extracted.food_veg.split(MULTI_SEP).join(", ")} — noted, so the food question is already answered.`);
   if (extracted.food_drink)

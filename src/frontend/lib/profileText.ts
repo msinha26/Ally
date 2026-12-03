@@ -90,6 +90,7 @@ const SEED_TO_YOU: Record<string, string> = {
   "I'm originally from ": "You're originally from ",
   "About a place: ": "About where you live, you ",
   "I'm staying in ": "You're staying in ",
+  "My office or college is in ": "Your office or college is in ",
 };
 
 /* A chip answered with nothing: dropped, never shown. */

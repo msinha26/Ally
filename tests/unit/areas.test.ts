@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, mergeCityAreas, nameKey,
-  resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
+  nearestAreas, resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -56,6 +56,31 @@ describe("the merge: the city's live list plus the checked-content areas", () =>
       { osmId: 6, name: "Hebbal", lat: 13.04, lng: 77.61 },
     ]);
     assert.equal(list.filter((a) => a.name === "Hebbal").length, 1);
+  });
+});
+
+describe("the nearest areas: the city's own, measured, never typed into the code", () => {
+  test("three areas near a reference, nearest first, never itself", () => {
+    const near = nearestAreas("area-hsr", 3);
+    assert.equal(near.length, 3);
+    assert.ok(!near.some((a) => a.id === "area-hsr"), "the reference is not suggested next to itself");
+    assert.equal(near[0].name, "Koramangala", "nearest first, by real distance");
+    assert.ok(near.every((a) => a.name !== "HSR Layout"));
+  });
+
+  test("an unknown reference has no neighbours to offer", () => {
+    assert.deepEqual(nearestAreas("area-nowhere", 3), []);
+  });
+
+  test("with the live list fetched, the neighbours can be areas Ally has no content for", async () => {
+    setAreaFetcherForTests(async () => [
+      /* Bellandur sits between HSR and Marathahalli: nearer than
+         Koramangala is to... no — nearer than Jayanagar certainly. */
+      { osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 },
+    ]);
+    await getAreas();
+    const near = nearestAreas("area-hsr", 3);
+    assert.ok(near.some((a) => a.id === "area-osm-777"), "a live-sourced area can be a neighbour");
   });
 });
 

@@ -1524,6 +1524,7 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
         gender: "Woman",
         languages: "Hindi | Kannada",
         home_area: "HSR Layout",
+        anchor_address: "Indiranagar",
         spend_max: "400",
         moved_reason: "I moved for a job",
         open_to_meet: "Yes, open to both",
@@ -1535,6 +1536,8 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.ok(me.languages.some((l) => l.code === "kn" && l.level === "conversational"), "a new language lands at the conversational floor");
     assert.ok(me.languages.some((l) => l.code === "hi"), "an already-known language is kept, never duplicated or downgraded");
     assert.equal(me.basics.areaName, "HSR Layout", "the home area lands");
+    assert.equal(me.basics.anchorName, "Indiranagar", "the office answer lands — it used to be asked and then dropped");
+    assert.equal(store.currentUser().anchorAreaId, "area-indi");
     assert.equal(store.profile().budgetDefaultMinor, 40000, "spend lands in minor units");
     assert.equal(store.profile().movedReason, "I moved for a job", "the move reason lands");
     assert.equal(me.openToPeople, true, "openness lands");
@@ -1542,11 +1545,12 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     /* "Not right now" closes, and an unknown area name never becomes a
        pin: the rules decide, not the raw string. */
     store.applyOnboardingAnswers(
-      { open_to_meet: "Not right now", home_area: "Atlantis" },
+      { open_to_meet: "Not right now", home_area: "Atlantis", anchor_address: "Narnia" },
       ""
     );
     assert.equal(store.meView().openToPeople, false, "not right now closes");
     assert.equal(store.meView().basics.areaName, "HSR Layout", "an unknown area is ignored");
+    assert.equal(store.meView().basics.anchorName, "Indiranagar", "an unknown office name never becomes a pin");
     assert.equal(p.eatingPreferences, "Veg only | South Indian");
     assert.equal(p.food.drinks, "filter coffee, no sugar");
     assert.equal(p.weekends, "napping games");

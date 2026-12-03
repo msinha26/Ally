@@ -26,6 +26,7 @@
    =========================================================================== */
 
 import type { Area } from "./types.ts";
+import { metresBetween } from "./rules.ts";
 import { areas as continuityAreas, CITY_ID } from "./seed.ts";
 
 /** The city Ally is curating for today. Account-level, per the PRD. */
@@ -178,6 +179,22 @@ function plotFor(lat: number, lng: number): { x: number; y: number } {
   const y = ((CITY_BBOX.north - lat) / (CITY_BBOX.north - CITY_BBOX.south)) * 100;
   const clamp = (v: number) => Math.min(96, Math.max(4, Math.round(v)));
   return { x: clamp(x), y: clamp(y) };
+}
+
+/** The nearest areas to a given one, by real straight-line distance over
+    the RUNTIME list. Home's "Looking for a place?" reads this: what the
+    person sees near their office is the city's own areas, measured from
+    the office area's centroid — never a list someone typed into the
+    code. */
+export function nearestAreas(areaId: string, count: number): Area[] {
+  const from = areaById(areaId);
+  if (!from) return [];
+  return areasSnapshot()
+    .filter((a) => a.id !== from.id)
+    .map((a) => ({ a, m: metresBetween(from.centroid, a.centroid) }))
+    .sort((x, y) => x.m - y.m)
+    .slice(0, count)
+    .map((x) => x.a);
 }
 
 /* ------------------------------------------------------------------ tests -- */
