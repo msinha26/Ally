@@ -9,7 +9,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
+import { preferHeader, resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
 
 const URL_ = "https://demo.supabase.co";
 const KEY_ = "service-role-key";
@@ -50,5 +50,15 @@ describe("the Supabase mirror env wiring", () => {
     const r = resolveSupabaseEnv({ SUPABASE_URL: `  ${URL_}  `, SUPABASE_SERVICE_KEY: `  ${KEY_} ` });
     assert.equal(r.on, true);
     assert.equal(r.url, URL_);
+  });
+});
+
+/* PM report 2026-12-03 ("No data in supabase still"): an upsert is
+   on_conflict in the query AND merge-duplicates in Prefer. PostgREST
+   answers 400 to the one without the other, so both halves are pinned. */
+describe("the upsert contract with PostgREST", () => {
+  test("an upsert announces merge-duplicates, a plain insert does not", () => {
+    assert.match(preferHeader(true), /resolution=merge-duplicates/);
+    assert.match(preferHeader(false), /^return=minimal$/);
   });
 });

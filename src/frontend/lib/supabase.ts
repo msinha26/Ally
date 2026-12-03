@@ -56,11 +56,22 @@ export function supabaseOn(): boolean {
   return resolved.on;
 }
 
+/* The Prefer header, per call. PM report 2026-12-03 ("No data in supabase
+   still"): every upsert is a POST with ?on_conflict=..., and PostgREST
+   answers 400 "on_conflict ... is only allowed when Prefer:
+   resolution=merge-duplicates is specified" without this header. The
+   missing preference made EVERY upsert fail - the very first user row
+   included - so the tables stayed empty whatever the schema said. */
+export function preferHeader(upsert: boolean): string {
+  return upsert ? "resolution=merge-duplicates,return=minimal" : "return=minimal";
+}
+
 async function request(
   method: "POST" | "PATCH" | "PUT",
   table: string,
   body: unknown,
-  query: string
+  query: string,
+  upsert = false
 ): Promise<void> {
   try {
     const res = await fetch(`${URL}/rest/v1/${table}${query}`, {
@@ -69,15 +80,18 @@ async function request(
         "apikey": KEY,
         "Authorization": `Bearer ${KEY}`,
         "Content-Type": "application/json",
-        "Prefer": method === "POST" ? "return=minimal" : "return=minimal",
+        "Prefer": preferHeader(upsert),
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
       /* Never throw: the mirror must not break the app. The next write
-         tries again. */
-      console.error(`supabase ${table} ${method} ${res.status}`);
+         tries again. But say WHY: PostgREST's 400/401 body names the
+         column, the preference or the key, and "POST 400" alone is how
+         this stayed undiagnosed for a day. */
+      const why = await res.text().catch(() => "");
+      console.error(`supabase ${table} ${method} ${res.status}: ${why.slice(0, 200)}`);
     }
   } catch (e) {
     console.error(`supabase ${table} ${method} failed`, e instanceof Error ? e.message : e);
@@ -97,5 +111,7 @@ export async function sbUpsert(
   onConflict: string
 ): Promise<void> {
   if (!supabaseOn() || rows.length === 0) return;
-  await request("POST", table, rows, `?on_conflict=${encodeURIComponent(onConflict)}`);
+  /* The upsert contract: on_conflict in the query, merge-duplicates in
+     the Prefer header. Either alone is a 400. */
+  await request("POST", table, rows, `?on_conflict=${encodeURIComponent(onConflict)}`, true);
 }
