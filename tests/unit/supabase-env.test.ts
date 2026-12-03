@@ -1,0 +1,54 @@
+/* The Supabase mirror's env wiring: both naming conventions resolve, and
+ * the mirror's on/off state follows them. The silent-name-mismatch defect
+ * of 2026-12-03 (example named one pair, code read another, the mirror
+ * never turned on and no row ever landed) is pinned here.
+ *
+ * Run: node --test tests/unit/supabase-env.test.ts
+ */
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+
+import { resolveSupabaseEnv } from "../../src/frontend/lib/supabase.ts";
+
+const URL_ = "https://demo.supabase.co";
+const KEY_ = "service-role-key";
+
+describe("the Supabase mirror env wiring", () => {
+  test("the frontend demo's own names turn it on", () => {
+    const r = resolveSupabaseEnv({ SUPABASE_URL: URL_, SUPABASE_SERVICE_KEY: KEY_ });
+    assert.deepEqual(r, { url: URL_, key: KEY_, on: true });
+  });
+
+  test(".env.example's names turn it on too — the mismatch never silences the mirror again", () => {
+    const r = resolveSupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: URL_, SUPABASE_SERVICE_ROLE_KEY: KEY_ });
+    assert.equal(r.on, true);
+    assert.equal(r.url, URL_);
+    assert.equal(r.key, KEY_);
+  });
+
+  test("whichever pair is present wins; a mix is fine", () => {
+    assert.equal(resolveSupabaseEnv({ SUPABASE_URL: URL_, SUPABASE_SERVICE_ROLE_KEY: KEY_ }).on, true);
+    assert.equal(resolveSupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: URL_, SUPABASE_SERVICE_KEY: KEY_ }).on, true);
+  });
+
+  test("either half missing means off", () => {
+    assert.equal(resolveSupabaseEnv({ SUPABASE_URL: URL_ }).on, false);
+    assert.equal(resolveSupabaseEnv({ SUPABASE_SERVICE_KEY: KEY_ }).on, false);
+    assert.equal(resolveSupabaseEnv({}).on, false);
+  });
+
+  test("the ANON key is not a service key: it alone must not turn the mirror on", () => {
+    const r = resolveSupabaseEnv({
+      NEXT_PUBLIC_SUPABASE_URL: URL_,
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key",
+    });
+    assert.equal(r.on, false, "anon alone is refused by RLS; the mirror must not pretend to be on");
+  });
+
+  test("surrounding whitespace is trimmed, so a pasted key works", () => {
+    const r = resolveSupabaseEnv({ SUPABASE_URL: `  ${URL_}  `, SUPABASE_SERVICE_KEY: `  ${KEY_} ` });
+    assert.equal(r.on, true);
+    assert.equal(r.url, URL_);
+  });
+});

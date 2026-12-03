@@ -18,12 +18,42 @@
    The project must be in the Mumbai region (ap-south-1): the PRD requires
    all personal data stored in India (PRD 9.1, 9.5). */
 
-const URL = process.env.SUPABASE_URL?.trim() || "";
-const KEY = process.env.SUPABASE_SERVICE_KEY?.trim() || "";
+/* Both naming conventions resolve, so a correctly-filled .env.local from
+   either the frontend demo's comment or the repo's .env.example turns the
+   mirror on. The silent mismatch was the live defect of 2026-12-03: the
+   example named NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, the
+   code read SUPABASE_URL + SUPABASE_SERVICE_KEY, and the mirror quietly
+   never turned on — no error, no rows, and a PM staring at empty tables. */
+export function resolveSupabaseEnv(
+  env: Record<string, string | undefined> = process.env,
+): { url: string; key: string; on: boolean } {
+  const url = (env.SUPABASE_URL ?? env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
+  const key = (env.SUPABASE_SERVICE_KEY ?? env.SUPABASE_SERVICE_ROLE_KEY ?? "").trim();
+  return { url, key, on: Boolean(url && key) };
+}
+
+const resolved = resolveSupabaseEnv();
+const URL = resolved.url;
+const KEY = resolved.key;
+
+/* Say it once, where the dev server log is already being read — a mirror
+   that is off with no message is indistinguishable from a broken one. The
+   plain `node --test` runs skip the log: tests never configure Supabase. */
+if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "production") {
+  if (resolved.on) {
+    console.log(`supabase mirror: ON (${URL})`);
+  } else {
+    console.warn(
+      "supabase mirror: OFF — set SUPABASE_URL and SUPABASE_SERVICE_KEY in .env.local " +
+      "(Settings > API: the project URL and the service_role key; the anon key is refused by RLS). " +
+      "Every app write stays in memory; nothing reaches the database until they are set.",
+    );
+  }
+}
 
 /** True when the database mirror is on. */
 export function supabaseOn(): boolean {
-  return Boolean(URL && KEY);
+  return resolved.on;
 }
 
 async function request(
