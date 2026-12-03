@@ -157,7 +157,7 @@ function build(): State {
      shows: seeded state that cannot be reached is state nobody can review. */
   const accounts: Account[] = [
     {
-      id: "acc-demo", email: "aarav@example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
+      id: "acc-demo", email: "priya@example.in", passwordHash: seed.DEMO_PASSWORD_HASH,
       via: "email", confirmedAt: stamp(12), userId: seed.CURRENT_USER_ID, createdAt: stamp(12),
     },
     {
@@ -316,10 +316,10 @@ export function provisionUser(userId: string, email: string): void {
   }
 
   if (!d.planSteps.some((s) => s.userId === userId)) {
-    /* Their own copy of the checked-content plan, all of it still to do. */
-    seed.planSteps.forEach((row, i) => {
-      const ci = seed.contentItems.find((c) => c.id === row.contentItemId);
-      if (!ci) return;
+    /* Their own copy of the checked-content plan, all of it still to do.
+       The template is the checked content itself: the seeded newcomer whose
+       plan marked the way is gone, but a real newcomer still gets a plan. */
+    seed.contentItems.forEach((ci, i) => {
       d.planSteps.push({
         id: `ps-${userId}-${i + 1}`, userId, contentItemId: ci.id,
         group: ci.group, position: i, status: "todo", reorderNote: null,

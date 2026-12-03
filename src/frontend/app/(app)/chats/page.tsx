@@ -29,7 +29,7 @@ export default async function ChatsPage({
 
   const threads = all.filter((t) => {
     if (filter === "asked_by_me") return t.thread.kind !== "group";
-    if (filter === "for_me") return false; // Aarav is not a helper in this seed
+    if (filter === "for_me") return false; // the demo account is not a helper in this seed
     return true;
   });
 

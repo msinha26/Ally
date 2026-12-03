@@ -120,7 +120,7 @@ export default async function LoginPage({
               This build&apos;s demo account
             </strong>
             <span className="muted">
-              aarav@example.in — the seeded newcomer, day 12 in Bengaluru.
+              priya@example.in — the seeded demo account, a settled local in Koramangala.
             </span>
             <span className="muted">Password: {DEMO_PASSWORD}</span>
           </div>

@@ -94,30 +94,49 @@ export const DEMO_PASSWORD_HASH =
   "scrypt:a5343aabf4cc37ddfdfad173b615469c:68070a092c8455fab864e8e91483e75d2727b5a0419f323b106376249a6fcd2144580c06458b57ad33c2e6e7e6d1d4ddfbf819f90b10a98c35b91408827211c2";
 
 export const users: User[] = [
-  /* --- the signed-in newcomer. The Home mockup is this person. --- */
+  /* --- lives beyond 20 km. Exists to be correctly filtered out. --- */
   {
     ...base,
-    id: "u-aarav",
-    email: "aarav@example.in",
-    displayName: "Aarav",
-    initials: "A",
-    homeAreaId: "area-hsr",
-    anchorAreaId: "area-kora",
+    id: "u-vikram",
+    email: "vikram@example.in",
+    displayName: "Vikram N.",
+    initials: "VN",
+    homeAreaId: "area-yela",
+    anchorAreaId: "area-yela",
     status: "active",
-    memberKind: "newcomer",
-    arrivedOn: daysAgo(12).slice(0, 10),
-    verificationState: "unverified",
-    verificationDueAt: verificationDueAt(new Date(Date.now() - 12 * 86_400_000)).toISOString(),
-    lanterns: 0,
-    yearsInCity: 0,
-    languages: [{ code: "en", level: "fluent" }, { code: "hi", level: "fluent" }],
-    interests: ["reading", "quiet cafés", "walks", "gym"],
-    publicSummary: {
-      summary: "Backend engineer, 12 days in Bengaluru. Likes quiet cafés and early walks. Happy on his own, open to company now and then.",
-      visible: true,
-      agreedAt: daysAgo(11),
-    },
+    memberKind: "settled",
+    arrivedOn: null,
+    verificationState: "verified",
+    verificationDueAt: daysAgo(800),
+    lanterns: 12,
+    yearsInCity: 10,
+    languages: [{ code: "en", level: "fluent" }, { code: "kn", level: "fluent" }],
+    interests: ["everything north Bengaluru"],
+    publicSummary: { summary: "Ten years in Yelahanka.", visible: true, agreedAt: daysAgo(500) },
   },
+
+  /* --- Ally staff --- */
+  {
+    ...base,
+    id: "u-mod",
+    email: "moderator@ally.example.in",
+    displayName: "Devi R.",
+    initials: "DR",
+    homeAreaId: "area-indi",
+    anchorAreaId: null,
+    status: "active",
+    memberKind: "settled",
+    staffRole: "moderator",
+    arrivedOn: null,
+    verificationState: "verified",
+    verificationDueAt: daysAgo(900),
+    lanterns: 0,
+    yearsInCity: 12,
+    languages: [{ code: "en", level: "fluent" }],
+    interests: [],
+    publicSummary: { summary: "Ally moderator.", visible: false, agreedAt: null },
+  },
+
 
   /* --- helpers, verified locals --- */
   {
@@ -219,117 +238,49 @@ export const users: User[] = [
     interests: ["getting around", "late-night food", "cafés", "football"],
     publicSummary: { summary: "Three years in Indiranagar. Getting around, and where to eat late.", visible: true, agreedAt: daysAgo(200) },
   },
-  {
-    ...base,
-    id: "u-meera",
-    email: "meera@example.in",
-    displayName: "Meera J.",
-    initials: "MJ",
-    homeAreaId: "area-hsr",
-    anchorAreaId: "area-hsr",
-    status: "active",
-    memberKind: "newcomer",
-    arrivedOn: daysAgo(40).slice(0, 10),
-    verificationState: "verified",
-    verificationDueAt: daysAgo(26),
-    lanterns: 3,
-    yearsInCity: 0,
-    languages: [{ code: "en", level: "fluent" }, { code: "hi", level: "fluent" }],
-    interests: ["book clubs", "cafés", "walks"],
-    publicSummary: { summary: "Six weeks in HSR Layout. Likes book clubs and long coffees. Prefers women-only plans.", visible: true, agreedAt: daysAgo(38) },
-  },
-  /* --- lives beyond 20 km. Exists to be correctly filtered out. --- */
-  {
-    ...base,
-    id: "u-vikram",
-    email: "vikram@example.in",
-    displayName: "Vikram N.",
-    initials: "VN",
-    homeAreaId: "area-yela",
-    anchorAreaId: "area-yela",
-    status: "active",
-    memberKind: "settled",
-    arrivedOn: null,
-    verificationState: "verified",
-    verificationDueAt: daysAgo(800),
-    lanterns: 12,
-    yearsInCity: 10,
-    languages: [{ code: "en", level: "fluent" }, { code: "kn", level: "fluent" }],
-    interests: ["everything north Bengaluru"],
-    publicSummary: { summary: "Ten years in Yelahanka.", visible: true, agreedAt: daysAgo(500) },
-  },
-
-  /* --- Ally staff --- */
-  {
-    ...base,
-    id: "u-mod",
-    email: "moderator@ally.example.in",
-    displayName: "Devi R.",
-    initials: "DR",
-    homeAreaId: "area-indi",
-    anchorAreaId: null,
-    status: "active",
-    memberKind: "settled",
-    staffRole: "moderator",
-    arrivedOn: null,
-    verificationState: "verified",
-    verificationDueAt: daysAgo(900),
-    lanterns: 0,
-    yearsInCity: 12,
-    languages: [{ code: "en", level: "fluent" }],
-    interests: [],
-    publicSummary: { summary: "Ally moderator.", visible: false, agreedAt: null },
-  },
 ];
 
-export const CURRENT_USER_ID = "u-aarav";
+/* PM request 2026-12-03: all newcomer seed data removed — a newcomer
+   exists only through a real signup and onboarding. The demo account is a
+   SETTLED local, so nothing on any screen pretends a newcomer said it. */
+export const CURRENT_USER_ID = "u-priya";
 
 /** Never serialised into any response about another person (R-05, PRD 8.3). */
 export const privateAttributes: PrivateAttributes[] = [
-  { userId: "u-aarav",  gender: "man",   ageBand: "25_34" },
   { userId: "u-priya",  gender: "woman", ageBand: "25_34" },
   { userId: "u-rahul",  gender: "man",   ageBand: "35_44" },
   { userId: "u-sneha",  gender: "woman", ageBand: "18_24" },
   { userId: "u-fatima", gender: "woman", ageBand: "35_44" },
   { userId: "u-arjun",  gender: "man",   ageBand: "25_34" },
-  { userId: "u-meera",  gender: "woman", ageBand: "18_24" },
   { userId: "u-vikram", gender: "man",   ageBand: "35_44" },
   { userId: "u-mod",    gender: "woman", ageBand: "35_44" },
 ];
 
+/* PM request 2026-12-03: the newcomer persona's profile is gone with the
+   newcomer. The demo account (a settled local) carries a settled profile —
+   sparse on purpose: only what a settled person would have said. */
 export const profiles: Profile[] = [
   {
-    userId: "u-aarav",
+    userId: "u-priya",
     summaryPrivate:
-      "You moved from Pune to Bengaluru 12 days ago for a backend engineering role. You're staying in HSR Layout and your office is in Koramangala. You like quiet places where you can read or work, early walks, and a gym you can get to before 8 am. You're comfortable on your own, and open to company now and then without having to make the first move.",
-    personality: { initiative: "medium", socialEnergy: "introvert", pace: "steady" },
-    budgetDefaultMinor: 30000, // ₹300
+      "You've been living in Bengaluru a while, around Koramangala. You help with PGs, cafés and safety at night, and you're happy to keep doing it.",
+    personality: { initiative: "medium", socialEnergy: "ambivert", pace: "steady" },
+    budgetDefaultMinor: 30000,
     currency: "INR",
-    movedReason: "job",
-    stayLength: "long",
-    movedWith: "alone",
+    movedReason: null,
+    stayLength: null,
+    movedWith: null,
     fromAbroad: false,
     hasPlace: true,
     openToPeople: true,
-    food: { vegetarian: false, drinks: "filter coffee, no sugar" },
-    absoluteNos: ["malls", "big events"],
-    /* "Summary at a glance", seeded from the persona the demo account is
-       already telling in summaryPrivate above. */
-    profession: "IT professional (backend engineer)",
-    movedFrom: "Pune",
-    nativePlace: "Pune",
-    weekends: "early walks, a quiet café to read in, and the gym before 8",
-    passion: "reading and long walks",
-    goals: "to feel settled in Bengaluru — a routine, a few people, a regular café",
-    confirmedAt: daysAgo(11),
+    food: { vegetarian: null, drinks: "" },
+    absoluteNos: ["malls"],
+    confirmedAt: daysAgo(400),
   },
 ];
 
-export const learnings: Learning[] = [
-  { id: "seed-l1", userId: "u-aarav", statement: "You prefer quiet cafés with space to work", source: "feedback", removedByUser: false },
-  { id: "seed-l2", userId: "u-aarav", statement: "You go out early rather than late", source: "rhythm", removedByUser: false },
-  { id: "seed-l3", userId: "u-aarav", statement: "You skipped two places that were over ₹400", source: "feedback", removedByUser: false },
-];
+/* The newcomer's learned lines are gone with the newcomer. */
+export const learnings: Learning[] = [];
 
 export const helperSettings: HelperSettings[] = [
   {
@@ -357,11 +308,6 @@ export const helperSettings: HelperSettings[] = [
     userId: "u-arjun", role: "both", areas: ["area-indi", "area-kora"],
     topics: ["getting around", "late-night food", "cafés", "football"],
     languages: ["en", "hi"], hours: {}, channels: ["app"], weeklyLimit: null, pausedUntil: null, stopped: false,
-  },
-  {
-    userId: "u-meera", role: "company", areas: ["area-hsr", "area-kora"],
-    topics: ["book clubs", "cafés"],
-    languages: ["en", "hi"], hours: {}, channels: ["app", "whatsapp"], weeklyLimit: 4, pausedUntil: null, stopped: false,
   },
   {
     userId: "u-vikram", role: "both", areas: ["area-yela"],
@@ -452,8 +398,9 @@ export const places: Place[] = [
     categories: ["mall", "shopping"], distanceM: 3400, travelTimeS: 900,
     rating: 4.3, reviewCount: 61200, reviewSummary: "Large mall, busy at weekends.",
     priceMinor: 50000, hours: allWeek("10:00", "22:00"),
-    // Present on purpose: Aarav's absolute-no list contains "malls", so this
-    // must never appear in his picks. It is the fixture for that rule.
+    // Present on purpose: the demo account's absolute-no list contains
+    // "malls", so this must never appear in its picks. It is the fixture
+    // for that rule.
     qualities: ["shops", "food court", "busy", "lively"],
   },
   {
@@ -513,7 +460,9 @@ export const placeFlags: PlaceFlag[] = [
   { googlePlaceId: "gp-reading-cafe", userId: "u-priya",  verdict: "safe", atHour: 21, authorVerified: true },
   { googlePlaceId: "gp-reading-cafe", userId: "u-fatima", verdict: "safe", atHour: 22, authorVerified: true },
   { googlePlaceId: "gp-reading-cafe", userId: "u-arjun",  verdict: "safe", atHour: 20, authorVerified: true },
-  { googlePlaceId: "gp-reading-cafe", userId: "u-meera",  verdict: "safe", atHour: 19, authorVerified: true },
+  /* Meera's flag went with Meera (PM 2026-12-03). Rahul keeps the verified
+     sample at four, which is the minimum the safety-flag rule counts. */
+  { googlePlaceId: "gp-reading-cafe", userId: "u-rahul",  verdict: "safe", atHour: 19, authorVerified: true },
   // Unverified author: present, and deliberately not counted.
   { googlePlaceId: "gp-reading-cafe", userId: "u-sneha",  verdict: "caution", atHour: 23, authorVerified: false },
 
@@ -522,7 +471,6 @@ export const placeFlags: PlaceFlag[] = [
   { googlePlaceId: "gp-cubbon", userId: "u-fatima", verdict: "caution", atHour: 21, authorVerified: true },
 
   { googlePlaceId: "gp-latenight", userId: "u-fatima", verdict: "caution", atHour: 1, authorVerified: true },
-  { googlePlaceId: "gp-latenight", userId: "u-meera",  verdict: "caution", atHour: 0, authorVerified: true },
   { googlePlaceId: "gp-latenight", userId: "u-priya",  verdict: "safe",    atHour: 22, authorVerified: true },
 
   // Only two verified flags: under the minimum sample, so no flag renders.
@@ -616,97 +564,40 @@ export const contentItems: ContentItem[] = [
 
 /* ------------------------------------------------------- threads and chat -- */
 
-export const threads: Thread[] = [
-  {
-    id: "t-priya", requestId: "r-seed-safety", kind: "locals", state: "open",
-    participantIds: ["u-aarav", "u-priya"], startedAt: hoursAgo(26), lastUsedAt: hoursAgo(2), outcome: null,
-  },
-  {
-    id: "t-rahul", requestId: "r-seed-housing", kind: "housing", state: "collapsed",
-    participantIds: ["u-aarav", "u-rahul"], startedAt: daysAgo(6), lastUsedAt: daysAgo(5), outcome: null,
-  },
-  {
-    id: "t-fatima", requestId: null, kind: "locals", state: "collapsed",
-    participantIds: ["u-aarav", "u-fatima"], startedAt: daysAgo(9), lastUsedAt: daysAgo(8),
-    outcome: { helped: true, answeredAt: daysAgo(8) },
-  },
-];
+/* The seeded conversations were the newcomer's; they are gone with him.
+   A conversation now exists only because a person started one. */
+export const threads: Thread[] = [];
 
-export const messages: Message[] = [
-  { id: "seed-m1", threadId: "t-priya", senderId: "u-priya", body: "Mostly fine till 10 pm. It's busy and well lit.", status: "sent", blockReason: null, createdAt: hoursAgo(25) },
-  { id: "seed-m2", threadId: "t-priya", senderId: "u-aarav", body: "Thanks! Is the PG on 5th Cross OK?", status: "sent", blockReason: null, createdAt: hoursAgo(24) },
-  { id: "seed-m3", threadId: "t-priya", senderId: "u-priya", body: "Good food. Ask for a front room.", status: "sent", blockReason: null, createdAt: hoursAgo(2) },
-  { id: "seed-m4", threadId: "t-rahul", senderId: "u-rahul", body: "I know a 1 BHK in my building, furnished. ₹24,000. Free from the 1st.", status: "sent", blockReason: null, createdAt: daysAgo(6) },
-  { id: "seed-m5", threadId: "t-rahul", senderId: "u-aarav", body: "That could work. Is it quiet?", status: "sent", blockReason: null, createdAt: daysAgo(5) },
-  { id: "seed-m6", threadId: "t-fatima", senderId: "u-fatima", body: "For a quiet Sunday, skip the main road cafés. The one on 27th Main is calm before noon.", status: "sent", blockReason: null, createdAt: daysAgo(9) },
-];
+export const messages: Message[] = [];
 
-/* ---------------------------------------------------------- plan, rhythm --- */
+/* The newcomer's settle-in plan, rhythm and survey history are gone with
+   the newcomer. A settled local has none of them by default: the plan is
+   built when there is one to build, the rhythm when the person taps. */
+export const planSteps: { contentItemId: string; status: "done" | "todo" }[] = [];
 
-export const planSteps = [
-  { contentItemId: "ci-area",   status: "done"    as const },
-  { contentItemId: "ci-wifi",   status: "todo"    as const },
-  { contentItemId: "ci-power",  status: "todo"    as const },
-  { contentItemId: "ci-gas",    status: "todo"    as const },
-  { contentItemId: "ci-sim",    status: "done"    as const },
-  { contentItemId: "ci-doctor", status: "todo"    as const },
-  { contentItemId: "ci-metro",  status: "done"    as const },
-  { contentItemId: "ci-autos",  status: "todo"    as const },
-];
+export const rhythmSlots: RhythmSlot[] = [];
 
-export const rhythmSlots: RhythmSlot[] = [
-  {
-    id: "seed-rs-1", userId: "u-aarav", createdAt: daysAgo(24), placeId: "gp-reading-cafe", title: "Third Wave, 27th Main",
-    weekday: 5, startTime: "16:00", endTime: "18:00",
-    companionUserId: null, companionConsentAt: null,
-    calendarEventId: null, calendarConsentAt: null, active: true,
-  },
-  {
-    id: "seed-rs-2", userId: "u-aarav", createdAt: daysAgo(17), placeId: "gp-gym-hsr", title: "Cult Fit, HSR Sector 2",
-    weekday: 2, startTime: "07:00", endTime: "08:00",
-    companionUserId: null, companionConsentAt: null,
-    calendarEventId: null, calendarConsentAt: null, active: true,
-  },
-];
-
-/* A fortnight of the person's own marks, so the graph has something true to
-   draw. Ally did not ask for any of these: the person tapped them. */
-export const rhythmMarks: RhythmMark[] = (() => {
-  const out: RhythmMark[] = [];
-  const key = (back: number) => {
-    const d = new Date();
-    d.setHours(12, 0, 0, 0);
-    d.setDate(d.getDate() - back);
-    return { key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, weekday: d.getDay() };
-  };
-  /* seed-rs-1 is Saturday, seed-rs-2 is Tuesday. Mark the occurrences that
-     fall inside the last fortnight, mostly kept and once missed. */
-  for (let back = 1; back <= 13; back++) {
-    const { key: k, weekday } = key(back);
-    if (weekday === 6) out.push({ slotId: "seed-rs-1", date: k, outcome: back > 9 ? "missed" : "done" });
-    if (weekday === 2) out.push({ slotId: "seed-rs-2", date: k, outcome: "done" });
-  }
-  return out;
-})();
+export const rhythmMarks: RhythmMark[] = [];
 
 export const surveyResponses: SurveyResponse[] = [
-  { id: "seed-sv1", userId: "u-aarav", instrument: "nps", part: null, dayIndex: null, score: 8, note: null },
 ];
 
 /* Aarav signed up with email, so that one is live. WhatsApp and the calendar
    are not, which is what makes the Home prompt appear. */
+/* The demo account signed up with email, so that one is live. WhatsApp and
+   the calendar are not, which is what makes the Home prompt appear. */
 export const connections: Connections[] = [
   {
-    userId: "u-aarav",
+    userId: "u-priya",
     whatsapp: { connected: false, numberHint: null, connectedAt: null },
-    email: { connected: true, address: "aarav@example.in", connectedAt: daysAgo(12) },
+    email: { connected: true, address: "priya@example.in", connectedAt: daysAgo(400) },
     googleCalendar: { connected: false, connectedAt: null },
   },
 ];
 
 export const checkinSettings: CheckinSettings[] = [
   {
-    userId: "u-aarav", dailyEnabled: true, weeklyEnabled: true,
+    userId: "u-priya", dailyEnabled: true, weeklyEnabled: true,
     // Must agree with `connections` above: WhatsApp is not connected yet, so
     // it cannot be a live check-in channel.
     preferredTime: "20:30", learnedTime: null, channels: ["email"], pausedUntil: null,
@@ -715,20 +606,11 @@ export const checkinSettings: CheckinSettings[] = [
 
 /* -------------------------------------------------------------- moderation -- */
 
-export const reports: Report[] = [
-  {
-    id: "seed-rep-1", reporterId: "u-meera", subjectId: "u-sneha", threadId: null,
-    reason: "spam", details: "Sent the same message about a gym offer to several people.",
-    conversationShared: false, createdAt: hoursAgo(5), status: "under_review", outcome: null,
-  },
-];
+/* The seeded report was a newcomer's; gone with her. A report now exists
+   only because someone filed one. */
+export const reports: Report[] = [];
 
 export const moderationCases: ModerationCase[] = [
-  {
-    id: "seed-case-1", kind: "report", subjectId: "u-sneha", reportId: "seed-rep-1",
-    urgency: 25, triageReason: "Spam, no prior upheld reports against this account.",
-    slaDueAt: new Date(Date.now() + 1 * 3_600_000).toISOString(), state: "open", createdAt: hoursAgo(5),
-  },
   {
     id: "seed-case-2", kind: "id_check", subjectId: "u-sneha", reportId: null,
     urgency: 25, triageReason: "ID submitted, awaiting review.",
@@ -758,8 +640,8 @@ export const seedRequests = [
 ];
 
 export const seedNotifications = [
-  { requestId: "r-seed-safety", helperIds: ["u-priya", "u-fatima", "u-sneha", "u-arjun"] },
-  { requestId: "r-seed-housing", helperIds: ["u-rahul", "u-priya"] },
+  { requestId: "r-seed-safety", helperIds: ["u-fatima", "u-sneha", "u-arjun"] },
+  { requestId: "r-seed-housing", helperIds: ["u-rahul"] },
 ];
 
 export const TODAY = () => now().toISOString().slice(0, 10);

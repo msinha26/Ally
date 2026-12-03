@@ -78,7 +78,7 @@ login screen:
 
 | Address | What it opens |
 | --- | --- |
-| `aarav@example.in` | The seeded newcomer, day 12 in Bengaluru |
+| `priya@example.in` | The seeded demo account, a settled local in Koramangala. A newcomer exists only through a real signup and onboarding (PM request 2026-12-03) |
 | `moderator@ally.example.in` | The moderator console, and nothing else |
 
 Password hashing (scrypt, salted per account), the single-use 48-hour confirm

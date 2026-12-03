@@ -121,8 +121,8 @@ describe("login (item 2)", () => {
     assert.deepEqual(authenticate("ghost@example.in", GOOD), { error: "mismatch" });
   });
   test("the seeded demo account is confirmed and can log in", () => {
-    assert.ok(accountByEmail("aarav@example.in")?.confirmedAt);
-    assert.ok("account" in authenticate("aarav@example.in", DEMO_PASSWORD));
+    assert.ok(accountByEmail("priya@example.in")?.confirmedAt);
+    assert.ok("account" in authenticate("priya@example.in", DEMO_PASSWORD));
   });
   test("the seeded moderator account can log in too", () => {
     assert.ok("account" in authenticate("moderator@ally.example.in", DEMO_PASSWORD));
@@ -131,7 +131,7 @@ describe("login (item 2)", () => {
 
 describe("sessions", () => {
   test("a token resolves to its account until it is ended", () => {
-    const a = accountByEmail("aarav@example.in")!;
+    const a = accountByEmail("priya@example.in")!;
     const tok = startSession(a.id);
     assert.equal(sessionAccount(tok)?.id, a.id);
     endSession(tok);
@@ -177,7 +177,7 @@ describe("a new account is a usable account (review C2)", () => {
 
 describe("a session does not live forever (review I7)", () => {
   test("a token older than its lifetime stops resolving", () => {
-    const a = accountByEmail("aarav@example.in")!;
+    const a = accountByEmail("priya@example.in")!;
     const tok = startSession(a.id);
     const row = db().sessions.find((s) => s.token === tok)!;
     row.createdAt = new Date(Date.now() - 31 * 86_400_000).toISOString();

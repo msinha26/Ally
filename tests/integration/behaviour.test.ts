@@ -19,6 +19,29 @@ import * as areas from "../../src/frontend/lib/areas.ts";
 
 beforeEach(() => store.resetStore());
 
+/* The seeded conversations went with the seeded newcomer (PM request
+   2026-12-03): a thread now exists only because a person started one.
+   Any test that needs a conversation opens it exactly the way the app
+   does — ask, match, open — and seeds it with the asker's own first
+   message, so the thread is a real one with a real other participant. */
+async function openThread(): Promise<{ threadId: string; helperId: string; askerMessageId: string }> {
+  const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
+  const out = store.matchHelpers(request);
+  const helperId = out.notified[0].person.id;
+  const t = store.openThread(request.id, helperId);
+  const r = store.sendMessage(t.id, "Thanks, that is really helpful");
+  return { threadId: t.id, helperId, askerMessageId: r.message.id };
+}
+
+/* A newcomer exists only through a real signup (PM request 2026-12-03) —
+   the seed has none. The settle-in plan is a newcomer's artefact, so the
+   plan tests sign one up rather than lean on a persona that is gone. */
+function asNewcomer(): void {
+  const r = auth.createAccount({ email: "newbie@example.in", password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+}
+
 /* --------------------------------------------------------- the ask router -- */
 
 describe("the request router (docs/specs/ai-calls.md section 5)", () => {
@@ -218,9 +241,13 @@ describe("matching: hard filters, with a reason for each rejection", () => {
   });
 
   test("a company-only helper is not notified about a question", async () => {
+    /* The seeded company-only helper went with the newcomer seed removal;
+       the rule is still worth testing, so a helper is turned company-only
+       the way the real toggle would. */
+    store.db().helperSettings.find((h) => h.userId === "u-sneha")!.role = "company";
     const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
-    assert.ok(out.filteredOut.some((f) => f.name.startsWith("Meera") && /did not choose/.test(f.reason)));
+    assert.ok(out.filteredOut.some((f) => f.name.startsWith("Sneha") && /did not choose/.test(f.reason)));
   });
 
   test("women only filters on a predicate, and leaks no gender", async () => {
@@ -250,11 +277,11 @@ describe("matching: hard filters, with a reason for each rejection", () => {
   });
 
   test("a blocked person is filtered out, in both directions", async () => {
-    store.blockUser("u-priya");
+    store.blockUser("u-sneha");
     const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
     const out = store.matchHelpers(request);
-    assert.ok(!out.notified.some((n) => n.person.id === "u-priya"));
-    assert.ok(out.filteredOut.some((f) => f.name.startsWith("Priya") && f.reason === "blocked"));
+    assert.ok(!out.notified.some((n) => n.person.id === "u-sneha"));
+    assert.ok(out.filteredOut.some((f) => f.name.startsWith("Sneha") && f.reason === "blocked"));
   });
 
   test("the public person object has no private field at all", async () => {
@@ -269,47 +296,54 @@ describe("matching: hard filters, with a reason for each rejection", () => {
 
 describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
   test("an ordinary message is delivered", async () => {
-    const r = store.sendMessage("t-priya", "Thanks, that is really helpful");
+    const { threadId } = await openThread();
+    const r = store.sendMessage(threadId, "Thanks, that is really helpful");
     assert.equal(r.blocked, false);
     assert.equal(r.message.status, "sent");
   });
 
   test("an innocent Hinglish message is NOT blocked", async () => {
-    const r = store.sendMessage("t-priya", "Arre thanks yaar, bahut useful tha");
+    const { threadId } = await openThread();
+    const r = store.sendMessage(threadId, "Arre thanks yaar, bahut useful tha");
     assert.equal(r.blocked, false);
   });
 
   test("an abusive message is blocked and never delivered", async () => {
-    const r = store.sendMessage("t-priya", "you bitch");
+    const { threadId } = await openThread();
+    const r = store.sendMessage(threadId, "you bitch");
     assert.equal(r.blocked, true);
     assert.equal(r.message.status, "blocked");
     assert.ok(r.message.blockReason);
   });
 
   test("a blocked message is persisted, not dropped", async () => {
-    const r = store.sendMessage("t-priya", "send nudes");
+    const { threadId } = await openThread();
+    const r = store.sendMessage(threadId, "send nudes");
     const all = store.db().messages.filter((m) => m.id === r.message.id);
     assert.equal(all.length, 1, "the row exists even though delivery was refused");
   });
 
   test("a blocked message is invisible to the recipient", async () => {
-    const r = store.sendMessage("t-priya", "you bitch");
-    const visible = store.messagesIn("t-priya");
+    const { threadId } = await openThread();
+    const r = store.sendMessage(threadId, "you bitch");
+    const visible = store.messagesIn(threadId);
     // Visible to its sender only, which is the acting user here.
     assert.ok(visible.some((m) => m.id === r.message.id));
     assert.equal(visible.find((m) => m.id === r.message.id)!.status, "blocked");
   });
 
   test("the first block warns, the second puts the account under review", async () => {
-    const a = store.sendMessage("t-priya", "you bitch");
+    const { threadId } = await openThread();
+    const a = store.sendMessage(threadId, "you bitch");
     assert.equal(a.strike, "warning");
-    const b = store.sendMessage("t-priya", "send nudes");
+    const b = store.sendMessage(threadId, "send nudes");
     assert.equal(b.strike, "under_review");
     assert.ok(store.queue().some((c) => c.kind === "ai_flag"), "a case is opened");
   });
 
   test("asking for an exact location is blocked", async () => {
-    const r = store.sendMessage("t-priya", "where exactly do you live?");
+    const { threadId } = await openThread();
+    const r = store.sendMessage(threadId, "where exactly do you live?");
     assert.equal(r.blocked, true);
   });
 
@@ -331,47 +365,53 @@ describe("chat: persist, then check, then deliver (R-28, PRD 9.3)", () => {
 
 describe("Lanterns: a meaningful reply earns, a helped yes adds the bonus (the PM rule, a recorded R-19 divergence)", () => {
   test("a yes awards the +2 bonus to the helper", async () => {
-    const before = store.lanternsOf("u-priya");
-    store.recordOutcome("t-priya", true);
-    assert.equal(store.lanternsOf("u-priya"), before + 2);
+    const { threadId, helperId } = await openThread();
+    const before = store.lanternsOf(helperId);
+    store.recordOutcome(threadId, true);
+    assert.equal(store.lanternsOf(helperId), before + 2);
   });
 
   test("a no awards none", async () => {
-    const before = store.lanternsOf("u-priya");
-    store.recordOutcome("t-priya", false);
-    assert.equal(store.lanternsOf("u-priya"), before);
+    const { threadId, helperId } = await openThread();
+    const before = store.lanternsOf(helperId);
+    store.recordOutcome(threadId, false);
+    assert.equal(store.lanternsOf(helperId), before);
   });
 
   test("one thread awards the bonus at most once", async () => {
-    const before = store.lanternsOf("u-priya");
-    store.recordOutcome("t-priya", true);
-    store.recordOutcome("t-priya", true);
-    assert.equal(store.lanternsOf("u-priya"), before + 2);
+    const { threadId, helperId } = await openThread();
+    const before = store.lanternsOf(helperId);
+    store.recordOutcome(threadId, true);
+    store.recordOutcome(threadId, true);
+    assert.equal(store.lanternsOf(helperId), before + 2);
   });
 
   test("a helper's meaningful reply earns its one Lantern, once per conversation", async () => {
-    const before = store.lanternsOf("u-priya");
-    store.applyReplyAssessment("t-priya", "seed-m1", "u-priya", true, "a real answer", null);
-    assert.equal(store.lanternsOf("u-priya"), before + 1);
+    const { threadId, helperId } = await openThread();
+    const before = store.lanternsOf(helperId);
+    store.applyReplyAssessment(threadId, "m-reply", helperId, true, "a real answer", null);
+    assert.equal(store.lanternsOf(helperId), before + 1);
     /* A second judgement cannot double it. */
-    store.applyReplyAssessment("t-priya", "seed-m1", "u-priya", true, "a real answer", null);
-    assert.equal(store.lanternsOf("u-priya"), before + 1);
+    store.applyReplyAssessment(threadId, "m-reply", helperId, true, "a real answer", null);
+    assert.equal(store.lanternsOf(helperId), before + 1);
     /* A not-meaningful judgement earns nothing. */
-    store.applyReplyAssessment("t-priya", "seed-m1", "u-priya", false, "only a greeting", null);
-    assert.equal(store.lanternsOf("u-priya"), before + 1);
+    store.applyReplyAssessment(threadId, "m-reply", helperId, false, "only a greeting", null);
+    assert.equal(store.lanternsOf(helperId), before + 1);
   });
 
   test("a conversation that ends well totals three: the reply's one plus the helped bonus", async () => {
-    const before = store.lanternsOf("u-priya");
-    store.applyReplyAssessment("t-priya", "seed-m1", "u-priya", true, "a real answer", null);
-    store.recordOutcome("t-priya", true);
-    assert.equal(store.lanternsOf("u-priya"), before + 3);
+    const { threadId, helperId } = await openThread();
+    const before = store.lanternsOf(helperId);
+    store.applyReplyAssessment(threadId, "m-reply", helperId, true, "a real answer", null);
+    store.recordOutcome(threadId, true);
+    assert.equal(store.lanternsOf(helperId), before + 3);
   });
 
   test("the asker's own message earns nothing, however kind", async () => {
-    const before = store.lanternsOf("u-priya");
-    await store.judgeReply("t-priya", "seed-m2");
-    assert.equal(store.lanternsOf("u-priya"), before, "the asker is not the helper");
+    const { threadId, helperId, askerMessageId } = await openThread();
+    const before = store.lanternsOf(helperId);
+    await store.judgeReply(threadId, askerMessageId);
+    assert.equal(store.lanternsOf(helperId), before, "the asker is not the helper");
   });
 });
 
@@ -384,8 +424,9 @@ describe("moderation (R-29, PRD 9.4)", () => {
   });
 
   test("a report WITHOUT the share toggle hides the conversation entirely", async () => {
+    const { threadId, helperId } = await openThread();
     const r = store.fileReport({
-      subjectId: "u-priya", threadId: "t-priya", reason: "harassment",
+      subjectId: helperId, threadId, reason: "harassment",
       details: "x", conversationShared: false, blockToo: false,
     });
     const c = store.queue().find((x) => x.reportId === r.id)!;
@@ -394,8 +435,9 @@ describe("moderation (R-29, PRD 9.4)", () => {
   });
 
   test("a report WITH the share toggle exposes it, and only then", async () => {
+    const { threadId, helperId } = await openThread();
     const r = store.fileReport({
-      subjectId: "u-priya", threadId: "t-priya", reason: "harassment",
+      subjectId: helperId, threadId, reason: "harassment",
       details: "x", conversationShared: true, blockToo: false,
     });
     const c = store.queue().find((x) => x.reportId === r.id)!;
@@ -421,21 +463,22 @@ describe("moderation (R-29, PRD 9.4)", () => {
   });
 
   test("blocking with the report takes effect at once", async () => {
-    store.fileReport({ subjectId: "u-priya", threadId: "t-priya", reason: "harassment", details: null, conversationShared: false, blockToo: true });
-    assert.equal(store.isBlocked("u-priya"), true);
+    const { threadId, helperId } = await openThread();
+    store.fileReport({ subjectId: helperId, threadId, reason: "harassment", details: null, conversationShared: false, blockToo: true });
+    assert.equal(store.isBlocked(helperId), true);
   });
 
   test("upholding removes the account and zeroes its Lanterns", async () => {
-    const r = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
+    const r = store.fileReport({ subjectId: "u-fatima", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
     const c = store.queue().find((x) => x.reportId === r.id)!;
-    assert.ok(store.lanternsOf("u-priya") > 0, "they had Lanterns to lose");
+    assert.ok(store.lanternsOf("u-fatima") > 0, "they had Lanterns to lose");
     store.decideCase(c.id, "uphold_remove", "Clear harassment.");
-    assert.equal(store.userById("u-priya")!.status, "removed");
-    assert.equal(store.lanternsOf("u-priya"), 0);
+    assert.equal(store.userById("u-fatima")!.status, "removed");
+    assert.equal(store.lanternsOf("u-fatima"), 0);
   });
 
   test("the reporter sees the outcome, in the PRD's words", async () => {
-    const r = store.fileReport({ subjectId: "u-priya", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
+    const r = store.fileReport({ subjectId: "u-fatima", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
     const c = store.queue().find((x) => x.reportId === r.id)!;
     store.decideCase(c.id, "uphold_remove", "Clear harassment.");
     const mine = store.myReports().find((x) => x.id === r.id)!;
@@ -454,6 +497,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
 
 describe("the settle-in plan (R-20)", () => {
   test("every step has a checked-content source", async () => {
+    asNewcomer();
     for (const g of store.planView().groups) {
       for (const s of g.steps) {
         assert.ok(s.source.name.length > 0);
@@ -463,12 +507,14 @@ describe("the settle-in plan (R-20)", () => {
   });
 
   test("steps are grouped and ordered by urgency inside a group", async () => {
+    asNewcomer();
     for (const g of store.planView().groups) {
       assert.ok(g.steps.length > 0);
     }
   });
 
   test("a stale step is flagged rather than hidden", async () => {
+    asNewcomer();
     const steps = store.planView().groups.flatMap((g) => g.steps);
     const stale = steps.find((s) => s.source.stale);
     assert.ok(stale, "the seed has one item past its review date");
@@ -476,18 +522,24 @@ describe("the settle-in plan (R-20)", () => {
   });
 
   test("the formalities step is absent for someone not from abroad", async () => {
+    asNewcomer();
     const titles = store.planView().groups.flatMap((g) => g.steps).map((s) => s.title);
     assert.ok(!titles.some((t) => /FRRO/.test(t)), "Aarav did not move from abroad");
   });
 
   test("marking a step done changes the progress count", async () => {
+    asNewcomer();
     const before = store.planView().progress.done;
-    const todo = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
+    /* Not the "choose where to live" step: marking that one also records
+       that a place was found, which re-ranks the plan (PRD 7.2 S13) and
+       legitimately moves the count. A plain step is the honest case. */
+    const todo = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo" && !/Choose where to live/.test(s.title))!;
     store.setPlanStep(todo.id, "done");
     assert.equal(store.planView().progress.done, before + 1);
   });
 
   test("every step shows a named owner", async () => {
+    asNewcomer();
     for (const g of store.planView().groups) {
       for (const s of g.steps) assert.ok(s.ownerName.length > 0);
     }
@@ -512,6 +564,10 @@ describe("the feedback loop lives in the profile, not a model (PRD 10.2)", () =>
   });
 
   test("removing a learning takes it out of the profile", async () => {
+    /* The seeded learnings went with the seeded newcomer; a learning the
+       test itself created is removed instead. */
+    const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
+    store.recordFeedback(request.picks[0].id, "not_for_me", "too_costly");
     const first = store.meView().learnings[0];
     store.removeLearning(first.id);
     assert.ok(!store.meView().learnings.some((l) => l.id === first.id));
@@ -605,10 +661,10 @@ describe("helper impact reveals no individual (R-32)", () => {
     assert.ok(typeof v.lanterns === "number");
   });
 
-  test("no newcomer name appears in the impact view", async () => {
+  test("no individual appears in the impact view", async () => {
     const v = store.impactView("u-priya");
     const json = JSON.stringify(v);
-    assert.ok(!json.includes("Aarav"), "no individual newcomer is revealed");
+    assert.ok(!json.includes("Fatima"), "no individual person helped is revealed");
   });
 });
 
@@ -622,7 +678,7 @@ describe("How Ally sees you (R-07)", () => {
   });
 
   test("and in NO other person's view", async () => {
-    for (const u of ["u-priya", "u-rahul", "u-meera", "u-mod"]) {
+    for (const u of ["u-priya", "u-rahul", "u-arjun", "u-mod"]) {
       const p = store.publicPerson(u)!;
       assert.ok(!("privateAttributes" in p));
       assert.ok(!("gender" in p));
@@ -630,6 +686,9 @@ describe("How Ally sees you (R-07)", () => {
   });
 
   test("verification grants full access while unverified", async () => {
+    /* The demo account is a verified settled local now; the state under
+       test is the newcomer's. */
+    store.currentUser().verificationState = "unverified";
     const m = store.meView();
     assert.equal(m.verification.state, "unverified");
     assert.equal(m.verification.accessLevel, "full");
@@ -652,6 +711,9 @@ describe("How Ally sees you (R-07)", () => {
 
 describe("open to being a helper is one yes/no toggle (R-33)", () => {
   test("a first yes opens the row at the default cap, as a both-kind helper", async () => {
+    /* The demo account is already a helper; the first-yes path needs a
+       person with no helper row, so the seeded one is set aside. */
+    store.db().helperSettings = store.db().helperSettings.filter((h) => h.userId !== store.currentUser().id);
     store.setHelperOpen(true);
     const h = store.meView().helperSettings!;
     assert.equal(h.stopped, false);
@@ -909,21 +971,24 @@ describe("asking locals about a displayed list (item 8)", () => {
 
 describe("a thread freezes once its outcome is answered (item 13)", () => {
   test("answering freezes it and refuses any further message", async () => {
-    const t = store.myThreads().find((x) => x.thread.state !== "closed")!.thread;
+    const { threadId } = await openThread();
+    const t = store.threadById(threadId)!;
     store.recordOutcome(t.id, true);
     assert.equal(store.threadById(t.id)!.state, "frozen");
     assert.throws(() => store.sendMessage(t.id, "one more thing"), /frozen/);
   });
 
   test("the status it froze with is the status it keeps", async () => {
-    const t = store.myThreads().find((x) => x.thread.state !== "closed")!.thread;
+    const { threadId } = await openThread();
+    const t = store.threadById(threadId)!;
     store.recordOutcome(t.id, true);
     assert.equal(store.myThreads().find((x) => x.thread.id === t.id)!.status, "helped");
   });
 
   test("a no freezes it too, and awards no Lantern (R-19)", async () => {
-    const row = store.myThreads().find((x) => x.thread.state !== "closed")!;
-    const other = row.thread.participantIds.find((p) => p !== store.currentUser().id)!;
+    const { threadId, helperId } = await openThread();
+    const row = store.myThreads().find((x) => x.thread.id === threadId)!;
+    const other = helperId;
     const before = store.lanternsOf(other);
     store.recordOutcome(row.thread.id, false);
     assert.equal(store.threadById(row.thread.id)!.state, "frozen");
@@ -932,8 +997,9 @@ describe("a thread freezes once its outcome is answered (item 13)", () => {
   });
 
   test("asking again opens a NEW thread rather than reviving the frozen one", async () => {
-    const row = store.myThreads().find((x) => x.thread.requestId !== null)!;
-    const other = row.thread.participantIds.find((p) => p !== store.currentUser().id)!;
+    const { threadId, helperId } = await openThread();
+    const row = store.myThreads().find((x) => x.thread.id === threadId)!;
+    const other = helperId;
     const requestId = row.thread.requestId!;
     store.recordOutcome(row.thread.id, true);
     const fresh = store.openThread(requestId, other);
@@ -944,7 +1010,8 @@ describe("a thread freezes once its outcome is answered (item 13)", () => {
 
 describe("an unanswered thread freezes after 7 days (item 14)", () => {
   test("it freezes on read and still reads as awaiting, never as a yes", async () => {
-    const t = store.threadById(store.myThreads()[0].thread.id)!;
+    const { threadId } = await openThread();
+    const t = store.threadById(threadId)!;
     t.outcome = null;
     t.state = "collapsed";
     t.lastUsedAt = new Date(Date.now() - 8 * 86_400_000).toISOString();
@@ -956,7 +1023,8 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
   });
 
   test("six days later it is still open for a reply", async () => {
-    const t = store.threadById(store.myThreads()[0].thread.id)!;
+    const { threadId } = await openThread();
+    const t = store.threadById(threadId)!;
     t.outcome = null;
     t.state = "collapsed";
     t.lastUsedAt = new Date(Date.now() - 6 * 86_400_000).toISOString();
@@ -964,7 +1032,8 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
   });
 
   test("a frozen thread exposes that it is frozen to the screen", async () => {
-    const t = store.threadById(store.myThreads()[0].thread.id)!;
+    const { threadId } = await openThread();
+    const t = store.threadById(threadId)!;
     t.outcome = null;
     t.state = "collapsed";
     t.lastUsedAt = new Date(Date.now() - 9 * 86_400_000).toISOString();
@@ -974,7 +1043,9 @@ describe("an unanswered thread freezes after 7 days (item 14)", () => {
 
 describe("a calendar write and its removal are never offered together (item 18)", () => {
   test("removing from the calendar clears the event and its consent, keeping the slot", async () => {
-    const slot = store.rhythm()[0];
+    /* The seeded rhythm went with the seeded newcomer; the slot is the
+       test's own, added the way the screen adds one. */
+    const slot = store.addSlot({ placeId: "gp-reading-cafe", title: "Third Wave", weekday: 5, startTime: "16:00", endTime: "18:00" });
     store.connectCalendar(slot.id);
     assert.ok(store.rhythm().find((s) => s.id === slot.id)!.calendarEventId);
     store.removeFromCalendar(slot.id);
@@ -985,7 +1056,7 @@ describe("a calendar write and its removal are never offered together (item 18)"
   });
 
   test("a later calendar write needs its own fresh consent (R-25)", async () => {
-    const slot = store.rhythm()[0];
+    const slot = store.addSlot({ placeId: "gp-reading-cafe", title: "Third Wave", weekday: 5, startTime: "16:00", endTime: "18:00" });
     store.connectCalendar(slot.id);
     store.removeFromCalendar(slot.id);
     store.connectCalendar(slot.id);
@@ -1032,7 +1103,7 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
   test("connecting one channel clears that one alone", async () => {
     store.currentUser().verificationState = "unverified";
     store.disconnectChannel("whatsapp");
-    store.connectChannel("email", "aarav@example.in");
+    store.connectChannel("email", "priya@example.in");
     const a = store.settingsAlerts();
     assert.equal(a.whatsapp, true);
     assert.equal(a.gmail, false);
@@ -1042,7 +1113,7 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
 
   test("the dot clears ONLY when all four are done", async () => {
     store.currentUser().verificationState = "verified";
-    store.connectChannel("email", "aarav@example.in");
+    store.connectChannel("email", "priya@example.in");
     store.disconnectChannel("whatsapp");
     store.disconnectChannel("googleCalendar");
     assert.ok(store.settingsAlerts().count > 0, "email alone is not enough");
@@ -1054,7 +1125,7 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
 
   test("a verified, fully connected person has no badge at all", async () => {
     store.currentUser().verificationState = "verified";
-    store.connectChannel("email", "aarav@example.in");
+    store.connectChannel("email", "priya@example.in");
     store.connectChannel("whatsapp", "+919845000000");
     store.connectChannel("googleCalendar");
     assert.equal(store.settingsAlerts().count, 0);
@@ -1090,6 +1161,7 @@ describe("the ID upload is checked on the server, not only in the browser (item 
   });
 
   test("a rejected file is refused by the rule before anything is recorded", async () => {
+    store.currentUser().verificationState = "unverified";
     assert.ok(rules.idUploadRejection({ type: "application/zip", size: 10 }));
     assert.equal(store.currentUser().verificationState, "unverified");
     assert.equal(store.db().idUploads.length, 0);
@@ -1579,8 +1651,10 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.deepEqual(p.absoluteNos, ["malls", "crowded bars"]);
     /* Unanswered questions are never touched: the seed's own values stand,
        never a guess, never a blank. */
-    assert.equal(p.passion, "reading and long walks", "an unanswered question is never rewritten");
-    assert.equal(p.goals, "to feel settled in Bengaluru — a routine, a few people, a regular café");
+    /* The demo account's profile is sparse by design (PM 2026-12-03):
+       unanswered questions stay unset, never rewritten. */
+    assert.equal(p.passion, undefined, "an unanswered question is never rewritten");
+    assert.equal(p.goals, undefined);
     /* The EDITED summary is the profile, and the confirmation is recorded. */
     assert.equal(p.summaryPrivate, "You're Meha. Work-wise, you're an accountant.");
     assert.ok(p.confirmedAt);
@@ -1592,7 +1666,8 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
   test("the arrival answer becomes the counted-from date, never a downgrade", () => {
     store.resetStore();
     const me = store.currentUser();
-    assert.ok(me.arrivedOn, "the seeded person carries an arrival date");
+    /* The seeded demo account is a settled local with no arrival date to
+       count from; the answer under test is the newcomer's. */
     me.arrivedOn = null;
     store.applyOnboardingAnswers({ arrived_on: "This week" }, "");
     const set = store.currentUser().arrivedOn;

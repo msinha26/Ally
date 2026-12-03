@@ -60,9 +60,9 @@ describe("connecting WhatsApp", () => {
 describe("connecting email", () => {
   test("a valid address connects it", () => {
     store.disconnectChannel("email");
-    const c = store.connectChannel("email", "aarav@example.in");
+    const c = store.connectChannel("email", "priya@example.in");
     assert.equal(c.email.connected, true);
-    assert.equal(c.email.address, "aarav@example.in");
+    assert.equal(c.email.address, "priya@example.in");
   });
 
   test("an invalid address is refused", () => {
@@ -133,7 +133,7 @@ describe("disconnecting", () => {
 describe("privacy", () => {
   test("a connected number never reaches another member's view", () => {
     store.connectChannel("whatsapp", "+91 98765 43210");
-    for (const id of ["u-aarav", "u-priya", "u-rahul"]) {
+    for (const id of ["u-priya", "u-rahul", "u-arjun"]) {
       const p = store.publicPerson(id)!;
       const json = JSON.stringify(p);
       assert.ok(!json.includes("3210"), `no number fragment for ${id}`);

@@ -582,7 +582,7 @@ describe("roles are derived from the email, never chosen (items 23-25)", () => {
     assert.equal(roleForEmail("  Moderator@Ally.Example.IN "), "moderator");
   });
   test("every other address is a user", () => {
-    assert.equal(roleForEmail("aarav@example.in"), "user");
+    assert.equal(roleForEmail("priya@example.in"), "user");
     assert.equal(roleForEmail(""), "user");
     assert.equal(roleForEmail("moderator@ally.example.in.attacker.test"), "user");
   });
