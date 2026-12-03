@@ -17,7 +17,7 @@ import {
   ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MULTI_SEP, SAMPLE_SPEECH,
   applicableFor, type Answers,
 } from "@/lib/onboarding";
-import { extractFields, followUpFor, notedLines, type FollowUp } from "@/lib/clarify";
+import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp } from "@/lib/clarify";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -37,6 +37,10 @@ export default function OnboardingPage() {
      it is never chained — a reply is not itself followed up. */
   const [followUp, setFollowUp] = useState<{ key: string; fu: FollowUp } | null>(null);
   const [followReply, setFollowReply] = useState("");
+  /* While the clarify route reads a free-text answer (live model call, or
+     the deterministic pass when no key is set), the flow waits and the
+     buttons hold still, so an answer is never read twice. */
+  const [thinking, setThinking] = useState(false);
   /* A multi-select's live state: which options are on right now. Hydrated
      from the stored answer when the person comes back to the question. */
   const [multi, setMulti] = useState<string[]>([]);
@@ -83,7 +87,35 @@ export default function OnboardingPage() {
   }, [q.key, current]);
 
 
-  function commit(value: string | null) {
+  /* The clarify route reads the answer back: extraction + the deep-dive
+     follow-up, from the live model when MISTRAL_API_KEY is set, from the
+     deterministic pass otherwise. The route itself falls back to the same
+     rules, and this local result is the last resort if even the route is
+     unreachable — the person's flow never depends on a network call. */
+  async function clarifyAnswer(
+    questionKey: string, promptText: string, answer: string, ans: Answers
+  ): Promise<ClarifyResult> {
+    const local: ClarifyResult = {
+      extracted: extractFields(answer, ans),
+      followUp: followUpFor(questionKey, answer, ans),
+      source: "rules",
+    };
+    try {
+      const res = await fetch("/api/clarify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: questionKey, prompt: promptText, answer, answers: ans }),
+      });
+      if (!res.ok) return local;
+      const data = await res.json();
+      if (data?.extracted && (!data.followUp || typeof data.followUp.prompt === "string")) return data;
+      return local;
+    } catch {
+      return local;
+    }
+  }
+
+  async function commit(value: string | null) {
     const stored = value !== null && needsDetail ? `${value} — ${detail.trim()}` : value;
 
     const nextAnswers: Answers = { ...answers };
@@ -102,23 +134,29 @@ export default function OnboardingPage() {
     else if (justCovered.length > 0) setJustCovered([]);
     if (justNoted.length > 0) setJustNoted([]);
 
-    /* A free-text answer is also READ, not just stored: whatever it pins
-       down (an area, what they eat, how they take their coffee, their
-       languages) is mapped back onto the structured fields Ally keeps, so
-       the coverage skip never costs the value itself. Extraction only fills
-       fields still unanswered — a picked or typed answer always wins. */
+    /* A free-text answer is also READ, not just stored: the clarify route
+       reads it back — live model when a key is set, deterministic rules
+       otherwise — and whatever it pins down (an area, what they eat, how
+       they take their coffee, their languages) is mapped onto the
+       structured fields Ally keeps, so the coverage skip never costs the
+       value itself. Extraction only fills fields still unanswered, and the
+       route validates every model value against the same option lists the
+       chips show: the model proposes, the rules decide. */
     if (stored !== null && q.type === "long") {
-      const extracted = extractFields(stored, nextAnswers);
-      const noted = notedLines(extracted);
-      Object.assign(nextAnswers, extracted);
+      setThinking(true);
+      const r = await clarifyAnswer(q.key, prompt, stored, nextAnswers);
+      setThinking(false);
+
+      const noted = notedLines(r.extracted);
+      Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
 
       /* And if the answer covered a topic but left the structured part
          unpinned, ONE deep-dive question about exactly that gap, before
          the flow moves on — the last chance, because coverage is about to
          skip the structured question. Skippable like everything optional. */
-      const fu = followUpFor(q.key, stored, nextAnswers);
-      if (fu) {
+      if (r.followUp) {
+        const fu: FollowUp = r.followUp;
         setAnswers(nextAnswers);
         setSkipped(nextSkipped);
         setDraft("");
@@ -539,13 +577,19 @@ export default function OnboardingPage() {
               </>
             )}
 
+            {thinking && (
+              <span className="muted" style={{ fontSize: 13 }} role="status">
+                Ally is reading your answer…
+              </span>
+            )}
+
             <div className="row" style={{ marginTop: 4, gap: 8 }}>
               {index > 0 && (
-                <button type="button" className="btn2" style={{ flex: 1 }} onClick={goBack}>Back</button>
+                <button type="button" className="btn2" style={{ flex: 1 }} onClick={goBack} disabled={thinking}>Back</button>
               )}
               {/* A mandatory question has no Skip. Everything else does. */}
               {!q.mandatory && (
-                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => commit(null)}>
+                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => commit(null)} disabled={thinking}>
                   Skip
                 </button>
               )}
@@ -553,7 +597,7 @@ export default function OnboardingPage() {
                 type="button"
                 className="btn"
                 style={{ flex: 1.4 }}
-                disabled={!canContinue}
+                disabled={!canContinue || thinking}
                 onClick={() => commit(current.trim())}
               >
                 {isLast ? "Finish" : "Next"}

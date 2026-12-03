@@ -1,0 +1,193 @@
+/* ---------------------------------------------------------------------------
+   POST /api/clarify — the LIVE half of the onboarding clarifier.
+
+   The person answered a free-text question; Ally reads the answer back for
+   the structured fields it can fill (an area, eating preferences, languages,
+   how they take their coffee) and, if the answer only half-says something
+   the coverage rule is about to skip, writes ONE deep-dive question about
+   exactly that gap.
+
+   TWO SOURCES, ONE CONTRACT:
+   - MISTRAL_API_KEY set: the answer goes to Mistral chat completions with a
+     STRICT JSON schema (the model may only name values from the same option
+     lists the UI shows), and the reply is funnelled through
+     sanitizeExtracted, which keeps what matches a stored option exactly and
+     drops everything else. The model proposes; the rules decide.
+   - No key, a timeout, a refusal, or an off-spec reply: the deterministic
+     pass in lib/clarify.ts answers instead. Same response shape, same
+     guarantees. This is the repo's standing pattern (the schematic map when
+     the Maps key is absent), so the demo works offline and the tests stay
+     deterministic: they test the rules path, and the model path inherits
+     the same sanitizer.
+
+   WHAT IS SENT TO THE MODEL: the question's prompt, the answer, and the
+   option lists — nothing else. Never other people's data, never the whole
+   answer set. The prompt carries Ally's privacy rule as a hard instruction:
+   no questions about health, religion, caste or anything the PRD forbids,
+   and the model is told to return null rather than guess.
+   --------------------------------------------------------------------------- */
+
+import {
+  AREAS, EATING_PREFERENCES, LANGUAGES, type Answers,
+} from "@/lib/onboarding";
+import {
+  followUpFor, sanitizeExtracted, extractFields, type ClarifyResult, type FollowUp,
+} from "@/lib/clarify";
+
+/** Server-only env: never NEXT_PUBLIC_, so the key never reaches the browser
+    (PRD 10.1: the web tier "never calls an AI model directly and holds no
+    secret keys" — the shipped product moves this call to the app server;
+    this route is that call's demo-shaped stand-in on the Next.js server). */
+const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
+const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
+const TIMEOUT_MS = 8000;
+
+/* The strict schema the model must answer in. Only values from the option
+   lists are representable, so "inventing" an area means naming one Ally
+   stores. Nullable fields mean "the answer said nothing about this". */
+function extractionSchema() {
+  return {
+    name: "onboarding_clarify",
+    schema: {
+      type: "object",
+      properties: {
+        home_area: {
+          type: "array",
+          items: { type: "string", enum: AREAS.filter((a) => a !== "Not sure yet") },
+          description: "Areas the person is staying in or considering. Empty if none named.",
+        },
+        food_veg: {
+          type: "array",
+          items: { type: "string", enum: EATING_PREFERENCES },
+          description: "Eating preferences the answer states. Empty if none stated.",
+        },
+        languages: {
+          type: "array",
+          items: { type: "string", enum: LANGUAGES },
+          description: "Languages the person says they speak. Empty if none named.",
+        },
+        food_drink: {
+          type: ["string", "null"],
+          description: "How they take their coffee or tea, in their words. Null if not said.",
+        },
+        follow_up: {
+          type: ["string", "null"],
+          description:
+            "ONE short follow-up question in Ally's voice about the single most useful " +
+            "detail the answer left out (a stay with no area, food with no veg/non-veg stance, " +
+            "a drink with no style). Null when the answer is complete enough. Never a question " +
+            "about health, religion or caste.",
+        },
+      },
+      required: ["home_area", "food_veg", "languages", "food_drink", "follow_up"],
+      additionalProperties: false,
+    },
+  };
+}
+
+const SYSTEM_PROMPT =
+  "You read one answer from a newcomer's onboarding to Ally, a companion app for people who " +
+  "just moved to Bengaluru. Ally's voice: warm, brief, never formal, never more than one " +
+  "question at a time. Extract only what the answer explicitly says — never infer, never " +
+  "guess, never fill a field from a hunch. If a value could fit more than one option, leave " +
+  "the field out and let the follow-up ask. Absolute rules: return values only from the given " +
+  "lists; if the answer says nothing about a field, return an empty list or null; never ask " +
+  "about health, religion, caste or anything private beyond the fields given; a follow-up is " +
+  "one sentence, at most about fifteen words, and only when something the answer touched " +
+  "stayed unpinned. Output must match the schema exactly.";
+
+/** The deterministic answer, in the same shape as the model's. */
+function rulesResult(questionKey: string, answer: string, answers: Answers): ClarifyResult {
+  const extracted = extractFields(answer, answers);
+  return { extracted, followUp: followUpFor(questionKey, answer, answers), source: "rules" };
+}
+
+/** Calls Mistral chat completions with the strict schema. Throws on any
+    failure; the caller falls back to the rules. Nothing here is trusted
+    until sanitizeExtracted has seen it. */
+async function callMistral(questionKey: string, prompt: string, answer: string): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0,
+        max_tokens: 400,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          {
+            role: "user",
+            content:
+              `The question was (key ${questionKey}): "${prompt}"\n\n` +
+              `Areas Ally stores: ${AREAS.filter((a) => a !== "Not sure yet").join(", ")}\n` +
+              `Eating preferences Ally stores: ${EATING_PREFERENCES.join(", ")}\n` +
+              `Languages Ally stores: ${LANGUAGES.join(", ")}\n\n` +
+              `The person's answer:\n"""${answer.slice(0, 2000)}"""`,
+          },
+        ],
+        response_format: { type: "json_schema", json_schema: extractionSchema() },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`mistral ${res.status}`);
+    const data = await res.json();
+    const choice = data?.choices?.[0];
+    /* A refusal can come back as a stop reason with no usable content: treat
+       it as a failure, not as an answer. */
+    if (choice?.stop_reason === "refusal" || !choice?.message?.content) throw new Error("no content");
+    return JSON.parse(choice.message.content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function POST(request: Request) {
+  let body: { key?: string; prompt?: string; answer?: string; answers?: Answers };
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "bad request" }, { status: 400 });
+  }
+
+  const questionKey = body.key ?? "";
+  const prompt = body.prompt ?? "";
+  const answer = (body.answer ?? "").trim();
+  const answers: Answers = body.answers ?? {};
+
+  /* Nothing to read: no answer, or a question Ally never asks in free text. */
+  if (!answer) return Response.json(rulesResult(questionKey, "", answers));
+
+  /* No key (the default, and the offline demo): the deterministic pass. */
+  if (!API_KEY) return Response.json(rulesResult(questionKey, answer, answers));
+
+  try {
+    const raw = await callMistral(questionKey, prompt, answer);
+    const extracted = sanitizeExtracted(raw, answers);
+    /* The model's follow-up, only if it is a short plain sentence. Anything
+       longer than two sentences is off-spec and is not asked. */
+    const asked = typeof (raw as Record<string, unknown>).follow_up === "string";
+    const followUpText = asked
+      ? String((raw as Record<string, unknown>).follow_up)
+          .replace(/[<>`*_]/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 160)
+      : "";
+    const usable = followUpText !== "" && followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2;
+    const followUp: FollowUp | null = usable
+      ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
+      : null;
+    const result: ClarifyResult = { extracted, followUp, source: "mistral" };
+    return Response.json(result);
+  } catch {
+    /* Timeout, bad status, refusal, malformed JSON: the person should never
+       see a failure, so the deterministic pass answers instead. */
+    return Response.json(rulesResult(questionKey, answer, answers));
+  }
+}

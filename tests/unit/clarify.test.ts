@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { AREAS, MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
-  areasIn, drinkIn, eatingIn, extractFields, followUpFor, notedLines,
+  areasIn, drinkIn, eatingIn, extractFields, followUpFor, notedLines, sanitizeExtracted,
 } from "../../src/frontend/lib/clarify.ts";
 
 /* ------------------------------------------------------- extraction --- */
@@ -192,5 +192,48 @@ describe("the follow-up reply maps back to the field", () => {
     const out = extractFields("HSR Layout or Whitefield", {});
     assert.ok(out.home_area!.includes(MULTI_SEP));
     assert.ok(!out.home_area!.includes(","));
+  });
+});
+
+/* ------------------------------------------ model output, made safe to store --- */
+
+describe("sanitizeExtracted", () => {
+  test("values that match a stored option are kept, others are dropped", () => {
+    const raw = {
+      home_area: ["Koramangala", "Narnia"],
+      food_veg: ["Veg only", "I eat everything"],
+      languages: ["Hindi", "Klingon"],
+    };
+    const out = sanitizeExtracted(raw, {});
+    assert.equal(out.home_area, "Koramangala");
+    assert.equal(out.food_veg, "Veg only");
+    assert.equal(out.languages, "Hindi");
+  });
+
+  test("the model never overwrites a field the person already answered", () => {
+    const out = sanitizeExtracted({ home_area: ["Whitefield"] }, { home_area: "Indiranagar" });
+    assert.equal(out.home_area, undefined);
+  });
+
+  test("free text is stripped of markup and capped", () => {
+    const out = sanitizeExtracted(
+      { food_drink: "<script>chai</script> with `extra` **sugar** " + "x".repeat(200) },
+      {}
+    );
+    assert.ok(out.food_drink!.length <= 120);
+    assert.ok(!/[<>`*_]/.test(out.food_drink!));
+    assert.match(out.food_drink!, /^scriptchai\/script with extra sugar x+$/);
+  });
+
+  test("garbage in, empty object out — never a crash, never a guess", () => {
+    assert.deepEqual(sanitizeExtracted(null, {}), {});
+    assert.deepEqual(sanitizeExtracted("hello", {}), {});
+    assert.deepEqual(sanitizeExtracted({ home_area: "HSR Layout" }, {}), {});
+    assert.deepEqual(sanitizeExtracted({ home_area: {}, food_veg: 3 }, {}), {});
+  });
+
+  test("multi fields join with the multi separator", () => {
+    const out = sanitizeExtracted({ food_veg: ["Veg only", "Jain food"] }, {});
+    assert.equal(out.food_veg, joinedMulti(["Veg only", "Jain food"]));
   });
 });

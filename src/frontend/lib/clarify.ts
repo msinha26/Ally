@@ -29,11 +29,13 @@
    IN ITS OWN MODULE, with the same contract every AI stand-in in this repo
    carries: in the shipped product both halves are the Profile-builder call
    (docs/specs/ai-calls.md section 4) — the model reads the answer, names the
-   gap, asks the follow-up and writes the structured fields. Here it is a
-   deterministic keyword pass, so the behaviour is visible and testable
-   without a model, and the page wiring is already the model wiring. The
-   bias, like coverage.ts, is towards NOT GUESSING: a field is filled only on
-   an explicit, unambiguous match, and everything uncertain is asked.
+   gap, asks the follow-up and writes the structured fields. Here the model
+   is REAL and OPTIONAL: when MISTRAL_API_KEY is set, the API route
+   (app/api/clarify/route.ts) calls Mistral with a strict JSON schema and
+   funnels the reply through sanitizeExtracted below; when it is not set, or
+   the call fails, the deterministic pass answers instead. The bias, like
+   coverage.ts, is towards NOT GUESSING: a field is filled only on an
+   explicit, unambiguous match, and everything uncertain is asked.
    =========================================================================== */
 
 import { AREAS, LANGUAGES, MULTI_SEP, joinedMulti, type Answers } from "./onboarding.ts";
@@ -223,3 +225,75 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")} — noted.`);
   return lines;
 }
+
+/* ------------------------------------------- model output, made safe to store --- */
+
+/** The stored eating labels, one canonical spelling — what the model's
+    array items are matched against. */
+const EATING_ALLOWED = [
+  "Veg only", "Eggitarian", "Chicken and fish, no red meat", "Non-veg, red meat too",
+  "Coffee lover", "Tea lover", "Green tea", "Black coffee",
+  "North Indian", "South Indian", "American", "Mexican", "Thai", "Continental", "Jain food",
+];
+
+
+/** What the clarify API route returns, whichever source produced it. The
+    page treats both sources identically; only this module and the route
+    know which is which. */
+export interface ClarifyResult {
+  /** The deep-dive question, or null when the answer was complete enough.
+      From the model, `gap` says which field it probes ("model" when the
+      model chose the question itself). */
+  followUp: FollowUp | null;
+  /** Fields to fill, already validated and already joined with MULTI_SEP.
+      Empty is a fine answer: it means the text pinned nothing new. */
+  extracted: Partial<Answers>;
+  /** "mistral" when the live call answered, "rules" when the deterministic
+      pass did (no key, a timeout, a refusal, or an off-spec reply). */
+  source: "mistral" | "rules";
+}
+
+/** The model's raw JSON, reduced to what Ally can actually store. THE RULE:
+    the model proposes, the rules decide. Every value must match a stored
+    option exactly (an area is one of AREAS, a preference one of
+    EATING_PREFERENCES, a language one of LANGUAGES); anything else is
+    dropped, never "corrected" into a near match. Free-text fields are kept
+    only as plain sentences, capped, stripped of anything that looks like
+    markup or a prompt injection trying to change Ally's instructions. Fields
+    the person already answered are not overwritten. An empty object is a
+    perfectly good result. */
+export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answers> {
+  const out: Partial<Answers> = {};
+  if (typeof raw !== "object" || raw === null) return out;
+  const r = raw as Record<string, unknown>;
+
+  const pick = (key: string, allowed: string[]): string[] => {
+    const v = r[key];
+    if (!Array.isArray(v)) return [];
+    return allowed.filter((a) => v.includes(a));
+  };
+
+  if (!answers.home_area) {
+    const areas = pick("home_area", REAL_AREAS);
+    if (areas.length > 0) out.home_area = joinedMulti(areas);
+  }
+  if (!answers.food_veg) {
+    const eating = pick("food_veg", EATING_ALLOWED);
+    if (eating.length > 0) out.food_veg = joinedMulti(eating);
+  }
+  if (!answers.languages) {
+    const langs = pick("languages", LANGUAGES);
+    if (langs.length > 0) out.languages = joinedMulti(langs);
+  }
+  if (!answers.food_drink && typeof r.food_drink === "string") {
+    const drink = r.food_drink
+      .replace(/[<>`*_]/g, "") // no markup, no markdown, no backticks
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 120);
+    if (drink) out.food_drink = drink;
+  }
+
+  return out;
+}
+
