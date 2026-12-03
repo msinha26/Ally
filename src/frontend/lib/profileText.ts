@@ -299,7 +299,13 @@ function buildParagraphs(a: Record<string, string>): string[] {
       line stays out. */
   const saidAlready = (v: string) =>
     Boolean(revoiced) && revoiced.toLowerCase().includes(lc(v).replace(/\.$/, "").toLowerCase());
-  if (a.passion && !saidAlready(a.passion)) own.push(`You're passionate about ${lc(a.passion)}.`);
+  if (a.passion) {
+    /* The passion answer may carry several clauses ("gardening and
+        painting"); only the ones the about-you text did not already say
+        earn a field line, so nothing is repeated. */
+    const unsaid = a.passion.split(" and ").filter((c) => c && !saidAlready(c));
+    if (unsaid.length) own.push(`You're passionate about ${unsaid.map(lc).join(" and ")}.`);
+  }
   if (a.looking_for && !saidAlready(lookingForProse(a.looking_for)))
     own.push(`Right now, you're looking for ${lookingForProse(a.looking_for)}.`);
   if (own.length) paragraphs.push(own);
@@ -360,6 +366,7 @@ function buildPublic(a: Record<string, string>): string {
 
   if (a.profession) bits.push(workPhrase("I", a.profession));
   if (a.looking_for) bits.push(`Right now, I'm looking for ${lookingForProse(a.looking_for)}.`);
+  if (a.passion) bits.push(`I'm passionate about ${lc(a.passion)}.`);
 
   const personality = multi(a.meeting_people).map(shortLabel);
   if (personality.length) bits.push(`I'd say I'm ${personality.slice(0, 2).map(lc).join(", ")}.`);

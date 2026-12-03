@@ -78,6 +78,7 @@ describe("the public summary is the person's own voice, in sentences", () => {
   test("the fragments from the live run, naturally", () => {
     const text = buildPublic(FRAGMENTS);
     assert.ok(text.includes("Work-wise, I'm an accountant."), text);
+    assert.ok(text.includes("I'm passionate about talk to people educated."), text);
     assert.ok(text.includes("Right now, I'm looking for a quiet café and company."), text);
     assert.ok(text.includes("I'd say I'm the planner, quiet and thoughtful."), text);
     assert.ok(!/:/.test(text), `no label-colon fragments: "${text}"`);
@@ -146,6 +147,23 @@ describe("the about-you answer is re-voiced, never pasted raw", () => {
     const text = paragraphs.join("\n\n");
     const count = (text.match(/passionate about gardening/g) || []).length;
     assert.equal(count, 1, `said once, not duplicated: "${text}"`);
+  });
+
+  test("a multi-clause passion is not re-quoted clause by clause", () => {
+    const paragraphs = buildParagraphs({
+      ...FRAGMENTS, about_you: ABOUT_YOU_BLOB, passion: "gardening and painting",
+    });
+    const text = paragraphs.join("\n\n");
+    /* The blob already says both, so the field line stays out entirely. */
+    const count = (text.match(/passionate about/g) || []).length;
+    assert.equal(count, 1, `said once, not duplicated: "${text}"`);
+    assert.ok(!text.includes("gardening and painting"), text);
+  });
+
+  test("a clause the blob never said still earns its line", () => {
+    const paragraphs = buildParagraphs({ ...FRAGMENTS, passion: "gardening and painting" });
+    const text = paragraphs.join("\n\n");
+    assert.ok(text.includes("You're passionate about gardening and painting."), text);
   });
 });
 

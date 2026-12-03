@@ -400,6 +400,11 @@ describe("status, work and identity in free text", () => {
     assert.equal(professionIn("I study at Christ College"), null);
     assert.equal(passionIn("I'm passionate about reading and long treks"), "reading and long treks");
     assert.equal(passionIn("my hobbies are badminton and sketching"), "badminton and sketching");
+    /* One question, several sentence shapes: every clause is kept. */
+    assert.equal(passionIn("I'm passionate about gardening. Hobbies include painting."), "gardening and painting");
+    assert.equal(passionIn("Hobbies include painting"), "painting");
+    assert.equal(passionIn("for fun, I play badminton"), "badminton");
+    assert.equal(passionIn("I'm passionate about painting. Hobbies include painting."), "painting", "said once, not twice");
     assert.equal(nosIn("I hate crowded malls"), "I hate crowded malls");
     assert.equal(nosIn("strictly no loud bars"), "strictly no loud bars");
     /* The wired question stores "City, State" now, so free text is read

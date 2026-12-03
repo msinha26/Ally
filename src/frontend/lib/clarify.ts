@@ -224,9 +224,28 @@ export function professionIn(text: string): string | null {
   return what.length >= 2 ? `I work as ${what}` : null;
 }
 
-/** "I'm passionate about reading and trekking" → the clause, their words. */
+/** "I'm passionate about reading and trekking" → the clause, their
+    words. People answer the one passion question in several sentence
+    shapes ("I'm passionate about gardening. Hobbies include painting."),
+    so every clause is gathered, de-duplicated, and kept — dropping any
+    of them would lose a thing the person actually said. */
 export function passionIn(text: string): string | null {
-  return clauseIn(text, [/\bpassionate about\s+([^.!?]{2,80})/i, /\bhobb(?:y|ies) (?:are|is)\s+([^.!?]{2,80})/i], 80);
+  const patterns = [
+    /\bpassionate about\s+([^.!?]{2,80})/i,
+    /\bhobb(?:y|ies)\s+(?:are|is|include|includes)\s+([^.!?]{2,80})/i,
+    /\bfor fun,?\s+i\s+(?:like|love|enjoy|play|do)\s+([^.!?]{2,80})/i,
+  ];
+  const seen = new Set<string>();
+  const clauses: string[] = [];
+  for (const re of patterns) {
+    const raw = text.match(re)?.[1];
+    if (!raw) continue;
+    const clause = raw.replace(/\s+/g, " ").trim().slice(0, 80).trim();
+    if (clause.length < 2) continue;
+    const key = clause.toLowerCase();
+    if (!seen.has(key)) { seen.add(key); clauses.push(clause); }
+  }
+  return clauses.length ? clauses.join(" and ") : null;
 }
 
 /** "I hate crowded malls" → the whole statement, verb and all, so it reads

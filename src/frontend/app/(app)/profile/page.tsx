@@ -120,7 +120,7 @@ export default async function ProfilePage({
           value={p.eatingPreferences ? p.eatingPreferences.split(" | ").join(", ") : "not set yet"}
         />
         <Row label="Weekends" value={p.weekends ?? "not set yet"} />
-        <Row label="Passion" value={p.passion ?? "not set yet"} />
+        <Row label="Passion and hobbies" value={p.passion ?? "not set yet"} />
         <Row label="Goals and aspirations" value={p.goals ?? "not set yet"} />
         <span className="muted" style={{ fontSize: 12 }}>
           Anything not set yet, Ally asks for in onboarding or a check-in — it is never guessed.
