@@ -44,7 +44,7 @@
    =========================================================================== */
 
 import { AREAS, LANGUAGES, MULTI_SEP, joinedMulti, type Answers } from "./onboarding.ts";
-import { coveredBy } from "./coverage.ts";
+import { COVERS, coveredBy } from "./coverage.ts";
 
 /* ------------------------------------------------------- area extraction --- */
 
@@ -524,15 +524,35 @@ export interface UpcomingQuestion {
   mandatory: boolean;
 }
 
+/** The question keys a model may ever name in skip_questions: the coverage
+    topics, and ONLY those (the 2026-12-03 over-skip fix). "Already covered"
+    is the one claim a model can make about a free-text answer, so a skip is
+    honored only when the question's topic is a topic the answer could have
+    stated — checkable, because the deterministic coverage read can confirm
+    or replace it later. Everything else is dropped:
+
+      - the private and preference set (how to address you, age group, what
+        you'd spend, the check-in consent): no free-text answer can cover
+        them, so a model claiming they were "already covered" is guessing;
+      - the situational set (found a place, areas, stay length, moved with,
+        office or college): irrelevance there is a RULE the catalogue's
+        appliesWhen already applies (a settled resident never sees
+        has_place), and a model second-guessing the rule is how questions
+        that mattered quietly vanished — the defect this guard exists for. */
+const MODEL_SKIPPABLE = new Set(Object.keys(COVERS));
+
 /** The model's proposed skips, reduced to what the flow can honor: keys
     that really are in the upcoming list, never a mandatory question (the
-    R-03 divergence is a PM decision, not the model's), never a duplicate.
+    R-03 divergence is a PM decision, not the model's), never a question
+    whose topic a free-text answer cannot state, never a duplicate.
     Everything else is dropped — the same rule as every other model
     output: the model proposes, the rules decide. */
 export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): string[] {
   if (!Array.isArray(requested)) return [];
   const skippable = new Set(upcoming.filter((q) => !q.mandatory).map((q) => q.key));
-  return [...new Set(requested)].filter((k): k is string => typeof k === "string" && skippable.has(k));
+  return [...new Set(requested)].filter(
+    (k): k is string => typeof k === "string" && skippable.has(k) && MODEL_SKIPPABLE.has(k)
+  );
 }
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE RULE:

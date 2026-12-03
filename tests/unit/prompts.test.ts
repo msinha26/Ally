@@ -60,10 +60,12 @@ describe("the versioned prompt file", () => {
     assert.match(template, /distress: boolean/);
   });
 
-  test("the screen rule is in the live version (v4 rule, carried into v5)", () => {
+  test("the screen rule is in the live version (v4 rule, tightened in v7)", () => {
     assert.match(template, /Questions Ally may ask next/);
-    assert.match(template, /Evaluate EVERY one for\s+duplicity and irrelevance BEFORE it is shown/);
+    assert.match(template, /The bar is SAID, not likely/);
     assert.match(template, /Never name a\s+mandatory question/);
+    assert.match(template, /Never name the private or preference questions/);
+    assert.match(template, /When you are not CERTAIN the answer already covered it/);
     assert.match(template, /skip_questions/);
   });
 
@@ -97,7 +99,13 @@ describe("the versioned prompt file", () => {
     assert.ok(!/90 days/.test(v4));
     assert.ok(v5.includes("90 days"));
     assert.ok(!/v6/.test(v5));
-    assert.match(template, /onboarding-clarifier\.v6/);
+    const v6 = readFileSync(join(ROOT, "onboarding-clarifier.v6.md"), "utf8");
+    assert.ok(!/The bar is SAID/.test(v6), "v6 predates the v7 tightening");
+    assert.ok(!/Never name the private or preference questions/.test(v6));
+    const v7 = readFileSync(join(ROOT, "onboarding-clarifier.v7.md"), "utf8");
+    assert.ok(v7.includes("The bar is SAID, not likely"));
+    assert.ok(v7.includes("Never name the private or preference questions"));
+    assert.match(template, /onboarding-clarifier\.v7/);
   });
 });
 

@@ -244,25 +244,44 @@ describe("sanitizeExtracted", () => {
 const UPCOMING: UpcomingQuestion[] = [
   { key: "has_place", prompt: "Have you found a place to stay yet?", mandatory: false },
   { key: "home_area", prompt: "What areas are you planning to stay at?", mandatory: false },
+  { key: "weekends", prompt: "How do you like to spend a weekend?", mandatory: false },
+  { key: "languages", prompt: "Which languages do you speak? Pick all that fit.", mandatory: false },
+  { key: "age_band", prompt: "Which age group do you fall in?", mandatory: false },
+  { key: "checkin_ok", prompt: "Will you be OK if we check with you via WhatsApp or email?", mandatory: false },
   { key: "about_you", prompt: "Tell us something about yourself", mandatory: true },
 ];
 
 describe("validSkips", () => {
   test("a skip is honored only for a real, skippable upcoming question", () => {
-    assert.deepEqual(validSkips(["has_place"], UPCOMING), ["has_place"]);
+    assert.deepEqual(validSkips(["weekends", "languages"], UPCOMING), ["weekends", "languages"]);
   });
 
   test("never a mandatory question — that is the PM's decision, not the model's", () => {
-    assert.deepEqual(validSkips(["about_you", "home_area"], UPCOMING), ["home_area"]);
+    assert.deepEqual(validSkips(["about_you", "weekends"], UPCOMING), ["weekends"]);
   });
 
   test("never a question that is not in the upcoming list", () => {
-    assert.deepEqual(validSkips(["moved_from", "nonsense", "has_place"], UPCOMING), ["has_place"]);
+    assert.deepEqual(validSkips(["moved_from", "nonsense", "languages"], UPCOMING), ["languages"]);
+  });
+
+  test("never a private or preference question — the over-skip guard (2026-12-03)", () => {
+    /* The live model named the whole catalogue as "already covered",
+       including questions no free-text answer can state. Those keys are
+       dropped here, whatever the model proposes: age group, spend, the
+       check-in consent, how to address you. */
+    assert.deepEqual(validSkips(["age_band", "checkin_ok"], UPCOMING), []);
+  });
+
+  test("never a situational question — irrelevance there is a rule, not a judgment", () => {
+    /* has_place for a settled resident is removed by the catalogue's own
+       appliesWhen; a model naming it is second-guessing the rule, and the
+       flow's notice would list a question the person needed. */
+    assert.deepEqual(validSkips(["has_place", "home_area"], UPCOMING), []);
   });
 
   test("duplicates collapse, garbage in is empty out", () => {
-    assert.deepEqual(validSkips(["has_place", "has_place"], UPCOMING), ["has_place"]);
-    assert.deepEqual(validSkips("has_place", UPCOMING), []);
+    assert.deepEqual(validSkips(["weekends", "weekends"], UPCOMING), ["weekends"]);
+    assert.deepEqual(validSkips("weekends", UPCOMING), []);
     assert.deepEqual(validSkips(null, UPCOMING), []);
     assert.deepEqual(validSkips(undefined, UPCOMING), []);
   });
