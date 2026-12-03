@@ -474,7 +474,7 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   if (extracted.gender)
     lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"} — noted, private as always.`);
   if (extracted.open_to_meet)
-    lines.push(`You're open to meeting new people through Ally — noted, so that question is already answered.`);
+    lines.push(`You're open to finding company for everyday things — noted, so that question is already answered.`);
   if (extracted.moved_reason)
     lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()} — noted.`);
   if (extracted.profession)

@@ -595,6 +595,11 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     /* The meeting choice is gender only: women, men, open to both. A job
        or student status is never part of it — matching reads those from
        the profile, so the question must not re-ask. */
+    assert.equal(
+      questionByKey("open_to_meet")!.prompt,
+      "Are you open to finding company for everyday things — shopping, a coffee, an event?"
+    );
+    assert.ok(/not a dating app/i.test(questionByKey("open_to_meet")!.help!), "the screen says it is not a dating app");
     const meet = questionByKey("open_to_meet")!.options!;
     assert.ok(meet.includes("Yes, preferably women"));
     assert.ok(meet.includes("Yes, preferably men"));

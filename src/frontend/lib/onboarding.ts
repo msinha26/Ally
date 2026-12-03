@@ -542,8 +542,8 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: "open_to_meet", group: "preferences",
-    prompt: "Are you open to meeting new people through Ally?",
-    help: "Ally only ever introduces people who said yes. Your preference is private.",
+    prompt: "Are you open to finding company for everyday things — shopping, a coffee, an event?",
+    help: "Ally only ever introduces people who said yes, and only based on your preference here. This is not a dating app. Your preference is private.",
     type: "choice",
     /* Gender preference ONLY (2026-12-03). Occupation, student status and
        the like are deliberately absent: matching reads those from the
