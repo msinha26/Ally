@@ -51,8 +51,8 @@ describe("question order", () => {
 
   test("every question whose answer is read later comes after it is set", () => {
     const order = QUESTIONS.map((q) => q.key);
-    assert.ok(order.indexOf("has_place") < order.indexOf("housing_budget"));
     assert.ok(order.indexOf("about_you") < order.indexOf("weekends"));
+    assert.ok(order.indexOf("occupation") < order.indexOf("profession"), "what they do is asked before exactly what");
   });
 });
 
@@ -119,7 +119,7 @@ describe("the six mandatory questions", () => {
 describe("new or settled changes the flow", () => {
   test("a settled person is not asked the newcomer questions", () => {
     const k = keys(settled);
-    for (const skip of ["moved_from", "has_place", "moved_reason", "stay_length", "moved_with", "housing_budget"]) {
+    for (const skip of ["moved_from", "has_place", "moved_reason", "stay_length", "moved_with"]) {
       assert.ok(!k.includes(skip), `${skip} should not be asked`);
     }
   });
@@ -131,9 +131,13 @@ describe("new or settled changes the flow", () => {
     }
   });
 
-  test("housing budget is skipped once they have a place", () => {
-    assert.ok(keys({ ...newcomer, has_place: "Not yet" }).includes("housing_budget"));
-    assert.ok(!keys({ ...newcomer, has_place: "Yes" }).includes("housing_budget"));
+  test("there is no housing budget question: Ally does not ask rent numbers", () => {
+    assert.ok(!QUESTIONS.some((x) => x.key === "housing_budget"));
+  });
+
+  test("what they do is asked only once they say they work", () => {
+    assert.ok(keys({ ...newcomer, occupation: "Working professional | Freelancer" }).includes("profession"));
+    assert.ok(!keys({ ...newcomer, occupation: "Student" }).includes("profession"));
   });
 
   test("a settled person has a noticeably shorter flow", () => {
@@ -177,11 +181,11 @@ describe("which of these best describes you", () => {
 describe("where your day happens", () => {
   const q = questionByKey("anchor_address")!;
 
-  test("a student is asked for their college, a homemaker for the spouse's", () => {
+  test("a student is asked for their college, a homemaker with family for the family's", () => {
     assert.equal(q.promptFor!({ ...newcomer, moved_reason: "I moved for my studies" }), "Where's your college?");
     assert.equal(
-      q.promptFor!({ ...newcomer, moved_reason: "I'm a homemaker, not working right now" }),
-      "Where does your spouse or family head to work or college?",
+      q.promptFor!({ ...newcomer, moved_reason: "I'm a homemaker, not working right now", moved_with: "With family" }),
+      "Where does your family head to work or college?",
     );
     assert.equal(q.promptFor!({ ...newcomer, moved_reason: "I moved for a job" }), "Where's your office?");
   });
@@ -248,8 +252,7 @@ describe("money answers are whole rupees", () => {
     }
   });
 
-  test("the housing budget has the same rule, and the old usual-spend question is gone", () => {
-    assert.ok(questionByKey("housing_budget")!.validate);
+  test("the old usual-spend question is gone too", () => {
     assert.ok(!QUESTIONS.some((x) => x.key === "usual_spend"));
   });
 });
@@ -490,15 +493,25 @@ describe("what are you looking for is mandatory, and Ally suggests from what it 
     assert.equal(order.indexOf("looking_for"), order.indexOf("about_you") + 1);
   });
 
-  test("the suggestions read the person's own answer back to them", () => {
+  test("the options are SHORT and read the person's own answer back to them", () => {
     const s = suggestFor("I love a quiet café where I can read. Weekends I cycle.");
     assert.ok(s.some((x) => /quiet café/i.test(x)), "a café person is offered a café");
-    assert.ok(s.some((x) => /park or a walk/i.test(x) || /gym or a class/i.test(x)), "a cyclist is offered something outdoors");
+    assert.ok(s.some((x) => /park or a walk/i.test(x)), "a cyclist is offered something outdoors");
+    for (const o of s) assert.ok(o.length <= 20, `"${o}" must be short enough for one row`);
   });
 
   test("a sparse answer still gets a way to start", () => {
     const s = suggestFor("");
     assert.ok(s.length >= 2, "never an empty list of starting points");
-    assert.ok(s.length <= 3, "never a wall of chips");
+    assert.ok(s.length <= 4, "never a wall of chips");
+  });
+
+  test("looking for is a multi-select of short options, not long sentences", () => {
+    const q = questionByKey("looking_for")!;
+    assert.equal(q.type, "multi");
+    assert.equal(q.prompt, "What are you looking for from Ally?");
+    for (const o of q.optionsFor!({ about_you: "" })) {
+      assert.ok(o.length <= 18, `"${o}" must be short enough to share a row`);
+    }
   });
 });

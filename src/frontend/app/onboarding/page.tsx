@@ -14,7 +14,7 @@ import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics, listSentence } from "@/lib/coverage";
 import {
   ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MULTI_SEP, SAMPLE_SPEECH,
-  applicableFor, suggestFor, type Answers,
+  applicableFor, type Answers,
 } from "@/lib/onboarding";
 
 export default function OnboardingPage() {
@@ -29,6 +29,16 @@ export default function OnboardingPage() {
   /* A multi-select's live state: which options are on right now. Hydrated
      from the stored answer when the person comes back to the question. */
   const [multi, setMulti] = useState<string[]>([]);
+  /* A custom entry typed beside the chips on "looking for". */
+  const [custom, setCustom] = useState("");
+
+  const addCustom = () => {
+    const v = custom.trim();
+    if (!v) return;
+    setMulti([...new Set([...multiNow, v])]);
+    setCustom("");
+    setDraft(" ");
+  };
 
   const applicable = useMemo(() => applicableFor(answers), [answers]);
   const index = Math.min(i, applicable.length - 1);
@@ -61,10 +71,6 @@ export default function OnboardingPage() {
     return MOVE_FROM_OPTIONS.filter((o) => o.toLowerCase().startsWith(needle)).slice(0, 6);
   }, [q.key, current]);
 
-  /* Ally's suggestions for "what are you looking for", read out of what the
-     person already told it in question 3. Chips start the sentence; the
-     person's own words or voice always win. */
-  const suggestions = q.key === "looking_for" ? suggestFor(answers.about_you ?? "") : [];
 
   function commit(value: string | null) {
     const stored = value !== null && needsDetail ? `${value} — ${detail.trim()}` : value;
@@ -88,6 +94,7 @@ export default function OnboardingPage() {
     setSkipped(nextSkipped);
     setDraft("");
     setMulti([]);
+    setCustom("");
     setDetail("");
     setListening(false);
 
@@ -107,6 +114,7 @@ export default function OnboardingPage() {
   function goBack() {
     setDraft("");
     setMulti([]);
+    setCustom("");
     setDetail("");
     setJustCovered([]);
     setI(Math.max(0, index - 1));
@@ -268,22 +276,6 @@ export default function OnboardingPage() {
                     ))}
                   </div>
                 )}
-                {/* Ally's own suggestions on "looking for", derived from what
-                    the person just told it. Tapping one starts the sentence;
-                    typing over it always wins. */}
-                {q.key === "looking_for" && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {suggestions.map((s) => (
-                      <button
-                        key={s} type="button"
-                        className={current === s ? "chip chip-on" : "chip"}
-                        onClick={() => setDraft(s)} aria-pressed={current === s}
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </>
             )}
 
@@ -342,7 +334,7 @@ export default function OnboardingPage() {
                 another off — a person is more than one label. */}
             {q.type === "multi" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {options!.map((o) => (
+                {[...options!, ...multiNow.filter((x) => !options!.includes(x))].map((o) => (
                   <button
                     key={o} type="button"
                     className={multiNow.includes(o) ? "chip chip-on" : "chip"}
@@ -361,10 +353,36 @@ export default function OnboardingPage() {
                     {o}
                   </button>
                 ))}
+                {q.key === "home_area" && (
+                  <button type="button" className="chip" onClick={() => { setMulti([...new Set([...multiNow, "HSR Layout"])]); setDraft(" "); }}>
+                    📍 Find my location
+                  </button>
+                )}
                 {multiNow.length > 0 && (
                   <span className="muted" style={{ fontSize: 12, width: "100%" }}>
                     {multiNow.length} picked. Tap one again to take it off.
                   </span>
+                )}
+                {/* "What are you looking for from Ally": the chips are short
+                    starting points, and the person's own words go beside
+                    them — typed in, added to the same selection. */}
+                {q.key === "looking_for" && (
+                  <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 4 }}>
+                    <input
+                      className="input"
+                      placeholder="Or type your own…"
+                      value={custom}
+                      onChange={(e) => setCustom(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCustom();
+                        }
+                      }}
+                      aria-label="Type what you're looking for"
+                    />
+                    <button type="button" className="btn2" onClick={addCustom}>Add</button>
+                  </div>
                 )}
               </div>
             )}

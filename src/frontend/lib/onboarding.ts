@@ -34,7 +34,7 @@ export type Answers = Record<string, string>;
 
 export interface Question {
   key: string;
-  group: "essential" | "you" | "situation" | "housing" | "private" | "preferences" | "helping";
+  group: "essential" | "you" | "situation" | "private" | "preferences" | "helping";
   prompt: string;
   help?: string;
   type: QType;
@@ -69,6 +69,7 @@ export const PERSONALITY_TYPES = [
   "Quiet and thoughtful — I need my own space, small groups, real conversations",
   "Social and outgoing — I make friends anywhere, and crowds give me energy",
   "Slow to warm up — I watch first, and join in once I'm comfortable",
+  "Introvert with exceptions — I mostly keep to myself, but I do like meeting people",
   "The planner — I like knowing what's next",
   "The spontaneous one — I decide on the way there",
   "The helper — I like being useful to the people around me",
@@ -112,7 +113,7 @@ const notCovered = (key: string) => (a: Answers) => !coveredBy(a.about_you ?? ""
     because names are more than one word; a trailing space is not. */
 export const NAME_RE = /^[A-Za-z]+(?:[ ][A-Za-z]+)*$/;
 
-export const NAME_ERROR = "Letters only — no numbers or symbols.";
+export const NAME_ERROR = "Please enter a valid name — letters only, no numbers or symbols.";
 
 /** Where people move from: the city and state, picked from a list so the
     name of the place is one Ally can actually validate and show. In the
@@ -208,33 +209,51 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
     derived from what the person already told Ally: the same coverage
     keywords, read the other way. Each is a starting point, never an answer
     they must accept — typing or speaking over it always wins. */
+/** Short options for "what are you looking for from Ally", as a multi-select:
+    one row each, tappable, several at once. The person's own words can be
+    typed in beside the chips — the chips are starting points, never answers
+    they must accept. */
 export function suggestFor(aboutYou: string): string[] {
   const out: string[] = [];
   const has = (re: RegExp) => re.test(aboutYou);
 
-  if (has(/caf[eé]|coffee|read|book|quiet/i)) out.push("A quiet café to read or work in, this weekend");
-  if (has(/\bgym\b|fitness|workout|run(ning)?|yoga/i)) out.push("A gym or a class I can get to before or after work");
-  if (has(/friend|people|introvert|lonely|meet/i)) out.push("Introduce me to one or two people nearby");
-  if (has(/food|eat|restaurant|veg/i)) out.push("Good food near me, nothing too crowded");
-  if (has(/walk|park|outdoors|cycle|trek/i)) out.push("A park or a walk for weekends");
-  if (has(/work|office|job|commute/i)) out.push("Places near my office for after work");
+  if (has(/caf[eé]|coffee|read|book|quiet/i)) out.push("A quiet café");
+  if (has(/\bgym\b|fitness|workout|run(ning)?|yoga/i)) out.push("A gym or a class");
+  if (has(/friend|people|introvert|lonely|meet/i)) out.push("Meeting people");
+  if (has(/food|eat|restaurant|veg/i)) out.push("Good food nearby");
+  if (has(/walk|park|outdoors|cycle|trek/i)) out.push("A park or a walk");
+  if (has(/work|office|job|commute/i)) out.push("Near my office");
+  if (has(/nightlife|club|dance|party/i)) out.push("Nightlife");
 
-  /* Never empty and never more than three: two ways to say "start here", and
-     the person's own words do the rest. */
-  if (out.length === 0) out.push("A few regular places near me", "Introduce me to people nearby");
-  return out.slice(0, 3);
+  /* Never empty: two short ways to say "start here" when the rich answer
+     said nothing Ally can read yet. */
+  if (out.length === 0) out.push("Regular places", "Meeting people");
+  return out.slice(0, 4);
 }
+
+export const LOOKING_FOR_EXTRA = ["A place to stay", "Weekend plans", "Events this week"];
+
+/** Languages offered. Profile stores these, so the options match what the
+    Profile tab shows back. */
+export const LANGUAGES = [
+  "English", "Hindi", "Kannada", "Tamil", "Telugu", "Malayalam",
+  "Marathi", "Bengali", "Gujarati", "Punjabi", "Urdu", "Odia",
+];
 
 export const ABOUT_YOU_HELP =
   "Whatever you'd tell someone you just met. Tap a chip below if you're stuck — " +
   "anything you cover here, Ally won't ask again.";
 
+export const AREAS = [
+  "HSR Layout", "Koramangala", "Indiranagar", "Jayanagar",
+  "Marathahalli", "Whitefield", "Not sure yet",
+];
+
 export const QUESTIONS: Question[] = [
   /* --- 1. who you are. Mandatory. --- */
   {
     key: "name", group: "essential", mandatory: true,
-    prompt: "What should we call you?",
-    help: "Letters only — no numbers or symbols.",
+    prompt: "What is your name?",
     type: "text",
     validate: (v) => (NAME_RE.test(v.trim()) ? null : NAME_ERROR),
   },
@@ -243,7 +262,7 @@ export const QUESTIONS: Question[] = [
   {
     key: "is_new", group: "essential", mandatory: true,
     prompt: "Are you new to the city?",
-    help: "This changes what Ally does for you. Someone new gets a settle-in plan; someone settled gets asked to help.",
+    help: "It helps Ally devise a plan suited to your need.",
     type: "choice", options: [IS_NEW_YES, IS_NEW_NO],
   },
   {
@@ -282,9 +301,12 @@ export const QUESTIONS: Question[] = [
          words or voice always win over a chip. --- */
   {
     key: "looking_for", group: "essential", mandatory: true,
-    prompt: "What are you looking for right now?",
-    help: "Pick one to start, or type it in your own words. This is what Ally shows you first, the moment you're done here.",
-    type: "long", voice: true,
+    prompt: "What are you looking for from Ally?",
+    help: "Pick as many as fit, or type your own below. This is what Ally shows you first, the moment you're done here.",
+    type: "multi",
+    // Short options, one row each: derived from what the person already told
+    // Ally, plus the standing few. The person's own words sit beside them.
+    optionsFor: (a) => [...new Set([...suggestFor(a.about_you ?? ""), ...LOOKING_FOR_EXTRA])],
   },
 
   /* --- where you are. Asked ONLY if the rich answer did not already say:
@@ -296,10 +318,14 @@ export const QUESTIONS: Question[] = [
     appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "housing"),
   },
   {
+    /* Several areas can be in the running, especially when they haven't
+       found a place yet — so this is a multi-select, worded for where they
+       are in the hunt. */
     key: "home_area", group: "essential",
-    prompt: "Which area are you staying in?",
-    help: "Not sure yet is a real answer. Ally works from your office or college instead.",
-    type: "area",
+    prompt: "What areas are you planning to stay at?",
+    help: "Pick as many as you're considering. Not sure yet is a real answer — Ally works from your office or college instead.",
+    type: "multi", options: AREAS,
+    promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
     appliesWhen: (a) => !coveredBy(a.about_you ?? "", "where_you_live"),
   },
 
@@ -338,7 +364,9 @@ export const QUESTIONS: Question[] = [
     type: "area",
     promptFor: (a) =>
       a.moved_reason === "I'm a homemaker, not working right now"
-        ? "Where does your spouse or family head to work or college?"
+        ? (a.moved_with === "With family" || a.moved_with === "Family joining later"
+            ? "Where does your family head to work or college?"
+            : "Where does your day usually happen?")
         : a.moved_reason === "I moved for my studies"
           ? "Where's your college?"
           : a.moved_reason === "I moved for a job"
@@ -371,6 +399,41 @@ export const QUESTIONS: Question[] = [
     prompt: "What will make your stay comfortable, pleasant and memorable?", type: "long", voice: true,
     appliesWhen: notCovered("hopes"),
   },
+
+  /* --- more of who they are, matching what Profile and Settings store:
+         languages, marital status, occupation, the work itself, passion. --- */
+  {
+    key: "languages", group: "you",
+    prompt: "Which languages do you speak? Pick all that fit.",
+    type: "multi", options: LANGUAGES,
+  },
+  {
+    key: "marital_status", group: "you",
+    prompt: "Single or married?", type: "choice",
+    options: ["Single", "Married", "Prefer not to say"],
+  },
+  {
+    key: "occupation", group: "you",
+    prompt: "Which of these describe you? Pick all that fit.",
+    type: "multi",
+    options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
+  },
+  {
+    key: "profession", group: "you",
+    prompt: "And what exactly do you do?",
+    help: "For example: I work as a product manager.",
+    type: "text",
+    /* Only meaningful for someone who said they work; a student's college
+       is asked separately, and a homemaker has already said it. */
+    appliesWhen: (a) =>
+      /Working professional|Freelancer/.test(a.occupation ?? ""),
+  },
+  {
+    key: "passion", group: "you",
+    prompt: "What are you passionate about? What do you do for fun?",
+    help: "Hobbies, side projects, the thing you lose track of time doing.",
+    type: "long", voice: true,
+  },
   {
     key: "meeting_people", group: "you",
     prompt: "Which of these sound like you? Pick as many as fit.",
@@ -401,16 +464,6 @@ export const QUESTIONS: Question[] = [
     type: "tags",
   },
 
-  /* --- housing --- */
-  {
-    key: "housing_budget", group: "housing",
-    prompt: "What's your likely monthly budget for a place?",
-    help: "For example: ₹12,000 for a PG, ₹25,000 for a shared 1-BHK, ₹45,000 for your own.",
-    type: "money",
-    validate: (v) => (MONEY_RE.test(v.trim().replace(/[,\s]/g, "")) ? null : MONEY_ERROR),
-    appliesWhen: (a) => isNew(a) && a.has_place !== "Yes",
-  },
-
   /* --- private. Shown once, and never to anyone else. --- */
   {
     key: "gender", group: "private",
@@ -434,6 +487,18 @@ export const QUESTIONS: Question[] = [
     help: "For example: ₹150 for a coffee, ₹400 for a meal, ₹1,500 for a nice dinner. A default, not a limit.",
     type: "money",
     validate: (v) => (MONEY_RE.test(v.trim().replace(/[,\s]/g, "")) ? null : MONEY_ERROR),
+  },
+  {
+    key: "open_to_meet", group: "preferences",
+    prompt: "Are you open to meeting new people through Ally?",
+    help: "Ally only ever introduces people who said yes. Your preference is private.",
+    type: "choice",
+    options: [
+      "Yes, I'm open to it",
+      "Yes, preferably women who are working professionals",
+      "Yes, preferably men who are working professionals",
+      "Not right now",
+    ],
   },
   {
     key: "checkin_ok", group: "preferences",
@@ -465,16 +530,10 @@ export function questionByKey(key: string): Question | undefined {
 
 export const MANDATORY_KEYS = QUESTIONS.filter((q) => q.mandatory).map((q) => q.key);
 
-export const AREAS = [
-  "HSR Layout", "Koramangala", "Indiranagar", "Jayanagar",
-  "Marathahalli", "Whitefield", "Not sure yet",
-];
-
 export const GROUP_LABEL: Record<Question["group"], string> = {
   essential: "The basics",
   you: "About you",
   situation: "Your move",
-  housing: "Finding a place",
   private: "Private",
   preferences: "How Ally reaches you",
   helping: "Helping others",

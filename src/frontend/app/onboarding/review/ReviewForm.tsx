@@ -68,6 +68,13 @@ function sentence(s: string): string {
 const multi = (v: string | undefined): string[] =>
   (v ?? "").split(" | ").map((x) => x.trim()).filter(Boolean);
 
+/** A multi answer read in prose: "a, b and c", not "a | b | c". */
+const proseList = (v: string | undefined): string => {
+  const items = multi(v);
+  if (items.length <= 1) return items[0] ?? "";
+  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+};
+
 /** The label a person chose, without the example clause after the dash. */
 const shortLabel = (o: string): string => o.split(" — ")[0];
 
@@ -108,7 +115,14 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.has_place === "Yes") where.push("You have a place to stay.");
   else if (a.has_place === "Staying somewhere temporary") where.push("You're staying somewhere temporary for now.");
   else if (a.has_place) where.push("You're still looking for a place.");
-  if (a.home_area && a.home_area !== "Not sure yet") where.push(`You're staying in ${a.home_area}.`);
+  const areas = multi(a.home_area).filter((x) => x !== "Not sure yet");
+  if (areas.length === 1) where.push(`You're staying in ${areas[0]}.`);
+  else if (areas.length > 1) where.push(`You're planning to stay in ${proseList(a.home_area)}.`);
+  if (a.languages) where.push(`You speak ${proseList(a.languages)}.`);
+  if (a.marital_status === "Single") where.push("You're single.");
+  if (a.marital_status === "Married") where.push("You're married.");
+  if (a.occupation) where.push(`You'd describe yourself as ${proseList(a.occupation).toLowerCase()}.`);
+  if (a.profession) where.push(sentence(a.profession));
   const anchor = anchorLine(a);
   if (anchor) where.push(anchor);
   if (where.length) paragraphs.push(where);
@@ -116,7 +130,8 @@ function buildParagraphs(a: Record<string, string>): string[] {
   /* --- in your own words, and what you want right now --- */
   const own: string[] = [];
   if (a.about_you) own.push(sentence(a.about_you));
-  if (a.looking_for) own.push(`Right now, you're looking for: ${a.looking_for.replace(/\.$/, "")}.`);
+  if (a.passion) own.push(`What you're passionate about: ${a.passion.replace(/\.$/, "")}.`);
+  if (a.looking_for) own.push(`Right now, you're looking for from Ally: ${proseList(a.looking_for).replace(/\.$/, "")}.`);
   if (own.length) paragraphs.push(own);
 
   /* --- your days, your tastes --- */
@@ -137,6 +152,9 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.absolute_nos) rules.push(`Ally will never suggest: ${a.absolute_nos}.`);
   if (a.spend_max) rules.push(`The most you'd spend at a time on food or coffee is about ₹${a.spend_max.replace(/[^\d]/g, "")}.`);
   if (a.checkin_ok && CHECKIN_LINE[a.checkin_ok]) rules.push(CHECKIN_LINE[a.checkin_ok]);
+  if (a.open_to_meet === "Yes, I'm open to it") rules.push("You're open to Ally introducing you to new people.");
+  if (a.open_to_meet?.startsWith("Yes, preferably")) rules.push(`You're open to meeting new people — ${a.open_to_meet.replace("Yes, preferably ", "preferably ")}.`);
+  if (a.open_to_meet === "Not right now") rules.push("You'd rather Ally didn't introduce you to anyone for now.");
   if (!isNew && a.helper_role && HELPER_LINE[a.helper_role]) rules.push(HELPER_LINE[a.helper_role]);
   if (rules.length) paragraphs.push(rules);
 
@@ -161,7 +179,8 @@ function buildPublic(a: Record<string, string>): string {
     if (phrase) bits.push(`On my time off, I like ${phrase}.`);
   }
 
-  if (a.looking_for) bits.push(`Right now I'm looking for: ${a.looking_for.replace(/\.$/, "")}.`);
+  if (a.profession) bits.push(sentence(a.profession).replace(/^I work as/, "I work as").replace(/^You/, "I"));
+  if (a.looking_for) bits.push(`Right now I'm looking for: ${proseList(a.looking_for).replace(/\.$/, "")}.`);
 
   const personality = multi(a.meeting_people).map(shortLabel);
   if (personality.length) bits.push(`I'd say I'm ${personality.slice(0, 2).join(" and ").toLowerCase()}.`);
@@ -211,9 +230,6 @@ export function ReviewForm() {
               onChange={(e) => setParagraphs(e.target.value.split(/\n{2,}/))}
               aria-label="Your profile in Ally's words, editable"
             />
-            <span className="muted" style={{ fontSize: 12 }}>
-              This stays private. Blank lines between paragraphs, exactly as you see them.
-            </span>
           </div>
 
           {/* The public summary is a SEPARATE agreement. Off until taken. */}
