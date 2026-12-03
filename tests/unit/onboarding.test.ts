@@ -143,7 +143,7 @@ describe("new or settled changes the flow", () => {
 
 /* -------------------------------------------------------- why did you move */
 
-describe("why did you move", () => {
+describe("which of these best describes you", () => {
   const q = questionByKey("moved_reason")!;
 
   test("'Something else' demands a written reason", () => {
@@ -151,8 +151,12 @@ describe("why did you move", () => {
     assert.ok(q.detailPrompt && q.detailPrompt.length > 0);
   });
 
-  test("the other options do not", () => {
-    for (const o of ["A job", "A transfer", "Studies"]) {
+  test("it offers work, studies, staycation and homemaker before something else", () => {
+    for (const o of [
+      "I moved for a job", "I moved for my studies",
+      "I'm here on a staycation or travelling", "I'm a homemaker, not working right now",
+    ]) {
+      assert.ok(q.options!.includes(o));
       assert.notEqual(q.needsDetailWhen, o);
     }
   });
@@ -161,28 +165,118 @@ describe("why did you move", () => {
     assert.ok(keys(newcomer).includes("moved_reason"));
     assert.ok(!keys(settled).includes("moved_reason"));
   });
+
+  test("it comes before the office question, the stay length and who came", () => {
+    const order = keys(newcomer);
+    assert.ok(order.indexOf("moved_reason") < order.indexOf("anchor_address"));
+    assert.ok(order.indexOf("moved_reason") < order.indexOf("stay_length"));
+    assert.ok(order.indexOf("moved_reason") < order.indexOf("moved_with"));
+  });
+});
+
+describe("where your day happens", () => {
+  const q = questionByKey("anchor_address")!;
+
+  test("a student is asked for their college, a homemaker for the spouse's", () => {
+    assert.equal(q.promptFor!({ ...newcomer, moved_reason: "I moved for my studies" }), "Where's your college?");
+    assert.equal(
+      q.promptFor!({ ...newcomer, moved_reason: "I'm a homemaker, not working right now" }),
+      "Where does your spouse or family head to work or college?",
+    );
+    assert.equal(q.promptFor!({ ...newcomer, moved_reason: "I moved for a job" }), "Where's your office?");
+  });
+
+  test("someone on a staycation or travelling is never asked", () => {
+    assert.ok(!keys({ ...newcomer, moved_reason: "I'm here on a staycation or travelling" }).includes("anchor_address"));
+  });
+
+  test("someone who already said where they live in question 3 is not asked again", () => {
+    const saidIt = { ...newcomer, about_you: "I'm renting a flat in Koramangala and my office is in Whitefield." };
+    assert.ok(!keys(saidIt).includes("has_place"));
+    assert.ok(!keys(saidIt).includes("home_area"));
+    assert.ok(!keys(saidIt).includes("anchor_address"));
+  });
 });
 
 /* ------------------------------------------------------- meeting people --- */
 
-describe("how easily do you talk to new people", () => {
+describe("personality types, as many as fit", () => {
   const q = questionByKey("meeting_people")!;
 
-  test("it offers labels, not a 1-to-5 scale", () => {
-    assert.equal(q.type, "choice");
-    assert.ok(q.options && q.options.length >= 3);
+  test("it is a multi-select of personality types, not a scale", () => {
+    assert.equal(q.type, "multi");
     for (const o of q.options!) {
       assert.ok(!/^\d$/.test(o), `"${o}" must not be a bare number`);
+      assert.match(o, /—/, `each type carries an example: "${o}"`);
     }
   });
 
-  test("the labels say something a person would recognise", () => {
-    assert.deepEqual(q.options, [
-      "I find it easy",
-      "It depends on the day",
-      "I'd rather be introduced",
-      "I mostly keep to myself",
-    ]);
+  test("the types say something a person would recognise in themselves", () => {
+    for (const o of q.options!) {
+      assert.match(o, /i /i, `written in the person's own voice: "${o}"`);
+    }
+  });
+
+  test("'Would you be open to connecting with new people' is gone: the types carry it", () => {
+    assert.ok(!QUESTIONS.some((x) => x.key === "open_to_people"));
+  });
+});
+
+describe("eating preferences", () => {
+  const q = questionByKey("food_veg")!;
+
+  test("it is a multi-select, and it asks about food, not just vegetarianism", () => {
+    assert.equal(q.type, "multi");
+    for (const wanted of ["Veg only", "Eggitarian", "Non-veg, red meat too", "Coffee lover", "Tea lover", "Green tea", "Black coffee"]) {
+      assert.ok(q.options!.includes(wanted), `"${wanted}" must be offered`);
+    }
+  });
+
+  test("cuisines are offered too", () => {
+    assert.ok(q.options!.some((o) => /thai|american|mexican|south indian/i.test(o)));
+  });
+});
+
+describe("money answers are whole rupees", () => {
+  test("the spend question takes digits only", () => {
+    const q = questionByKey("spend_max")!;
+    assert.equal(q.type, "money");
+    assert.equal(q.validate!("400"), null);
+    assert.equal(q.validate!("1,500"), null, "commas are tolerated, then stored clean");
+    for (const bad of ["four hundred", "400.50", "₹400!", "-400"]) {
+      assert.ok(q.validate!(bad), `"${bad}" must not pass`);
+    }
+  });
+
+  test("the housing budget has the same rule, and the old usual-spend question is gone", () => {
+    assert.ok(questionByKey("housing_budget")!.validate);
+    assert.ok(!QUESTIONS.some((x) => x.key === "usual_spend"));
+  });
+});
+
+describe("the private and preference questions talk like a person", () => {
+  test("gender is asked as how to address you, age as which group you fall in", () => {
+    assert.equal(questionByKey("gender")!.prompt, "How should we address you?");
+    assert.equal(questionByKey("age_band")!.prompt, "Which age group do you fall in?");
+  });
+
+  test("check-ins are a consent question, not a time", () => {
+    const q = questionByKey("checkin_ok")!;
+    assert.match(q.prompt, /will you be ok/i);
+    assert.equal(q.type, "choice");
+    assert.ok(!QUESTIONS.some((x) => x.key === "checkin_time"), "the time question is gone");
+  });
+
+  test("helper is asked only of someone settled, never of a newcomer", () => {
+    assert.ok(!keys(newcomer).includes("helper_role"), "a newcomer on day two has nothing to be reached about");
+    assert.ok(keys(settled).includes("helper_role"));
+  });
+
+  test("hopes is asked as what will make the stay good", () => {
+    assert.equal(
+      questionByKey("hopes")!.prompt,
+      "What will make your stay comfortable, pleasant and memorable?",
+    );
   });
 });
 
@@ -212,16 +306,19 @@ describe("what you never want suggested", () => {
 /* -------------------------------------------------------------- coverage -- */
 
 describe("coverage: a question is never asked twice", () => {
-  /* Covers all seven topics the prompt asks about. The bias is towards
+  /* Covers every topic the question-3 chips ask about. The bias is towards
      asking, so a fixture that misses one must still see that question. */
   const RICH =
     "I moved here for work. Weekdays are office and the gym early. Weekends I like a quiet café " +
     "where I can read. With a free evening I'd usually read or walk. I'm not vegetarian. " +
     "Filter coffee, no sugar. I'm quite introverted. I'm hoping to find a couple of regular places.";
+  const PROMPT_TOPICS = [
+    "weekdays", "weekends", "free_time", "hopes", "food_veg", "food_drink", "meeting_people",
+  ];
 
   test("a rich answer covers every topic the prompt asked for", () => {
     const covered = coveredTopics(RICH);
-    for (const k of Object.keys(COVERS)) {
+    for (const k of PROMPT_TOPICS) {
       assert.ok(covered.includes(k), `expected "${k}" to be covered`);
     }
   });
@@ -229,11 +326,11 @@ describe("coverage: a question is never asked twice", () => {
   test("and those questions then disappear from the flow", () => {
     const before = keys(newcomer);
     const after = keys({ ...newcomer, about_you: RICH });
-    for (const k of Object.keys(COVERS)) {
+    for (const k of PROMPT_TOPICS) {
       assert.ok(before.includes(k), `${k} is asked without the rich answer`);
       assert.ok(!after.includes(k), `${k} is NOT asked after the rich answer`);
     }
-    assert.equal(before.length - after.length, Object.keys(COVERS).length);
+    assert.equal(before.length - after.length, PROMPT_TOPICS.length);
   });
 
   test("a sparse answer covers nothing, so nothing is skipped", () => {

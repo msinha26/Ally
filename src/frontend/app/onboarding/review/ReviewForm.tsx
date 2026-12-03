@@ -16,19 +16,45 @@ import { Logo } from "@/components/Logo";
    section 4). Here it is deterministic composition, so the review screen shows
    real content without a model. Either way the rule is the same: nothing
    appears that the person did not say, and there is no field for health,
-   religion, caste, gender or age. */
+   religion, caste, gender or age.
 
-const MEETING_LINE: Record<string, string> = {
-  "I find it easy": "You find it easy to talk to new people.",
-  "It depends on the day": "Some days you'll start a conversation, some days you won't.",
-  "I'd rather be introduced": "You'd rather be introduced than make the first move.",
-  "I mostly keep to myself": "You mostly keep to yourself, and that's fine.",
+   BOTH summaries are written as a person speaks: complete sentences, and
+   PARAGRAPHS, not one wall of text. The private one talks TO the person
+   ("You are…"); the public one is the person's own voice ("I'm…"), because
+   that is what a helper reads — the person, in their own words. */
+
+const REASON_LINE: Record<string, string> = {
+  "I moved for a job": "You're here for a job.",
+  "I moved for my studies": "You're here for your studies.",
+  "I'm here on a staycation or travelling": "You're here on a staycation, travelling through.",
+  "I'm a homemaker, not working right now": "You're a homemaker, not working right now.",
 };
 
-const FOOD_LINE: Record<string, string> = {
-  "Vegetarian": "You're vegetarian.",
-  "Eggitarian": "You're vegetarian, eggs are fine.",
-  "Non-vegetarian": "You eat non-vegetarian food.",
+const WITH_LINE: Record<string, string> = {
+  "On my own": "You moved here on your own.",
+  "With family": "You moved here with your family.",
+  "With friends": "You moved here with friends.",
+  "Family joining later": "You moved here ahead of your family, who will join you later.",
+};
+
+const STAY_LINE: Record<string, string> = {
+  "Long term": "Your stay here is long term.",
+  "Short term, under four months": "You're here short term, under four months.",
+  "Not sure yet": "You're not sure yet how long you'll stay.",
+};
+
+const CHECKIN_LINE: Record<string, string> = {
+  "Yes, that's fine": "You're OK with Ally checking in on WhatsApp or email, for feedback, reminders and the occasional how-are-you.",
+  "Only on WhatsApp": "You're OK with Ally checking in, but only on WhatsApp.",
+  "Only on email": "You're OK with Ally checking in, but only on email.",
+  "No, in the app only": "You'd rather Ally stayed inside the app.",
+};
+
+const HELPER_LINE: Record<string, string> = {
+  "Answer questions about my area": "You're open to being reached by newcomers who have questions about your area.",
+  "Be company for someone": "You're open to being company for someone who's new here.",
+  "Both": "You're open to answering questions about your area and to being company for someone.",
+  "Neither": "You'd rather not be reached by newcomers for now.",
 };
 
 function sentence(s: string): string {
@@ -38,67 +64,109 @@ function sentence(s: string): string {
   return /[.!?]$/.test(capped) ? capped : `${capped}.`;
 }
 
-function buildSummary(a: Record<string, string>): string {
-  const isNew = a.is_new === "Yes, I'm new here";
-  const name = a.name || "You";
-  const bits: string[] = [];
+/** A multi-select answer, back to a list. */
+const multi = (v: string | undefined): string[] =>
+  (v ?? "").split(" | ").map((x) => x.trim()).filter(Boolean);
 
-  /* where they are in their 90 days */
-  if (isNew) {
-    const from = a.moved_from ? ` from ${a.moved_from}` : "";
-    const reason = a.moved_reason
-      ? ` for ${a.moved_reason.toLowerCase().replace("a job", "a job").replace("something else — ", "")}`
-      : "";
-    const when = a.arrived_on ? `, ${a.arrived_on.toLowerCase()}` : "";
-    bits.push(`${name} moved to Bengaluru${from}${reason}${when}.`);
-  } else {
-    const when = a.arrived_on ? ` ${a.arrived_on.toLowerCase()}` : "";
-    bits.push(`${name} has lived in Bengaluru since${when || " a while back"}.`);
-  }
+/** The label a person chose, without the example clause after the dash. */
+const shortLabel = (o: string): string => o.split(" — ")[0];
 
-  if (a.stay_length) bits.push(`${a.stay_length.replace("Not sure yet", "Not sure how long you're staying")}.`);
-  if (a.moved_with) bits.push(`You moved ${a.moved_with.toLowerCase()}.`);
-
-  /* where */
-  if (a.has_place === "Yes") bits.push("You have a place to stay.");
-  else if (a.has_place) bits.push("You're still looking for a place.");
-  if (a.home_area && a.home_area !== "Not sure yet") bits.push(`You're in ${a.home_area}.`);
-  if (a.anchor_address) bits.push(`Your office or college is in ${a.anchor_address}.`);
-
-  /* their own words come through as written */
-  if (a.about_you) bits.push(sentence(a.about_you));
-  if (a.looking_for) bits.push(`Right now you want: ${a.looking_for.replace(/\.$/, "")}.`);
-
-  /* anything the rich answer did not cover */
-  if (a.weekdays) bits.push(`Weekdays: ${a.weekdays.replace(/\.$/, "")}.`);
-  if (a.weekends) bits.push(`Weekends: ${a.weekends.replace(/\.$/, "")}.`);
-  if (a.free_time) bits.push(`With a free evening: ${a.free_time.replace(/\.$/, "")}.`);
-  if (a.hopes) bits.push(`You're hoping for: ${a.hopes.replace(/\.$/, "")}.`);
-  if (a.meeting_people) bits.push(MEETING_LINE[a.meeting_people] ?? "");
-  if (a.food_veg) bits.push(FOOD_LINE[a.food_veg] ?? "");
-  if (a.food_drink) bits.push(`${sentence(a.food_drink)}`);
-
-  if (a.absolute_nos) bits.push(`Never suggest: ${a.absolute_nos}.`);
-  if (a.usual_spend) bits.push(`Your usual spend is around ₹${a.usual_spend.replace(/[^\d]/g, "")}.`);
-  if (a.open_to_people === "No") bits.push("You'd rather Ally didn't introduce you to anyone for now.");
-
-  return bits.filter(Boolean).join(" ");
+function anchorLine(a: Record<string, string>): string {
+  if (!a.anchor_address) return "";
+  if (a.moved_reason === "I moved for my studies") return `Your college is in ${a.anchor_address}.`;
+  if (a.moved_reason === "I'm a homemaker, not working right now")
+    return `Your spouse's or family's work or college is in ${a.anchor_address}.`;
+  if (a.moved_reason === "I moved for a job") return `Your office is in ${a.anchor_address}.`;
+  return `Your days usually happen around ${a.anchor_address}.`;
 }
 
+/** The private profile: complete sentences to the person, in paragraphs. */
+function buildParagraphs(a: Record<string, string>): string[] {
+  const isNew = a.is_new === "Yes, I'm new here";
+  const name = a.name || "you";
+  const paragraphs: string[][] = [];
+
+  /* --- who you are and your move --- */
+  const move: string[] = [`You are ${name}.`];
+  if (isNew) {
+    const from = a.moved_from ? ` from ${a.moved_from}` : "";
+    const when = a.arrived_on ? `, and you arrived ${a.arrived_on.toLowerCase()}` : "";
+    move.push(`You moved to Bengaluru${from}${when}.`);
+    if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
+    if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
+      move.push(sentence(a.moved_reason.slice("Something else — ".length)));
+    if (a.moved_with && WITH_LINE[a.moved_with]) move.push(WITH_LINE[a.moved_with]);
+    if (a.stay_length && STAY_LINE[a.stay_length]) move.push(STAY_LINE[a.stay_length]);
+  } else {
+    const when = a.arrived_on ? ` You've been here ${a.arrived_on.toLowerCase()}.` : "";
+    move.push(`You've been living in Bengaluru a while.${when}`);
+  }
+  paragraphs.push(move);
+
+  /* --- where your life is --- */
+  const where: string[] = [];
+  if (a.has_place === "Yes") where.push("You have a place to stay.");
+  else if (a.has_place === "Staying somewhere temporary") where.push("You're staying somewhere temporary for now.");
+  else if (a.has_place) where.push("You're still looking for a place.");
+  if (a.home_area && a.home_area !== "Not sure yet") where.push(`You're staying in ${a.home_area}.`);
+  const anchor = anchorLine(a);
+  if (anchor) where.push(anchor);
+  if (where.length) paragraphs.push(where);
+
+  /* --- in your own words, and what you want right now --- */
+  const own: string[] = [];
+  if (a.about_you) own.push(sentence(a.about_you));
+  if (a.looking_for) own.push(`Right now, you're looking for: ${a.looking_for.replace(/\.$/, "")}.`);
+  if (own.length) paragraphs.push(own);
+
+  /* --- your days, your tastes --- */
+  const days: string[] = [];
+  if (a.weekdays) days.push(`A typical weekday for you: ${a.weekdays.replace(/\.$/, "")}.`);
+  if (a.weekends) days.push(`Your weekends: ${a.weekends.replace(/\.$/, "")}.`);
+  if (a.free_time) days.push(`A free evening for you means: ${a.free_time.replace(/\.$/, "")}.`);
+  if (a.hopes) days.push(`What would make your stay comfortable and memorable for you: ${a.hopes.replace(/\.$/, "")}.`);
+  const personality = multi(a.meeting_people).map(shortLabel);
+  if (personality.length) days.push(`You'd describe yourself as: ${personality.join(" and ").toLowerCase()}.`);
+  const eating = multi(a.food_veg);
+  if (eating.length) days.push(`Your food and drink: ${eating.join(", ").toLowerCase()}.`);
+  if (a.food_drink) days.push(sentence(a.food_drink));
+  if (days.length) paragraphs.push(days);
+
+  /* --- the rules you set --- */
+  const rules: string[] = [];
+  if (a.absolute_nos) rules.push(`Ally will never suggest: ${a.absolute_nos}.`);
+  if (a.spend_max) rules.push(`The most you'd spend at a time on food or coffee is about ₹${a.spend_max.replace(/[^\d]/g, "")}.`);
+  if (a.checkin_ok && CHECKIN_LINE[a.checkin_ok]) rules.push(CHECKIN_LINE[a.checkin_ok]);
+  if (!isNew && a.helper_role && HELPER_LINE[a.helper_role]) rules.push(HELPER_LINE[a.helper_role]);
+  if (rules.length) paragraphs.push(rules);
+
+  return paragraphs.filter((p) => p.length).map((p) => p.join(" "));
+}
+
+/** The public summary: the person's own voice, "I am…", complete sentences. */
 function buildPublic(a: Record<string, string>): string {
   const isNew = a.is_new === "Yes, I'm new here";
   const name = a.name || "A newcomer";
-  const area = a.home_area && a.home_area !== "Not sure yet" ? ` in ${a.home_area}` : "";
-  const standing = isNew ? `new to Bengaluru${area}` : `in Bengaluru${area} a while now`;
+  const bits: string[] = [];
 
-  /* One interest phrase, drawn from whichever answer carries it. */
+  const area = a.home_area && a.home_area !== "Not sure yet" ? `, staying in ${a.home_area}` : "";
+  bits.push(isNew ? `I'm ${name}, new to Bengaluru${area}.` : `I'm ${name}, I've been in Bengaluru${area} a while now.`);
+
+  const eating = multi(a.food_veg);
+  if (eating.length) bits.push(`I eat ${eating.slice(0, 2).join(" and ").toLowerCase()}.`);
+
   const likes = a.weekends || a.free_time || a.about_you || "";
-  const likePhrase = likes
-    ? ` Likes ${likes.toLowerCase().split(/[.,]/)[0].replace(/^(i |you )/, "").trim()}.`
-    : "";
+  if (likes) {
+    const phrase = likes.toLowerCase().split(/[.,]/)[0].replace(/^(i |you )/, "").trim();
+    if (phrase) bits.push(`On my time off, I like ${phrase}.`);
+  }
 
-  const open = a.open_to_people === "Yes" ? " Open to meeting people." : "";
-  return `${name}, ${standing}.${likePhrase}${open}`.replace(/\s+/g, " ").trim();
+  if (a.looking_for) bits.push(`Right now I'm looking for: ${a.looking_for.replace(/\.$/, "")}.`);
+
+  const personality = multi(a.meeting_people).map(shortLabel);
+  if (personality.length) bits.push(`I'd say I'm ${personality.slice(0, 2).join(" and ").toLowerCase()}.`);
+
+  return bits.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }
 
 export function ReviewForm() {
@@ -110,7 +178,7 @@ export function ReviewForm() {
     answers = {};
   }
 
-  const [summary, setSummary] = useState(buildSummary(answers));
+  const [paragraphs, setParagraphs] = useState<string[]>(buildParagraphs(answers));
   const [publicSummary, setPublicSummary] = useState(buildPublic(answers));
   const [showPublic, setShowPublic] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -136,12 +204,14 @@ export function ReviewForm() {
               <textarea
                 className="textarea"
                 style={{ minHeight: 160 }}
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
+                value={paragraphs.join("\n\n")}
+                onChange={(e) => setParagraphs(e.target.value.split(/\n{2,}/))}
                 aria-label="Your profile in Ally's words"
               />
             ) : (
-              <p style={{ margin: 0, fontSize: 15, lineHeight: 1.6 }}>{summary}</p>
+              paragraphs.map((p, i) => (
+                <p key={i} style={{ margin: 0, fontSize: 15, lineHeight: 1.6 }}>{p}</p>
+              ))
             )}
 
             <button type="button" className="btn2" onClick={() => setEditing((v) => !v)}>

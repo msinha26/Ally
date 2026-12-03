@@ -13,8 +13,8 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { COVERAGE_LABEL, coveredTopics, listSentence } from "@/lib/coverage";
 import {
-  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, SAMPLE_SPEECH, applicableFor,
-  suggestFor, type Answers,
+  ABOUT_YOU_CHIPS, AREAS, GROUP_LABEL, MOVE_FROM_OPTIONS, MULTI_SEP, SAMPLE_SPEECH,
+  applicableFor, suggestFor, type Answers,
 } from "@/lib/onboarding";
 
 export default function OnboardingPage() {
@@ -26,6 +26,9 @@ export default function OnboardingPage() {
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
   const [justCovered, setJustCovered] = useState<string[]>([]);
+  /* A multi-select's live state: which options are on right now. Hydrated
+     from the stored answer when the person comes back to the question. */
+  const [multi, setMulti] = useState<string[]>([]);
 
   const applicable = useMemo(() => applicableFor(answers), [answers]);
   const index = Math.min(i, applicable.length - 1);
@@ -35,7 +38,12 @@ export default function OnboardingPage() {
   const pct = Math.round((answeredCount / Math.max(1, applicable.length)) * 100);
 
   const options = q.optionsFor ? q.optionsFor(answers) : q.options;
-  const current = draft !== "" ? draft : answers[q.key] ?? "";
+  /* The prompt can be worded for who the person said they are. */
+  const prompt = q.promptFor?.(answers) ?? q.prompt;
+  const storedMulti = q.type === "multi" ? (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean) : [];
+  const multiNow = draft !== "" ? multi : storedMulti;
+  const current =
+    q.type === "multi" ? multiNow.join(MULTI_SEP) : draft !== "" ? draft : answers[q.key] ?? "";
   const needsDetail = q.needsDetailWhen !== undefined && current === q.needsDetailWhen;
   /* A hard rule on the answer (letters only for a name, a real city for a
      place) shows its own message and keeps Next disabled. Only judged once
@@ -79,6 +87,7 @@ export default function OnboardingPage() {
     setAnswers(nextAnswers);
     setSkipped(nextSkipped);
     setDraft("");
+    setMulti([]);
     setDetail("");
     setListening(false);
 
@@ -97,6 +106,7 @@ export default function OnboardingPage() {
 
   function goBack() {
     setDraft("");
+    setMulti([]);
     setDetail("");
     setJustCovered([]);
     setI(Math.max(0, index - 1));
@@ -135,7 +145,7 @@ export default function OnboardingPage() {
 
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
             <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
-              <h1 className="h1" style={{ fontSize: 22 }}>{q.prompt}</h1>
+              <h1 className="h1" style={{ fontSize: 22 }}>{prompt}</h1>
               {q.mandatory && <span className="pill pill-accent">Mandatory</span>}
             </div>
 
@@ -161,7 +171,7 @@ export default function OnboardingPage() {
                 placeholder={q.type === "money" ? "₹" : ""}
                 value={current}
                 onChange={(e) => setDraft(e.target.value)}
-                aria-label={q.prompt}
+                aria-label={prompt}
               />
             )}
 
@@ -175,7 +185,7 @@ export default function OnboardingPage() {
                   placeholder="Start typing your city"
                   value={current}
                   onChange={(e) => setDraft(e.target.value)}
-                  aria-label={q.prompt}
+                  aria-label={prompt}
                 />
                 <datalist id="move-from-cities">
                   {MOVE_FROM_OPTIONS.map((o) => <option key={o} value={o} />)}
@@ -207,7 +217,7 @@ export default function OnboardingPage() {
             {q.type === "time" && (
               <input
                 className="input" type="time" value={current}
-                onChange={(e) => setDraft(e.target.value)} aria-label={q.prompt}
+                onChange={(e) => setDraft(e.target.value)} aria-label={prompt}
               />
             )}
 
@@ -218,7 +228,7 @@ export default function OnboardingPage() {
                   style={{ minHeight: q.key === "about_you" ? 150 : 96 }}
                   value={listening ? "Listening…" : current}
                   onChange={(e) => setDraft(e.target.value)}
-                  aria-label={q.prompt}
+                  aria-label={prompt}
                   placeholder="Type, or tap the mic"
                 />
                 <button
@@ -328,6 +338,37 @@ export default function OnboardingPage() {
               </div>
             )}
 
+            {/* Multi-select: tap as many as fit. Tapping one does not turn
+                another off — a person is more than one label. */}
+            {q.type === "multi" && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                {options!.map((o) => (
+                  <button
+                    key={o} type="button"
+                    className={multiNow.includes(o) ? "chip chip-on" : "chip"}
+                    onClick={() => {
+                      const next = multiNow.includes(o)
+                        ? multiNow.filter((x) => x !== o)
+                        : [...multiNow, o];
+                      setMulti(next);
+                      /* A single space, not "touched": the draft only says
+                         "this question is live now". Empty multi then shows
+                         an empty board, not the old answer back. */
+                      setDraft(" ");
+                    }}
+                    aria-pressed={multiNow.includes(o)}
+                  >
+                    {o}
+                  </button>
+                ))}
+                {multiNow.length > 0 && (
+                  <span className="muted" style={{ fontSize: 12, width: "100%" }}>
+                    {multiNow.length} picked. Tap one again to take it off.
+                  </span>
+                )}
+              </div>
+            )}
+
             {q.type === "boolean" && (
               <div style={{ display: "flex", gap: 8 }}>
                 {["Yes", "No"].map((o) => (
@@ -349,7 +390,7 @@ export default function OnboardingPage() {
                   placeholder="malls, crowded bars, big events"
                   value={current}
                   onChange={(e) => setDraft(e.target.value)}
-                  aria-label={q.prompt}
+                  aria-label={prompt}
                 />
                 <span className="muted" style={{ fontSize: 12 }}>Separate with commas.</span>
               </>

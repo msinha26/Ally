@@ -32,7 +32,14 @@ export const COVERS: Record<string, RegExp> = {
   // "introverted" must match as well as "introvert": a trailing \b after the
   // bare stem fails on the inflected form, which is the one people write.
   meeting_people:
-    /\b(introvert(ed)?|extrovert(ed)?|ambivert|shy|outgoing|reserved|sociable|anti-?social|keep to myself|make friends|meet(ing)? (new )?people|talk(ing)? to (new )?people)\b/i,
+    /\b(introvert(ed)?|extrovert(ed)?|ambivert|shy|outgoing|reserved|sociable|anti-?social|keep to myself|make friends|meet(ing)? (new )?people|talk(ing)? to (new )?people|homebody|planner|spontaneous)\b/i,
+  /* Where they live and whether they have a place: if question 3 already
+     said "I found a flat in Koramangala", asking again is exactly the
+     "never ask twice" failure this module exists to prevent. */
+  housing:
+    /\b(apartment|flat|1bhk|bhk|pg|hostel|co-?living|rent(ing)?|lease|airbnb|hotel|homestay|found a place|staying at|staying with)\b/i,
+  where_you_live:
+    /\b(stay|staying|live|living|rent|renting)\w*[^.!?]{0,40}?\b(in|at)\b/i,
 };
 
 /** What Ally calls each topic when it reports having skipped the question. */
@@ -40,10 +47,12 @@ export const COVERAGE_LABEL: Record<string, string> = {
   weekdays: "your weekdays",
   weekends: "your weekends",
   free_time: "what you do with a free evening",
-  hopes: "what you're hoping for here",
+  hopes: "what would make your stay good",
   food_veg: "what you eat",
   food_drink: "coffee or tea",
   meeting_people: "how you meet people",
+  housing: "whether you have a place",
+  where_you_live: "where you're staying",
 };
 
 export function coveredBy(aboutYou: string, key: string): boolean {

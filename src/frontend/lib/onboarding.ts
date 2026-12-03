@@ -29,7 +29,7 @@
 
 import { coveredBy } from "./coverage.ts";
 
-export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city";
+export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city" | "multi";
 export type Answers = Record<string, string>;
 
 export interface Question {
@@ -52,7 +52,53 @@ export interface Question {
   /** A hard rule on the answer, in the person's words when it fails. The
       page shows the message and keeps Next disabled until it passes. */
   validate?: (value: string) => string | null;
+  /** The prompt can depend on an earlier answer — the office question is
+      worded for a student, a homemaker's spouse, or whoever fits. */
+  promptFor?: (a: Answers) => string;
 }
+
+/** A money answer is whole rupees: digits only, no decimals, no symbols.
+    ₹ figures with anything else are refused, so what is stored is a number. */
+export const MONEY_RE = /^[1-9]\d{0,6}$/;
+
+export const MONEY_ERROR = "Whole rupees only — numbers, no letters, symbols or decimals.";
+
+/** Personality types, as a person would describe themselves, each with an
+    example of what it looks like. Multi-select: one label never fits. */
+export const PERSONALITY_TYPES = [
+  "Quiet and thoughtful — I need my own space, small groups, real conversations",
+  "Social and outgoing — I make friends anywhere, and crowds give me energy",
+  "Slow to warm up — I watch first, and join in once I'm comfortable",
+  "The planner — I like knowing what's next",
+  "The spontaneous one — I decide on the way there",
+  "The helper — I like being useful to the people around me",
+];
+
+/** Eating preferences, multi-select: what someone eats, what they drink,
+    and the kinds of food they reach for. */
+export const EATING_PREFERENCES = [
+  "Veg only",
+  "Eggitarian",
+  "Chicken and fish, no red meat",
+  "Non-veg, red meat too",
+  "Coffee lover",
+  "Tea lover",
+  "Green tea",
+  "Black coffee",
+  "North Indian",
+  "South Indian",
+  "American",
+  "Mexican",
+  "Thai",
+  "Continental",
+  "Jain food",
+];
+
+/** The separator for a multi-select answer in storage. Never ", " — an
+    option may itself contain one. */
+export const MULTI_SEP = " | ";
+
+export const joinedMulti = (selected: string[]) => selected.join(MULTI_SEP);
 
 export const IS_NEW_YES = "Yes, I'm new here";
 export const IS_NEW_NO = "No, I've been living here a while";
@@ -150,6 +196,10 @@ export const ABOUT_YOU_CHIPS: { key: string; label: string; seed: string }[] = [
   { key: "food_drink", seed: "Coffee or tea: ", label: "Coffee or tea" },
   { key: "meeting_people", label: "Meeting people", seed: "With new people, I " },
   { key: "hopes", label: "What I want here", seed: "What I'm hoping for here: " },
+  /* These two feed the "only if not provided prior" rule: say them here
+     and the place questions never appear. */
+  { key: "housing", label: "My place", seed: "About a place: " },
+  { key: "where_you_live", label: "Where I'm staying", seed: "I'm staying in " },
 ];
 
 /* ------------------------------- what Ally suggests for "looking for" ----- */
@@ -237,53 +287,73 @@ export const QUESTIONS: Question[] = [
     type: "long", voice: true,
   },
 
-  /* --- where you are --- */
+  /* --- where you are. Asked ONLY if the rich answer did not already say:
+         "I've found a flat in Koramangala" in question 3 answers both at once. --- */
   {
     key: "has_place", group: "essential",
     prompt: "Have you found a place to stay yet?", type: "choice",
     options: ["Yes", "Not yet", "Staying somewhere temporary"],
-    appliesWhen: isNew,
+    appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "housing"),
   },
   {
     key: "home_area", group: "essential",
     prompt: "Which area are you staying in?",
     help: "Not sure yet is a real answer. Ally works from your office or college instead.",
     type: "area",
-  },
-  {
-    key: "anchor_address", group: "essential",
-    prompt: "Where's your office or college?",
-    help: "Ally uses travel time from here, not distance. In Bengaluru those are very different things.",
-    type: "area",
+    appliesWhen: (a) => !coveredBy(a.about_you ?? "", "where_you_live"),
   },
 
-  /* --- your move. Only for someone new. --- */
+  /* --- their move, in the order a person tells it: what brought them,
+         how long they're here, who came with them — and only then where
+         their day happens. --- */
   {
     key: "moved_reason", group: "situation",
-    prompt: "Why did you move?", type: "choice",
-    options: ["A job", "A transfer", "Studies", "Something else"],
+    prompt: "Which of these best describes you?", type: "choice",
+    options: ["I moved for a job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
-    detailPrompt: "What brought you here?",
+    detailPrompt: "Tell us what describes you",
     appliesWhen: isNew,
   },
   {
     key: "stay_length", group: "situation",
-    prompt: "Is this long term or short term?",
+    prompt: "Is your stay in the city long term or short term?",
     help: "A short stay changes the plan: no house hunt, and Ally concentrates on what's near where you're staying.",
     type: "choice", options: ["Long term", "Short term, under four months", "Not sure yet"],
     appliesWhen: isNew,
   },
   {
     key: "moved_with", group: "situation",
-    prompt: "Who did you move with?", type: "choice",
-    options: ["On my own", "With family", "Family joining later"],
+    prompt: "Did you move alone or with company?", type: "choice",
+    options: ["On my own", "With family", "With friends", "Family joining later"],
     appliesWhen: isNew,
+  },
+
+  /* --- where their day happens, worded for WHO they said they are: a
+         student's college, a homemaker's spouse's office — and never asked
+         of someone just visiting. --- */
+  {
+    key: "anchor_address", group: "essential",
+    prompt: "Where's your office or college?",
+    help: "Ally uses travel time from here, not distance. In Bengaluru those are very different things.",
+    type: "area",
+    promptFor: (a) =>
+      a.moved_reason === "I'm a homemaker, not working right now"
+        ? "Where does your spouse or family head to work or college?"
+        : a.moved_reason === "I moved for my studies"
+          ? "Where's your college?"
+          : a.moved_reason === "I moved for a job"
+            ? "Where's your office?"
+            : "Where does your day usually happen?",
+    appliesWhen: (a) =>
+      isNew(a) &&
+      a.moved_reason !== "I'm here on a staycation or travelling" &&
+      !coveredBy(a.about_you ?? "", "where_you_live"),
   },
 
   /* --- about you. EACH of these is skipped if question 3 covered it. --- */
   {
     key: "weekdays", group: "you",
-    prompt: "What do your weekdays look like?", type: "long", voice: true,
+    prompt: "What does your typical weekday look like?", type: "long", voice: true,
     appliesWhen: notCovered("weekdays"),
   },
   {
@@ -298,23 +368,22 @@ export const QUESTIONS: Question[] = [
   },
   {
     key: "hopes", group: "you",
-    prompt: "What are you hoping for in this city?", type: "long", voice: true,
+    prompt: "What will make your stay comfortable, pleasant and memorable?", type: "long", voice: true,
     appliesWhen: notCovered("hopes"),
   },
   {
     key: "meeting_people", group: "you",
-    prompt: "How easily do you talk to new people?",
-    help: "There's no right answer. Ally uses this to decide whether to introduce you or wait for you to ask.",
-    type: "choice",
-    // Labels, not a 1-to-5 scale: a number here means nothing to the person
-    // answering it.
-    options: ["I find it easy", "It depends on the day", "I'd rather be introduced", "I mostly keep to myself"],
+    prompt: "Which of these sound like you? Pick as many as fit.",
+    help: "There's no wrong mix. Ally uses this to decide whether to introduce you or wait for you to ask.",
+    // Personality types with an example each, multi-select: one label never
+    // fits a whole person.
+    type: "multi", options: PERSONALITY_TYPES,
     appliesWhen: notCovered("meeting_people"),
   },
   {
     key: "food_veg", group: "you",
-    prompt: "Vegetarian, or not?", type: "choice",
-    options: ["Vegetarian", "Eggitarian", "Non-vegetarian", "Rather not say"],
+    prompt: "Tell us about your eating preferences — pick all that fit.",
+    type: "multi", options: EATING_PREFERENCES,
     appliesWhen: notCovered("food_veg"),
   },
   {
@@ -335,21 +404,24 @@ export const QUESTIONS: Question[] = [
   /* --- housing --- */
   {
     key: "housing_budget", group: "housing",
-    prompt: "What's your likely budget for a place?", type: "money",
+    prompt: "What's your likely monthly budget for a place?",
+    help: "For example: ₹12,000 for a PG, ₹25,000 for a shared 1-BHK, ₹45,000 for your own.",
+    type: "money",
+    validate: (v) => (MONEY_RE.test(v.trim().replace(/[,\s]/g, "")) ? null : MONEY_ERROR),
     appliesWhen: (a) => isNew(a) && a.has_place !== "Yes",
   },
 
   /* --- private. Shown once, and never to anyone else. --- */
   {
     key: "gender", group: "private",
-    prompt: "Gender", type: "choice",
+    prompt: "How should we address you?", type: "choice",
     options: ["Woman", "Man", "Other", "Prefer not to say"],
     help: "Private, never shown. Ally keeps this only so you, or someone else, can ask to hear from women only.",
     privateNote: true,
   },
   {
     key: "age_band", group: "private",
-    prompt: "Age group", type: "choice",
+    prompt: "Which age group do you fall in?", type: "choice",
     options: ["18 to 24", "25 to 34", "35 to 44", "45 or over"],
     help: "Private, never shown to anyone.",
     privateNote: true,
@@ -357,29 +429,28 @@ export const QUESTIONS: Question[] = [
 
   /* --- preferences --- */
   {
-    key: "usual_spend", group: "preferences",
-    prompt: "What do you usually spend on a coffee or a meal out?",
-    help: "A default, not a limit. You can change it on any request.",
+    key: "spend_max", group: "preferences",
+    prompt: "What is the most you'd spend at a time on food, coffee or a meal out?",
+    help: "For example: ₹150 for a coffee, ₹400 for a meal, ₹1,500 for a nice dinner. A default, not a limit.",
     type: "money",
+    validate: (v) => (MONEY_RE.test(v.trim().replace(/[,\s]/g, "")) ? null : MONEY_ERROR),
   },
   {
-    key: "checkin_time", group: "preferences",
-    prompt: "When should we check in with you?",
-    help: "Skip this and Ally will start at weekends and learn from when you reply.",
-    type: "time",
+    key: "checkin_ok", group: "preferences",
+    prompt: "Will you be OK if we check with you via WhatsApp or email to get your feedback on our suggestions, to remind you of a scheduled plan, or to know how you are doing in general?",
+    help: "Say no and everything stays in the app. You can change this any time on Settings.",
+    type: "choice",
+    options: ["Yes, that's fine", "Only on WhatsApp", "Only on email", "No, in the app only"],
   },
-  {
-    key: "open_to_people", group: "preferences",
-    prompt: "Would you be open to connecting with new people?", type: "boolean",
-  },
-
-  /* --- helping --- */
+  /* --- helping. Asked ONLY of someone who said they've been living here
+         a while: a newcomer on day two has nothing to be reached about. --- */
   {
     key: "helper_role", group: "helping",
     prompt: "Would you be open to being reached by newcomers?",
     help: "You can answer for later, once you feel settled. Saying no means you're never surfaced to anyone.",
     type: "choice",
     options: ["Answer questions about my area", "Be company for someone", "Both", "Neither"],
+    appliesWhen: (a) => !isNew(a),
   },
 ];
 
