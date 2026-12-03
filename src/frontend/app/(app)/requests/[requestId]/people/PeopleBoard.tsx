@@ -221,7 +221,7 @@ export function PeopleBoard({
 
           {isCompany && (
             <span className="notice notice-info">
-              Only people who chose to be company are shown, in Bengaluru and within 20 km. Either of
+              Only people who chose to be company are shown, in your city and within 20 km. Either of
               you can start the conversation, and Ally can suggest a public place.
             </span>
           )}

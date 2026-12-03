@@ -28,24 +28,46 @@
 import type { Area } from "./types.ts";
 import { metresBetween } from "./rules.ts";
 import { areas as continuityAreas, CITY_ID } from "./seed.ts";
+import { cityById } from "./cities.ts";
 
-/** The city Ally is curating for today. Account-level, per the PRD. */
-const DESTINATION_CITY = { id: CITY_ID, name: "Bengaluru" };
+/* ANY CITY (PM scope 2026-12-03): the registry serves whichever city the
+   acting person is setting up in. One cache entry per city, one Overpass
+   query per city — the bbox comes from lib/cities.ts, never from a
+   constant here. Switching the active city is one call; the continuity
+   areas below belong to Bengaluru alone, so on a cold start with no
+   network Bengaluru degrades to its continuity areas and every other
+   city to an empty list until the live source answers. */
 
-/** The city's bounding box: everything a person would call "in Bengaluru"
- *  sits inside it (Whitefield 77.75 east, Yelahanka 13.10 north, Electronic
- *  City 12.85 south, Rajajinagar 77.55 west — with room to spare). */
-const CITY_BBOX = { south: 12.72, west: 77.30, north: 13.20, east: 77.88 };
+/** The city whose registry the process is serving right now. Set by the
+ *  store whenever the acting person is established. */
+let activeCityId = CITY_ID;
+export function setActiveCity(cityId: string): void {
+  activeCityId = cityById(cityId) ? cityId : CITY_ID;
+}
+
+/** The active city's bounding box, from the registry. */
+function cityBbox() {
+  return cityById(activeCityId)!.bbox;
+}
+
+/** The continuity areas are Bengaluru's alone. */
+function continuityFor(cityId: string) {
+  return cityId === CITY_ID ? continuityAreas : [];
+}
 
 /** suburb = a named locality (Koramangala, Indiranagar); quarter = a large
  *  named division of one. neighbourhood is skipped on purpose: on OSM it
  *  includes single streets and complexes, which is not "an area" to a
  *  person choosing from a dropdown. */
-const OVERPASS_QUERY =
-  `[out:json][timeout:25];` +
-  `(node["place"="suburb"](${CITY_BBOX.south},${CITY_BBOX.west},${CITY_BBOX.north},${CITY_BBOX.east});` +
-  `node["place"="quarter"](${CITY_BBOX.south},${CITY_BBOX.west},${CITY_BBOX.north},${CITY_BBOX.east}););` +
-  `out;`;
+function overpassQuery() {
+  const b = cityBbox();
+  return (
+    `[out:json][timeout:25];` +
+    `(node["place"="suburb"](${b.south},${b.west},${b.north},${b.east});` +
+    `node["place"="quarter"](${b.south},${b.west},${b.north},${b.east}););` +
+    `out;`
+  );
+}
 
 /** Overpass mirrors, tried in order. Public, no key, no account. */
 const OVERPASS_ENDPOINTS = [
@@ -62,8 +84,12 @@ const FETCH_TIMEOUT_MS = 9_000;
 /** What the live source returns for one area. */
 export interface RawCityArea { osmId: number; name: string; lat: number; lng: number; }
 
-/** The process-wide cache. Survives dev hot reloads, like the store. */
-const g = globalThis as unknown as { __allyAreas?: { at: number; list: Area[] } };
+/** The process-wide cache, one entry per city. Survives dev hot reloads,
+ *  like the store. */
+const g = globalThis as unknown as {
+  __allyAreasByCity?: Map<string, { at: number; list: Area[] }>;
+};
+const cacheMap = () => (g.__allyAreasByCity ??= new Map());
 
 /** Tests inject a fetcher here so the merge logic is pinned without network. */
 let fetcherForTests: (() => Promise<RawCityArea[] | null>) | null = null;
@@ -75,10 +101,11 @@ export function nameKey(name: string): string {
   return name.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
-/** The merged list as of the last hydration. Before the first successful
- *  fetch this is the continuity areas, so every lookup stays total. */
+/** The merged list as of the last hydration, for the ACTIVE city. Before
+ *  the first successful fetch this is that city's continuity areas
+ *  (Bengaluru's, today), so every lookup stays total. */
 export function areasSnapshot(): Area[] {
-  return g.__allyAreas?.list ?? continuityAreas;
+  return cacheMap().get(activeCityId)?.list ?? continuityFor(activeCityId);
 }
 
 export function areaById(id: string): Area | undefined {
@@ -96,13 +123,14 @@ export function areaByName(name: string): Area | undefined {
  *  refetches otherwise; serves the stale list rather than an empty city
  *  when the source is unreachable. */
 export async function getAreas(): Promise<Area[]> {
-  const cached = g.__allyAreas;
+  const cache = cacheMap();
+  const cached = cache.get(activeCityId);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.list;
 
   const raw = await fetchCityAreas();
   if (raw) {
     const merged = mergeCityAreas(raw);
-    g.__allyAreas = { at: Date.now(), list: merged };
+    cache.set(activeCityId, { at: Date.now(), list: merged });
     return merged;
   }
 
@@ -111,9 +139,12 @@ export async function getAreas(): Promise<Area[]> {
      rather than empty. The failed attempt is NOT cached for six hours —
      one minute later the next render retries the live source. */
   if (!cached) {
-    g.__allyAreas = { at: Date.now() - CACHE_TTL_MS + 60_000, list: [...continuityAreas] };
+    cache.set(activeCityId, {
+      at: Date.now() - CACHE_TTL_MS + 60_000,
+      list: [...continuityFor(activeCityId)],
+    });
   }
-  return g.__allyAreas!.list;
+  return cache.get(activeCityId)!.list;
 }
 
 async function fetchCityAreas(): Promise<RawCityArea[] | null> {
@@ -128,7 +159,7 @@ async function fetchCityAreas(): Promise<RawCityArea[] | null> {
 async function overpassFetch(): Promise<RawCityArea[] | null> {
   for (const endpoint of OVERPASS_ENDPOINTS) {
     try {
-      const res = await fetch(`${endpoint}?data=${encodeURIComponent(OVERPASS_QUERY)}`, {
+      const res = await fetch(`${endpoint}?data=${encodeURIComponent(overpassQuery())}`, {
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
       if (!res.ok) continue;
@@ -154,15 +185,16 @@ async function overpassFetch(): Promise<RawCityArea[] | null> {
 /** Continuity areas win their name, keep their id; every other area the
  *  city has arrives with its own id and its real position. */
 export function mergeCityAreas(raw: RawCityArea[]): Area[] {
-  const seen = new Set(continuityAreas.map((a) => nameKey(a.name)));
-  const list: Area[] = [...continuityAreas];
+  const continuity = continuityFor(activeCityId);
+  const seen = new Set(continuity.map((a) => nameKey(a.name)));
+  const list: Area[] = [...continuity];
   for (const r of raw) {
     const key = nameKey(r.name);
     if (!key || seen.has(key)) continue;
     seen.add(key);
     list.push({
       id: `area-osm-${r.osmId}`,
-      cityId: DESTINATION_CITY.id,
+      cityId: activeCityId,
       name: r.name,
       centroid: { lat: r.lat, lng: r.lng },
       plot: plotFor(r.lat, r.lng),
@@ -175,8 +207,9 @@ export function mergeCityAreas(raw: RawCityArea[]): Area[] {
 /** A runtime area's percentage position on the schematic map surface, from
  *  its real coordinates. Clamped, so a border node never falls off the map. */
 function plotFor(lat: number, lng: number): { x: number; y: number } {
-  const x = ((lng - CITY_BBOX.west) / (CITY_BBOX.east - CITY_BBOX.west)) * 100;
-  const y = ((CITY_BBOX.north - lat) / (CITY_BBOX.north - CITY_BBOX.south)) * 100;
+  const b = cityBbox();
+  const x = ((lng - b.west) / (b.east - b.west)) * 100;
+  const y = ((b.north - lat) / (b.north - b.south)) * 100;
   const clamp = (v: number) => Math.min(96, Math.max(4, Math.round(v)));
   return { x: clamp(x), y: clamp(y) };
 }
@@ -206,6 +239,7 @@ export function setAreaFetcherForTests(fn: (() => Promise<RawCityArea[] | null>)
 
 /** Pinned by tests/unit/areas.test.ts. Not for app code. */
 export function resetAreasForTests(): void {
-  g.__allyAreas = undefined;
+  g.__allyAreasByCity = undefined;
+  activeCityId = CITY_ID;
   fetcherForTests = null;
 }

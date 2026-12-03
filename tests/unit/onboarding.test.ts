@@ -12,6 +12,7 @@ import {
   MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, LOOKING_FOR_THEMES,
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
+import { CITY_OPTIONS } from "../../src/frontend/lib/cities.ts";
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
 } from "../../src/frontend/lib/coverage.ts";
@@ -27,8 +28,13 @@ describe("question order", () => {
     assert.equal(QUESTIONS[0].key, "name");
   });
 
-  test("are you new to the city is SECOND, right after the name", () => {
-    assert.equal(QUESTIONS[1].key, "is_new");
+  test("the destination city is SECOND, right after the name (any city, 2026-12-03)", () => {
+    assert.equal(QUESTIONS[1].key, "city");
+    assert.deepEqual(questionByKey("city")!.options, CITY_OPTIONS);
+  });
+
+  test("are you new to the city is THIRD, right after the city", () => {
+    assert.equal(QUESTIONS[2].key, "is_new");
   });
 
   test("the new-or-settled branch is asked before anything depends on it", () => {
@@ -43,7 +49,7 @@ describe("question order", () => {
     const order = keys(newcomer);
     const i = order.indexOf("about_you");
     assert.equal(order[i - 1], "arrived_on", "it follows the arrival question");
-    assert.equal(i, 4, "name, is_new, moved_from, arrived_on, then about_you");
+    assert.equal(i, 5, "name, city, is_new, moved_from, arrived_on, then about_you");
   });
 
   test("it is asked exactly once", () => {
@@ -59,30 +65,30 @@ describe("question order", () => {
 
 /* ------------------------------------------------------------ mandatory --- */
 
-describe("the six mandatory questions", () => {
-  test("exactly six, and they are the right six", () => {
+describe("the mandatory questions", () => {
+  test("exactly seven, and they are the right seven", () => {
     assert.deepEqual(
       MANDATORY_KEYS,
-      ["name", "is_new", "moved_from", "arrived_on", "about_you", "looking_for"],
+      ["name", "city", "is_new", "moved_from", "arrived_on", "about_you", "looking_for"],
     );
   });
 
   test("they all come first, before anything optional", () => {
     const order = keys(newcomer);
     for (const k of MANDATORY_KEYS) {
-      assert.ok(order.indexOf(k) < 6, `${k} is in the first six`);
+      assert.ok(order.indexOf(k) < 7, `${k} is in the first seven`);
     }
   });
 
-  test("tell us about yourself is mandatory, and is the fifth", () => {
+  test("tell us about yourself is mandatory, and is the sixth", () => {
     assert.equal(questionByKey("about_you")!.mandatory, true);
-    assert.equal(keys(newcomer).indexOf("about_you"), 4);
+    assert.equal(keys(newcomer).indexOf("about_you"), 5);
   });
 
   test("it is mandatory for someone settled too, one step earlier", () => {
-    // name, is_new, arrived_on, about_you: no 'where did you move from'.
+    // name, city, is_new, arrived_on, about_you: no 'where did you move from'.
     assert.ok(keys(settled).includes("about_you"));
-    assert.equal(keys(settled).indexOf("about_you"), 3);
+    assert.equal(keys(settled).indexOf("about_you"), 4);
   });
 
   test("everything else is skippable", () => {

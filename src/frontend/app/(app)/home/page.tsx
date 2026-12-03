@@ -19,6 +19,7 @@
 
 import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
+import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, landmarksIn, likedPlaces,
@@ -47,6 +48,8 @@ export default async function HomePage({
      every later line on this page does. */
   await areas.getAreas();
   const { location } = await searchParams;
+  /* The city the person is setting up in (any city, 2026-12-03). */
+  const cityName = seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
 
   const me = currentUser();
   const p = profile();
@@ -100,13 +103,13 @@ export default async function HomePage({
           screen rather than only this one, and Home stays about what to do
           next rather than about what is outstanding. */}
 
-      {/* Ally is in Bengaluru only. Snapping a position from another city to
-          the nearest Bengaluru neighbourhood would curate the wrong city and
-          say nothing about it. */}
+      {/* The position is outside the person's OWN city. Snapping it to the
+          nearest neighbourhood of a different city would curate the wrong
+          city and say nothing about it. */}
       {location === "outside" && (
         <div role="alert" className="notice notice-warn">
-          <strong>Ally isn&apos;t in your city yet.</strong> You seem to be outside Bengaluru, which is
-          the only city Ally covers so far. Pick a Bengaluru area above if you&apos;re planning a move.
+          <strong>You seem to be outside {cityName}.</strong> Ally curates for the city you are
+          setting up in. Pick a {cityName} area above if you&apos;re planning a move.
         </div>
       )}
 

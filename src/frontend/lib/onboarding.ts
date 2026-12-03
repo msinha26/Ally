@@ -28,6 +28,7 @@
    =========================================================================== */
 
 import { coveredBy } from "./coverage.ts";
+import { CITY_OPTIONS } from "./cities.ts";
 
 export type QType = "text" | "long" | "choice" | "boolean" | "money" | "tags" | "area" | "time" | "city" | "multi" | "place";
 export type Answers = Record<string, string>;
@@ -284,6 +285,17 @@ export const QUESTIONS: Question[] = [
     prompt: "What is your name?",
     type: "text",
     validate: (v) => (NAME_RE.test(v.trim()) ? null : NAME_ERROR),
+  },
+  /* The destination city. Any city (PM scope 2026-12-03) — this is the
+     question the whole app reads: the areas registry, the map, the prose
+     and the company search all take the city from here, never from a
+     constant. Someone planning a move answers it before they land. */
+  {
+    key: "city", group: "essential", mandatory: true,
+    prompt: "Which city are you setting up in?",
+    help: "Ally curates for this city — its areas, its places, its people. If you haven't moved yet, pick where you're headed.",
+    type: "choice",
+    options: CITY_OPTIONS,
   },
 
   /* --- 2. new or settled. Mandatory, and it branches everything after it. --- */

@@ -6,7 +6,7 @@
 
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
-import { planView } from "@/lib/store";
+import { currentUser, planView, seed } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
 import { AskLocalsCta } from "@/components/AskLocals";
 
@@ -23,6 +23,8 @@ export default async function PlanPage() {
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  /* Any city (2026-12-03): the label names the person's own city. */
+  const cityName = seed.cities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
 
   const { groups, progress } = planView();
   const pct = Math.round((progress.done / Math.max(1, progress.total)) * 100);
@@ -75,7 +77,7 @@ export default async function PlanPage() {
       />
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-        Every step here comes from Ally&apos;s own checked content for Bengaluru, with a named owner
+        Every step here comes from Ally&apos;s own checked content for {cityName}, with a named owner
         and a review date. Timings are suggestions, not deadlines. Anything here you would rather ask
         a person about, you can.
       </p>

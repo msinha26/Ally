@@ -206,7 +206,7 @@ export default async function AskResultPage({
                 {req.needsLocalJudgement
                   ? "Whether somewhere is safe, or actually good, is local judgement. Ally won't give you its own opinion on that, so it would rather put you in touch with people who know the area."
                   : req.kind === "company"
-                    ? "Only people who chose to be company, in Bengaluru and within 20 km. Either of you can start the conversation."
+                    ? "Only people who chose to be company, in your city and within 20 km. Either of you can start the conversation."
                     : "They'll see your question and that they appear on your map for it. You choose who to message."}
               </p>
 

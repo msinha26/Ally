@@ -22,6 +22,7 @@
 
 import * as seed from "./seed.ts";
 import * as areas from "./areas.ts";
+import * as cities from "./cities.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
@@ -237,6 +238,10 @@ export function actingUserId(): string {
 
 export function setActingUser(userId: string): void {
   db().actingUserId = userId;
+  /* Any city (PM scope 2026-12-03): the areas registry, the map and the
+     curation serve the city the ACTING PERSON is setting up in — one
+     process, one registry per city, switched here, never a constant. */
+  areas.setActiveCity(db().users.find((x) => x.id === userId)?.cityId ?? cities.CITIES[0].id);
 }
 
 /** Newest first, for /dev/mail. */
@@ -2436,6 +2441,17 @@ export function applyOnboardingAnswers(
      they answered. Validated the same way the edit form validates: a
      value outside the lists is ignored, never coerced. */
   const u = currentUser();
+  /* The destination city, asked now that the product is for any city (PM
+     scope 2026-12-03). It comes FIRST so every name-validated lookup below
+     (home area, office area) checks against the person's OWN city. An
+     unknown city name is ignored, never coerced. */
+  if (answers.city) {
+    const c = cities.cityByName(answers.city);
+    if (c) {
+      u.cityId = c.id;
+      areas.setActiveCity(c.id);
+    }
+  }
   /* Gender: the private attribute, asked once. "Prefer not to say"
      stays undisclosed — privacy is a choice, not a default to overwrite. */
   /* Single or married: a Basics row, not just summary prose (PM request

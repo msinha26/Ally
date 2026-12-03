@@ -1551,6 +1551,19 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     store.applyOnboardingAnswers({ marital_status: "Prefer not to say" }, "");
     assert.equal(store.meView().privateAttributes.maritalStatus, "single", "prefer-not-to-say never overwrites the stored answer");
 
+    /* Any city (PM scope 2026-12-03): the destination-city answer lands on
+       the person, and the areas registry follows — the person's own city
+       is served, never a typed-in one. */
+    store.applyOnboardingAnswers({ city: "Pune" }, "");
+    assert.equal(store.currentUser().cityId, "city-pun", "the city answer lands");
+    assert.equal(areas.areaByName("HSR Layout"), undefined, "Bengaluru continuity areas are not Pune's");
+    store.applyOnboardingAnswers({ city: "Atlantis" }, "");
+    assert.equal(store.currentUser().cityId, "city-pun", "an unknown city name never becomes a city");
+    /* Back to Bengaluru, so later tests see the continuity areas again. */
+    store.applyOnboardingAnswers({ city: "Bengaluru" }, "");
+    assert.equal(store.currentUser().cityId, "city-blr");
+    assert.ok(areas.areaByName("HSR Layout"), "the registry follows the acting city back");
+
     /* "Not right now" closes, and an unknown area name never becomes a
        pin: the rules decide, not the raw string. */
     store.applyOnboardingAnswers(

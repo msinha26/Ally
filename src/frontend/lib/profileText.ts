@@ -259,13 +259,18 @@ function buildParagraphs(a: Record<string, string>): string[] {
 
   /* --- who you are and your move --- */
   const move: string[] = [`You are ${name}.`];
+  /* The city the person is setting up in — asked in onboarding since the
+     product is for any city (2026-12-03). Bengaluru is the fallback for
+     answers from before the question existed, never a guess about a city
+     the person named. */
+  const to = a.city?.trim() || "Bengaluru";
   if (isNew) {
     const from = a.moved_from ? ` from ${a.moved_from}` : "";
     if (a.arrived_on === NOT_ARRIVED_YET) {
-      move.push(`You are moving to Bengaluru${from}. You haven't arrived yet — the count starts the day you land.`);
+      move.push(`You are moving to ${to}${from}. You haven't arrived yet — the count starts the day you land.`);
     } else {
       const when = a.arrived_on ? `, and you arrived ${a.arrived_on.toLowerCase()}` : "";
-      move.push(`You moved to Bengaluru${from}${when}.`);
+      move.push(`You moved to ${to}${from}${when}.`);
     }
     if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
     if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
@@ -274,7 +279,7 @@ function buildParagraphs(a: Record<string, string>): string[] {
     if (a.stay_length && STAY_LINE[a.stay_length]) move.push(STAY_LINE[a.stay_length]);
   } else {
     const when = a.arrived_on ? ` You've been here ${a.arrived_on.toLowerCase()}.` : "";
-    move.push(`You've been living in Bengaluru a while.${when}`);
+    move.push(`You've been living in ${to} a while.${when}`);
   }
   paragraphs.push(move);
 
@@ -363,7 +368,9 @@ function buildPublic(a: Record<string, string>): string {
   const bits: string[] = [];
 
   const area = a.home_area && a.home_area !== "Not sure yet" ? `, staying in ${a.home_area}` : "";
-  bits.push(isNew ? `I'm ${name}, new to Bengaluru${area}.` : `I'm ${name}, I've been in Bengaluru${area} a while now.`);
+  /* The person's own city, never a typed-in one. */
+  const to = a.city?.trim() || "Bengaluru";
+  bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
 
   const eating = multi(a.food_veg);
   if (eating.length) bits.push(`I eat ${eating.slice(0, 2).join(" and ").toLowerCase()}.`);

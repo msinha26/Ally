@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  askingFromView, landmarksIn, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
+  askingFromView, currentUser, landmarksIn, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
 import { AskLocalsCta } from "@/components/AskLocals";
 import * as areasModule from "@/lib/areas";
@@ -31,6 +31,8 @@ export default async function PeoplePage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  /* Any city (2026-12-03): the notice names the person's own city. */
+  const cityName = seed.cities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
   await areasModule.getAreas();
 
   const { requestId } = await params;
@@ -126,8 +128,8 @@ export default async function PeoplePage({
 
             {location === "outside" && (
               <div role="alert" className="notice notice-warn">
-                <strong>Ally isn&apos;t in your city yet.</strong> You seem to be outside Bengaluru.
-                Choose an area below instead.
+                <strong>You seem to be outside {cityName}.</strong> Ally curates for the city you
+                are setting up in. Choose an area below instead.
               </div>
             )}
 

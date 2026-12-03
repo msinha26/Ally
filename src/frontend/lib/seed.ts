@@ -19,15 +19,16 @@ import type {
   RhythmMark, RhythmSlot, SurveyResponse, Thread, User,
 } from "./types";
 import { bearingTo, pointAtDistance, verificationDueAt } from "./rules.ts";
+import { CITIES as CITY_REGISTRY } from "./cities.ts";
 
 export const CITY_ID = "city-blr";
 const now = () => new Date();
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 const hoursAgo = (n: number) => new Date(Date.now() - n * 3_600_000).toISOString();
 
-export const cities: City[] = [
-  { id: CITY_ID, name: "Bengaluru", country: "IN", timezone: "Asia/Kolkata", live: true },
-];
+/* Any city (PM scope 2026-12-03): the list is the registry in lib/cities.ts.
+   Bengaluru keeps CITY_ID because the continuity areas below belong to it. */
+export const cities: City[] = CITY_REGISTRY.map(({ bbox: _bbox, ...c }) => c);
 
 /** plot is a percentage position on the schematic map surface used by S10. */
 export const areas: Area[] = [
