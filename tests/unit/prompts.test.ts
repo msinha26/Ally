@@ -42,14 +42,25 @@ describe("the versioned prompt file", () => {
 
   test("never claims a city — Ally serves newcomers and the already-settled, anywhere", () => {
     assert.ok(!/Bengaluru|Bangalore/.test(template));
-    assert.match(template, /people who already live there/);
+    assert.match(template, /people who already live\s+there/);
+  });
+
+  test("the Role states the full purpose (v5)", () => {
+    assert.match(template, /feel\s+at home within about 90 days/);
+    assert.match(template, /not a curation platform/);
+    assert.match(template, /personalized\s+recommendations suited to their taste/);
+    assert.match(template, /connect them\s+with verified locals/);
+    /* Rich profiles are required of BOTH sides: matching runs on it. */
+    assert.match(template, /an\s+equally rich profile for a newcomer AND for a local/);
+    /* The reading's own reason to exist. */
+    assert.match(template, /a vague or\s+incomplete answer still ends in a rich profile/);
   });
 
   test("output structure names the distress flag", () => {
     assert.match(template, /distress: boolean/);
   });
 
-  test("the screen rule is in the live version (v4)", () => {
+  test("the screen rule is in the live version (v4 rule, carried into v5)", () => {
     assert.match(template, /Questions Ally may ask next/);
     assert.match(template, /Evaluate EVERY one for\s+duplicity and irrelevance BEFORE it is shown/);
     assert.match(template, /Never name a\s+mandatory question/);
@@ -75,12 +86,15 @@ describe("the versioned prompt file", () => {
     const v1 = readFileSync(join(ROOT, "onboarding-clarifier.v1.md"), "utf8");
     const v2 = readFileSync(join(ROOT, "onboarding-clarifier.v2.md"), "utf8");
     const v3 = readFileSync(join(ROOT, "onboarding-clarifier.v3.md"), "utf8");
+    const v4 = readFileSync(join(ROOT, "onboarding-clarifier.v4.md"), "utf8");
     assert.ok(!/CONTRADICT/.test(v1));
     assert.ok(v2.includes("CONTRADICT"));
     assert.ok(!/NO REPEATS/.test(v2));
     assert.ok(v3.includes("NO REPEATS"));
     assert.ok(!/skip_questions/.test(v3));
-    assert.match(template, /onboarding-clarifier\.v4/);
+    assert.ok(v4.includes("skip_questions"));
+    assert.ok(!/90 days/.test(v4));
+    assert.match(template, /onboarding-clarifier\.v5/);
   });
 });
 
