@@ -36,7 +36,15 @@ import { cityById } from "./cities.ts";
    constant here. Switching the active city is one call; the continuity
    areas below belong to Bengaluru alone, so on a cold start with no
    network Bengaluru degrades to its continuity areas and every other
-   city to an empty list until the live source answers. */
+ *  city to an empty list until the live source answers.
+ *
+ *  GOOGLE FALLBACK (PM, 2026-12-03): OpenStreetMap first, Google second.
+ *  When every Overpass mirror fails, and a Places API key is present in
+ *  the environment as GOOGLE_MAPS_API_KEY, the same bbox is asked to
+ *  Google's Places API instead, so a network that can't reach the free
+ *  mirrors still gets a real area list. Google is a FALLBACK, never the
+ *  source: no key, no Google call, and the next Overpass success replaces
+ *  whatever Google returned. */
 
 /** The city whose registry the process is serving right now. Set by the
  *  store whenever the acting person is established. */
@@ -81,8 +89,9 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 /** A dropdown must not hang behind a slow mirror. */
 const FETCH_TIMEOUT_MS = 9_000;
 
-/** What the live source returns for one area. */
-export interface RawCityArea { osmId: number; name: string; lat: number; lng: number; }
+/** What the live source returns for one area. `osmId` is null when the
+ *  area came from the Google fallback, whose ids are minted from the name. */
+export interface RawCityArea { osmId: number | null; name: string; lat: number; lng: number; }
 
 /** The process-wide cache, one entry per city. Survives dev hot reloads,
  *  like the store. */
@@ -148,12 +157,97 @@ export async function getAreas(): Promise<Area[]> {
 }
 
 async function fetchCityAreas(): Promise<RawCityArea[] | null> {
-  const doFetch = fetcherForTests ?? overpassFetch;
-  try {
-    return await doFetch();
-  } catch {
-    return null;
+  /* A test's fetcher replaces the whole live chain, so tests stay
+     deterministic: no Overpass, and no Google either. */
+  if (fetcherForTests) {
+    try {
+      return await fetcherForTests();
+    } catch {
+      return null;
+    }
   }
+  const osm = await overpassFetch();
+  if (osm) return osm;
+  /* OpenStreetMap first, Google second (PM, 2026-12-03). */
+  return googleFetch();
+}
+
+/* --------------------------------------------------- google, as fallback -- */
+
+/** The Places API key, read at CALL time so it can be added without a
+ *  restart of the process that loaded this module. Absent means the
+ *  fallback simply does not exist. */
+function googleApiKey(): string | undefined {
+  const k = process.env.GOOGLE_MAPS_API_KEY;
+  return typeof k === "string" && k.trim() ? k.trim() : undefined;
+}
+
+/** A place counts as an area only when Google itself calls it one of
+ *  these; a cafe that matches the text query does not. */
+const GOOGLE_AREA_TYPES = new Set([
+  "neighborhood", "locality", "sublocality",
+  "sublocality_level_1", "sublocality_level_2",
+]);
+
+/** The Google fallback: the same city bbox, asked to Places API (New)
+ *  Text Search. Up to three pages, each under the same timeout as
+ *  Overpass, and every result is kept only if Google typed it as a
+ *  residential area kind and named it something that isn't the city
+ *  itself. Returns null without a key, so nothing changes for anyone
+ *  who hasn't set one. */
+async function googleFetch(): Promise<RawCityArea[] | null> {
+  const key = googleApiKey();
+  if (!key) return null;
+  const city = cityById(activeCityId)!;
+  const b = city.bbox;
+  const out: RawCityArea[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 3; page++) {
+    try {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": "places.displayName,places.location,places.types,nextPageToken",
+        },
+        body: JSON.stringify({
+          textQuery: `residential areas and neighbourhoods in ${city.name}`,
+          locationRestriction: {
+            rectangle: {
+              low: { latitude: b.south, longitude: b.west },
+              high: { latitude: b.north, longitude: b.east },
+            },
+          },
+          ...(pageToken ? { pageToken } : {}),
+        }),
+      });
+      if (!res.ok) break;
+      const data = (await res.json()) as {
+        places?: Array<{
+          displayName?: { text?: string };
+          location?: { latitude?: number; longitude?: number };
+          types?: string[];
+        }>;
+        nextPageToken?: string;
+      };
+      for (const pl of data.places ?? []) {
+        const name = pl.displayName?.text?.trim();
+        const lat = pl.location?.latitude;
+        const lng = pl.location?.longitude;
+        if (!name || typeof lat !== "number" || typeof lng !== "number") continue;
+        if (!(pl.types ?? []).some((t) => GOOGLE_AREA_TYPES.has(t))) continue;
+        if (nameKey(name) === nameKey(city.name)) continue;
+        out.push({ osmId: null, name, lat, lng });
+      }
+      pageToken = data.nextPageToken;
+      if (!pageToken) break;
+    } catch {
+      break; /* Google down too: the degradation rules below take over. */
+    }
+  }
+  return out.length > 0 ? out : null;
 }
 
 async function overpassFetch(): Promise<RawCityArea[] | null> {
@@ -193,7 +287,9 @@ export function mergeCityAreas(raw: RawCityArea[]): Area[] {
     if (!key || seen.has(key)) continue;
     seen.add(key);
     list.push({
-      id: `area-osm-${r.osmId}`,
+      id: r.osmId == null
+        ? `area-g-${key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`
+        : `area-osm-${r.osmId}`,
       cityId: activeCityId,
       name: r.name,
       centroid: { lat: r.lat, lng: r.lng },

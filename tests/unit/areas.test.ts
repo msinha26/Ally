@@ -50,6 +50,19 @@ describe("the merge: the city's live list plus the checked-content areas", () =>
     assert.deepEqual([...names].sort((a, b) => a.localeCompare(b)), names);
   });
 
+  test("a Google fallback area has a stable id minted from its name", () => {
+    /* The fallback runs only when Overpass is unreachable; its areas have
+       no OSM id, so the id comes from the name, and the SAME name on a
+       later fallback fetch resolves to the SAME id. */
+    const first = mergeCityAreas([{ osmId: null, name: "Bandra West", lat: 19.06, lng: 72.83 }]);
+    const bandra = first.find((a) => a.id === "area-g-bandra-west");
+    assert.ok(bandra, "the fallback area is selectable");
+    assert.equal(bandra.name, "Bandra West");
+    assert.equal(bandra.centroid.lat, 19.06);
+    const second = mergeCityAreas([{ osmId: null, name: "Bandra West", lat: 19.06, lng: 72.83 }]);
+    assert.ok(second.some((a) => a.id === "area-g-bandra-west"), "the id is stable across fetches");
+  });
+
   test("duplicate names in the live source are one area, not two", () => {
     const list = mergeCityAreas([
       { osmId: 5, name: "Hebbal", lat: 13.03, lng: 77.60 },
