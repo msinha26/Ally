@@ -1468,6 +1468,38 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     const p = store.profile();
     assert.equal(p.nativePlace, "Lucknow, Uttar Pradesh");
     assert.equal(p.profession, "Accountant");
+
+    /* What the free text pinned while the wired questions were skipped
+       (2026-12-03): the values must land on the profile too, or the
+       person sees "not set yet" for things they answered. */
+    store.applyOnboardingAnswers(
+      {
+        gender: "Woman",
+        languages: "Hindi | Kannada",
+        home_area: "HSR Layout",
+        spend_max: "400",
+        moved_reason: "I moved for a job",
+        open_to_meet: "Yes, open to both",
+      },
+      "You're Meha. Work-wise, you're an accountant."
+    );
+    const me = store.meView();
+    assert.equal(me.privateAttributes.gender, "woman", "gender lands, not left at the undisclosed default");
+    assert.ok(me.languages.some((l) => l.code === "kn" && l.level === "conversational"), "a new language lands at the conversational floor");
+    assert.ok(me.languages.some((l) => l.code === "hi"), "an already-known language is kept, never duplicated or downgraded");
+    assert.equal(me.basics.areaName, "HSR Layout", "the home area lands");
+    assert.equal(store.profile().budgetDefaultMinor, 40000, "spend lands in minor units");
+    assert.equal(store.profile().movedReason, "I moved for a job", "the move reason lands");
+    assert.equal(me.openToPeople, true, "openness lands");
+
+    /* "Not right now" closes, and an unknown area name never becomes a
+       pin: the rules decide, not the raw string. */
+    store.applyOnboardingAnswers(
+      { open_to_meet: "Not right now", home_area: "Atlantis" },
+      ""
+    );
+    assert.equal(store.meView().openToPeople, false, "not right now closes");
+    assert.equal(store.meView().basics.areaName, "HSR Layout", "an unknown area is ignored");
     assert.equal(p.eatingPreferences, "Veg only | South Indian");
     assert.equal(p.food.drinks, "filter coffee, no sugar");
     assert.equal(p.weekends, "napping games");

@@ -2420,6 +2420,55 @@ export function applyOnboardingAnswers(
   if (answers.food_drink) p.food.drinks = answers.food_drink;
   if (answers.absolute_nos)
     p.absoluteNos = answers.absolute_nos.split(",").map((x) => x.trim()).filter(Boolean);
+  /* What the free text pinned, the wired questions would have stored
+     (PM request 2026-12-03): the coverage rule skipped those questions
+     ("say it in the chips, never re-asked"), so the pinned values must
+     reach the profile too — or the person sees "not set yet" for things
+     they answered. Validated the same way the edit form validates: a
+     value outside the lists is ignored, never coerced. */
+  const u = currentUser();
+  /* Gender: the private attribute, asked once. "Prefer not to say"
+     stays undisclosed — privacy is a choice, not a default to overwrite. */
+  if (answers.gender === "Woman" || answers.gender === "Man" || answers.gender === "Other") {
+    let priv = db().privateAttributes.find((x) => x.userId === p.userId);
+    if (!priv) {
+      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: "25_34" as const };
+      db().privateAttributes.push(priv);
+    }
+    priv.gender = answers.gender === "Woman" ? "woman" : answers.gender === "Man" ? "man" : "other";
+  }
+  /* Home area: by NAME, against the city's own list, exactly like the
+     edit form. The first of several planned areas; a name outside the
+     list cannot become a pin. */
+  if (answers.home_area) {
+    const name = answers.home_area.split(" | ")[0].trim();
+    const area = seed.areas.find((a) => a.name === name);
+    if (area) u.homeAreaId = area.id;
+  }
+  /* Spend: digits only, minor units. */
+  const spendDigits = answers.spend_max?.replace(/[^0-9]/g, "");
+  if (spendDigits) p.budgetDefaultMinor = Math.round(parseInt(spendDigits, 10) * 100);
+  /* The move reason: a known option, or a "Something else — " answer. */
+  if (answers.moved_reason && answers.moved_reason !== "Something else") p.movedReason = answers.moved_reason;
+  /* Openness: any "Yes, ..." opens; "Not right now" closes. */
+  if (answers.open_to_meet) p.openToPeople = /^yes/i.test(answers.open_to_meet);
+  /* Languages: names to codes; the level is a conservative floor
+     ("conversational") until a level question exists — never a guess at
+     fluency, and never a duplicate entry. */
+  if (answers.languages) {
+    const CODE: Record<string, string> = {
+      English: "en", Hindi: "hi", Kannada: "kn", Tamil: "ta", Telugu: "te",
+      Malayalam: "ml", Marathi: "mr", Bengali: "bn", Gujarati: "gu",
+      Punjabi: "pa", Urdu: "ur", Odia: "or",
+    };
+    for (const name of answers.languages.split(" | ").map((x) => x.trim()).filter(Boolean)) {
+      const code = CODE[name];
+      if (code && !u.languages.some((l) => l.code === code)) {
+        u.languages.push({ code, level: "conversational" });
+      }
+    }
+  }
+
   p.confirmedAt = nowIso();
   if (summaryPrivate.trim()) p.summaryPrivate = summaryPrivate.trim();
 
