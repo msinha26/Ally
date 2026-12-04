@@ -328,13 +328,30 @@ async function overpassFetch(): Promise<RawCityArea[] | null> {
 
 /** Continuity areas win their name, keep their id; every other area the
  *  city has arrives with its own id and its real position. */
+/* PM report 2026-12-04 (screenshot: the area question offered "Abhyudoy
+   Housing Society", "Composite Housing Estate", "Homewood Co-Operative
+   Housing Society", "LIG Housing"): a housing complex is not an area a
+   person chooses from, whatever source named it (Google Text Search types
+   these as neighbourhoods; the person still sees junk). Dropped at the
+   merge, never shown. Deliberately CONSERVATIVE: "layout", "colony" and
+   "enclave" are real Indian area suffixes (HSR Layout, Defence Colony) and
+   stay. */
+const NOT_AN_AREA =
+  /\bhousing (society|estate|complex)\b|\bco-?opera?tive\b|\b(lig|mig|ews)[ -]?housing\b|\bapartments?\b|\btowers?\b/i;
+
+/** True when a name is an area a person would pick, not a building or a
+    complex. Pure, so the junk filter is tested. */
+export function looksLikeAnArea(name: string): boolean {
+  return !NOT_AN_AREA.test(name);
+}
+
 export function mergeCityAreas(raw: RawCityArea[]): Area[] {
   const continuity = continuityFor(activeCityId);
   const seen = new Set(continuity.map((a) => nameKey(a.name)));
   const list: Area[] = [...continuity];
   for (const r of raw) {
     const key = nameKey(r.name);
-    if (!key || seen.has(key)) continue;
+    if (!key || seen.has(key) || !looksLikeAnArea(r.name)) continue;
     seen.add(key);
     list.push({
       id: r.osmId == null

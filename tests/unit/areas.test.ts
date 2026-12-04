@@ -8,7 +8,7 @@ import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  areaById, areaByName, areasSnapshot, getAreas, mergeCityAreas, nameKey,
+  areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
   nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
@@ -225,5 +225,36 @@ describe("the Overpass User-Agent", () => {
   test("names Ally and carries the repo URL", () => {
     assert.ok(/Ally/.test(OVERPASS_USER_AGENT));
     assert.ok(/github\.com/.test(OVERPASS_USER_AGENT));
+  });
+});
+
+/* PM rule 2026-12-04 ("This question must allow user to select area within
+   the city selected in the previous question. Show list of areas in a
+   dropdown for user to select.") - her screenshot showed the Google
+   fallback's junk among the area chips (Abhyudoy Housing Society,
+   Composite Housing Estate, Homewood Co-Operative Housing Society, LIG
+   Housing). A building or co-op complex is not an area a person picks. */
+describe("looksLikeAnArea: buildings are not areas", () => {
+  test("drops the housing societies from the PM's screenshot", () => {
+    assert.equal(looksLikeAnArea("Abhyudoy Housing Society"), false);
+    assert.equal(looksLikeAnArea("Composite Housing Estate"), false);
+    assert.equal(looksLikeAnArea("Homewood Co-Operative Housing Society"), false);
+    assert.equal(looksLikeAnArea("LIG Housing"), false);
+  });
+  test("keeps real Indian area names, layout/colony/enclave suffixes included", () => {
+    assert.ok(looksLikeAnArea("Koramangala"));
+    assert.ok(looksLikeAnArea("HSR Layout"));
+    assert.ok(looksLikeAnArea("Defence Colony"));
+    assert.ok(looksLikeAnArea("Whitefield"));
+  });
+  test("the merge drops the junk before it reaches the dropdown", () => {
+    const list = mergeCityAreas([
+      { osmId: null, name: "Abhyudoy Housing Society", lat: 22.57, lng: 88.36 },
+      { osmId: null, name: "LIG Housing", lat: 22.58, lng: 88.37 },
+      { osmId: null, name: "Salt Lake", lat: 22.58, lng: 88.41 },
+    ]);
+    const names = list.map((a) => a.name);
+    assert.ok(names.includes("Salt Lake"));
+    assert.ok(!names.some((n) => /Housing/i.test(n)));
   });
 });

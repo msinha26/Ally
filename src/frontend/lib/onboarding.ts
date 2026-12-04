@@ -830,12 +830,15 @@ export const QUESTIONS: Question[] = [
     appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "housing"),
   },
   {
-    /* Several areas can be in the running, especially when they haven't
-       found a place yet — so this is a multi-select, worded for where they
-       are in the hunt. */
+    /* PM rule 2026-12-04 ("This question must allow user to select area
+       within the city selected in the previous question. Show list of
+       areas in a dropdown for user to select."): the onboarding page
+       renders this as a dropdown of the selected city's live areas (not
+       chips), with "Not sure yet" as a real option. The areas themselves
+       come from /api/areas at runtime. */
     key: "home_area", group: "essential",
     prompt: "What areas are you planning to stay at?",
-    help: "Pick as many as you're considering. Not sure yet is a real answer — Ally works from where your day happens instead.",
+    help: "Pick the area from the dropdown — it holds this city's own areas. Not sure yet is a real answer: Ally works from where your day happens instead.",
     /* PM rule 2026-12-03 ("I am entering real customer data. There is no
        test data."): these options are FILLED AT RUNTIME with the active
        city's live areas (the onboarding page fetches /api/areas). The

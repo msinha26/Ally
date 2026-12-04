@@ -829,7 +829,59 @@ export default function OnboardingPage() {
 
             {/* Multi-select: tap as many as fit. Tapping one does not turn
                 another off — a person is more than one label. */}
-            {q.type === "multi" && (
+            {/* PM rule 2026-12-04: "This question must allow user to select
+                area within the city selected in the previous question. Show
+                list of areas in a dropdown for user to select." The home-area
+                question is a DROPDOWN of the city's areas (the runtime list
+                fetched for answers.city), with Not sure yet as an option —
+                never chips again. While the list loads the control is a
+                named disabled state; when it fails or comes back empty, the
+                typed box is the fallback so a person can still name their
+                area. */}
+            {q.key === "home_area" && (
+              <div style={{ display: "grid", gap: 8 }}>
+                <select
+                  className="input"
+                  value={multiNow[0] ?? ""}
+                  disabled={runtimeAreas === null}
+                  onChange={(e) => {
+                    setMulti(e.target.value ? [e.target.value] : []);
+                    setDraft(" ");
+                  }}
+                  aria-label={`Select an area in ${answers.city ?? "your city"}`}
+                >
+                  <option value="" disabled>
+                    {runtimeAreas === null
+                      ? `Loading ${answers.city}'s areas…`
+                      : `Select an area in ${answers.city}`}
+                  </option>
+                  {(runtimeAreas ?? []).map((o) => (
+                    <option key={o} value={o}>{o}</option>
+                  ))}
+                  <option value="Not sure yet">Not sure yet</option>
+                </select>
+                {runtimeAreas !== null && runtimeAreas.length === 0 && (
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <input
+                      className="input"
+                      placeholder={`${answers.city}'s area list didn't load — type the area`}
+                      value={custom}
+                      onChange={(e) => setCustom(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addCustom();
+                        }
+                      }}
+                      aria-label="Type your area, if the list doesn't have it"
+                    />
+                    <button type="button" className="btn2" onClick={addCustom}>Add</button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {q.type === "multi" && q.key !== "home_area" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
                 {[...options!, ...multiNow.filter((x) => !options!.includes(x))].map((o) => (
                   <button
