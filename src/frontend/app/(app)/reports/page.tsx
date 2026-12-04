@@ -54,7 +54,9 @@ export default async function ReportsPage({
           <p className="meta" style={{ margin: 0 }}>
             {currentUser().arrivedOn
               ? `Day ${v.dayCount} in ${seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city"}`
-              : "Not arrived yet — the count starts the day you land"}
+              /* PM rule 2026-12-04 ("Why should user be interested in the
+                 count?"): the count sentence is gone; the state is enough. */
+              : "Not arrived yet"}
           </p>
         </div>
       </div>

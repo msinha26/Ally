@@ -292,8 +292,11 @@ function buildParagraphs(a: Record<string, string>): string[] {
   const to = a.city?.trim() || "Bengaluru";
   if (isNew) {
     const from = a.moved_from ? ` from ${a.moved_from}` : "";
+    /* PM rule 2026-12-04 ("No need to write \"the count starts the day you
+       land. \" Why should user be interested in the count?"): the person
+       is told they haven't arrived, and nothing about a count. */
     if (a.arrived_on === NOT_ARRIVED_YET) {
-      move.push(`You are moving to ${to}${from}. You haven't arrived yet — the count starts the day you land.`);
+      move.push(`You are moving to ${to}${from}. You haven't arrived yet.`);
     } else {
       const when = a.arrived_on ? `, and you arrived ${a.arrived_on.toLowerCase()}` : "";
       move.push(`You moved to ${to}${from}${when}.`);
