@@ -25,8 +25,18 @@ export const COVERS: Record<string, RegExp> = {
     /\b(free time|free evening|spare time|evening|unwind|downtime|hobby|hobbies|after work)s?\b/i,
   hopes:
     /\b(hope|hoping|looking forward|i want to|i'd like to|wish|aiming|goal)s?\b/i,
+  /* PM report 2026-12-04 ('User had selected many other food options in
+     the later question which was NEVER CAPTURED'): "i eat everything" is
+     GONE from this regex. It covered the eating question while the
+     deterministic read pins NOTHING from it (a stance was never named -
+     a unit test pins eatingIn("I eat everything") as empty), so the
+     question was skipped and the value silently lost: the review said
+     only "Food-wise, you love biryani." and the person's food options
+     never existed. The coverage contract (above) is that anything this
+     regex matches must pin a stored label, or the question must be
+     asked - "I eat everything" asks. */
   food_veg:
-    /\b(vegetarian|vegan|non-?veg(etarian)?|eggitarian|eggetarian|jain food|i eat meat|meat eater|i eat everything|eggs are fine)\b/i,
+    /\b(vegetarian|vegan|non-?veg(etarian)?|eggitarian|eggetarian|jain food|i eat meat|meat eater|eggs are fine)\b/i,
   food_drink:
     /\b(coffee|tea|chai|filter coffee|espresso|cappuccino|latte|green tea|black coffee|herbal tea)\b/i,
   // "introverted" must match as well as "introvert": a trailing \b after the

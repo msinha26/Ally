@@ -100,7 +100,13 @@ export function anchorIn(text: string): string | null {
     and "North Indian" both land. */
 const EATING_MAP: [RegExp, string][] = [
   [/\bveg(an)?\s*only\b|\b(?:pure\s+)?vegetarian\b|\bvegan\b/i, "Veg only"],
-  [/\begg(it)?[ai]tarian\b|\beggs? (are|is) (fine|ok)\b|\bi eat eggs\b/i, "Eggitarian"],
+  /* "eggetarian" joined "eggitarian" (PM report 2026-12-04, the
+     never-captured food options): the coverage regex matched BOTH
+     spellings, but this map matched only one, so "eggetarian" covered
+     the eating question and pinned nothing - the same silent-loss hole
+     as "I eat everything". Every phrase the coverage regex matches must
+     pin a label, or the question must be asked. */
+  [/\begg(?:it|et)?arian\b|\beggs? (are|is) (fine|ok)\b|\bi eat eggs\b/i, "Eggitarian"],
   [/\b(red meat|mutton|beef|pork)\b/i, "Non-veg, red meat too"],
   [/\b(chicken|fish|seafood|prawns?)\b|\bnon-?veg(etarian)?\b|\bi eat meat\b|\bmeat eater\b/i,
     "Chicken and fish, no red meat"],

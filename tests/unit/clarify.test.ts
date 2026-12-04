@@ -793,3 +793,29 @@ describe("the company question is covered by the rich answer", () => {
     assert.ok(!coveredBy("my husband likes cricket", "moved_with"));
   });
 });
+
+/* PM report 2026-12-04 ('User had selected many other food options in the
+   later question which was NEVER CAPTURED. PLS FIX IT - "Food-wise, you
+   love biryani."'): the coverage rule says anything that covers the eating
+   question must pin a stored label, or the question must be asked. "I eat
+   everything" pinned nothing yet covered the question, so the eating
+   question was skipped and the value silently lost. */
+describe("the eating question is never skipped by a phrase that pins nothing", () => {
+  test("every phrase the food coverage regex matches pins a label", () => {
+    const covering = [
+      "I am a vegetarian", "I am vegan", "non-veg", "non-vegetarian",
+      "eggitarian", "eggetarian", "jain food", "I eat meat", "meat eater",
+      "eggs are fine",
+    ];
+    for (const phrase of covering) {
+      assert.ok(coveredBy(phrase, "food_veg"), `${phrase} should cover`);
+      assert.ok(eatingIn(phrase).length > 0, `${phrase} must pin a label, or it must not cover`);
+    }
+  });
+  test("I eat everything asks the question instead of losing the answer", () => {
+    assert.deepEqual(eatingIn("I eat everything"), []);
+    assert.ok(!coveredBy("I love food, I eat everything", "food_veg"));
+    assert.ok(!coveredBy("Food: I love biryani. I eat everything.", "food_veg"),
+      "her exact case: the eating question is asked, the options are captured");
+  });
+});
