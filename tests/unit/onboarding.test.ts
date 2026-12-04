@@ -38,16 +38,26 @@ describe("question order", () => {
     assert.deepEqual(questionByKey("city")!.options, CITY_OPTIONS);
   });
 
-  test("are you new to the city is THIRD, right after the city", () => {
-    assert.equal(QUESTIONS[2].key, "is_new");
+  /* PM sequence 2026-12-04, verbatim list: name, city, moved_from,
+     is_new, arrived_on, about_you, has_place, home_area, looking_for...
+     The move-from card comes THIRD now, before the new-or-settled
+     question, and is_new is asked about the city the person just named:
+     "Are you new to the {city name that user provided earlier}?". */
+  test("the move-from card is THIRD, the new-or-settled question FOURTH (PM sequence 2026-12-04)", () => {
+    assert.equal(QUESTIONS[2].key, "moved_from");
+    assert.equal(QUESTIONS[3].key, "is_new");
   });
 
-  test("the new-or-settled branch is asked before anything depends on it", () => {
-    const order = QUESTIONS.map((q) => q.key);
+  test("is_new says the city back, and only arrived_on still depends on it", () => {
+    const q = questionByKey("is_new")!;
+    assert.equal(q.promptFor?.({ city: "Pune" } as never), "Are you new to Pune?");
+    assert.equal(q.promptFor?.({} as never), "Are you new to the city?");
+    /* PM sequence 2026-12-04: moved_from is asked of everyone, before
+       is_new, so nothing but arrived_on (whose options depend on the
+       answer) comes after it by need. */
+    const order = QUESTIONS.map((x) => x.key);
     const isNewAt = order.indexOf("is_new");
-    for (const dependent of ["moved_from", "arrived_on", "has_place", "moved_reason", "stay_length", "moved_with"]) {
-      assert.ok(order.indexOf(dependent) > isNewAt, `${dependent} must come after is_new`);
-    }
+    assert.ok(order.indexOf("arrived_on") > isNewAt, "arrived_on must come after is_new");
   });
 
   test("tell us about yourself comes immediately after the basics block", () => {
@@ -91,7 +101,7 @@ describe("the destination state and city are ASKED, on their own screen (PM rule
     for (const a of [newcomer, settled]) {
       const order = screens(a);
       assert.equal(order.indexOf("city"), 1, "name, then the destination state and city");
-      assert.equal(order.indexOf("moved_from"), 3, "name, city, is_new, then the move-from card");
+      assert.equal(order.indexOf("moved_from"), 2, "name, city, then the move-from card (PM sequence 2026-12-04)");
     }
   });
 
@@ -164,14 +174,19 @@ describe("the mandatory questions", () => {
   test("exactly seven, and they are the right seven", () => {
     assert.deepEqual(
       MANDATORY_KEYS,
-      ["name", "city", "is_new", "moved_from", "arrived_on", "about_you", "looking_for"],
+      ["name", "city", "moved_from", "is_new", "arrived_on", "about_you", "looking_for"],
     );
   });
 
-  test("they all come first, before anything optional", () => {
+  test("they all come before the preference questions (PM sequence 2026-12-04)", () => {
+    /* The sequence interleaves the optional has_place and home_area
+       cards between about_you and looking_for, so "first seven screens"
+       no longer holds; the mandatory seven still all precede the
+       preference tail. */
     const order = keys(newcomer);
+    const firstPreference = order.indexOf("spend_max");
     for (const k of MANDATORY_KEYS) {
-      assert.ok(order.indexOf(k) < 7, `${k} is in the first seven`);
+      assert.ok(order.indexOf(k) < firstPreference, `${k} comes before the preference questions`);
     }
   });
 
@@ -227,6 +242,16 @@ describe("the mandatory questions", () => {
    PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the new-or-settled branch rules are gone. Everyone walks the same
    catalogue; only the AI review's skip list removes a question. */
 describe("no deterministic branching: everyone walks the same flow", () => {
+  test("home_area is asked only when a long term place was not found (PM sequence 2026-12-04)", () => {
+    /* PM sequence 2026-12-04, verbatim: home_area is asked "only of
+       user says earlier that he has not found a long term place to
+       stay". This is the PM's own explicit branch, quoted in the
+       code; every other question applies to everyone. */
+    assert.ok(keys({ ...newcomer, has_place: "Not yet" }).includes("home_area"));
+    assert.ok(keys({ ...newcomer, has_place: "Staying somewhere temporary" }).includes("home_area"));
+    assert.ok(!keys({ ...newcomer, has_place: "Yes" }).includes("home_area"));
+  });
+
   test("a settled person is asked the newcomer questions too", () => {
     const k = keys(settled);
     for (const ask of ["moved_from", "has_place", "moved_reason", "stay_length", "moved_with"]) {
@@ -396,8 +421,10 @@ describe("the private and preference questions talk like a person", () => {
     assert.equal(q.promptFor!({ arrived_on: "This week" }), "Did you move alone or with company?");
   });
 
-  test("gender is asked as how to address you, age as which group you fall in", () => {
-    assert.equal(questionByKey("gender")!.prompt, "Gender");
+  test("gender is asked as a question now, age as which group you fall in", () => {
+    /* PM sequence 2026-12-04, list item verbatim: "Gender - What is your
+       gender?" - the screen asks the question in full. */
+    assert.equal(questionByKey("gender")!.prompt, "What is your gender?");
     assert.equal(questionByKey("age_band")!.prompt, "Which age group do you fall in?");
   });
 
@@ -655,11 +682,14 @@ describe("where you moved from is a validated city and state", () => {
 /* --------------------------------------------- what Ally suggests today --- */
 
 describe("what are you looking for is mandatory, and Ally suggests from what it knows", () => {
-  test("it is mandatory, right after tell us about yourself", () => {
+  test("it is mandatory, after the place cards (PM sequence 2026-12-04)", () => {
     const q = questionByKey("looking_for")!;
     assert.equal(q.mandatory, true);
+    /* PM sequence: about_you, has_place, home_area, then looking_for. */
     const order = keys(newcomer);
-    assert.equal(order.indexOf("looking_for"), order.indexOf("about_you") + 1);
+    assert.ok(order.indexOf("looking_for") > order.indexOf("about_you"));
+    assert.ok(order.indexOf("looking_for") > order.indexOf("has_place"));
+    assert.ok(order.indexOf("looking_for") > order.indexOf("home_area"));
   });
 
   /* Themes, not a list of places (2026-12-03): the chips used to

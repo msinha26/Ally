@@ -765,6 +765,7 @@ export const QUESTIONS: Question[] = [
     type: "text",
     validate: (v) => (NAME_RE.test(v.trim()) ? null : NAME_ERROR),
   },
+
   /* The destination city. Any city (PM scope 2026-12-03) — this is the
      question the whole app reads: the areas registry, the map, the prose
      and the company search all take the city from here, never from a
@@ -788,16 +789,6 @@ export const QUESTIONS: Question[] = [
     options: CITY_OPTIONS,
   },
 
-  /* --- 2. new or settled. Mandatory. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answer no longer
-         decides which questions show - it still words some prompts and
-         option lists (promptFor / optionsFor), which is content, not
-         flow. --- */
-  {
-    key: "is_new", group: "essential", mandatory: true,
-    prompt: "Are you new to the city?",
-    help: "It helps Ally devise a plan suited to your need.",
-    type: "choice", options: [IS_NEW_YES, IS_NEW_NO],
-  },
   {
     key: "moved_from", group: "essential", mandatory: true,
     prompt: "Where did you move from?",
@@ -816,6 +807,24 @@ export const QUESTIONS: Question[] = [
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVED_FROM_ERROR),
   },
+
+
+  /* --- 2. new or settled. Mandatory. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answer no longer
+         decides which questions show - it still words some prompts and
+         option lists (promptFor / optionsFor), which is content, not
+         flow. --- */
+  {
+    key: "is_new", group: "essential", mandatory: true,
+    prompt: "Are you new to the city?",
+    /* PM sequence 2026-12-04, verbatim: "Are you new to the {city name
+       that user provided earlier}?" - the city was named one screen
+       ago, so the question says it back. The base prompt is the
+       fallback for a city somehow still unset. */
+    promptFor: (a) => (a.city ? `Are you new to ${a.city}?` : "Are you new to the city?"),
+    help: "It helps Ally devise a plan suited to your need.",
+    type: "choice", options: [IS_NEW_YES, IS_NEW_NO],
+  },
+
   {
     key: "arrived_on", group: "essential", mandatory: true,
     prompt: "When did you arrive?",
@@ -828,6 +837,7 @@ export const QUESTIONS: Question[] = [
         ? [NOT_ARRIVED_YET, "This week", "Earlier this month", "One to three months ago", "More than three months ago"]
         : ["Within the last year", "One to three years ago", "Three to five years ago", "More than five years ago"],
   },
+
 
   /* --- 3. the rich answer. Mandatory. PM rule 2026-12-04 ("REMOVE
          DETERMINISTIC LAYER DURING ONBOARDING. NO DETERMINISTIC RULES
@@ -844,19 +854,6 @@ export const QUESTIONS: Question[] = [
     type: "long", voice: true,
   },
 
-  /* --- what you want right now. Mandatory: it is the first thing Ally
-         shows on Home, so an empty answer there is a broken promise. The
-         chips are derived from what the person just told Ally; their own
-         words or voice always win over a chip. --- */
-  {
-    key: "looking_for", group: "essential", mandatory: true,
-    prompt: "What are you looking for from Ally?",
-    help: "Pick the themes that fit - you can always ask for anything specific, or type it below. This is what Ally shows you first, the moment you're done here.",
-    type: "multi", allowCustom: true,
-    // The four themes, one row each. The person's own words sit beside
-    // them, and the specific asks arrive on the ask screen.
-    optionsFor: () => LOOKING_FOR_THEMES,
-  },
 
   /* --- where you are. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): shown to everyone; the AI review of an
          answer may name it as already answered ("I've found a flat in
@@ -864,9 +861,10 @@ export const QUESTIONS: Question[] = [
          question keeps its place. --- */
   {
     key: "has_place", group: "essential",
-    prompt: "Have you found a place to stay yet?", type: "choice",
+    prompt: "Have you found a long term place to stay yet?", type: "choice",
     options: ["Yes", "Not yet", "Staying somewhere temporary"],
   },
+
   {
     /* PM rule 2026-12-04 ("This question must allow user to select area
        within the city selected in the previous question. Show list of
@@ -894,6 +892,22 @@ export const QUESTIONS: Question[] = [
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
   },
 
+
+  /* --- what you want right now. Mandatory: it is the first thing Ally
+         shows on Home, so an empty answer there is a broken promise. The
+         chips are derived from what the person just told Ally; their own
+         words or voice always win over a chip. --- */
+  {
+    key: "looking_for", group: "essential", mandatory: true,
+    prompt: "What are you looking for from Ally?",
+    help: "Pick the themes that fit - you can always ask for anything specific, or type it below. This is what Ally shows you first, the moment you're done here.",
+    type: "multi", allowCustom: true,
+    // The four themes, one row each. The person's own words sit beside
+    // them, and the specific asks arrive on the ask screen.
+    optionsFor: () => LOOKING_FOR_THEMES,
+  },
+
+
   /* --- their move, in the order a person tells it: what brought them,
          how long they're here, who came with them — and only then where
          their day happens. --- */
@@ -915,12 +929,14 @@ export const QUESTIONS: Question[] = [
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
   },
+
   {
     key: "stay_length", group: "situation",
     prompt: "Is your stay in the city long term or short term?",
     help: "A short stay changes the plan: no house hunt, and Ally concentrates on what's near where you're staying.",
     type: "choice", options: ["Long term", "Short term, under four months", "Not sure yet"],
   },
+
   {
     key: "moved_with", group: "situation",
     prompt: "Did you move alone or with company?",
@@ -942,54 +958,28 @@ export const QUESTIONS: Question[] = [
        as already answered; no keyword rule does. */
   },
 
-  /* PM rule 2026-12-04 ("This question makes no sense. Pls remove", on the
-     "Where does your day usually happen?" screen): the day-place question
-     is RETIRED from the onboarding flow. The ANCHOR survives as a field:
-     the Profile's edit screen sets it, and nothing asks for it here (the
-     deterministic anchorIn read that pinned a volunteered day-place is
-     gone with the rest of the layer — PM rule 2026-12-04). */
 
-  /* --- about you. Nothing a keyword rule reads from question 3 skips
-         any of these (PM rule 2026-12-04); only the AI review of the
-         rich answer may name one as already answered. --- */
+  /* --- private. Shown once, and never to anyone else. --- */
   {
-    key: "weekdays", group: "you",
-    prompt: "What does your typical weekday look like?", type: "long", voice: true,
-  },
-  {
-    key: "weekends", group: "you",
-    prompt: "How do you like to spend a weekend?", type: "long", voice: true,
-    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 6.01.21
-       PM"), verbatim: "On weekend I like to " was already specified in a
-       previous question" - and this screen was asked anyway. No
-       deterministic rule reads the free text (PM rule 2026-12-04): the
-       recognition lives in the AI review - clarifier v10 names
-       weekends (alone, never as a set with weekdays/free_time) in
-       skip_questions when the person already SAID how they spend their
-       weekends. Without MISTRAL_API_KEY nothing is skipped and this is
-       asked, as every rule before agreed. */
-  },
-  {
-    key: "free_time", group: "you",
-    prompt: "What would you do with a free evening?", type: "long", voice: true,
-  },
-  {
-    key: "hopes", group: "you",
-    prompt: "What will make your stay comfortable, pleasant and memorable?", type: "long", voice: true,
+    key: "gender", group: "private",
+    /* PM request 2026-12-03: the prompt says "Gender" plainly, like its
+       chip; the help line does the polite work of saying what it is for. */
+    /* PM sequence 2026-12-04, list item "Gender - What is your
+       gender?": the screen asks the question in full now. */
+    prompt: "What is your gender?", type: "choice",
+    options: ["Woman", "Man", "Other", "Prefer not to say"],
+    help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
+    privateNote: true,
   },
 
-  /* --- more of who they are, matching what Profile and Settings store:
-         languages, marital status, occupation, the work itself, passion.
-         EACH is skipped if the rich answer covered it — the chips on
-         question 3 ask for these by name, and the deterministic read
-         (clarify.ts) pins the stored value out of the text. --- */
   {
-    key: "languages", group: "you",
-    prompt: "Which languages do you speak? Pick all that fit.",
-    type: "multi", options: LANGUAGES,
-    allowCustom: true,
-    help: "Pick from the list and type anything else you speak — Ally keeps your words.",
+    key: "age_band", group: "private",
+    prompt: "Which age group do you fall in?", type: "choice",
+    options: ["18 to 24", "25 to 34", "35 to 44", "45 or over"],
+    help: "Private, never shown to anyone.",
+    privateNote: true,
   },
+
   {
     key: "marital_status", group: "you",
     prompt: "Single or married?", type: "choice",
@@ -1005,21 +995,21 @@ export const QUESTIONS: Question[] = [
        MISTRAL_API_KEY nothing is skipped and this is asked, as every
        rule before agreed. */
   },
+
+
+  /* --- more of who they are, matching what Profile and Settings store:
+         languages, marital status, occupation, the work itself, passion.
+         EACH is skipped if the rich answer covered it — the chips on
+         question 3 ask for these by name, and the deterministic read
+         (clarify.ts) pins the stored value out of the text. --- */
   {
-    key: "occupation", group: "you",
-    prompt: "Which of these describe you? Pick all that fit.",
-    type: "multi",
-    options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
-    /* The exact-work detail rides THIS screen, shown only when a working
-       pick is in the selection. PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" */
-    needsDetailWhen: ["Working professional", "Freelancer"],
-    detailPrompt: "And what exactly do you do?",
-    detailHelp: "For example: I work as a product manager.",
-    detailKey: "profession",
-    /* PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answered-field branch rule is gone too. The AI review
-       that pinned the field may also name this question as already
-       answered; no rule does. */
+    key: "languages", group: "you",
+    prompt: "Which languages do you speak? Pick all that fit.",
+    type: "multi", options: LANGUAGES,
+    allowCustom: true,
+    help: "Pick from the list and type anything else you speak — Ally keeps your words.",
   },
+
   /* RETIRED question "profession" ("And what exactly do you do?"):
      PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" A homemaker-only pick never sees the prompt; the
      Working professional pick does. The profession FIELD stays (the
@@ -1043,12 +1033,84 @@ export const QUESTIONS: Question[] = [
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
   },
+
+  {
+    key: "occupation", group: "you",
+    prompt: "Which of these describe you? Pick all that fit.",
+    type: "multi",
+    options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
+    /* The exact-work detail rides THIS screen, shown only when a working
+       pick is in the selection. PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" */
+    needsDetailWhen: ["Working professional", "Freelancer"],
+    detailPrompt: "And what exactly do you do?",
+    detailHelp: "For example: I work as a product manager.",
+    detailKey: "profession",
+    /* PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answered-field branch rule is gone too. The AI review
+       that pinned the field may also name this question as already
+       answered; no rule does. */
+  },
+
   {
     key: "passion", group: "you",
     prompt: "What are you passionate about? What do you do for fun?",
     help: "Hobbies, side projects, the thing you lose track of time doing.",
     type: "long", voice: true,
   },
+
+  {
+    key: "food_veg", group: "you",
+    prompt: "Tell us about your eating preferences — pick all that fit.",
+    type: "multi", options: EATING_PREFERENCES,
+    allowCustom: true,
+    help: "Anything you eat that isn't here, type it in below — Ally keeps your words.",
+  },
+
+  {
+    key: "food_drink", group: "you",
+    prompt: "Coffee or tea, and how do you take it?", type: "text",
+    help: "For example: filter coffee, chai, green tea, black coffee, or none of it.",
+  },
+
+
+  /* PM rule 2026-12-04 ("This question makes no sense. Pls remove", on the
+     "Where does your day usually happen?" screen): the day-place question
+     is RETIRED from the onboarding flow. The ANCHOR survives as a field:
+     the Profile's edit screen sets it, and nothing asks for it here (the
+     deterministic anchorIn read that pinned a volunteered day-place is
+     gone with the rest of the layer — PM rule 2026-12-04). */
+
+  /* --- about you. Nothing a keyword rule reads from question 3 skips
+         any of these (PM rule 2026-12-04); only the AI review of the
+         rich answer may name one as already answered. --- */
+  {
+    key: "weekdays", group: "you",
+    prompt: "What does your typical weekday look like?", type: "long", voice: true,
+  },
+
+  {
+    key: "weekends", group: "you",
+    prompt: "How do you like to spend a weekend?", type: "long", voice: true,
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 6.01.21
+       PM"), verbatim: "On weekend I like to " was already specified in a
+       previous question" - and this screen was asked anyway. No
+       deterministic rule reads the free text (PM rule 2026-12-04): the
+       recognition lives in the AI review - clarifier v10 names
+       weekends (alone, never as a set with weekdays/free_time) in
+       skip_questions when the person already SAID how they spend their
+       weekends. Without MISTRAL_API_KEY nothing is skipped and this is
+       asked, as every rule before agreed. */
+  },
+
+  {
+    key: "free_time", group: "you",
+    prompt: "What would you do with a free evening?", type: "long", voice: true,
+  },
+
+  {
+    key: "hopes", group: "you",
+    prompt: "What will make your stay comfortable, pleasant and memorable?", type: "long", voice: true,
+  },
+
   {
     key: "meeting_people", group: "you",
     prompt: "Which of these sound like you? Pick as many as fit.",
@@ -1057,18 +1119,7 @@ export const QUESTIONS: Question[] = [
     // fits a whole person.
     type: "multi", options: PERSONALITY_TYPES,
   },
-  {
-    key: "food_veg", group: "you",
-    prompt: "Tell us about your eating preferences — pick all that fit.",
-    type: "multi", options: EATING_PREFERENCES,
-    allowCustom: true,
-    help: "Anything you eat that isn't here, type it in below — Ally keeps your words.",
-  },
-  {
-    key: "food_drink", group: "you",
-    prompt: "Coffee or tea, and how do you take it?", type: "text",
-    help: "For example: filter coffee, chai, green tea, black coffee, or none of it.",
-  },
+
 
   /* --- what never to suggest. A hard filter on every later suggestion. --- */
   {
@@ -1078,23 +1129,6 @@ export const QUESTIONS: Question[] = [
     type: "tags",
   },
 
-  /* --- private. Shown once, and never to anyone else. --- */
-  {
-    key: "gender", group: "private",
-    /* PM request 2026-12-03: the prompt says "Gender" plainly, like its
-       chip; the help line does the polite work of saying what it is for. */
-    prompt: "Gender", type: "choice",
-    options: ["Woman", "Man", "Other", "Prefer not to say"],
-    help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
-    privateNote: true,
-  },
-  {
-    key: "age_band", group: "private",
-    prompt: "Which age group do you fall in?", type: "choice",
-    options: ["18 to 24", "25 to 34", "35 to 44", "45 or over"],
-    help: "Private, never shown to anyone.",
-    privateNote: true,
-  },
 
   /* --- preferences --- */
   {
@@ -1104,6 +1138,7 @@ export const QUESTIONS: Question[] = [
     type: "money",
     validate: (v) => (MONEY_RE.test(v.trim().replace(/[,\s]/g, "")) ? null : MONEY_ERROR),
   },
+
   {
     key: "open_to_meet", group: "preferences",
     prompt: "Are you open to finding company for everyday things — shopping, a coffee, an event?",
@@ -1116,6 +1151,7 @@ export const QUESTIONS: Question[] = [
        preference. */
     options: ["Yes, preferably women", "Yes, preferably men", "Yes, open to both", "Not right now"],
   },
+
   {
     key: "checkin_ok", group: "preferences",
     prompt: "Will you be OK if we check with you via WhatsApp or email to get your feedback on our suggestions, to remind you of a scheduled plan, or to know how you are doing in general?",
@@ -1123,6 +1159,7 @@ export const QUESTIONS: Question[] = [
     type: "choice",
     options: ["Yes, that's fine", "Only on WhatsApp", "Only on email", "No, in the app only"],
   },
+
   /* --- helping. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the settled-only branch rule is gone; a newcomer
          sees it too, and the help line already lets them answer for
          later. The AI review may skip it for someone it reads as newly
@@ -1134,14 +1171,20 @@ export const QUESTIONS: Question[] = [
     type: "choice",
     options: ["Answer questions about my area", "Be company for someone", "Both", "Neither"],
   },
+
 ];
 
 /** The questions that apply, in order. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): NOTHING about the answers
     decides which question shows - every question applies to everyone.
     Only the AI review's skip list (screenFlow's second argument) removes
     a question, and nothing else ever does. */
-export function applicableFor(_a: Answers): Question[] {
-  return QUESTIONS;
+export function applicableFor(a: Answers): Question[] {
+  /* PM sequence 2026-12-04, verbatim: home_area is asked "only of user
+     says earlier that he has not found a long term place to stay". This
+     one branch is the PM's own explicit instruction on her ordered list,
+     quoted here - not a heuristic; every other question applies to
+     everyone, and only the AI review's skip list ever removes one. */
+  return QUESTIONS.filter((q) => q.key !== "home_area" || a.has_place !== "Yes");
 }
 
 /** The screens the person actually walks (PM request 2026-12-03): the
