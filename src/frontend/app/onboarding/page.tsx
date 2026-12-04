@@ -707,8 +707,7 @@ export default function OnboardingPage() {
                   aria-label={`${prompt} — city if not listed`}
                 />
               </>
-              )}
-            )}
+              ))}
 
             {/* The rule's own words, so the person is never left guessing
                 what "invalid" means. */}
