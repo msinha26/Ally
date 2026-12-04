@@ -284,6 +284,28 @@ describe("notedLines", () => {
     assert.deepEqual(notedLines({}), []);
   });
 
+  /* PM report 2026-12-04: "**Ally noted a few things from what you said.**
+     What you eat: Tea lover. Your coffee." — a drink label listed under
+     "What you eat", and the drink line a bare fragment. */
+  test("a drink label is never listed under what you eat", () => {
+    const lines = notedLines({ food_veg: "Tea lover" } as Partial<Answers>);
+    assert.deepEqual(lines, [], "a drink label is not an eating line");
+  });
+
+  test("real eating labels print, drink labels among them do not", () => {
+    const lines = notedLines({ food_veg: `Veg only${MULTI_SEP}Tea lover` } as Partial<Answers>);
+    assert.deepEqual(lines, ["What you eat: Veg only."]);
+  });
+
+  test("the drink line reads like the review screen, never a fragment", () => {
+    assert.deepEqual(notedLines({ food_drink: "Tea" } as Partial<Answers>), ["To drink, tea."]);
+    assert.deepEqual(notedLines({ food_drink: "Black coffee" } as Partial<Answers>), ["To drink, black coffee."]);
+    assert.deepEqual(notedLines({ food_drink: "None" } as Partial<Answers>), ["To drink, you have no coffee or tea."]);
+    for (const line of notedLines({ food_drink: "Filter coffee" } as Partial<Answers>)) {
+      assert.ok(!/^Your /.test(line), "never the bare fragment again");
+    }
+  });
+
   test("a follow-up that re-asks an answered field is a duplicate (PM 2026-12-03)", () => {
     /* Her rule: "if it already has an answer, a duplicate follow-up
        question should not appear." The model's free-text question is

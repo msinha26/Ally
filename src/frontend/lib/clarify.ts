@@ -731,6 +731,10 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
 /* PM request 2026-12-03: no "— noted, so the ... question is already
    answered" tails, no "— noted", no "private as always". Each line is just
    the plain fact, in the person's words. */
+/* The drink labels that sit in the EATING question's option list (chips),
+   from EATING_DRINK_MAP: they are what the person DRINKS, never eats. */
+const DRINK_LABELS = ["Green tea", "Black coffee", "Coffee lover", "Tea lover"];
+
 /** What a follow-up (or a plain extraction) filled, in the person's words,
     for the "Ally noted" notice. "You're staying in Koramangala", one line. */
 export function notedLines(extracted: Partial<Answers>): string[] {
@@ -743,10 +747,23 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   }
   if (extracted.anchor_address)
     lines.push(`Where your day happens: ${correctSpelling(extracted.anchor_address)}.`);
-  if (extracted.food_veg)
-    lines.push(`What you eat: ${extracted.food_veg.split(MULTI_SEP).join(", ")}.`);
-  if (extracted.food_drink)
-    lines.push(`Your ${extracted.food_drink === "None" ? "preference is no coffee or tea" : extracted.food_drink.toLowerCase()}.`);
+  /* PM report 2026-12-04: "this is incorrectly written ... **Ally noted a
+     few things from what you said.** What you eat: Tea lover. Your coffee."
+     Two wrongs in one notice. A DRINK label never says what the person
+     EATS, so it is never listed under "What you eat"; when only drink
+     labels were pinned there is no eating line at all. And the drink line
+     was a bare fragment ("Your coffee."), so it now reads the way the
+     review screen reads: "To drink, tea." */
+  if (extracted.food_veg) {
+    const eaten = extracted.food_veg.split(MULTI_SEP)
+      .filter((l) => !DRINK_LABELS.includes(l));
+    if (eaten.length > 0) lines.push(`What you eat: ${eaten.join(", ")}.`);
+  }
+  if (extracted.food_drink) {
+    lines.push(extracted.food_drink === "None"
+      ? "To drink, you have no coffee or tea."
+      : `To drink, ${extracted.food_drink.toLowerCase()}.`);
+  }
   if (extracted.languages)
     lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")}.`);
   if (extracted.marital_status)
