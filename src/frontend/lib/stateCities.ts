@@ -315,6 +315,9 @@ function googleApiKey(): string | undefined {
   return typeof k === "string" && k.trim() ? k.trim() : undefined;
 }
 
+/* One missing-key warning per process, so the dev log says it once. */
+let warnedNoKey = false;
+
 /** India's rectangle: the state's cities are all inside it, whatever the
     text search drifts toward. */
 const INDIA_RECTANGLE = { south: 6.0, west: 68.0, north: 36.0, east: 97.5 };
@@ -325,7 +328,22 @@ const INDIA_RECTANGLE = { south: 6.0, west: 68.0, north: 36.0, east: 97.5 };
     key, so nothing changes for anyone who has not set one. */
 async function googleFetch(state: string): Promise<RawStateCity[] | null> {
   const key = googleApiKey();
-  if (!key) return null;
+  /* PM rule 2026-12-04, verbatim: "i already said to use google API in
+     case these free API fail". The fallback EXISTS (Overpass, then
+     Wikidata, then here) - but a Google fallback without the key is not
+     a fallback, and a silent skip is indistinguishable from a Google
+     outage in the dev log. One line per process says which it was. */
+  if (!key) {
+    if (!warnedNoKey) {
+      warnedNoKey = true;
+      console.warn(
+        "[state-cities] Google fallback skipped: GOOGLE_MAPS_SERVER_KEY is not set - " +
+          "the free sources failed and there is nothing behind them. Add the key to " +
+          "src/frontend/.env.local (Places API, server-side) and restart."
+      );
+    }
+    return null;
+  }
   const out: RawStateCity[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < 3; page++) {

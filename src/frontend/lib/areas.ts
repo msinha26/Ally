@@ -200,6 +200,9 @@ function googleApiKey(): string | undefined {
   return typeof k === "string" && k.trim() ? k.trim() : undefined;
 }
 
+/* One missing-key warning per process, so the dev log says it once. */
+let warnedNoKey = false;
+
 /** A place counts as an area only when Google itself calls it one of
  *  these; a cafe that matches the text query does not. */
 const GOOGLE_AREA_TYPES = new Set([
@@ -215,7 +218,22 @@ const GOOGLE_AREA_TYPES = new Set([
  *  who hasn't set one. */
 async function googleFetch(): Promise<RawCityArea[] | null> {
   const key = googleApiKey();
-  if (!key) return null;
+  /* PM rule 2026-12-04, verbatim: "i already said to use google API in
+     case these free API fail". OpenStreetMap first, Google second - but
+     a Google fallback without the key is not a fallback, and a silent
+     skip looks exactly like a Google outage in the dev log. One line
+     per process says which it was. */
+  if (!key) {
+    if (!warnedNoKey) {
+      warnedNoKey = true;
+      console.warn(
+        "[areas] Google fallback skipped: GOOGLE_MAPS_SERVER_KEY is not set - " +
+          "the free mirrors failed and there is nothing behind them. Add the key to " +
+          "src/frontend/.env.local (Places API, server-side) and restart."
+      );
+    }
+    return null;
+  }
   const city = cityById(activeCityId)!;
   const b = city.bbox;
   const out: RawCityArea[] = [];
