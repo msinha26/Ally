@@ -90,6 +90,36 @@ describe("the live state fetch", () => {
   });
 });
 
+describe("the Wikidata source (the always-there enumeration)", () => {
+  test("the state's item id comes from the search answer, never a guess", () => {
+    assert.equal(
+      stateCities.wikidataStateQidFromSearch({
+        search: [{ id: "Q1356", label: "West Bengal" }, { id: "Q37045" }],
+      }),
+      "Q1356",
+    );
+    /* A hit that is not a Q-id is not a state: null, and the next source answers. */
+    assert.equal(stateCities.wikidataStateQidFromSearch({ search: [{ id: "x" }] }), null);
+    assert.equal(stateCities.wikidataStateQidFromSearch({}), null);
+  });
+
+  test("every SPARQL row becomes a city, with Point(lng lat) read correctly", () => {
+    const rows = stateCities.wikidataRowsToCities({
+      results: {
+        bindings: [
+          { cityLabel: { value: "Howrah" }, coord: { value: "Point(88.3311 22.5867)" }, pop: { value: "1077107" } },
+          { cityLabel: { value: "Siliguri" }, coord: { value: "Point(88.4285 26.7271)" } },
+          /* A malformed coordinate is skipped, never coerced. */
+          { cityLabel: { value: "Broken" }, coord: { value: "not a point" } },
+        ],
+      },
+    });
+    assert.equal(rows.length, 2);
+    assert.deepEqual(rows[0], { name: "Howrah", lat: 22.5867, lng: 88.3311, population: 1077107 });
+    assert.deepEqual(rows[1], { name: "Siliguri", lat: 26.7271, lng: 88.4285, population: null });
+  });
+});
+
 describe("a live city the registry never held", () => {
   test("its position is found in the warm cache, with its state", async () => {
     stateCities.setStateCitiesFetcherForTests(async () => [

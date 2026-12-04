@@ -67,7 +67,12 @@ function StateCityPicker({ value, onValue, state, onState }: {
      failed fetch is a SHORT list, never an empty dropdown. */
   const citiesHere = liveCities !== null && liveCities.length > 0 ? liveCities : registryHere;
   const loading = !!activeState && liveCities === null;
-  const nothingLoaded = liveCities !== null && liveCities.length === 0 && registryHere.length === 0;
+  /* PM rule 2026-12-04 ("ALL THE CITIES MUST ALWAYS BE FETCHED FOR THE
+     SELECTED STATE AND POPULATED"): when every live source failed the
+     person can still name their city, so the typed box is shown even
+     when the registry's shortlist kept the dropdown non-empty. */
+  const liveFailed = liveCities !== null && liveCities.length === 0;
+  const nothingLoaded = liveFailed && registryHere.length === 0;
   return (
     /* Two dropdowns, in order (PM request 2026-12-03): the state select
        first; the city select appears only once a state is chosen and is
@@ -109,9 +114,9 @@ function StateCityPicker({ value, onValue, state, onState }: {
             {!loading && !nothingLoaded && <option value="" disabled>Select your city</option>}
             {citiesHere.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          {/* The honest fallback when neither source answered: type the
+          {/* The honest fallback when the live sources failed: type the
               city, the same escape hatch the area question has. */}
-          {nothingLoaded && (
+          {liveFailed && (
             <input
               className="input"
               style={{ marginTop: 6 }}

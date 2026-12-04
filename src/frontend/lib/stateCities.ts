@@ -145,8 +145,98 @@ async function fetchStateCities(state: string): Promise<RawStateCity[] | null> {
   }
   const osm = await overpassFetch(state);
   if (osm) return osm;
-  /* OpenStreetMap first, Google second (the areas pattern). */
+  /* PM rule 2026-12-04, underlined ("ALL THE CITIES MUST ALWAYS BE
+     FETCHED FOR THE SELECTED STATE AND POPULATED"): one source can be
+     down, so THREE independent sources answer before the dropdown
+     degrades. OpenStreetMap first, WIKIDATA second — it ENUMERATES the
+     state's cities rather than searching for them, needs no key, and
+     carries each city's own coordinates and population — Google last
+     (a text search, not an enumeration, and key-gated). */
+  const wiki = await wikidataFetch(state);
+  if (wiki) return wiki;
   return googleFetch(state);
+}
+
+/* ------------------------------------------------- wikidata, as fallback -- */
+
+/** The state's Wikidata item id from a wbsearchentities answer. Pure, so
+    tests pin it. The first hit shaped like a Q-id wins; anything else is
+    "not resolved", never a guess. */
+export function wikidataStateQidFromSearch(body: unknown): string | null {
+  const search = (body as { search?: Array<{ id?: string }> })?.search ?? [];
+  for (const s of search) {
+    if (typeof s.id === "string" && /^Q\d+$/.test(s.id)) return s.id;
+  }
+  return null;
+}
+
+/** The cities from a SPARQL answer: every binding's English label and its
+    "Point(lng lat)" coordinate, population when Wikidata carries it.
+    Pure, so tests pin it. */
+export function wikidataRowsToCities(body: unknown): RawStateCity[] {
+  const bindings =
+    (body as { results?: { bindings?: Array<Record<string, { value?: string }>> } })?.results
+      ?.bindings ?? [];
+  const out: RawStateCity[] = [];
+  for (const b of bindings) {
+    const name = b.cityLabel?.value?.trim();
+    const m = /^Point\((-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)\)$/.exec(b.coord?.value ?? "");
+    if (!name || !m) continue;
+    const pop = parseInt((b.pop?.value ?? "").replace(/[^0-9]/g, ""), 10);
+    out.push({
+      name,
+      lat: parseFloat(m[2]),
+      lng: parseFloat(m[1]),
+      population: Number.isFinite(pop) ? pop : null,
+    });
+  }
+  return out;
+}
+
+/** The state's cities from Wikidata: resolve the state's item, then ask
+    SPARQL for every city and town located anywhere inside it (P131* — a
+    city sits in a district, the district in the state), with coordinates
+    (P625) and population (P1082) when known. Two calls, both public, no
+    key. Returns null when the state cannot be resolved or the query
+    answers nothing, so the next source takes over. */
+async function wikidataFetch(state: string): Promise<RawStateCity[] | null> {
+  try {
+    const searchRes = await fetch(
+      `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(state)}` +
+        `&language=en&format=json&limit=1&type=item`,
+      { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), headers: { "User-Agent": OVERPASS_USER_AGENT } },
+    );
+    if (!searchRes.ok) return null;
+    const qid = wikidataStateQidFromSearch(await searchRes.json());
+    if (!qid) return null;
+
+    const sparql =
+      `SELECT ?cityLabel ?coord ?pop WHERE {` +
+      ` VALUES ?state { wd:${qid} }` +
+      ` { ?city wdt:P31/wdt:P279* wd:Q515 } UNION { ?city wdt:P31/wdt:P279* wd:Q3957 }` +
+      ` ?city wdt:P131* ?state .` +
+      ` ?city wdt:P625 ?coord .` +
+      ` OPTIONAL { ?city wdt:P1082 ?pop . }` +
+      ` SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }` +
+      `} LIMIT 400`;
+    const res = await fetch(
+      `https://query.wikidata.org/sparql?query=${encodeURIComponent(sparql)}&format=json`,
+      { signal: AbortSignal.timeout(20_000), headers: { "User-Agent": OVERPASS_USER_AGENT } },
+    );
+    if (!res.ok) {
+      console.warn(`[state-cities] Wikidata fallback for ${state}: http ${res.status}`);
+      return null;
+    }
+    const cities = wikidataRowsToCities(await res.json());
+    if (cities.length === 0) {
+      console.warn(`[state-cities] Wikidata fallback for ${state}: no city rows`);
+      return null;
+    }
+    return cities;
+  } catch (e) {
+    console.warn(`[state-cities] Wikidata fallback for ${state}: ${(e as Error).name}`);
+    return null;
+  }
 }
 
 /** The state's named cities and towns inside its administrative boundary.
