@@ -238,11 +238,33 @@ export function drinkIn(text: string): string | null {
 
 const MARITAL_MAP: [RegExp, string][] = [
   /* "Not married" before "married": the bare word lives inside it. */
-  [/\bnot (yet )?married\b|\bsingle\b|\bunmarried\b/i, "Single"],
+  [/\bnot (yet )?married\b|\bunmarried\b/i, "Single"],
+  /* PM report 2026-12-04: "INCORRECT. --> \"You're single.\" // I had
+     entered that I am married." Her answer was typed into the seeded control
+     ("Single or married: I'm married") — the echoed question label contains
+     the word "single", and the old map checked single BEFORE married, so
+     the echo won and the pin (and the "Ally noted" line) said Single.
+     MARRIED is now checked before any bare "single": "married" and
+     "my wife/husband/spouse" always beat a single the person merely named. */
   [/\bmarried\b|\bmy (wife|husband|spouse)\b/i, "Married"],
+  /* A bare "single" pins only as a marital status: "I'm single", "still
+     single", or clause-final. As a modifier of a following noun ("a single
+     room", "single parent") it is NEVER a status, so it pins nothing. */
+  [/\b(?:i'?m|i am|still|been|being|stay(?:ing)?|prefer(?:ably)?)\s+(?:a\s+)?single\b/i, "Single"],
+  [/\bsingle\b(?=\s*(?:[.,;!?)]|$)|\s+(?:and|but|now|though|so|yet)\b)/i, "Single"],
 ];
 /** "Prefer not to say" is never guessed: no pattern maps to it. */
 export function maritalIn(text: string): string | null {
+  /* The status the person AFFIRMS beats a word they merely name. The seed
+     control's own label ("Single or married: ") is often echoed back, so a
+     bare "single" or "married" in an echo must never win over the affirmed
+     one — the same rule as the drink fix on 2026-12-04. */
+  const affirmedMarried = /\b(?:i'?m|i am|is)\s*(?:a\s+)?married\b|\bmy (?:wife|husband|spouse)\b/i.test(text);
+  const affirmedSingle = /\bnot (?:yet )?married\b|\bunmarried\b|\b(?:i'?m|i am|still|been|being|stay(?:ing)?|prefer(?:ably)?)\s+(?:a\s+)?single\b/i.test(text);
+  if (affirmedMarried && !affirmedSingle) return "Married";
+  if (affirmedSingle && !affirmedMarried) return "Single";
+  /* Neither affirmed: the old first-match order. A modifier "single" ("a
+     single room") matches nothing here either. */
   for (const [re, label] of MARITAL_MAP) if (re.test(text)) return label;
   return null;
 }

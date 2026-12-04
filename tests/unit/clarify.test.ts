@@ -626,6 +626,26 @@ describe("status, work and identity in free text", () => {
     assert.equal(maritalIn("nothing to say"), null);
   });
 
+  /* PM report 2026-12-04: "INCORRECT. --> \"You're single.\" // I had
+     entered that I am married." Her answer was typed into the seeded
+     control, so it echoed the question's own label: "Single or married:
+     I'm married" — and the echoed "single" won the old first-match map.
+     The status the person AFFIRMS now beats the label they echoed. */
+  test("the echoed question label never overrides the affirmed status", () => {
+    assert.equal(maritalIn("Single or married: I'm married"), "Married");
+    assert.equal(maritalIn("Single or married: I'm single"), "Single");
+    /* The pin and the "Ally noted" line both read Married, never Single. */
+    const out = extractFields("Single or married: I'm married", {});
+    assert.equal(out.marital_status, "Married");
+    assert.deepEqual(notedLines(out), ["You're married."]);
+  });
+
+  test("a modifier \"single\" is never a marital status", () => {
+    assert.equal(maritalIn("I am married, looking for a single room"), "Married");
+    assert.equal(maritalIn("a single room near the office"), null);
+    assert.equal(maritalIn("single parent, two kids"), null, "a single parent said nothing Ally stores as Single or Married");
+  });
+
   test("what they do maps to the stored labels, several at once", () => {
     assert.deepEqual(occupationIn("I'm a working professional"), ["Working professional"]);
     assert.deepEqual(occupationIn("I work as a product manager"), ["Working professional"]);
