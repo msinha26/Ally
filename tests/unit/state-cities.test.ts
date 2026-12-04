@@ -81,12 +81,98 @@ describe("the live state fetch", () => {
     assert.equal(second[0].name, "Durgapur");
   });
 
-  test("a failing source answers an honest empty list, not an error", async () => {
+  test("a failing source answers the state's bundled baseline, never a one-city stub", async () => {
+    /* PM report 2026-12-04, verbatim: "Pls show all the cities for the
+       selected state" (screenshot "Screenshot 2026-12-04 at 5.50.50 PM":
+       Karnataka offered exactly one city when every live source failed).
+       Now the total failure serves the bundled baseline - every city it
+       holds for the state, with positions, so a pick still registers. */
     stateCities.setStateCitiesFetcherForTests(async () => {
       throw new Error("every mirror is down");
     });
     const list = await stateCities.getStateCities("Assam");
-    assert.deepEqual(list, []);
+    assert.ok(list.length > 5, "the baseline answers with a real list");
+    assert.ok(list.some((c) => c.name === "Guwahati"));
+    assert.ok(list.every((c) => typeof c.lat === "number" && typeof c.lng === "number"));
+  });
+
+  test("a live answer still beats the baseline, and the cache serves it again", async () => {
+    stateCities.setStateCitiesFetcherForTests(async () =>
+      [{ name: "Dibrugarh", lat: 27.47, lng: 94.91, population: 154000 }],
+    );
+    const first = await stateCities.getStateCities("Assam");
+    assert.ok(first.every((c) => c.name === "Dibrugarh"), "the live list wins while it answers");
+    /* The warm cache serves the next read: the baseline never masks a
+       list the live source already delivered. */
+    const second = await stateCities.getStateCities("Assam");
+    assert.equal(second[0].name, "Dibrugarh", "the successful fetch is served, not the baseline");
+  });
+
+  test("the baseline is served for one minute only, so the live source is retried", async () => {
+    let down = true;
+    stateCities.setStateCitiesFetcherForTests(async () =>
+      down ? null : [{ name: "Tezpur", lat: 26.63, lng: 92.80, population: 102000 }],
+    );
+    const degraded = await stateCities.getStateCities("Assam");
+    assert.ok(degraded.length > 5, "the baseline fills the failure");
+    down = false;
+    /* A minute later the baseline's freshness has expired (the cache keeps
+       time with Date.now), and the live source gets the next word. */
+    const realNow = Date.now;
+    const at = Date.now();
+    Date.now = () => at + 61_000;
+    try {
+      const recovered = await stateCities.getStateCities("Assam");
+      assert.deepEqual(recovered.map((c) => c.name), ["Tezpur"], "the next read retries the live source");
+    } finally {
+      Date.now = realNow;
+    }
+  });
+});
+
+describe("the bundled state baseline (the floor that is always there)", () => {
+  test("every state the dropdown can name has cities, all inside India", async () => {
+    for (const st of cities.ALL_STATES) {
+      const base = stateCities.baselineStateCities(st);
+      assert.ok(base.length > 0, `${st} must never fall back to an empty list`);
+      for (const c of base) {
+        assert.ok(c.name.length > 1, "a city has a name");
+        assert.ok(c.lat >= 6 && c.lat <= 36, `${c.name} sits inside India`);
+        assert.ok(c.lng >= 68 && c.lng <= 97.5, `${c.name} sits inside India`);
+      }
+    }
+  });
+
+  test("the PM's own case: Karnataka offline shows more than Bengaluru", async () => {
+    stateCities.setStateCitiesFetcherForTests(async () => null);
+    const merged = stateCities.mergeStateCities(
+      "Karnataka",
+      await stateCities.getStateCities("Karnataka"),
+    );
+    assert.equal(merged[0], "Bengaluru", "the registry's checked city stays first");
+    assert.ok(merged.includes("Mysuru"), "Mysuru is on the list");
+    assert.ok(merged.includes("Mangaluru"), "Mangaluru is on the list");
+    assert.ok(merged.includes("Hubballi"), "Hubballi is on the list");
+  });
+
+  test("a baseline city picked offline registers like a live city", async () => {
+    /* The whole point of carrying positions: with every source down, a
+       person can still pick Mysuru and everything downstream works. */
+    stateCities.setStateCitiesFetcherForTests(async () => null);
+    await stateCities.getStateCities("Karnataka");
+    asSomebody();
+    const before = store.currentUser().cityId;
+    store.applyOnboardingAnswers({ city: "Mysuru" } as never, "");
+    const after = store.currentUser().cityId;
+    assert.match(after, /^city-live-mysuru$/);
+    assert.notEqual(after, before);
+    assert.ok(cities.cityById(after)!.bbox.north > 12.30, "the registered box holds the city");
+  });
+
+  test("the baseline dedupes against the registry through the same merge", () => {
+    const base = stateCities.baselineStateCities("Karnataka");
+    const merged = stateCities.mergeStateCities("Karnataka", base);
+    assert.equal(merged.filter((c) => c.toLowerCase() === "bengaluru").length, 1);
   });
 });
 

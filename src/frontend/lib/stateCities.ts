@@ -23,7 +23,9 @@
 
    - DEGRADATION, NOT SILENCE. If the sources are unreachable the
      process serves the last successful fetch, and on a cold start the
-     REGISTRY's cities for the state only. The failed attempt is not
+     REGISTRY's cities plus the state's bundled baseline
+     (lib/stateCitiesBaseline.ts, PM report 2026-12-04: "Pls show all the
+     cities for the selected state"). The failed attempt is not
      cached for six hours - one minute later the next render retries.
 
    - THE STATE, NOT THE WHOLE COUNTRY. The dropdown asks about one
@@ -35,6 +37,11 @@
 
 import { registryCitiesInState } from "./cities.ts";
 import { OVERPASS_USER_AGENT } from "./areas.ts";
+import { baselineStateCities } from "./stateCitiesBaseline.ts";
+
+/* Re-exported for tests (tests/unit/state-cities.test.ts pins the
+   baseline); app code reaches it only through this module's chain. */
+export { baselineStateCities };
 
 /* A city the live source returns. `population` is OSM's tag when the
    node carries one, null when it does not; it only orders the dropdown
@@ -126,6 +133,24 @@ export async function getStateCities(state: string): Promise<RawStateCity[]> {
        wrote it, so a live city's state is "West Bengal", never "west bengal". */
     cache.set(key, { at: Date.now(), list: raw, stateName: state.trim() });
     return raw;
+  }
+  /* A stale-but-successful list still beats anything bundled. */
+  if (cached && cached.list.length > 0) return cached.list;
+  /* PM report 2026-12-04, verbatim: "Pls show all the cities for the
+     selected state" (screenshot "Screenshot 2026-12-04 at 5.50.50 PM"):
+     every live source failed on the PM's machine, and the degradation
+     left Karnataka offering exactly one city, the registry's Bengaluru.
+     "ALL THE CITIES MUST ALWAYS BE FETCHED FOR THE SELECTED STATE AND
+     POPULATED" has the word ALWAYS in it - so the bundled baseline
+     (lib/stateCitiesBaseline.ts) answers when the network cannot: the
+     state's cities, offline, with positions good enough for a live-city
+     registration. It is served like a failed fetch - for ONE MINUTE -
+     so the next render still retries the live sources and their longer
+     lists; the baseline is a floor, never a ceiling. */
+  const base = baselineStateCities(key);
+  if (base.length > 0) {
+    cache.set(key, { at: Date.now() - CACHE_TTL_MS + 60_000, list: base, stateName: state.trim() });
+    return base;
   }
   /* The same degradation rule as areas: a failed cold fetch is cached for
      one minute only, then the next render retries the live source. */
