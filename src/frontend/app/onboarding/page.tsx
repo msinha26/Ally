@@ -17,7 +17,7 @@ import {
   ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
-import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import { extractFields, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import { ALL_STATES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
 /* A place answer is "City, State" once complete, or just the state while
@@ -268,9 +268,14 @@ export default function OnboardingPage() {
     questionKey: string, promptText: string, answer: string, ans: Answers,
     upcoming: UpcomingQuestion[]
   ): Promise<ClarifyResult> {
+    /* PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC FOLLOWUP.
+       ENSURE THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI BEFORE THE
+       NEXT QUESTION OR LATER QUESTION OR FOLLOW UP QUESTION SURFACES."):
+       when the review call cannot answer, NO follow-up surfaces — the rules
+       pin fields, they never ask a question. */
     const local: ClarifyResult = {
       extracted: extractFields(answer, ans),
-      followUp: followUpFor(questionKey, answer, ans),
+      followUp: null,
       source: "rules",
     };
     try {

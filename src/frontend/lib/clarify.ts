@@ -21,15 +21,15 @@
       It only fills fields the person has not already answered — a typed or
       picked answer always wins over a guess out of a paragraph.
 
-   2. followUpFor — when a free-text answer covers a topic but leaves the
-      structured part unpinned (a stay with no area, food with no veg stance,
-      a drink with no "how you take it"), it returns ONE deep-dive question
-      for exactly that gap. The page asks it right after the answer, before
-      moving on; the reply goes through the same extraction. The PRD asks
-      for this: "follow-up questions, if it didn't learn enough" (PRD 14.2,
-      onboarding preferences). At most one follow-up per answer, and never a
-      chain: a follow-up reply is not itself followed up. Skipping it is
-      always allowed — a gap costs a missing optional field, never a wall.
+   2. The follow-up question (the deep-dive on a gap) used to live here as
+      followUpFor. PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC
+      FOLLOWUP. ENSURE THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI
+      BEFORE THE NEXT QUESTION OR LATER QUESTION OR FOLLOW UP QUESTION
+      SURFACES.") retired it: the /api/clarify call reviews every free-text
+      answer, and only the model may propose a follow-up (validated by
+      followUpAskable and reAsksAnswered server-side). When the call cannot
+      answer, no follow-up surfaces. The rules still pin fields; they never
+      ask a question.
 
    IN ITS OWN MODULE, with the same contract every AI stand-in in this repo
    carries: in the shipped product both halves are the Profile-builder call
@@ -519,135 +519,16 @@ export function reAsksAnswered(question: string, answers: Answers): boolean {
   }
   return false;
 }
-
-export function followUpFor(key: string, answer: string, answers: Answers): FollowUp | null {
-  const text = answer.trim();
-  if (!text) return null;
-
-  /* The stay: covered, but no area Ally can store. */
-  if (
-    coveredBy(text, "where_you_live") &&
-    areasIn(text).length === 0 &&
-    !answers.home_area
-  ) {
-    return {
-      gap: "home_area",
-      prompt: "Whereabouts is that? An area name is plenty.",
-      help: "You said where you're staying, but not the area — and Ally won't ask you again later.",
-    };
-  }
-
-  /* Food: a stance was given (so the food question will be skipped) but no
-      eating preference Ally can store came out of it. */
-  if (
-    coveredBy(text, "food_veg") &&
-    eatingIn(text).length === 0 &&
-    !answers.food_veg
-  ) {
-    return {
-      gap: "food_veg",
-      prompt: "And what do you eat — veg only, eggs, or non-veg too?",
-      help: "You mentioned food, but not what you eat — and Ally won't ask you again later.",
-    };
-  }
-
-  /* Drink: coffee or tea came up, but only as a bare word. A specific style
-      ("filter coffee", "black coffee, no sugar") is a real answer; a bare
-      "coffee keeps me going" is a mention, and the deep-dive asks how it's
-      actually taken. */
-  /* The follow-up says the drink the person already named (PM request
-      2026-12-03): someone who said "coffee" is never offered green tea.
-      The options split by drink — coffee styles for coffee, tea styles
-      for tea and chai. */
-  const drinkMentioned = drinkIn(text);
-  if (
-    coveredBy(text, "food_drink") &&
-    ["Coffee", "Tea", "Chai"].includes(drinkMentioned ?? "") &&
-    !answers.food_drink
-  ) {
-    const coffeePrompt =
-      "And how do you take your coffee — filter coffee, black, cappuccino, or with milk and sugar?";
-    const teaPrompt = `And how do you take your ${drinkMentioned!.toLowerCase()} — plain, with milk and sugar, masala, or green tea?`;
-    return {
-      gap: "food_drink",
-      prompt: drinkMentioned === "Coffee" ? coffeePrompt : teaPrompt,
-      help: `You said ${drinkMentioned!.toLowerCase()}, but not how you take it — and Ally won't ask you again later.`,
-    };
-  }
-
-  /* The whole-person gaps (2026-12-03), each AFTER the stay/food/drink
-     trio: those shape the plan, these enrich the profile. Same rule as
-     above — the gap counts only when coverage was hit (so the wired
-     question is about to be skipped) AND the stored value is still
-     unknown. */
-  if (
-    coveredBy(text, "languages") &&
-    !LANGUAGES.some((l) => new RegExp(`\\b${l}\\b`, "i").test(text)) &&
-    !answers.languages
-  ) {
-    return {
-      gap: "languages",
-      prompt: "And which languages do you speak?",
-      help: "Languages came up, but not which ones — and Ally won't ask you again later.",
-    };
-  }
-  if (
-    coveredBy(text, "marital_status") &&
-    !maritalIn(text) &&
-    !answers.marital_status
-  ) {
-    return {
-      gap: "marital_status",
-      prompt: "And are you single or married?",
-      help: "It came up, but not which — and Ally won't ask you again later.",
-    };
-  }
-  if (
-    coveredBy(text, "occupation") &&
-    occupationIn(text).length === 0 &&
-    !answers.occupation
-  ) {
-    return {
-      gap: "occupation",
-      prompt: "And what do you do — studying, working, at home, or something else?",
-      help: "Your work came up, but not what you do — and Ally won't ask you again later.",
-    };
-  }
-  /* Where the day happens was mentioned but not pinned - "my office or
-     college is in Loweer Parel" covered the anchor question while the
-     typo pinned nothing (2026-12-03, her review payload: no anchor).
-     One deep-dive, before the question is skipped with the answer
-     lost. */
-  if (
-    coveredBy(text, "where_you_work") &&
-    !anchorIn(text) &&
-    !answers.anchor_address &&
-    /* Not when the home area already carries the place: a person who
-       just pinned where they live has their bearings, and a second
-       follow-up on the same screen is pushy, not curious. */
-    !answers.home_area
-  ) {
-    return {
-      gap: "anchor_address",
-      prompt: "And where does your day usually happen - the area?",
-      help: "You mentioned your office or college, but not where - and Ally won't ask you again later.",
-    };
-  }
-  if (
-    answers.is_new === "Yes, I'm new here" &&
-    coveredBy(text, "moved_reason") &&
-    !reasonIn(text) &&
-    !answers.moved_reason
-  ) {
-    return {
-      gap: "moved_reason",
-      prompt: "And what brought you here — work, studies, or something else?",
-      help: "You said you moved, but not why — and Ally won't ask you again later.",
-    };
-  }
-
-  return null;
-}
+/* PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC FOLLOWUP. ENSURE
+   THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI BEFORE THE NEXT QUESTION
+   OR LATER QUESTION OR FOLLOW UP QUESTION SURFACES."): the deterministic
+   deep-dive is RETIRED. The /api/clarify call reviews every free-text
+   answer, and ONLY the model may propose a follow-up question (validated
+   by followUpAskable and reAsksAnswered server-side). When the call
+   cannot answer (no key, timeout, refusal), NO follow-up surfaces — the
+   rules still pin fields, but they never ask a question. The gap logic
+   below was deleted with it; the wired questions and the coverage rule
+   carry the flow. */
 
 /* ----------------------------------------------------- field extraction --- */
 

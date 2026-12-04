@@ -52,8 +52,9 @@ export const COVERS: Record<string, RegExp> = {
      answer too — the chips on question 3 ask for them by name. The regexes
      stay deliberately tight, because COVERED here means the question that
      asks it is about to be skipped: the deterministic read in clarify.ts
-     must be able to pin the stored value from anything these match (or, for
-     the looser ones, followUpFor asks the one deep-dive instead). */
+     must be able to pin the stored value from anything these match (or,
+     for the looser ones, the /api/clarify model review may ask about it —
+     PM rule 2026-12-04: no deterministic follow-up, ever). */
   languages:
     /\bi speak\b|\blanguages?\b/i,
   marital_status:

@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
-  areasIn, drinkIn, eatingIn, extractFields, followUpFor, mergeExtractions, notedLines, reAsksAnswered, sanitizeExtracted,
+  areasIn, drinkIn, eatingIn, extractFields, mergeExtractions, notedLines, reAsksAnswered, sanitizeExtracted,
   validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, resetAreasForTests, setActiveCity, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
@@ -37,10 +37,6 @@ describe("areas of the ACTIVE city pin from free text (the Mumbai run, 2026-12-0
     assert.deepEqual(areasIn("About my place: I live in Andheri"), ["Andheri"]);
     const extracted = extractFields("About my place: I live in Andheri", {});
     assert.equal(extracted.home_area, "Andheri");
-    /* And with the area pinned, the home-area gap never fires, so the
-       flow does not ask where they are staying twice. */
-    assert.equal(followUpFor("about_you", "About my place: I live in Andheri",
-      { home_area: "Andheri" } as Answers), null);
     /* The areas module is process-wide state: hand it back the way the
        other suites expect it (Bengaluru, no injected fetcher) - and warm
        Bengaluru again, because a cold cache pins nothing now. */
@@ -184,90 +180,18 @@ describe("extractFields", () => {
   });
 });
 
-/* --------------------------------------------------- the follow-up pass --- */
+/* ------------------------------------ the follow-up, retired (PM rule 2026-12-04) --- */
 
-describe("followUpFor", () => {
-  test("a stay with no area name asks exactly for the area", () => {
-    const fu = followUpFor("about_you", "I'm staying at a PG near my office for now", {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "home_area");
-    assert.match(fu.prompt, /Whereabouts/);
-  });
-
-  test("no follow-up when the answer already named the area", () => {
-    assert.equal(followUpFor("about_you", "I'm staying at a PG in Marathahalli", {}), null);
-  });
-
-  test("no follow-up when the stay question was never covered — the catalogue asks it", () => {
-    const text = "I haven't found a place yet, still looking";
-    assert.equal(coveredBy(text, "where_you_live"), false);
-    assert.equal(followUpFor("about_you", text, {}), null);
-  });
-
-  test("no follow-up once extraction or an earlier answer filled the field", () => {
-    assert.equal(followUpFor("about_you", "staying at a PG", { home_area: "HSR Layout" }), null);
-  });
-
-  test("food without a stance asks what they eat", () => {
-    const fu = followUpFor("about_you", "I eat everything, I love trying new places", {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "food_veg");
-  });
-
-  test("a drink without a style asks how they take it", () => {
-    const fu = followUpFor("about_you", "coffee keeps me going", {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "food_drink");
-  });
-
-  /* The follow-up says the drink the person named (2026-12-03): coffee
-      mention gets coffee styles only, chai gets tea styles only. */
-  test("a coffee mention is never offered tea options", () => {
-    const fu = followUpFor("about_you", "coffee keeps me going", {});
-    assert.ok(fu);
-    assert.match(fu.prompt, /how do you take your coffee/);
-    assert.ok(!fu.prompt.includes("green tea"), "green tea is never offered to someone who said coffee");
-    assert.ok(!fu.prompt.includes("chai"), "chai is never offered to someone who said coffee");
-    assert.match(fu.help, /You said coffee/);
-  });
-
-  test("a chai mention gets tea styles, never cappuccino", () => {
-    const fu = followUpFor("about_you", "chai keeps me going", {});
-    assert.ok(fu);
-    assert.match(fu.prompt, /how do you take your chai/);
-    assert.ok(fu.prompt.includes("green tea"));
-    assert.ok(!fu.prompt.includes("cappuccino"));
-  });
-
-  /* PM report 2026-12-04, the live defect: the answer named BOTH drinks (the
-     question's own label echoed back) and affirmed tea — the deep-dive asked
-     about coffee anyway. The tea person gets the tea question, and the pinned
-     food_drink is tea, never coffee. */
-  test("a tea person is never asked how they take their coffee", () => {
-    const text = "Coffee or tea: I am a tea person";
-    assert.equal(drinkIn(text), "Tea");
-    const fu = followUpFor("about_you", text, {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "food_drink");
-    assert.match(fu.prompt, /how do you take your tea/);
-    assert.ok(!fu.prompt.includes("cappuccino"), "coffee styles are never offered to a tea person");
-    assert.match(fu.help, /You said tea/);
-  });
-
-  test("the pin matches the follow-up: a tea answer stores tea", () => {
-    const out = extractFields("Coffee or tea: I am a tea person", {});
-    assert.equal(out.food_drink, "Tea");
-  });
-
-  test("housing comes before food when both gaps are open", () => {
-    const text = "I'm staying at a cousin's place for now, and I eat everything";
-    const fu = followUpFor("about_you", text, {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "home_area");
-  });
-
-  test("an empty answer owes nothing", () => {
-    assert.equal(followUpFor("about_you", "   ", {}), null);
+/* PM rule 2026-12-04: "NO QUESTION SHOULD BE DETERMINISTIC FOLLOWUP.
+   ENSURE THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI BEFORE THE NEXT
+   QUESTION OR LATER QUESTION OR FOLLOW UP QUESTION SURFACES." The
+   deterministic deep-dive (followUpFor) is deleted: only the /api/clarify
+   model review may propose a follow-up question, and when the review
+   cannot answer, nothing is asked. */
+describe("no deterministic follow-up exists to surface (PM rule 2026-12-04)", () => {
+  test("the module exports no follow-up writer at all", async () => {
+    const mod = await import("../../src/frontend/lib/clarify.ts");
+    assert.equal("followUpFor" in mod, false, "a deterministic follow-up writer must not exist to be wired back in");
   });
 });
 
@@ -438,8 +362,6 @@ describe("the follow-up reply maps back to the field", () => {
     const merged = `${answer} Koramangala`;
     const out = extractFields(merged, {});
     assert.equal(out.home_area, "Koramangala");
-    /* And because the value now exists, the gap is closed: no second ask. */
-    assert.equal(followUpFor("about_you", merged, { ...out }), null);
   });
 
   test("a food reply pins the eating preference", () => {
@@ -698,7 +620,6 @@ describe("status, work and identity in free text", () => {
       assert.equal(reasonIn("posted to Bengaluru last month"), "I moved for a job");
       /* The reason stated, the pin lands and the deep-dive stays away. */
       const answers = { is_new: "Yes, I'm new here" } as Answers;
-      assert.equal(followUpFor("about_you", "I moved because of my husband's posting", answers), null);
       assert.equal(extractFields("I moved because of my husband's posting", answers).moved_reason, "I moved for a job");
       /* A place that merely sounds like one ("post office") pins nothing. */
       assert.equal(reasonIn("the post office near my house is great"), null);
@@ -728,12 +649,12 @@ describe("status, work and identity in free text", () => {
     assert.equal(anchorIn("My office is in Koramangala"), "Koramangala");
     assert.equal(anchorIn("i work in Indiranagar"), "Indiranagar");
     assert.equal(anchorIn("I'm staying in HSR Layout"), null, "where they live is not where they work");
-    /* The anchor mentioned but not pinned gets ONE deep-dive follow-up,
-       before the covered question is skipped with the answer lost
-       (2026-12-03, her payload: "Loweer Parel" - a typo - pinned
-       nothing, so she has no anchor at all). */
-    assert.equal(followUpFor("about_you", "My office or college is in Loweer Parel", {})?.gap, "anchor_address");
-    assert.equal(followUpFor("about_you", "my office is in Whitefield", {}), null, "pinned, so no follow-up");
+    /* PM rule 2026-12-04 retired the deterministic deep-dive that used to
+       probe an unpinned anchor ("Loweer Parel" - a typo - pinned nothing).
+       The rules still pin what they can read; anything they cannot is left
+       for the model's review to ask about, or nothing is asked. */
+    assert.equal(anchorIn("My office or college is in Loweer Parel"), null, "a typo grounds nothing");
+    assert.equal(anchorIn("my office is in Whitefield"), "Whitefield", "a readable anchor pins without any follow-up");
     assert.equal(anchorIn("I work as a content writer"), null, "a profession is not a place");
     assert.equal(anchorIn("Work-wise, I am a content writer"), null);
     assert.equal(anchorIn("my office is in Narnia"), null, "a name the city does not have grounds nothing");
@@ -787,51 +708,6 @@ describe("extractFields: the whole-person fields", () => {
 
   test("nothing stated, nothing pinned", () => {
     assert.deepEqual(extractFields("just moved here, finding my feet", {}), {});
-  });
-});
-
-describe("followUpFor: the whole-person gaps", () => {
-  test("languages mentioned but not named asks exactly which", () => {
-    const fu = followUpFor("about_you", "I speak a few languages at home", {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "languages");
-  });
-
-  test("it came up, but not in a way the rules can pin — so they're asked, once", () => {
-    /* "Divorced" tells Ally the topic was covered, but the stored options are
-       Single / Married / Prefer not to say: exactly the case the one
-       deep-dive exists for. "My spouse" pins Married outright, so that asks
-       nothing (pinned is better than asked). */
-    const fu = followUpFor("about_you", "divorced, and new to the city", {});
-    assert.ok(fu);
-    assert.equal(fu.gap, "marital_status");
-    assert.equal(followUpFor("about_you", "moved here with my spouse", {}), null);
-  });
-
-  test("what they do: stated work pins, and only an unpinnable mention would ask", () => {
-    /* The occupation patterns pin every phrase the coverage rule matches,
-       so a covered answer never leaves a gap — extraction is the better
-       half of the pair. */
-    const out = extractFields("I'm between jobs at the moment", {});
-    assert.equal(out.occupation, "Currently not working");
-    assert.equal(followUpFor("about_you", "I'm between jobs at the moment", out), null);
-  });
-
-  test("why they moved, for a newcomer, when the reason stayed vague", () => {
-    const fu = followUpFor("about_you", "I moved because things changed back home", { is_new: "Yes, I'm new here" });
-    assert.ok(fu);
-    assert.equal(fu.gap, "moved_reason");
-  });
-
-  test("no gap once the rules pinned the value out of the same text", () => {
-    assert.equal(followUpFor("about_you", "I'm married", {}), null);
-    assert.equal(followUpFor("about_you", "I speak Hindi and Tamil", {}), null);
-  });
-
-  test("the stay and the plate still outrank the whole-person gaps", () => {
-    const text = "I'm staying at a PG for now, I eat everything, and I'm married";
-    const fu = followUpFor("about_you", text, {});
-    assert.equal(fu!.gap, "home_area", "housing beats marital status");
   });
 });
 

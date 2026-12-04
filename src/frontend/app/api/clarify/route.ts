@@ -33,7 +33,7 @@ import {
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  followUpAskable, followUpFor, knownAreaNames, mergeExtractions, reAsksAnswered, sanitizeExtracted, extractFields, validSkips,
+  followUpAskable, knownAreaNames, mergeExtractions, reAsksAnswered, sanitizeExtracted, extractFields, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -170,10 +170,16 @@ function systemPrompt(): string {
   return composedPrompt;
 }
 
-/** The deterministic answer, in the same shape as the model's. */
+/** The deterministic answer, in the same shape as the model's.
+    PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC FOLLOWUP.
+    ENSURE THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI BEFORE THE NEXT
+    QUESTION OR LATER QUESTION OR FOLLOW UP QUESTION SURFACES."): the rules
+    pass PINS fields, it never asks a question. The followUp is always
+    null here — only the model's review (below) may surface a follow-up. */
 function rulesResult(questionKey: string, answer: string, answers: Answers): ClarifyResult {
+  void questionKey;
   const extracted = extractFields(answer, answers);
-  return { extracted, followUp: followUpFor(questionKey, answer, answers), source: "rules" };
+  return { extracted, followUp: null, source: "rules" };
 }
 
 /** Calls Mistral chat completions with the strict schema. Throws on any
@@ -294,8 +300,10 @@ export async function POST(request: Request) {
        can answer in a few typed words. Anything longer than two sentences
        is off-spec, and anything that tells them to pick or select from a
        list describes a form this card never shows (followUpAskable) — both
-       are dropped, and the deterministic pass asks the same gap in Ally's
-       own voice instead, or nothing. */
+       are dropped. PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC
+       FOLLOWUP."): there is NO deterministic stand-in for a dropped or
+       failed follow-up; when the model does not write one, nothing is
+       asked. The wired questions carry the flow. */
     const asked = typeof (raw as Record<string, unknown>).follow_up === "string";
     const followUpText = asked
       ? String((raw as Record<string, unknown>).follow_up)
@@ -306,15 +314,16 @@ export async function POST(request: Request) {
       : "";
     /* PM request 2026-12-03: never a duplicate follow-up. The model's
        question is dropped when it asks about a field the answers already
-       hold - and the deterministic follow-up, which refuses answered
-       gaps by construction, answers in its place (or nothing does). */
+       hold. PM rule 2026-12-04: a dropped follow-up is never replaced by a
+       deterministic one — when the model does not write one, nothing is
+       asked. */
     const usable =
       followUpAskable(followUpText) &&
       followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2 &&
       !reAsksAnswered(followUpText, answers);
     const followUp: FollowUp | null = usable
       ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
-      : followUpFor(questionKey, answer, answers);
+      : null;
     const result: ClarifyResult = {
       extracted,
       followUp,
@@ -331,7 +340,7 @@ export async function POST(request: Request) {
        outside (PM 2026-12-03). */
     console.warn(`clarify: Mistral failed for question ${questionKey || "(none)"} - ${
       e instanceof Error ? `${e.name}: ${e.message}` : String(e)
-    }; the deterministic pass answered instead`);
+    }; the rules pass pinned fields, and NO follow-up question was asked (PM rule 2026-12-04: no deterministic follow-up)`);
     return Response.json(rulesResult(questionKey, answer, answers));
   }
 }
