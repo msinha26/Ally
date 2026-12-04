@@ -899,32 +899,12 @@ export const QUESTIONS: Question[] = [
     appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "moved_with"),
   },
 
-  /* --- where their day happens, worded for WHO they said they are: a
-         student's college, a homemaker's spouse's office — and never asked
-         of someone just visiting. --- */
-  {
-    key: "anchor_address", group: "essential",
-    prompt: "Where's your office or college?",
-    help: "Ally uses travel time from here, not distance. In Bengaluru those are very different things.",
-    type: "area",
-    promptFor: (a) =>
-      a.moved_reason === "I'm a homemaker, not working right now"
-        ? (a.moved_with === "With family" || a.moved_with === "Family joining later"
-            ? "Where does your family head to work or college?"
-            : "Where does your day usually happen?")
-        : a.moved_reason === "I moved for my studies"
-          ? "Where's your college?"
-          : a.moved_reason === "I moved for a job"
-            ? "Where's your office?"
-            : "Where does your day usually happen?",
-    /* Skipped only when the answer actually says where the day happens —
-        an office, a college, a campus. Where they LIVE is a different
-        question, and saying it must never swallow this one. */
-    appliesWhen: (a) =>
-      isNew(a) &&
-      a.moved_reason !== "I'm here on a staycation or travelling" &&
-      !coveredBy(a.about_you ?? "", "where_you_work"),
-  },
+  /* PM rule 2026-12-04 ("This question makes no sense. Pls remove", on the
+     "Where does your day usually happen?" screen): the day-place question
+     is RETIRED from the onboarding flow. The ANCHOR survives as a field:
+     a person can still volunteer where their day happens in the rich
+     answer (anchorIn in clarify.ts pins it into anchor_address), and the
+     Profile's edit screen still sets it. Nothing asks for it here. */
 
   /* --- about you. EACH of these is skipped if question 3 covered it. --- */
   {

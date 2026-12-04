@@ -17,7 +17,7 @@ import { CITY_OPTIONS, STATES_COVERED, registryCitiesInState, stateOfCity } from
 import {
   COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
 } from "../../src/frontend/lib/coverage.ts";
-import { anchorIn } from "../../src/frontend/lib/clarify.ts";
+import { anchorIn, extractFields } from "../../src/frontend/lib/clarify.ts";
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no
    test data."): the area names a free-text answer may pin are the
    ACTIVE city's RUNTIME areas now, so Bengaluru's list is warmed here
@@ -241,7 +241,9 @@ describe("new or settled changes the flow", () => {
   });
 
   test("a settled person has a noticeably shorter flow", () => {
-    assert.ok(keys(settled).length < keys(newcomer).length - 4);
+    /* One newcomer question fewer since the PM rule of 2026-12-04 retired
+       the day-place question, so the honest gap is one smaller. */
+    assert.ok(keys(settled).length < keys(newcomer).length - 3);
   });
 });
 
@@ -272,43 +274,26 @@ describe("which of these best describes you", () => {
 
   test("it comes before the office question, the stay length and who came", () => {
     const order = keys(newcomer);
-    assert.ok(order.indexOf("moved_reason") < order.indexOf("anchor_address"));
     assert.ok(order.indexOf("moved_reason") < order.indexOf("stay_length"));
     assert.ok(order.indexOf("moved_reason") < order.indexOf("moved_with"));
   });
 });
 
-describe("where your day happens", () => {
-  const q = questionByKey("anchor_address")!;
-
-  test("a student is asked for their college, a homemaker with family for the family's", () => {
-    assert.equal(q.promptFor!({ ...newcomer, moved_reason: "I moved for my studies" }), "Where's your college?");
-    assert.equal(
-      q.promptFor!({ ...newcomer, moved_reason: "I'm a homemaker, not working right now", moved_with: "With family" }),
-      "Where does your family head to work or college?",
-    );
-    assert.equal(q.promptFor!({ ...newcomer, moved_reason: "I moved for a job" }), "Where's your office?");
+/* PM rule 2026-12-04 ("This question makes no sense. Pls remove"): the
+   day-place question is retired from the flow. What survives is the
+   FIELD: a volunteered day-place in the rich answer still pins the
+   anchor, and the Profile's edit screen still sets it. */
+describe("the day-place question is retired, the anchor is not", () => {
+  test("no question asks where the day happens any more", () => {
+    assert.ok(!QUESTIONS.some((q) => q.key === "anchor_address"));
+    assert.ok(!keys(newcomer).includes("anchor_address"));
   });
 
-  test("someone on a staycation or travelling is never asked", () => {
-    assert.ok(!keys({ ...newcomer, moved_reason: "I'm here on a staycation or travelling" }).includes("anchor_address"));
-  });
-
-  test("someone whose answer says where their day happens is not asked again", () => {
-    const saidIt = { ...newcomer, about_you: "I'm renting a flat in Koramangala and my office is in Whitefield." };
-    assert.ok(!keys(saidIt).includes("has_place"));
-    assert.ok(!keys(saidIt).includes("home_area"));
-    assert.ok(!keys(saidIt).includes("anchor_address"));
-  });
-
-  /* The live complaint: the person said where they LIVE, the office
-     question never fired, and Home then claimed an office anyway. Where
-     they live must never swallow the office question. */
-  test("saying only where you live does not skip the office question", () => {
-    const onlyLives = { ...newcomer, about_you: "I'm renting a flat in Koramangala." };
-    assert.ok(!keys(onlyLives).includes("has_place"));
-    assert.ok(!keys(onlyLives).includes("home_area"));
-    assert.ok(keys(onlyLives).includes("anchor_address"), "the office question is still asked");
+  test("a volunteered day-place still pins the anchor field", () => {
+    const day = "My day is usually in Koramangala";
+    assert.equal(anchorIn(day), "Koramangala");
+    const out = extractFields(day, {} as never);
+    assert.equal(out.anchor_address, "Koramangala");
   });
 });
 
@@ -514,17 +499,6 @@ describe("coverage: a question is never asked twice", () => {
     assert.match(help, /more detailed and accurate/i, "it asks for detail");
     assert.match(help, /personalised for your needs/i, "and promises personalisation back");
     for (const k of Object.keys(COVERS)) {
-      /* where_you_work is the one exception (PM request 2026-12-03: the
-         "My day is usually in" chip was badly and confusingly phrased, so
-         the chip is gone). The topic is not lost: the anchor question
-         asks it on its own wired screen, "Where's your office?" for a
-         working person and "Where does your day usually happen?" for
-         anyone else. */
-      if (k === "where_you_work") {
-        assert.equal(questionByKey("anchor_address")!.type, "area",
-          "where_you_work has a wired question of its own, chip or not");
-        continue;
-      }
       assert.ok(
         ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
         `topic "${k}" needs a chip, or nobody asks for it`,
@@ -586,23 +560,12 @@ describe("coverage: a question is never asked twice", () => {
     assert.ok(afterHome.includes("profession") === false, "no work question for someone not working");
   });
 
-  test("where the day happens is asked of anyone, working or not", () => {
-    const anchor = questionByKey("anchor_address")!;
-    /* The chip answer anyone can give, office or not. */
-    const day = "My day is usually in Koramangala";
-    assert.ok(coveredBy(day, "where_you_work"));
-    const after = keys({ ...newcomer, about_you: day });
-    assert.ok(!after.includes("anchor_address"), "the anchor question was answered in the text");
-    assert.equal(anchorIn(day), "Koramangala", "and the anchor was pinned from it");
-    /* The occupation categories include not-working lives. */
+  test("the occupation categories include not-working lives", () => {
+    /* PM rule 2026-12-04 retired the day-place question; the occupation
+       question itself still covers the not-working lives. */
     const occupation = questionByKey("occupation")!;
     assert.ok((occupation.options ?? []).includes("Currently not working"));
     assert.ok((occupation.options ?? []).includes("Retired"));
-    /* A homemaker is asked where their DAY happens, not where their office is. */
-    assert.equal(
-      anchor.promptFor!({ moved_reason: "I'm a homemaker, not working right now" }),
-      "Where does your day usually happen?",
-    );
   });
 });
 
