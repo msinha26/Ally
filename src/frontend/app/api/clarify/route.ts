@@ -1,30 +1,28 @@
 /* ---------------------------------------------------------------------------
-   POST /api/clarify — the LIVE half of the onboarding clarifier.
+   POST /api/clarify — the AI review of a free-text onboarding answer.
 
-   The person answered a free-text question; Ally reads the answer back for
-   the structured fields it can fill (an area, eating preferences, languages,
-   how they take their coffee) and, if the answer only half-says something
-   the coverage rule is about to skip, writes ONE deep-dive question about
-   exactly that gap.
+   PM rule 2026-12-04 ("REMOVE DETERMINISTIC LAYER DURING ONBOARDING. NO
+   DETERMINISTIC RULES SHOULD BE FLLOWED IN ANALYSING CUSTOMER INPUT. NO
+   DETERMINISTIC RULE SHOYLD BE FOLLOWED IN SUGGESTING NEXT OR LATER
+   QUESTIONS"): this route is now the ONLY reader of a free-text answer
+   and the ONLY suggester of follow-up questions and skips. The
+   deterministic pass (lib/clarify.ts extractFields, the coverage rule in
+   lib/coverage.ts, and the deterministic gates on the model's output) is
+   DELETED. When the call cannot answer — no key, a timeout, a refusal,
+   an off-spec reply — nothing is pinned, no follow-up surfaces and no
+   question is skipped: the answer is stored exactly as written and the
+   wired questions carry the flow. There is no deterministic stand-in,
+   per the same rule that retired the deterministic follow-up.
 
-   TWO SOURCES, ONE CONTRACT:
-   - MISTRAL_API_KEY set: the answer goes to Mistral chat completions with a
-     STRICT JSON schema (the model may only name values from the same option
-     lists the UI shows), and the reply is funnelled through
-     sanitizeExtracted, which keeps what matches a stored option exactly and
-     drops everything else. The model proposes; the rules decide.
-   - No key, a timeout, a refusal, or an off-spec reply: the deterministic
-     pass in lib/clarify.ts answers instead. Same response shape, same
-     guarantees. This is the repo's standing pattern (the schematic map when
-     the Maps key is absent), so the demo works offline and the tests stay
-     deterministic: they test the rules path, and the model path inherits
-     the same sanitizer.
-
-   WHAT IS SENT TO THE MODEL: the question's prompt, the answer, and the
-   option lists — nothing else. Never other people's data, never the whole
-   answer set. The prompt carries Ally's privacy rule as a hard instruction:
-   no questions about health, religion, caste or anything the PRD forbids,
-   and the model is told to return null rather than guess.
+   WHAT IS SENT TO THE MODEL: the question's prompt, the answer, the
+   option lists, what the person already told Ally, and the wired
+   questions that may come next — nothing else. Never other people's
+   data. The prompt carries Ally's privacy rule as a hard instruction:
+   no questions about health, religion, caste or anything the PRD
+   forbids, and the model is told to return null rather than guess. The
+   model's reply is funnelled through sanitizeExtracted, which keeps
+   what matches a stored option exactly and drops everything else —
+   storage hygiene, not a second reading.
    --------------------------------------------------------------------------- */
 
 import {
@@ -33,7 +31,7 @@ import {
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  followUpAskable, knownAreaNames, mergeExtractions, reAsksAnswered, sanitizeExtracted, extractFields, validSkips,
+  knownAreaNames, sanitizeExtracted, validSkips,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -49,7 +47,7 @@ const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
    is indistinguishable from no key at all (PM 2026-12-03: "MISTRAL_API_KEY
    is already set" - the question became WHICH path actually runs). */
 if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "production") {
-  console.log(API_KEY ? `clarify: Mistral live (${MODEL}, both passes merged)` : "clarify: Mistral off - MISTRAL_API_KEY is not set; the deterministic pass reads every answer");
+  console.log(API_KEY ? `clarify: Mistral live (${MODEL}, the only reader of a free-text answer)` : "clarify: Mistral off - MISTRAL_API_KEY is not set; free-text answers are stored as written, nothing is pinned, no follow-up is asked and no question is skipped (PM rule 2026-12-04: no deterministic layer during onboarding)");
 }
 const TIMEOUT_MS = 8000;
 
@@ -162,29 +160,30 @@ function extractionSchema(areaNames: string[]) {
 /* The system message is the COMPOSED prompt (lib/prompts/): the versioned
    onboarding-clarifier file with the shared guardrail and voice blocks
    filled in, per PRD 12.3 and 12.6. If any prompt file is unreadable, the
-   compose call throws here and the route falls back to the deterministic
-   pass — a half-prompt is never sent to the model. */
+   compose call throws here and the route returns the empty result — a
+   half-prompt is never sent to the model, and nothing is read by rules
+   instead (PM rule 2026-12-04). */
 let composedPrompt: string | null = null;
 function systemPrompt(): string {
   if (composedPrompt === null) composedPrompt = composeSystemPrompt();
   return composedPrompt;
 }
 
-/** The deterministic answer, in the same shape as the model's.
-    PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC FOLLOWUP.
-    ENSURE THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI BEFORE THE NEXT
-    QUESTION OR LATER QUESTION OR FOLLOW UP QUESTION SURFACES."): the rules
-    pass PINS fields, it never asks a question. The followUp is always
-    null here — only the model's review (below) may surface a follow-up. */
-function rulesResult(questionKey: string, answer: string, answers: Answers): ClarifyResult {
-  void questionKey;
-  const extracted = extractFields(answer, answers);
-  return { extracted, followUp: null, source: "rules" };
+/** The empty result returned when the review cannot answer (no key, a
+    timeout, a refusal, an off-spec reply). PM rule 2026-12-04 ("REMOVE
+    DETERMINISTIC LAYER DURING ONBOARDING. NO DETERMINISTIC RULES SHOULD
+    BE FLLOWED IN ANALYSING CUSTOMER INPUT. NO DETERMINISTIC RULE SHOYLD
+    BE FOLLOWED IN SUGGESTING NEXT OR LATER QUESTIONS"): no deterministic
+    pass reads the answer instead, so nothing is pinned, no follow-up is
+    asked and no question is skipped. The answer is stored as written. */
+function noneResult(): ClarifyResult {
+  return { extracted: {}, followUp: null, source: "none" };
 }
 
 /** Calls Mistral chat completions with the strict schema. Throws on any
-    failure; the caller falls back to the rules. Nothing here is trusted
-    until sanitizeExtracted has seen it. */
+    failure; the caller then returns the empty result (there is no
+    deterministic fallback any more). Nothing here is trusted until
+    sanitizeExtracted has seen it. */
 /** What the person already told Ally, as short "key: value" lines — the
       context instruction 5 binds the follow-up to. Only what exists, only
       short values (long free text stays in its own answer line), capped, so
@@ -271,11 +270,12 @@ export async function POST(request: Request) {
   const answer = (body.answer ?? "").trim();
   const answers: Answers = body.answers ?? {};
 
-  /* Nothing to read: no answer, or a question Ally never asks in free text. */
-  if (!answer) return Response.json(rulesResult(questionKey, "", answers));
+  /* Nothing to read: no answer. */
+  if (!answer) return Response.json(noneResult());
 
-  /* No key (the default, and the offline demo): the deterministic pass. */
-  if (!API_KEY) return Response.json(rulesResult(questionKey, answer, answers));
+  /* No key: no review happens, and no deterministic pass exists to read
+     the answer instead (PM rule 2026-12-04). */
+  if (!API_KEY) return Response.json(noneResult());
 
   try {
     const raw = await callMistral(questionKey, prompt, answer, answers, body.upcoming ?? []);
@@ -285,50 +285,35 @@ export async function POST(request: Request) {
       const escalated: ClarifyResult = { extracted: {}, followUp: null, source: "mistral" };
       return Response.json({ ...escalated, distress: true });
     }
-    /* PM question 2026-12-03: BOTH passes run, never just the model's.
-       The model's structured picks are validated by sanitizeExtracted;
-       the deterministic pass pins the free-text fields the schema does
-       not carry (profession, passion, native place, ...). Merged, the
-       rules win any key both claim - the model adds, it never
-       overwrites. Without this, enabling the model would LOSE every
-       free-text pin the keyword read would have caught. */
-    const extracted = mergeExtractions(
-      sanitizeExtracted(raw, answers, "mistral", answer),
-      extractFields(answer, answers),
-    );
-    /* The model's follow-up, only if it is a short plain sentence a person
-       can answer in a few typed words. Anything longer than two sentences
-       is off-spec, and anything that tells them to pick or select from a
-       list describes a form this card never shows (followUpAskable) — both
-       are dropped. PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC
-       FOLLOWUP."): there is NO deterministic stand-in for a dropped or
-       failed follow-up; when the model does not write one, nothing is
-       asked. The wired questions carry the flow. */
-    const asked = typeof (raw as Record<string, unknown>).follow_up === "string";
-    const followUpText = asked
-      ? String((raw as Record<string, unknown>).follow_up)
-          .replace(/[<>`*_]/g, "")
-          .replace(/\s+/g, " ")
-          .trim()
-          .slice(0, 160)
-      : "";
-    /* PM request 2026-12-03: never a duplicate follow-up. The model's
-       question is dropped when it asks about a field the answers already
-       hold. PM rule 2026-12-04: a dropped follow-up is never replaced by a
-       deterministic one — when the model does not write one, nothing is
-       asked. */
-    const usable =
-      followUpAskable(followUpText) &&
-      followUpText.split(/[.?!]/).filter((s) => s.trim()).length <= 2 &&
-      !reAsksAnswered(followUpText, answers);
-    const followUp: FollowUp | null = usable
+    /* PM rule 2026-12-04 ("REMOVE DETERMINISTIC LAYER DURING ONBOARDING"):
+       the model's reading is the ONLY reading. sanitizeExtracted is
+       storage hygiene (option-list validation, caps, markup stripping),
+       never a second, deterministic opinion on the person's words. */
+    const extracted = sanitizeExtracted(raw, answers);
+    /* The model's follow-up, as written. PM rule 2026-12-04 ("NO
+       DETERMINISTIC RULE SHOULD BE FOLLOWED IN SUGGESTING NEXT OR LATER
+       QUESTIONS"): no deterministic gate (followUpAskable,
+       reAsksAnswered) judges the question any more — the schema and the
+       prompt's own instructions bind the model, and the model's wording
+       stands. Only markup is stripped and the text capped. When the
+       model writes none, nothing is asked; there is no deterministic
+       stand-in. */
+    const followUpText =
+      typeof (raw as Record<string, unknown>).follow_up === "string"
+        ? String((raw as Record<string, unknown>).follow_up)
+            .replace(/[<>`*_]/g, "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 160)
+        : "";
+    const followUp: FollowUp | null = followUpText
       ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
       : null;
     const result: ClarifyResult = {
       extracted,
       followUp,
       source: "mistral",
-      skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? [], answer),
+      skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? []),
     };
     return Response.json(result);
   } catch (e) {
@@ -340,7 +325,7 @@ export async function POST(request: Request) {
        outside (PM 2026-12-03). */
     console.warn(`clarify: Mistral failed for question ${questionKey || "(none)"} - ${
       e instanceof Error ? `${e.name}: ${e.message}` : String(e)
-    }; the rules pass pinned fields, and NO follow-up question was asked (PM rule 2026-12-04: no deterministic follow-up)`);
-    return Response.json(rulesResult(questionKey, answer, answers));
+    }; nothing was pinned, NO follow-up was asked and NO question was skipped (PM rule 2026-12-04: no deterministic layer during onboarding)`);
+    return Response.json(noneResult());
   }
 }

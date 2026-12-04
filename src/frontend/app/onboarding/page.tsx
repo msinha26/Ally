@@ -2,22 +2,25 @@
 
 /* S4 — Onboarding (Journey 1 step 8). S5 follows at /onboarding/review.
 
-   The catalogue, the branching, the coverage rule and the clarifier (the
-   deep-dive follow-up and the mapping of free text back to stored fields)
-   live in lib/onboarding.ts, lib/coverage.ts and lib/clarify.ts, so they
-   can be tested. This file only renders them. Both modules carry the note
-   about the five mandatory questions and how that diverges from R-03. */
+   The catalogue and the branching live in lib/onboarding.ts, the AI
+   review's response shape and storage hygiene in lib/clarify.ts, so they
+   can be tested. This file only renders them. PM rule 2026-12-04 ("REMOVE
+   DETERMINISTIC LAYER DURING ONBOARDING. NO DETERMINISTIC RULES SHOULD BE
+   FLLOWED IN ANALYSING CUSTOMER INPUT. NO DETERMINISTIC RULE SHOYLD BE
+   FOLLOWED IN SUGGESTING NEXT OR LATER QUESTIONS"): the /api/clarify call
+   (Mistral) is the ONLY reader of a free-text answer and the ONLY
+   suggester of follow-ups and skips. When it cannot answer, the answer
+   is stored as written and nothing else happens. */
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { COVERAGE_LABEL, coveredTopics } from "@/lib/coverage";
 import {
   ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
-import { extractFields, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import { notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import { ALL_STATES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
 /* A place answer is "City, State" once complete, or just the state while
@@ -140,7 +143,6 @@ export default function OnboardingPage() {
   const [listening, setListening] = useState(false);
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
-  const [justCovered, setJustCovered] = useState<string[]>([]);
   /* What extraction pulled out of a free-text answer, as one-line notices
      ("You're staying in Koramangala"), shown on the next screen. */
   const [justNoted, setJustNoted] = useState<string[]>([]);
@@ -155,9 +157,9 @@ export default function OnboardingPage() {
      it is never chained — a reply is not itself followed up. */
   const [followUp, setFollowUp] = useState<{ key: string; fu: FollowUp } | null>(null);
   const [followReply, setFollowReply] = useState("");
-  /* While the clarify route reads a free-text answer (live model call, or
-     the deterministic pass when no key is set), the flow waits and the
-     buttons hold still, so an answer is never read twice. */
+  /* While the clarify route reviews a free-text answer (the live model
+     call), the flow waits and the buttons hold still, so an answer is
+     never read twice. */
   const [thinking, setThinking] = useState(false);
   /* A multi-select's live state: which options are on right now. Hydrated
      from the stored answer when the person comes back to the question. */
@@ -200,8 +202,9 @@ export default function OnboardingPage() {
     setDraft(" ");
   };
 
-  /* The flow the person walks: the catalogue's own rules (appliesWhen)
-     MINUS the questions the reading skipped. A question named as skipped
+  /* The flow the person walks: the catalogue's own branch rules
+     (appliesWhen, which read only explicit answers) MINUS the questions
+     the AI review skipped. A question named as skipped
      must actually disappear from the flow — the "Ally won't ask you
      these" notice names them, so asking one right after that notice is
      a broken promise (the live defect of 2026-12-03: the notice listed
@@ -255,46 +258,34 @@ export default function OnboardingPage() {
   const isLast = index + 1 >= applicable.length;
 
 
-  /* The clarify route reads the answer back: extraction + the deep-dive
-     follow-up, from the live model when MISTRAL_API_KEY is set, deterministic
-     rules otherwise. The LOCAL extraction always runs too and is merged
-     under the route's result: the model's schema covers its own four fields
-     (area, food, drink, languages), while the whole-person set (marital
-     status, what you do, your work, native place, gender, and the rest,
-     2026-12-03) is read by rules only — so whichever path answers, every
-     field the text pins lands, and the person's flow never depends on a
-     network call. */
+  /* The clarify route reads the answer back: the AI review (Mistral) is
+     the ONLY reader of a free-text answer and the ONLY suggester of a
+     follow-up or a skip (PM rule 2026-12-04: "REMOVE DETERMINISTIC LAYER
+     DURING ONBOARDING. NO DETERMINISTIC RULES SHOULD BE FLLOWED IN
+     ANALYSING CUSTOMER INPUT. NO DETERMINISTIC RULE SHOYLD BE FOLLOWED IN
+     SUGGESTING NEXT OR LATER QUESTIONS"). When the call cannot answer —
+     no key, a timeout, a failure — the answer is stored exactly as
+     written: nothing is pinned, no follow-up surfaces, no question is
+     skipped. There is no deterministic stand-in. */
   async function clarifyAnswer(
     questionKey: string, promptText: string, answer: string, ans: Answers,
     upcoming: UpcomingQuestion[]
   ): Promise<ClarifyResult> {
-    /* PM rule 2026-12-04 ("NO QUESTION SHOULD BE DETERMINISTIC FOLLOWUP.
-       ENSURE THAT EVERY QUESTION AND ANSWER IS REVIEWED BY AI BEFORE THE
-       NEXT QUESTION OR LATER QUESTION OR FOLLOW UP QUESTION SURFACES."):
-       when the review call cannot answer, NO follow-up surfaces — the rules
-       pin fields, they never ask a question. */
-    const local: ClarifyResult = {
-      extracted: extractFields(answer, ans),
-      followUp: null,
-      source: "rules",
-    };
+    const none: ClarifyResult = { extracted: {}, followUp: null, source: "none" };
     try {
       const res = await fetch("/api/clarify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: questionKey, prompt: promptText, answer, answers: ans, upcoming }),
       });
-      if (!res.ok) return local;
+      if (!res.ok) return none;
       const data = await res.json();
       if (data?.extracted && (!data.followUp || typeof data.followUp.prompt === "string")) {
-        /* Rules under model: both sides only fill still-unanswered fields and
-           both are validated against the same option lists, so the merge is
-           safe whichever value wins a shared key. */
-        return { ...data, extracted: { ...local.extracted, ...data.extracted } };
+        return data as ClarifyResult;
       }
-      return local;
+      return none;
     } catch {
-      return local;
+      return none;
     }
   }
 
@@ -317,23 +308,16 @@ export default function OnboardingPage() {
       nextSkipped[pairKey] = false;
     }
 
-    /* Report what question 3 covered, so the shorter flow is legible rather
-       than just mysteriously shorter. */
-    if (q.key === "about_you" && stored) setJustCovered(coveredTopics(stored));
-    else if (justCovered.length > 0) setJustCovered([]);
     if (justNoted.length > 0) setJustNoted([]);
     setDistress(false);
 
-    /* A free-text answer is also READ, not just stored: the clarify route
-       reads it back — live model when a key is set, deterministic rules
-       otherwise — and whatever it pins down (an area, what they eat, how
-       they take their coffee, their languages, single or married, what they
-       do, their work, their native place, how to address them, what they
-       dislike) is mapped onto the structured fields Ally keeps, so the
-       coverage skip never costs the value itself. Extraction only fills
-       fields still unanswered, and every value is validated against the
-       same option lists the chips show: the model proposes, the rules
-       decide, and the whole-person set never touches the model at all. */
+    /* A free-text answer is also READ, not just stored: the AI review (the
+       clarify route) reads it back and whatever it pins down (an area, what
+       they eat, how they take their coffee, their languages, single or
+       married, what they do, their work, their native place, how to address
+       them, what they dislike) is mapped onto the structured fields Ally
+       keeps. The review only fills fields still unanswered, and every
+       value is validated against the same option lists the chips show. */
     /* PM 2026-12-03 ("NO. KEY IS SET." - the AI was never called for most
        answers, by design): the reading used to run ONLY on long answers.
        A typed answer (type "text") is just as much the person's own words,
@@ -343,9 +327,9 @@ export default function OnboardingPage() {
        preference, and the privacy rule keeps it out of every model call. */
     if (stored !== null && (q.type === "long" || (q.type === "text" && q.key !== "name"))) {
       setThinking(true);
-      /* The wired questions that would come next, for the reading's
-         duplicity/irrelevance screen (prompt v4). Their base prompts;
-         appliesWhen has already filtered what doesn't apply by rule. */
+      /* The wired questions that would come next, for the review's
+         already-answered/irrelevance screen (prompt v8). Their base
+         prompts; appliesWhen has already filtered what cannot apply. */
       const upcoming: UpcomingQuestion[] = applicable
         .slice(index + 1)
         .map((x) => ({ key: x.key, prompt: x.prompt, mandatory: !!x.mandatory }));
@@ -357,23 +341,20 @@ export default function OnboardingPage() {
       Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
 
-      /* The screen's verdict: wired questions that were already answered
-         or cannot matter to this person are skipped before they are shown,
-         each by its key (validated against the upcoming list and never a
-         mandatory one, server-side). Named in the notice, so the shorter
-         flow says why it is shorter. */
-      /* Skipped silently (PM request 2026-12-03): the person is never
-          shown the questions that were skipped — the flow is simply
-          shorter. The "Thanks, that covered a lot" recap already says
-          why, without reciting the internal question bank. */
+      /* The review's verdict: wired questions it says were already
+         answered are skipped before they are shown, each by its key
+         (validated against the upcoming list and never a mandatory one,
+         server-side). Skipped silently (PM request 2026-12-03): the flow
+         is simply shorter. PM rule 2026-12-04: only the review ever
+         names a skip — no keyword rule does. */
       if (r.skip && r.skip.length > 0) {
         for (const k of r.skip) nextSkipped[k] = true;
       }
 
-      /* And if the answer covered a topic but left the structured part
-         unpinned, ONE deep-dive question about exactly that gap, before
-         the flow moves on — the last chance, because coverage is about to
-         skip the structured question. Skippable like everything optional. */
+      /* And when the review wrote ONE follow-up question about the gap it
+         saw, it is asked before the flow moves on. Skippable like
+         everything optional, and only ever written by the review — no
+         deterministic stand-in (PM rule 2026-12-04). */
       if (r.followUp) {
         const fu: FollowUp = r.followUp;
         setAnswers(nextAnswers);
@@ -424,30 +405,37 @@ export default function OnboardingPage() {
     setI(next);
   }
 
-  /* Saving the follow-up: the reply is appended to the answer it deep-dives
-     (so the profile stays the person's own words), read by the same
-     extraction, and the flow continues. Skipping goes straight on: a gap
-     costs one optional field, never a wall. */
-  function saveFollowUp(reply: string | null) {
+/* Saving the follow-up: the reply is appended to the answer it
+    deep-dives (so the profile stays the person's own words), read by the
+    same AI review (never a deterministic read — PM rule 2026-12-04:
+    "NO DETERMINISTIC RULES SHOULD BE FLLOWED IN ANALYSING CUSTOMER
+    INPUT"), and the flow continues. When the review cannot answer, the
+    reply is still stored as written; nothing else is pinned. Skipping
+    goes straight on: a gap costs one optional field, never a wall. */
+  async function saveFollowUp(reply: string | null) {
     const entry = followUp!;
     const nextAnswers: Answers = { ...answers };
+    const nextSkipped = { ...skipped };
     if (reply) {
       nextAnswers[entry.key] = `${nextAnswers[entry.key] ?? ""} ${reply}`.trim();
-      const extracted = extractFields(reply, nextAnswers);
-      const noted = notedLines(extracted);
-      Object.assign(nextAnswers, extracted);
+      setThinking(true);
+      const upcoming: UpcomingQuestion[] = applicable
+        .slice(index + 1)
+        .map((x) => ({ key: x.key, prompt: x.prompt, mandatory: !!x.mandatory }));
+      const r = await clarifyAnswer(entry.key, entry.fu.prompt, reply, nextAnswers, upcoming);
+      setThinking(false);
+      if (r.distress) setDistress(true);
+      const noted = notedLines(r.extracted);
+      Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
+      if (r.skip && r.skip.length > 0) {
+        for (const k of r.skip) nextSkipped[k] = true;
+      }
       setAnswers(nextAnswers);
     }
-    /* The covered-topics recap showed once, with the question that
-        covered them (and the follow-up it spawned). It never repeats on
-        later screens (PM request 2026-12-03) — the "Ally noted" section
-        below carries what the follow-up pinned, so the two never say
-        the same thing on one screen. */
-    if (justCovered.length > 0) setJustCovered([]);
     setFollowUp(null);
     setFollowReply("");
-    advance(nextAnswers, skipped, entry.key);
+    advance(nextAnswers, nextSkipped, entry.key);
   }
 
   function goBack() {
@@ -457,7 +445,6 @@ export default function OnboardingPage() {
     setDetail("");
     setSideDraft("");
     setCityState("");
-    setJustCovered([]);
     setJustNoted([]);
     setDistress(false);
     setFollowUp(null);
@@ -482,26 +469,6 @@ export default function OnboardingPage() {
             </p>
           </div>
 
-          {/* What question 3 already answered, and how many questions it saved. */}
-          {justCovered.length > 0 && (
-            <div className="notice notice-info" role="status">
-              <strong>Thanks, that covered a lot.</strong>
-              {/* Bullets, not a paragraph: several per row, scannable
-                  (PM request 2026-12-03). Pills reuse .chip, but these are
-                  statements, not buttons. */}
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-                {justCovered.map((k) => (
-                  <span key={k} className="chip" style={{ cursor: "default", minHeight: 28, padding: "0 10px", fontSize: 12 }}>
-                    {COVERAGE_LABEL[k]}
-                  </span>
-                ))}
-              </div>
-              {/* PM rule 2026-12-04: "Remove this from display - Those 12
-                  questions are skipped. // User doesn't need to know how
-                  many questions were skipped." The count sentence is gone;
-                  the chips say which topics the answer already covered. */}
-            </div>
-          )}
 
           {/* What free-text answers pinned down by themselves, so the flow
               can say "noted" instead of silently storing a field. */}

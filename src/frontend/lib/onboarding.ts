@@ -27,7 +27,6 @@
    question that removes the most work later.
    =========================================================================== */
 
-import { coveredBy } from "./coverage.ts";
 import { CITY_OPTIONS } from "./cities.ts";
 
 export type QType =
@@ -131,7 +130,6 @@ export const IS_NEW_YES = "Yes, I'm new here";
 export const IS_NEW_NO = "No, I've been living here a while";
 
 const isNew = (a: Answers) => a.is_new === IS_NEW_YES;
-const notCovered = (key: string) => (a: Answers) => !coveredBy(a.about_you ?? "", key);
 
 /* ------------------------------------------------- name and place rules --- */
 
@@ -613,9 +611,10 @@ export const isRealPlace = (v: string): boolean => {
     people, what you want from the city — and who you are: languages,
     single or married, what you do, your work, your passions, why you moved,
     what you'd never want suggested, how to address you, meeting people
-    through Ally, where you're from, and who's coming with you. Every
-    coverage key has a chip, or
-    nobody asks for the topic (a unit test pins this). */
+    through Ally, where you're from, and who's coming with you. The
+    chips are what the AI review is told to read for; whatever the answer
+    covers, the review — not a keyword rule — keeps the question from
+    being asked twice (PM rule 2026-12-04). */
 /* A chip can ask for one topic or, after the 2026-12-03 merge request
     ("PLS KEEP THEM UNIQUE. REMOVE DUPLICATION"), several: `also` names the
     extra topics its answer covers, so one sentence answers every question
@@ -639,8 +638,8 @@ export const ABOUT_YOU_CHIPS: {
   { key: "meeting_people", label: "Meeting people", seed: "With new people, I " },
   { key: "hopes", label: "What I want here", seed: "What I'm hoping for here: " },
   /* Who you are: the whole-person set (2026-12-03). Say it here and the
-     question is never asked again — the deterministic read (clarify.ts)
-     pins the stored value from the text. */
+     AI review may pin the stored value and keep the question from being
+     asked again; no deterministic read exists (PM rule 2026-12-04). */
   { key: "languages", label: "Languages I speak", seed: "I speak " },
   { key: "marital_status", label: "Single or married", seed: "Single or married: I'm " },
   /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
@@ -659,9 +658,8 @@ export const ABOUT_YOU_CHIPS: {
   /* PM report 2026-12-04: "Why is this question prompted? User already
      specified in a previous question that the user is moving because her
      husband shifted due to work." The same sentence answers WHO is
-     coming, so the topic gets a chip and movedWithIn pins the stored
-     option from it. The starter names no person on its own, so a tapped
-     and abandoned chip grounds nothing (the empty-chip rule). */
+     coming, so the topic gets a chip and the AI review can read who is
+     coming from it. The starter names no person on its own. */
   { key: "moved_with", label: "Who's coming with me", seed: "Who's coming with me: ", onlyWhen: isNew },
   { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
   /* PM request 2026-12-03: the chip says "Gender" plainly now - the
@@ -806,8 +804,14 @@ export const QUESTIONS: Question[] = [
         : ["Within the last year", "One to three years ago", "Three to five years ago", "More than five years ago"],
   },
 
-  /* --- 3. the rich answer. Mandatory, and everything it covers is skipped
-         below, so answering it well is the shortest path through the rest. --- */
+  /* --- 3. the rich answer. Mandatory. PM rule 2026-12-04 ("REMOVE
+         DETERMINISTIC LAYER DURING ONBOARDING. NO DETERMINISTIC RULES
+         SHOULD BE FLLOWED IN ANALYSING CUSTOMER INPUT. NO DETERMINISTIC
+         RULE SHOYLD BE FOLLOWED IN SUGGESTING NEXT OR LATER QUESTIONS"):
+         nothing a keyword rule reads out of this answer skips a question
+         any more. The AI review of the answer (/api/clarify) is the only
+         thing that may name a later question as already answered, and the
+         wired questions keep their place until it does. --- */
   {
     key: "about_you", group: "you", mandatory: true,
     prompt: "Tell us something about yourself",
@@ -835,7 +839,7 @@ export const QUESTIONS: Question[] = [
     key: "has_place", group: "essential",
     prompt: "Have you found a place to stay yet?", type: "choice",
     options: ["Yes", "Not yet", "Staying somewhere temporary"],
-    appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "housing"),
+    appliesWhen: isNew,
   },
   {
     /* PM rule 2026-12-04 ("This question must allow user to select area
@@ -856,7 +860,6 @@ export const QUESTIONS: Question[] = [
        against the runtime list by name. */
     type: "multi", options: [],
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
-    appliesWhen: (a) => !coveredBy(a.about_you ?? "", "where_you_live"),
   },
 
   /* --- their move, in the order a person tells it: what brought them,
@@ -868,7 +871,7 @@ export const QUESTIONS: Question[] = [
     options: ["I moved for a job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
-    appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "moved_reason"),
+    appliesWhen: isNew,
   },
   {
     key: "stay_length", group: "situation",
@@ -894,38 +897,36 @@ export const QUESTIONS: Question[] = [
     /* PM report 2026-12-04 ("Why is this question prompted? User already
        specified in a previous question that the user is moving because
        her husband shifted due to work"): the rich answer can say who is
-       coming, and movedWithIn pins the stored option from it, so this is
-       asked only when nothing did. */
-    appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "moved_with"),
+       coming, so the AI review of the rich answer may name this question
+       as already answered; no keyword rule does. */
+    appliesWhen: isNew,
   },
 
   /* PM rule 2026-12-04 ("This question makes no sense. Pls remove", on the
      "Where does your day usually happen?" screen): the day-place question
      is RETIRED from the onboarding flow. The ANCHOR survives as a field:
-     a person can still volunteer where their day happens in the rich
-     answer (anchorIn in clarify.ts pins it into anchor_address), and the
-     Profile's edit screen still sets it. Nothing asks for it here. */
+     the Profile's edit screen sets it, and nothing asks for it here (the
+     deterministic anchorIn read that pinned a volunteered day-place is
+     gone with the rest of the layer — PM rule 2026-12-04). */
 
-  /* --- about you. EACH of these is skipped if question 3 covered it. --- */
+  /* --- about you. Nothing a keyword rule reads from question 3 skips
+         any of these (PM rule 2026-12-04); only the AI review of the
+         rich answer may name one as already answered. --- */
   {
     key: "weekdays", group: "you",
     prompt: "What does your typical weekday look like?", type: "long", voice: true,
-    appliesWhen: notCovered("weekdays"),
   },
   {
     key: "weekends", group: "you",
     prompt: "How do you like to spend a weekend?", type: "long", voice: true,
-    appliesWhen: notCovered("weekends"),
   },
   {
     key: "free_time", group: "you",
     prompt: "What would you do with a free evening?", type: "long", voice: true,
-    appliesWhen: notCovered("free_time"),
   },
   {
     key: "hopes", group: "you",
     prompt: "What will make your stay comfortable, pleasant and memorable?", type: "long", voice: true,
-    appliesWhen: notCovered("hopes"),
   },
 
   /* --- more of who they are, matching what Profile and Settings store:
@@ -939,13 +940,11 @@ export const QUESTIONS: Question[] = [
     type: "multi", options: LANGUAGES,
     allowCustom: true,
     help: "Pick from the list and type anything else you speak — Ally keeps your words.",
-    appliesWhen: notCovered("languages"),
   },
   {
     key: "marital_status", group: "you",
     prompt: "Single or married?", type: "choice",
     options: ["Single", "Married", "Prefer not to say"],
-    appliesWhen: notCovered("marital_status"),
   },
   {
     key: "occupation", group: "you",
@@ -956,7 +955,7 @@ export const QUESTIONS: Question[] = [
        never appears - the reading derived "Working professional" from
        her stated profession, so asking the labels again was the same
        question twice. */
-    appliesWhen: (a) => !coveredBy(a.about_you ?? "", "occupation") && !a.occupation,
+    appliesWhen: (a) => !a.occupation,
   },
   {
     key: "profession", group: "you",
@@ -967,9 +966,7 @@ export const QUESTIONS: Question[] = [
        is asked separately, and a homemaker has already said it. The rich
        answer can answer it directly ("I work as a product manager"), which
        both pins the value and skips this. */
-    appliesWhen: (a) =>
-      !coveredBy(a.about_you ?? "", "profession") &&
-      /Working professional|Freelancer/.test(a.occupation ?? ""),
+    appliesWhen: (a) => /Working professional|Freelancer/.test(a.occupation ?? ""),
   },
   {
     /* The one Profile row onboarding never asked (the 2026-12-03 request):
@@ -988,14 +985,13 @@ export const QUESTIONS: Question[] = [
     help: "Home, before here. Pick the state, then the city.",
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
-    appliesWhen: (a) => !coveredBy(a.about_you ?? "", "native_place") && !a.moved_from,
+    appliesWhen: (a) => !a.moved_from,
   },
   {
     key: "passion", group: "you",
     prompt: "What are you passionate about? What do you do for fun?",
     help: "Hobbies, side projects, the thing you lose track of time doing.",
     type: "long", voice: true,
-    appliesWhen: notCovered("passion"),
   },
   {
     key: "meeting_people", group: "you",
@@ -1004,7 +1000,6 @@ export const QUESTIONS: Question[] = [
     // Personality types with an example each, multi-select: one label never
     // fits a whole person.
     type: "multi", options: PERSONALITY_TYPES,
-    appliesWhen: notCovered("meeting_people"),
   },
   {
     key: "food_veg", group: "you",
@@ -1012,13 +1007,11 @@ export const QUESTIONS: Question[] = [
     type: "multi", options: EATING_PREFERENCES,
     allowCustom: true,
     help: "Anything you eat that isn't here, type it in below — Ally keeps your words.",
-    appliesWhen: notCovered("food_veg"),
   },
   {
     key: "food_drink", group: "you",
     prompt: "Coffee or tea, and how do you take it?", type: "text",
     help: "For example: filter coffee, chai, green tea, black coffee, or none of it.",
-    appliesWhen: notCovered("food_drink"),
   },
 
   /* --- what never to suggest. A hard filter on every later suggestion. --- */
@@ -1027,7 +1020,6 @@ export const QUESTIONS: Question[] = [
     prompt: "Anything you dislike and would never want Ally to suggest?",
     help: "For example: never a mall, never a crowded bar, never a big ticketed event, never anything that needs booking weeks ahead. Ally will never put these in front of you.",
     type: "tags",
-    appliesWhen: notCovered("absolute_nos"),
   },
 
   /* --- private. Shown once, and never to anyone else. --- */
@@ -1039,7 +1031,6 @@ export const QUESTIONS: Question[] = [
     options: ["Woman", "Man", "Other", "Prefer not to say"],
     help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
     privateNote: true,
-    appliesWhen: notCovered("gender"),
   },
   {
     key: "age_band", group: "private",
@@ -1068,7 +1059,6 @@ export const QUESTIONS: Question[] = [
        owns. "Open to both" is the default yes for anyone with no gender
        preference. */
     options: ["Yes, preferably women", "Yes, preferably men", "Yes, open to both", "Not right now"],
-    appliesWhen: notCovered("open_to_meet"),
   },
   {
     key: "checkin_ok", group: "preferences",
@@ -1095,11 +1085,11 @@ export function applicableFor(a: Answers): Question[] {
 }
 
 /** The screens the person actually walks (PM request 2026-12-03): the
-    applicable questions minus the reading's skips, minus any question
+    applicable questions minus the AI review's skips, minus any question
     another question asks on its own screen (moved_from asks the
     destination city). A paired question returns to its own screen the
     moment its host leaves the flow — a settled local, or a move the
-    reading covered — so it is never lost and never asked twice. */
+    review skipped — so it is never lost and never asked twice. */
 export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Question[] {
   const inFlow = applicableFor(a).filter((x) => !skip[x.key]);
   const pairedAway = new Set(

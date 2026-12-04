@@ -14,10 +14,6 @@ import {
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
 import { CITY_OPTIONS, STATES_COVERED, registryCitiesInState, stateOfCity } from "../../src/frontend/lib/cities.ts";
-import {
-  COVERAGE_LABEL, COVERS, coveredBy, coveredTopics, listSentence,
-} from "../../src/frontend/lib/coverage.ts";
-import { anchorIn, extractFields } from "../../src/frontend/lib/clarify.ts";
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no
    test data."): the area names a free-text answer may pin are the
    ACTIVE city's RUNTIME areas now, so Bengaluru's list is warmed here
@@ -98,13 +94,13 @@ describe("the destination city is asked on the move-from screen (PM request 2026
     assert.equal(order.indexOf("city"), 1, "still second, right after the name");
   });
 
-  test("a move the reading covered puts the city back on its own screen", () => {
+  test("a move the AI review skipped puts the city back on its own screen", () => {
     const order = screens(newcomer, { moved_from: true });
-    assert.ok(!order.includes("moved_from"), "covered, so no move screen");
+    assert.ok(!order.includes("moved_from"), "skipped, so no move screen");
     assert.ok(order.includes("city"), "the city is never lost with it");
   });
 
-  test("the city answer the reading already pinned is not asked again", () => {
+  test("a city answer already stored is not asked again", () => {
     const order = screens({ ...newcomer, city: "Pune" });
     assert.ok(!order.includes("city"), "the screen shows it as answered, never asks it again");
   });
@@ -280,20 +276,16 @@ describe("which of these best describes you", () => {
 });
 
 /* PM rule 2026-12-04 ("This question makes no sense. Pls remove"): the
-   day-place question is retired from the flow. What survives is the
-   FIELD: a volunteered day-place in the rich answer still pins the
-   anchor, and the Profile's edit screen still sets it. */
-describe("the day-place question is retired, the anchor is not", () => {
+   day-place question is retired from the flow. The FIELD survives: the
+   Profile's edit screen still sets it. PM rule 2026-12-04 ("REMOVE
+   DETERMINISTIC LAYER DURING ONBOARDING. NO DETERMINISTIC RULES SHOULD BE
+   FLLOWED IN ANALYSING CUSTOMER INPUT"): the deterministic anchorIn read
+   that pinned a volunteered day-place is gone with the rest of the
+   layer — nothing reads free text by rules during onboarding any more. */
+describe("the day-place question is retired", () => {
   test("no question asks where the day happens any more", () => {
     assert.ok(!QUESTIONS.some((q) => q.key === "anchor_address"));
     assert.ok(!keys(newcomer).includes("anchor_address"));
-  });
-
-  test("a volunteered day-place still pins the anchor field", () => {
-    const day = "My day is usually in Koramangala";
-    assert.equal(anchorIn(day), "Koramangala");
-    const out = extractFields(day, {} as never);
-    assert.equal(out.anchor_address, "Koramangala");
   });
 });
 
@@ -412,93 +404,52 @@ describe("what you never want suggested", () => {
 
 /* -------------------------------------------------------------- coverage -- */
 
-describe("coverage: a question is never asked twice", () => {
-  /* Covers every topic the question-3 chips ask about. The bias is towards
-     asking, so a fixture that misses one must still see that question. */
+/* PM rule 2026-12-04 ("REMOVE DETERMINISTIC LAYER DURING ONBOARDING. NO
+   DETERMINISTIC RULES SHOULD BE FLLOWED IN ANALYSING CUSTOMER INPUT. NO
+   DETERMINISTIC RULE SHOYLD BE FOLLOWED IN SUGGESTING NEXT OR LATER
+   QUESTIONS"): the coverage rule is gone. Nothing a keyword rule reads
+   out of the rich answer skips a question any more; the AI review of the
+   answer (/api/clarify) is the only thing that may, by naming a key. */
+describe("no deterministic coverage: the AI review is the only skipper", () => {
+  /* The chips still ask for every topic, so a person CAN say it all here —
+     the review then decides what that covered, not a regex. */
   const RICH =
     "I moved here for work. Weekdays are office and the gym early. Weekends I like a quiet café " +
     "where I can read. With a free evening I'd usually read or walk. I'm not vegetarian. " +
     "Filter coffee, no sugar. I'm quite introverted. I'm hoping to find a couple of regular places.";
-  const PROMPT_TOPICS = [
-    "weekdays", "weekends", "free_time", "hopes", "food_veg", "food_drink", "meeting_people",
-  ];
 
-  test("a rich answer covers every topic the prompt asked for", () => {
-    const covered = coveredTopics(RICH);
-    for (const k of PROMPT_TOPICS) {
-      assert.ok(covered.includes(k), `expected "${k}" to be covered`);
-    }
-  });
-
-  test("and those questions then disappear from the flow", () => {
+  test("a rich answer keeps every topic question in the flow", () => {
     const before = keys(newcomer);
     const after = keys({ ...newcomer, about_you: RICH });
-    for (const k of PROMPT_TOPICS) {
-      assert.ok(before.includes(k), `${k} is asked without the rich answer`);
-      assert.ok(!after.includes(k), `${k} is NOT asked after the rich answer`);
-    }
-    /* "I moved here for work" covers why they moved, so that question goes
-       too (the 2026-12-03 whole-person request: the chips ask for it). */
-    assert.ok(!after.includes("moved_reason"), "why they moved was answered in the text");
-    assert.equal(before.length - after.length, PROMPT_TOPICS.length + 1);
+    assert.deepEqual(after, before, "no keyword rule removes a question any more");
   });
 
-  test("a sparse answer covers only what it actually says", () => {
-    /* "I work in software" states what they do, and since the whole-person
-       request the rich answer can carry that: it covers the occupation —
-       and nothing else. The bias stays towards asking: their exact work is
-       still asked, because "in software" is not "a product manager". */
-    const sparse = "I am 27 and I work in software.";
-    const covered = coveredTopics(sparse);
-    assert.deepEqual(covered, ["occupation"]);
-    const after = keys({ ...newcomer, about_you: sparse });
-    assert.ok(!after.includes("occupation"), "what they do was answered in the text");
-    assert.ok(after.includes("languages"), "but the languages question is still asked");
-    assert.ok(after.includes("marital_status"), "and single or married");
-    assert.equal(after.length, keys(newcomer).length - 1);
+  test("a sparse answer changes nothing either", () => {
+    assert.deepEqual(
+      keys({ ...newcomer, about_you: "I am 27 and I work in software." }),
+      keys(newcomer),
+    );
   });
 
-  test("a partial answer skips only what it actually covered", () => {
-    const partial = "Weekends I like a quiet café. Filter coffee, no sugar.";
-    const covered = coveredTopics(partial);
-    assert.ok(covered.includes("weekends"));
-    assert.ok(covered.includes("food_drink"));
-    assert.ok(!covered.includes("hopes"), "it said nothing about hopes");
-
-    const after = keys({ ...newcomer, about_you: partial });
-    assert.ok(!after.includes("weekends"));
-    assert.ok(!after.includes("food_drink"));
-    assert.ok(after.includes("hopes"), "so Ally still asks about hopes");
+  test("the AI review's skip list is the only thing that removes a question", () => {
+    const flow = screenFlow(newcomer, { weekends: true, food_drink: true });
+    const ks = flow.map((q) => q.key);
+    assert.ok(!ks.includes("weekends"), "named by the review: skipped");
+    assert.ok(!ks.includes("food_drink"), "named by the review: skipped");
+    assert.ok(ks.includes("hopes"), "an unnamed question keeps its place");
   });
 
-  test("no answer covers nothing", () => {
-    assert.deepEqual(coveredTopics(""), []);
-    assert.deepEqual(coveredTopics("   "), []);
-    assert.equal(coveredBy("", "weekends"), false);
-  });
-
-  test("an unknown topic is never reported as covered", () => {
-    assert.equal(coveredBy(RICH, "not_a_topic"), false);
-  });
-
-  test("every topic has a label to report it by", () => {
-    for (const k of Object.keys(COVERS)) {
-      assert.ok(COVERAGE_LABEL[k], `"${k}" needs a human label`);
-    }
-  });
-
-  test("the prompt tells the person what to cover", () => {
-    /* The wordy subtext is gone; the topics live in the chips now. The rule
-       the subtext carried survives: every topic, plus the promise. */
+  test("the prompt still tells the person what to cover, and the chips ask for it", () => {
     const help = questionByKey("about_you")!.help!;
     assert.match(help, /chip/i, "it points at the chips, not a paragraph");
-    assert.match(help, /won't ask again/i, "and it promises not to ask twice");
-    /* PM request 2026-12-04: the screen says why detail is worth the
-       person's time — the better the information, the better the
-       personalised recommendations. */
+    assert.match(help, /won't ask again/i, "and it promises not to ask twice (the AI review keeps that promise)");
     assert.match(help, /more detailed and accurate/i, "it asks for detail");
     assert.match(help, /personalised for your needs/i, "and promises personalisation back");
-    for (const k of Object.keys(COVERS)) {
+    for (const k of [
+      "weekdays", "weekends", "free_time", "hopes", "food_veg", "food_drink", "meeting_people",
+      "languages", "marital_status", "occupation", "passion", "moved_reason",
+      "absolute_nos", "gender", "open_to_meet", "native_place",
+    ]) {
       assert.ok(
         ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
         `topic "${k}" needs a chip, or nobody asks for it`,
@@ -511,53 +462,12 @@ describe("coverage: a question is never asked twice", () => {
     assert.equal(chip.label, "Gender");
   });
 
-  test("the work said in the chip's words is never asked again (PM report 2026-12-03)", () => {
-    /* She typed "What I do: I'm a content writer" in the rich answer,
-       picked Working professional when the category question came, and
-       was STILL asked "And what exactly do you do?" — the read only knew
-       "I work as...", not the chip's own shape. */
-    const said = "What I do: I'm a content writer";
-    assert.ok(coveredBy(said, "profession"), "the chip's sentence covers the work");
-    const after = keys({ ...newcomer, occupation: "Working professional", about_you: said });
-    assert.ok(!after.includes("profession"), "so the exact-work question is never re-asked");
-    /* An unsure answer does NOT cover: the question is asked, honestly. */
-    const unsure = "What I do: I don't know yet";
-    assert.ok(!coveredBy(unsure, "profession"));
-    assert.ok(keys({ ...newcomer, occupation: "Working professional", about_you: unsure }).includes("profession"));
-  });
-
   test("no two chips look like the same question (PM request 2026-12-03: REMOVE DUPLICATION)", () => {
     const labels = ABOUT_YOU_CHIPS.map((c) => c.label);
     assert.equal(new Set(labels).size, labels.length, "every chip label is unique");
-    /* The merged pairs: what used to be two chips is now one, and its
-       answer covers BOTH topics' questions. */
     assert.ok(!labels.includes("Where I'm staying"), "merged into My place");
     assert.ok(!labels.includes("My work"), "merged into What I do");
     assert.ok(!labels.includes("My office or college"), "reworded for anyone, not only the working");
-  });
-
-  test("a merged chip's one sentence answers BOTH questions it covers", () => {
-    /* "My place": whether they have a place AND where it is. */
-    const place = "About my place: I'm staying in a PG in Koramangala";
-    assert.ok(coveredBy(place, "housing"));
-    assert.ok(coveredBy(place, "where_you_live"));
-    const afterPlace = keys({ ...newcomer, about_you: place });
-    assert.ok(!afterPlace.includes("has_place"), "the have-you-found-a-place question was answered");
-    assert.ok(!afterPlace.includes("home_area"), "and so was the area question");
-    /* "What I do": the category AND the exact work. */
-    const work = "What I do: I work as a product manager";
-    assert.ok(coveredBy(work, "occupation"));
-    assert.ok(coveredBy(work, "profession"));
-    const working = { ...newcomer, occupation: "Working professional" };
-    const afterWork = keys({ ...working, about_you: work });
-    assert.ok(!afterWork.includes("profession"), "the exact-work question was answered");
-    /* "What I do" is honest for someone NOT working too (PM request
-       2026-12-03: "can't anyone be not working?"). */
-    const home = "What I do: I am a homemaker, not working right now";
-    assert.ok(coveredBy(home, "occupation"));
-    const afterHome = keys({ ...newcomer, about_you: home });
-    assert.ok(!afterHome.includes("occupation"), "the occupation question was answered");
-    assert.ok(afterHome.includes("profession") === false, "no work question for someone not working");
   });
 
   test("the occupation categories include not-working lives", () => {
@@ -570,24 +480,6 @@ describe("coverage: a question is never asked twice", () => {
 });
 
 /* -------------------------------------------------------------- reporting - */
-
-describe("reporting what was skipped", () => {
-  test("one topic reads as a single phrase", () => {
-    assert.equal(listSentence(["your weekends"]), "your weekends");
-  });
-
-  test("two are joined with and", () => {
-    assert.equal(listSentence(["a", "b"]), "a and b");
-  });
-
-  test("three or more use commas then and", () => {
-    assert.equal(listSentence(["a", "b", "c"]), "a, b and c");
-  });
-
-  test("an empty list is an empty string", () => {
-    assert.equal(listSentence([]), "");
-  });
-});
 
 /* ------------------------------------------------------------- integrity -- */
 
@@ -759,7 +651,7 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     native_place: "I'm originally from Lucknow.",
   };
 
-  test("every topic has a chip that asks for it, and a label to report it by", () => {
+  test("every topic has a chip that asks for it", () => {
     for (const k of TOPICS) {
       /* "profession" is asked for by the merged "What I do" chip
          (its `also` list), not by a chip of its own. */
@@ -767,31 +659,24 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
         ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
         `topic "${k}" needs a chip`,
       );
-      assert.ok(COVERAGE_LABEL[k], `topic "${k}" needs a human label`);
     }
   });
 
-  test("each is a wired question that DISAPPEARS once the rich answer covered it", () => {
+  test("each keeps its place in the flow until the AI review names it (PM rule 2026-12-04)", () => {
     for (const k of TOPICS) {
       /* Profession is only wired for someone who said they work, so its
-         "before" fixture carries an occupation — the coverage then removes
-         it, exactly as it does live. */
+         fixture carries an occupation. */
       const base: Answers =
         k === "profession" ? { ...newcomer, occupation: "Working professional" } : newcomer;
       const before = keys(base);
       assert.ok(before.includes(k), `${k} is asked without the rich answer`);
+      /* No keyword rule reads the rich answer any more: saying the topic
+         here does not remove the question. The AI review's skip list is
+         the only thing that does. */
       const after = keys({ ...base, about_you: SAYS[k] });
-      assert.ok(!after.includes(k), `${k} is NOT asked after the rich answer said it`);
-      /* And it removed ONLY what the answer said: mostly exactly one
-         question. One honest exception: "I'm open to meeting new people"
-         says how they meet people as well, so the personality question is
-         honestly covered by it too. Profession used to be the second
-         exception; since 2026-12-03 an answered field removes its own
-         question from the flow, so the profession fixture (whose
-         occupation is already answered) starts without the occupation
-         question and the rich answer removes just the one. */
-      const expectGone = k === "open_to_meet" ? 2 : 1;
-      assert.equal(before.length - after.length, expectGone, `${k}: only what it said is skipped`);
+      assert.ok(after.includes(k), `${k} keeps its place — no deterministic read removes it`);
+      const skipped = screenFlow(base, { [k]: true }).map((q) => q.key);
+      assert.ok(!skipped.includes(k), `${k} leaves the flow only when the review names it`);
     }
   });
 
