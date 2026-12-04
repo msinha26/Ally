@@ -50,9 +50,18 @@ export interface Question {
   voice?: boolean;
   /** Cannot be skipped. See the divergence note above. */
   mandatory?: boolean;
-  /** Choosing this option demands a written reason before Next is enabled. */
-  needsDetailWhen?: string;
+  /** Choosing one of these options demands a written detail before Next is
+      enabled. A single option (the old shape, moved_reason's "Something
+      else") or, for a multi question, any of a list (occupation: any
+      working pick shows the exact-work detail). */
+  needsDetailWhen?: string | string[];
   detailPrompt?: string;
+  detailHelp?: string;
+  /** When set, the detail is stored under its own key (occupation's
+      exact-work detail is stored as the profession FIELD), so the main
+      answer stays plain and the Profile rows keep their own columns.
+      Without it the detail is merged into the answer with " — ". */
+  detailKey?: string;
   /* `appliesWhen` is DELETED (PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER")): no branch rule decided which question
      shows. Every question is in the flow for everyone; only the AI
      review of an answer (/api/clarify) may name one as already answered
@@ -1001,19 +1010,23 @@ export const QUESTIONS: Question[] = [
     prompt: "Which of these describe you? Pick all that fit.",
     type: "multi",
     options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
+    /* The exact-work detail rides THIS screen, shown only when a working
+       pick is in the selection. PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" */
+    needsDetailWhen: ["Working professional", "Freelancer"],
+    detailPrompt: "And what exactly do you do?",
+    detailHelp: "For example: I work as a product manager.",
+    detailKey: "profession",
     /* PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answered-field branch rule is gone too. The AI review
        that pinned the field may also name this question as already
        answered; no rule does. */
   },
-  {
-    key: "profession", group: "you",
-    prompt: "And what exactly do you do?",
-    help: "For example: I work as a product manager.",
-    type: "text",
-    /* PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the occupation test that gated this is gone. The AI review of
-       an answer may skip it for someone it read as not working; no rule
-       does. */
-  },
+  /* RETIRED question "profession" ("And what exactly do you do?"):
+     PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" A homemaker-only pick never sees the prompt; the
+     Working professional pick does. The profession FIELD stays (the
+     Profile row, the AI review's pinning, behaviour and profileText read
+     it), it is asked for by the "What I do" chip's `also` list, and it is
+     filled by this screen's detail — it is no longer a question with a
+     screen of its own. */
   {
     /* The one Profile row onboarding never asked (the 2026-12-03 request):
        home, before here. A Profile FIELD, so it is picked, not typed — a

@@ -64,7 +64,11 @@ describe("question order", () => {
   test("every question whose answer is read later comes after it is set", () => {
     const order = QUESTIONS.map((q) => q.key);
     assert.ok(order.indexOf("about_you") < order.indexOf("weekends"));
-    assert.ok(order.indexOf("occupation") < order.indexOf("profession"), "what they do is asked before exactly what");
+    /* The exact-work prompt is no longer a question of its own: it is the
+       occupation question's own detail (PM report 2026-12-04, verbatim:
+       'Why is "what exactly do you do shown" when user said in previoys
+       screen she is a house wife'). */
+    assert.ok(!QUESTIONS.some((q) => q.key === "profession"), "no standalone exact-work screen");
   });
 });
 
@@ -250,11 +254,27 @@ describe("no deterministic branching: everyone walks the same flow", () => {
     assert.ok(!QUESTIONS.some((x) => x.key === "housing_budget"));
   });
 
-  test("what exactly you do keeps its place whatever the occupation says", () => {
-    /* The old /Working professional|Freelancer/ gate on the occupation
-       answer was a deterministic rule deciding which question shows. */
-    assert.ok(keys({ ...newcomer, occupation: "Student" }).includes("profession"));
-    assert.ok(keys({ ...newcomer }).includes("profession"));
+  test("what exactly you do is the occupation screen's own detail, never a standalone screen", () => {
+    /* PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown"
+       when user said in previoys screen she is a house wife' (screenshots
+       "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04
+       at 6.07.27 PM.png"). The exact-work prompt rides the occupation
+       screen and shows only for a working pick; a homemaker-only pick
+       never sees it anywhere. */
+    const occ = questionByKey("occupation")!;
+    assert.ok(Array.isArray(occ.needsDetailWhen));
+    assert.deepEqual(occ.needsDetailWhen, ["Working professional", "Freelancer"]);
+    assert.equal(occ.detailKey, "profession");
+    assert.equal(occ.detailPrompt, "And what exactly do you do?");
+    assert.equal(occ.detailHelp, "For example: I work as a product manager.");
+    assert.ok(!keys({ ...newcomer, occupation: "Homemaker" }).includes("profession"));
+    assert.ok(!keys({ ...newcomer, occupation: "Student" }).includes("profession"));
+    assert.ok(!keys({ ...newcomer }).includes("profession"));
+    /* The profession FIELD stays: chips, the Profile row and the AI
+       review still read it; only the question with its own screen is
+       gone (the retired day-place pattern). */
+    const chips = ABOUT_YOU_CHIPS.filter((c) => c.key === "occupation" || c.also?.includes("profession"));
+    assert.ok(chips.length > 0);
   });
 });
 
@@ -708,10 +728,16 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
 
   test("each keeps its place in the flow until the AI review names it (PM rule 2026-12-04)", () => {
     for (const k of TOPICS) {
-      /* Profession is only wired for someone who said they work, so its
-         fixture carries an occupation. */
-      const base: Answers =
-        k === "profession" ? { ...newcomer, occupation: "Working professional" } : newcomer;
+      /* Profession is no longer a question in the flow at all: it is the
+         occupation screen's own detail (PM report 2026-12-04), filled when
+         a working pick is in the selection and pinned by the AI review like
+         any other field. */
+      if (k === "profession") {
+        assert.ok(!keys({ ...newcomer, occupation: "Working professional" }).includes(k),
+          "the exact-work prompt is the occupation screen's own detail, never a screen of its own");
+        continue;
+      }
+      const base: Answers = newcomer;
       const before = keys(base);
       assert.ok(before.includes(k), `${k} is asked without the rich answer`);
       /* No keyword rule reads the rich answer any more: saying the topic

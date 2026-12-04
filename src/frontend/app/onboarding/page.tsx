@@ -238,7 +238,11 @@ export default function OnboardingPage() {
   const multiNow = draft !== "" ? multi : storedMulti;
   const current =
     q.type === "multi" ? multiNow.join(MULTI_SEP) : draft !== "" ? draft : answers[q.key] ?? "";
-  const needsDetail = q.needsDetailWhen !== undefined && current === q.needsDetailWhen;
+  const needsDetail =
+    q.needsDetailWhen === undefined ? false :
+    Array.isArray(q.needsDetailWhen)
+      ? q.type === "multi" && multiNow.some((m) => q.needsDetailWhen!.includes(m))
+      : current === q.needsDetailWhen;
   /* A hard rule on the answer (letters only for a name, a real city for a
      place) shows its own message and keeps Next disabled. Only judged once
      there is something to judge, so an empty field is not "wrong". */
@@ -292,7 +296,13 @@ export default function OnboardingPage() {
   }
 
   async function commit(value: string | null) {
-    const stored = value !== null && needsDetail ? `${value} — ${detail.trim()}` : value;
+    /* The detail either merges into the answer (" — ") or, when the
+       question names a detailKey (occupation's exact-work detail is the
+       profession field), is stored under that key and the answer stays
+       plain. */
+    const stored = value !== null && needsDetail
+      ? q.detailKey ? value : `${value} — ${detail.trim()}`
+      : value;
 
     const nextAnswers: Answers = { ...answers };
     const nextSkipped = { ...skipped };
@@ -302,6 +312,16 @@ export default function OnboardingPage() {
     } else {
       nextAnswers[q.key] = stored;
       nextSkipped[q.key] = false;
+      /* needsDetail is false the moment the working picks are gone, so an
+         emptied selection never leaves a stray profession behind. */
+      if (q.detailKey) {
+        if (needsDetail) {
+          nextAnswers[q.detailKey] = detail.trim();
+          nextSkipped[q.detailKey] = false;
+        } else {
+          delete nextAnswers[q.detailKey];
+        }
+      }
     }
     /* The paired question (the destination city on this screen) is
        stored with the same press of Next — one screen, two answers. */
@@ -761,7 +781,10 @@ export default function OnboardingPage() {
                     key={o}
                     type="button"
                     className={current === o ? "chip chip-on" : "chip"}
-                    onClick={() => { setDraft(o); if (o !== q.needsDetailWhen) setDetail(""); }}
+                    onClick={() => {
+                      setDraft(o);
+                      if (Array.isArray(q.needsDetailWhen) ? !q.needsDetailWhen.includes(o) : o !== q.needsDetailWhen) setDetail("");
+                    }}
                     aria-pressed={current === o}
                   >
                     {o}
@@ -781,7 +804,7 @@ export default function OnboardingPage() {
                   placeholder="A sentence is plenty"
                 />
                 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-                  Needed, so Ally knows what to plan around.
+                  {q.detailHelp ?? "Needed, so Ally knows what to plan around."}
                 </span>
               </label>
             )}
