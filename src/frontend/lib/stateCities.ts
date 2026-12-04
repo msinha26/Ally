@@ -1,0 +1,281 @@
+/* ===========================================================================
+   The state's cities — fetched at RUN TIME, never a curated shortlist.
+
+   PM rule 2026-12-04 ("When a state is selected, all the cities in the
+   state must be displayed"): the registry in lib/cities.ts is Ally's
+   checked list, and a state with one registry city showed exactly one
+   option. The question "which cities does this state have?" has a real,
+   public answer, the same way "which areas does this city have?" does
+   (lib/areas.ts): OpenStreetMap first, Google second. Every city a
+   person could name is on the live list; the registry's own names are
+   merged in and win collisions, so a checked city keeps its curated
+   bounding box and content.
+
+   THREE HONEST LIMITS, all deliberate:
+
+   - LIVE-ONLY COORDINATES. A city the registry never held arrives with
+     its real position, and store.applyOnboardingAnswers registers it
+     as a LIVE city (cities.registerLiveCity) so the rest of the app -
+     area fetch, map, travel - works exactly as for a registry city.
+     The registry is never grown by the network; a live city is a
+     runtime fact, id city-live-<slug>, gone on the next process start
+     unless the person's own onboarding names it again.
+
+   - DEGRADATION, NOT SILENCE. If the sources are unreachable the
+     process serves the last successful fetch, and on a cold start the
+     REGISTRY's cities for the state only. The failed attempt is not
+     cached for six hours - one minute later the next render retries.
+
+   - THE STATE, NOT THE WHOLE COUNTRY. The dropdown asks about one
+     state, so the fetch asks about one state: OSM's administrative
+     area for the state (pinned to India by its ISO 3166-2 code, so a
+     same-named place abroad never answers), or Google's "cities in
+     <state>, India" restricted to India's rectangle.
+   =========================================================================== */
+
+import { registryCitiesInState } from "./cities.ts";
+import { OVERPASS_USER_AGENT } from "./areas.ts";
+
+/* A city the live source returns. `population` is OSM's tag when the
+   node carries one, null when it does not; it only orders the dropdown
+   (big city first), never filters it - "all the cities" means all. */
+export interface RawStateCity {
+  name: string;
+  lat: number;
+  lng: number;
+  population: number | null;
+}
+
+/** "Howrah" and "howrah " are the same city to a person. */
+export function stateNameKey(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+/** Overpass mirrors, tried in order, with the same User-Agent as areas. */
+const OVERPASS_ENDPOINTS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
+
+/** How long a fetched list is trusted before a background refetch is due. */
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+/** A dropdown must not hang behind a slow mirror. */
+const FETCH_TIMEOUT_MS = 9_000;
+
+/** The process-wide cache, one entry per state. Survives dev hot reloads. */
+const g = globalThis as unknown as {
+  __allyStateCities?: Map<string, { at: number; list: RawStateCity[]; stateName: string }>;
+};
+const cacheMap = () => (g.__allyStateCities ??= new Map());
+
+/** Tests inject a fetcher here so the merge logic is pinned without network. */
+let fetcherForTests: ((state: string) => Promise<RawStateCity[] | null>) | null = null;
+
+/* ------------------------------------------------------------------ looks -- */
+
+/** The merged dropdown list: the registry's checked cities FIRST (registry
+    order), then every live city the state has, biggest first, deduped.
+    Pure, so tests pin it. */
+export function mergeStateCities(state: string, live: RawStateCity[]): string[] {
+  const out = [...registryCitiesInState(state)];
+  const seen = new Set(out.map(stateNameKey));
+  const rest = [...live].sort((a, b) => {
+    const pa = a.population ?? -1;
+    const pb = b.population ?? -1;
+    if (pa !== pb) return pb - pa;
+    return a.name.localeCompare(b.name);
+  });
+  for (const c of rest) {
+    const key = stateNameKey(c.name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(c.name);
+  }
+  return out;
+}
+
+/** A live city's real position and its state, from whatever state's list the
+    process has already fetched. The onboarding flow warms the cache when the
+    person picks their state (GET /api/cities), so by the time the answers
+    are confirmed the city the person chose is here. */
+export function liveCoordsFor(name: string): { name: string; state: string; lat: number; lng: number } | null {
+  const key = stateNameKey(name);
+  if (!key) return null;
+  for (const entry of cacheMap().values()) {
+    const hit = entry.list.find((c) => stateNameKey(c.name) === key);
+    if (hit) return { name: hit.name, state: entry.stateName, lat: hit.lat, lng: hit.lng };
+  }
+  return null;
+}
+
+/* ----------------------------------------------------------------- fetch -- */
+
+/** The state's cities, at run time. Serves the cache while it is fresh;
+ *  refetches otherwise; on failure serves what the process has, and on a
+ *  cold start an honest EMPTY list the caller merges the registry into. */
+export async function getStateCities(state: string): Promise<RawStateCity[]> {
+  const cache = cacheMap();
+  const key = stateNameKey(state);
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.list;
+
+  const raw = await fetchStateCities(key);
+  if (raw) {
+    /* The cache key is normalised; the DISPLAY name is kept as the person
+       wrote it, so a live city's state is "West Bengal", never "west bengal". */
+    cache.set(key, { at: Date.now(), list: raw, stateName: state.trim() });
+    return raw;
+  }
+  /* The same degradation rule as areas: a failed cold fetch is cached for
+     one minute only, then the next render retries the live source. */
+  if (!cached) cache.set(key, { at: Date.now() - CACHE_TTL_MS + 60_000, list: [], stateName: state.trim() });
+  return cache.get(key)!.list;
+}
+
+async function fetchStateCities(state: string): Promise<RawStateCity[] | null> {
+  /* A test's fetcher replaces the whole live chain, so tests stay
+     deterministic: no Overpass, and no Google either. */
+  if (fetcherForTests) {
+    try {
+      return await fetcherForTests(state);
+    } catch {
+      return null;
+    }
+  }
+  const osm = await overpassFetch(state);
+  if (osm) return osm;
+  /* OpenStreetMap first, Google second (the areas pattern). */
+  return googleFetch(state);
+}
+
+/** The state's named cities and towns inside its administrative boundary.
+    The ISO 3166-2 filter (IN-*) pins the area to India: a "West Bengal"
+    elsewhere in the world must never answer for the Indian state. */
+function overpassQuery(state: string): string {
+  return (
+    `[out:json][timeout:25];` +
+    `area["boundary"="administrative"]["ISO3166-2"~"^IN-"]["name"="${state}"]->.a;` +
+    `(node(area.a)["place"="city"];node(area.a)["place"="town"];);` +
+    `out;`
+  );
+}
+
+async function overpassFetch(state: string): Promise<RawStateCity[] | null> {
+  const statuses: string[] = [];
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetch(`${endpoint}?data=${encodeURIComponent(overpassQuery(state))}`, {
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: { "User-Agent": OVERPASS_USER_AGENT },
+      });
+      if (!res.ok) {
+        statuses.push(`${endpoint}: http ${res.status}`);
+        continue;
+      }
+      const data = (await res.json()) as {
+        elements?: Array<{ lat?: number; lon?: number; tags?: { name?: string; population?: string } }>;
+      };
+      const out: RawStateCity[] = [];
+      for (const el of data.elements ?? []) {
+        const name = el.tags?.name;
+        if (!name || typeof el.lat !== "number" || typeof el.lon !== "number") continue;
+        const pop = parseInt((el.tags?.population ?? "").replace(/[^0-9].*$/, ""), 10);
+        out.push({ name: name.trim(), lat: el.lat, lng: el.lon, population: Number.isFinite(pop) ? pop : null });
+      }
+      if (out.length > 0) return out;
+      statuses.push(`${endpoint}: http ${res.status} (no cities)`);
+    } catch (e) {
+      statuses.push(`${endpoint}: ${(e as Error).cause ?? (e as Error).name}`);
+    }
+  }
+  console.warn(`[state-cities] every Overpass mirror failed for ${state}: ${statuses.join("; ")}`);
+  return null;
+}
+
+/* --------------------------------------------------- google, as fallback -- */
+
+function googleApiKey(): string | undefined {
+  const k = process.env.GOOGLE_MAPS_SERVER_KEY;
+  return typeof k === "string" && k.trim() ? k.trim() : undefined;
+}
+
+/** India's rectangle: the state's cities are all inside it, whatever the
+    text search drifts toward. */
+const INDIA_RECTANGLE = { south: 6.0, west: 68.0, north: 36.0, east: 97.5 };
+
+/** The Google fallback: Places API (New) Text Search for the state's
+    cities, keeping only what Google itself typed a locality (a city or
+    town, not a cafe the words happened to match). Returns null without a
+    key, so nothing changes for anyone who has not set one. */
+async function googleFetch(state: string): Promise<RawStateCity[] | null> {
+  const key = googleApiKey();
+  if (!key) return null;
+  const out: RawStateCity[] = [];
+  let pageToken: string | undefined;
+  for (let page = 0; page < 3; page++) {
+    try {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": "places.displayName,places.location,places.types,nextPageToken",
+        },
+        body: JSON.stringify({
+          textQuery: `cities in ${state}, India`,
+          locationRestriction: {
+            rectangle: {
+              low: { latitude: INDIA_RECTANGLE.south, longitude: INDIA_RECTANGLE.west },
+              high: { latitude: INDIA_RECTANGLE.north, longitude: INDIA_RECTANGLE.east },
+            },
+          },
+          ...(pageToken ? { pageToken } : {}),
+        }),
+      });
+      if (!res.ok) {
+        console.warn(`[state-cities] Google fallback for ${state}: http ${res.status}`);
+        return null;
+      }
+      const data = (await res.json()) as {
+        places?: Array<{
+          displayName?: { text?: string };
+          location?: { latitude?: number; longitude?: number };
+          types?: string[];
+        }>;
+        nextPageToken?: string;
+      };
+      for (const pl of data.places ?? []) {
+        const name = pl.displayName?.text?.trim();
+        const lat = pl.location?.latitude;
+        const lng = pl.location?.longitude;
+        if (!name || typeof lat !== "number" || typeof lng !== "number") continue;
+        if (!(pl.types ?? []).some((t) => t === "locality")) continue;
+        out.push({ name, lat, lng, population: null });
+      }
+      pageToken = data.nextPageToken;
+      if (!pageToken) break;
+    } catch {
+      break;
+    }
+  }
+  if (out.length === 0)
+    console.warn(`[state-cities] Google fallback for ${state}: no result passed the locality filter`);
+  return out.length > 0 ? out : null;
+}
+
+/* ------------------------------------------------------------------ tests -- */
+
+/** Pinned by tests/unit/state-cities.test.ts. Not for app code. */
+export function setStateCitiesFetcherForTests(
+  fn: ((state: string) => Promise<RawStateCity[] | null>) | null
+): void {
+  fetcherForTests = fn;
+}
+
+/** Pinned by tests/unit/state-cities.test.ts. Not for app code. */
+export function resetStateCitiesForTests(): void {
+  g.__allyStateCities = undefined;
+  fetcherForTests = null;
+}

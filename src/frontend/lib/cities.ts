@@ -126,13 +126,78 @@ export const CITIES: CityInfo[] = [
 /** The onboarding question's options, in registry order. */
 export const CITY_OPTIONS = CITIES.map((c) => c.name);
 
-export const cityById = (id: string) => CITIES.find((c) => c.id === id);
+export const cityById = (id: string) =>
+  CITIES.find((c) => c.id === id) ?? [...liveMap().values()].find((c) => c.id === id);
 
 /* The state → city cascade the onboarding question walks (PM request
    2026-12-03): the states the registry actually covers, in registry
    order, deduplicated — the list is data, so a new city's state appears
    the moment the city does. */
 export const STATES_COVERED: string[] = [...new Set(CITIES.map((c) => c.state))];
+
+/* PM rule 2026-12-04 ("When a state is selected, all the cities in the
+   state must be displayed"): the state dropdown offers every Indian state
+   and union territory, because the city list under it is fetched LIVE
+   (lib/stateCities.ts) and no longer depends on a city being in the
+   registry first. The registry's own states stay deduplicated above for
+   anything that asks "where has Ally checked content yet". */
+export const ALL_STATES: string[] = [
+  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+  "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand",
+  "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
+  "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
+  "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+  "Uttar Pradesh", "Uttarakhand", "West Bengal",
+  "Andaman and Nicobar Islands", "Chandigarh",
+  "Dadra and Nagar Haveli and Daman and Diu", "Delhi",
+  "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
+];
+
+/* PM rule 2026-12-04: a city the person picked from the state's LIVE list
+   that the registry never held still has to behave like a city — its
+   areas are fetched inside a bounding box, the map centres on it, travel
+   is measured from it. The live registry holds those cities at RUN TIME,
+   derived from the live source's own position for the city. It is never
+   written back into CITIES: a live city is a runtime fact with an honest
+   id (city-live-<slug>), not curated data, and the next process start
+   rebuilds it from the person's own onboarding answer. */
+const liveG = globalThis as unknown as { __allyLiveCities?: Map<string, CityInfo> };
+const liveMap = () => (liveG.__allyLiveCities ??= new Map());
+
+/** Case- and space-tolerant, the same way an area name is matched. */
+const cityNameKey = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Register (or find) a live city at its real position. The box is generous
+    on purpose — the same rule as a registry city's: everything a person
+    would call "in <city>" sits inside it, and the area fetch needs a box
+    that never cuts a suburb in half. Idempotent: the same name returns the
+    same city, so ids stay joinable. */
+export function registerLiveCity(input: {
+  name: string; state: string; lat: number; lng: number;
+}): CityInfo {
+  const key = cityNameKey(input.name);
+  const existing = liveMap().get(key);
+  if (existing) return existing;
+  const info: CityInfo = {
+    id: `city-live-${key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+    name: input.name.trim(),
+    country: "IN",
+    state: input.state,
+    timezone: "Asia/Kolkata",
+    live: true,
+    bbox: {
+      south: input.lat - 0.25, west: input.lng - 0.25,
+      north: input.lat + 0.25, east: input.lng + 0.25,
+    },
+  };
+  liveMap().set(key, info);
+  return info;
+}
+
+/** Pinned by tests/unit/state-cities.test.ts. Not for app code. */
+export function resetLiveCitiesForTests(): void {
+  liveG.__allyLiveCities = undefined;
+}
 
 /** The registry's cities inside one state, in registry order. */
 export const registryCitiesInState = (state: string): string[] =>
@@ -142,5 +207,10 @@ export const registryCitiesInState = (state: string): string[] =>
 export const stateOfCity = (name: string): string | null => cityByName(name)?.state ?? null;
 
 /** Case- and space-tolerant, exactly like an area name is matched. */
-export const cityByName = (name: string) =>
-  CITIES.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
+export const cityByName = (name: string) => {
+  const key = cityNameKey(name);
+  if (!key) return undefined;
+  return (
+    CITIES.find((c) => cityNameKey(c.name) === key) ?? liveMap().get(key)
+  );
+};

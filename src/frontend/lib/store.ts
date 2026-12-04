@@ -22,6 +22,7 @@
 
 import * as seed from "./seed.ts";
 import * as areas from "./areas.ts";
+import * as stateCities from "./stateCities.ts";
 import * as cities from "./cities.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
@@ -2448,7 +2449,20 @@ export function applyOnboardingAnswers(
      (home area, office area) checks against the person's OWN city. An
      unknown city name is ignored, never coerced. */
   if (answers.city) {
-    const c = cities.cityByName(answers.city);
+    /* PM rule 2026-12-04 ("When a state is selected, all the cities in
+       the state must be displayed"): the city can be one the REGISTRY
+       never held, picked from the state's live list. The onboarding flow
+       warmed the state's live cache when the person chose their state
+       (GET /api/cities), so the position the live source reported for
+       the city registers it as a LIVE city — real bounding box, honest
+       id, every downstream path (areas, map, travel) works exactly as
+       for a registry city. A name neither the registry nor the warm
+       live cache knows is still ignored, never coerced. */
+    let c = cities.cityByName(answers.city);
+    if (!c) {
+      const live = stateCities.liveCoordsFor(answers.city);
+      if (live) c = cities.registerLiveCity({ name: live.name, state: live.state, lat: live.lat, lng: live.lng });
+    }
     if (c) {
       u.cityId = c.id;
       areas.setActiveCity(c.id);

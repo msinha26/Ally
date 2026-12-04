@@ -18,7 +18,7 @@ import {
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
 import { extractFields, followUpFor, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
-import { STATES_COVERED, registryCitiesInState, stateOfCity } from "@/lib/cities";
+import { ALL_STATES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
 /* A place answer is "City, State" once complete, or just the state while
    the city is still to be picked. These two read the draft either way, so
@@ -41,7 +41,33 @@ function StateCityPicker({ value, onValue, state, onState }: {
   state: string; onState: (state: string) => void;
 }) {
   const activeState = state || stateOfCity(value) || "";
-  const citiesHere = activeState ? registryCitiesInState(activeState) : [];
+  /* PM rule 2026-12-04 ("When a state is selected, all the cities in the
+     state must be displayed"): the city options are the state's LIVE
+     cities (OSM first, Google second, via GET /api/cities), not the
+     registry's shortlist — West Bengal is more than Kolkata. The registry's
+     own names are merged in first server-side, so a checked city keeps its
+     curated position. Until the fetch lands the honest state is a named,
+     disabled control, never a dropdown that opens to a shortlist as if it
+     were the whole state. */
+  const [liveCities, setLiveCities] = useState<string[] | null>(null);
+  useEffect(() => {
+    if (!activeState) return;
+    let alive = true;
+    setLiveCities(null);
+    fetch(`/api/cities?state=${encodeURIComponent(activeState)}`)
+      .then((r) => (r.ok ? r.json() : { cities: [] }))
+      .then((d: { cities: string[] }) => {
+        if (alive) setLiveCities(Array.isArray(d.cities) ? d.cities : []);
+      })
+      .catch(() => { if (alive) setLiveCities([]); });
+    return () => { alive = false; };
+  }, [activeState]);
+  const registryHere = activeState ? registryCitiesInState(activeState) : [];
+  /* The live list when it answered, the registry's names otherwise: a
+     failed fetch is a SHORT list, never an empty dropdown. */
+  const citiesHere = liveCities !== null && liveCities.length > 0 ? liveCities : registryHere;
+  const loading = !!activeState && liveCities === null;
+  const nothingLoaded = liveCities !== null && liveCities.length === 0 && registryHere.length === 0;
   return (
     /* Two dropdowns, in order (PM request 2026-12-03): the state select
        first; the city select appears only once a state is chosen and is
@@ -62,7 +88,7 @@ function StateCityPicker({ value, onValue, state, onState }: {
           }}
         >
           <option value="" disabled>Select your state</option>
-          {STATES_COVERED.map((st) => <option key={st} value={st}>{st}</option>)}
+          {ALL_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
         </select>
       </label>
       {activeState && (
@@ -70,12 +96,31 @@ function StateCityPicker({ value, onValue, state, onState }: {
           City in {activeState}
           <select
             className="select"
+            /* While the state's cities are being fetched the control is
+               named and disabled — never a dropdown that pretends. */
+            disabled={loading || nothingLoaded}
             value={citiesHere.includes(value) ? value : ""}
             onChange={(e) => onValue(e.target.value)}
           >
-            <option value="" disabled>Select your city</option>
+            {loading && <option value="">Loading {activeState}'s cities…</option>}
+            {nothingLoaded && (
+              <option value="">{activeState}'s city list didn't load yet</option>
+            )}
+            {!loading && !nothingLoaded && <option value="" disabled>Select your city</option>}
             {citiesHere.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
+          {/* The honest fallback when neither source answered: type the
+              city, the same escape hatch the area question has. */}
+          {nothingLoaded && (
+            <input
+              className="input"
+              style={{ marginTop: 6 }}
+              placeholder="Or type your city"
+              value={value}
+              maxLength={80}
+              onChange={(e) => onValue(e.target.value)}
+            />
+          )}
         </label>
       )}
     </div>
