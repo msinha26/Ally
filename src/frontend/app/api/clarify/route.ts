@@ -196,8 +196,19 @@ function answeredContext(answers: Answers, exceptKey: string): string {
     .join("\n");
 }
 
+/* PM bug report 2026-12-04 (dev-server log, verbatim: "clarify: Mistral
+   failed for question about_you - ReferenceError: areaNames is not
+   defined; nothing was pinned, NO follow-up was asked and NO question
+   was skipped"): callMistral used areaNames in two places (the areas
+   list in the user message, the home_area enum in the schema) without
+   receiving it - the name only existed as POST's local and
+   extractionSchema's parameter. Every review call threw, so nothing
+   was ever pinned and no question was ever skipped in that session.
+   The list is now passed in, warm from the same areas fetch POST
+   does; nothing else reads it. */
 async function callMistral(
-  questionKey: string, prompt: string, answer: string, answers: Answers, upcoming: UpcomingQuestion[]
+  questionKey: string, prompt: string, answer: string, answers: Answers, upcoming: UpcomingQuestion[],
+  areaNames: string[]
 ): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -278,7 +289,7 @@ export async function POST(request: Request) {
   if (!API_KEY) return Response.json(noneResult());
 
   try {
-    const raw = await callMistral(questionKey, prompt, answer, answers, body.upcoming ?? []);
+    const raw = await callMistral(questionKey, prompt, answer, answers, body.upcoming ?? [], areaNames);
     /* Real distress (PRD 8.6): report it, ask nothing, extract nothing.
        The page shows the helplines; the flow carries on gently. */
     if ((raw as Record<string, unknown>).distress === true) {

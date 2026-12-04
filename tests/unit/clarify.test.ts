@@ -17,6 +17,12 @@
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/* The route source this suite pins wiring in (see the suite at the
+   bottom): the frontend root, two levels above tests/unit. */
+const ROOT_FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
 
 import { joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import * as clarify from "../../src/frontend/lib/clarify.ts";
@@ -179,5 +185,34 @@ describe("notedLines: what the review pinned, in the person's words", () => {
     assert.ok(lines.includes("You're married."));
     assert.ok(lines.some((l) => l.startsWith("You work as")));
     assert.ok(lines.includes("Your native place is Lucknow, Uttar Pradesh."));
+  });
+});
+/* --------------------------------------- the review call is actually wired --- */
+
+describe("the review call is wired (PM bug report 2026-12-04)", () => {
+  /* PM bug report 2026-12-04, dev-server log, verbatim: "clarify: Mistral
+     failed for question about_you - ReferenceError: areaNames is not
+     defined; nothing was pinned, NO follow-up was asked and NO question
+     was skipped (PM rule 2026-12-04: no deterministic layer during
+     onboarding)". callMistral used POST's areaNames without receiving
+     it, so EVERY review call threw and the whole session ran with no
+     pinning and no skips - the reason the "already specified" screens
+     kept appearing despite the taught rules. The route module is not
+     importable here (the @/ alias, fetch, server-only env), so this
+     pins the wiring in the source the same way prompts.test.ts pins
+     the prompt files. */
+  const route = readFileSync(
+    join(ROOT_FRONTEND, "app", "api", "clarify", "route.ts"), "utf8"
+  );
+
+  test("callMistral receives the warm area list it uses", () => {
+    /* The two uses inside the call (the areas list in the user message,
+       the home_area enum in the schema) are only legal if the name is a
+       parameter, not a hoped-for global. */
+    assert.match(route, /callMistral\(\s*questionKey: string, prompt: string, answer: string, answers: Answers, upcoming: UpcomingQuestion\[\],\s*areaNames: string\[\]/);
+    assert.match(route, /callMistral\(questionKey, prompt, answer, answers, body\.upcoming \?\? \[\], areaNames\)/);
+    /* And the list exists before the call: POST warms the areas and
+       builds the names, exactly once, before the review runs. */
+    assert.match(route, /const areaNames = knownAreaNames\(\);/);
   });
 });
