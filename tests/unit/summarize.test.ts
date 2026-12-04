@@ -102,3 +102,33 @@ describe("sanitizeSummaries: the model proposes, the rules decide", () => {
     assert.equal(good(null), null);
   });
 });
+
+/* PM rule 2026-12-04 ("Neither profile nor how others see captures all
+   the food preferences. PLS FIX IT"): the model may reword the private
+   summary, but it may not DROP a preference the person picked - any
+   eating option missing from the model's text is said in Ally's own
+   food line, appended. */
+describe("sanitizeSummaries: no picked eating preference may be dropped", () => {
+  const many: Record<string, string> = { ...ANSWERS, food_veg: "South Indian | North Indian | Thai | Continental" };
+  const dropped = {
+    summary_private: "You are Aarav.\n\nYou're here for a job, and work-wise you're a product manager. Your weekends are napping and games.",
+    summary_public: "I'm Aarav, new to Bengaluru, a product manager. I'm looking for a quiet café and company.",
+    distress: false,
+  };
+
+  test("a model summary that dropped options gets them appended in Ally's own food line", () => {
+    const r = sanitizeSummaries(dropped, many);
+    assert.ok(r, "the summary still passes");
+    assert.ok(r!.summaryPrivate.includes("Food-wise, you're south indian, north indian, thai and continental."), r!.summaryPrivate);
+  });
+
+  test("a model summary that already says every option passes unchanged", () => {
+    const complete = {
+      ...dropped,
+      summary_private: "You are Aarav.\n\nFood-wise, you're south indian, north indian, thai and continental. Your weekends are napping and games.",
+    };
+    const r = sanitizeSummaries(complete, many);
+    assert.ok(r);
+    assert.equal(r!.summaryPrivate, complete.summary_private, "nothing is appended when the model said it all");
+  });
+});

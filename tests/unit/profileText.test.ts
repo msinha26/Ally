@@ -136,6 +136,19 @@ describe("the drink is said once, never twice", () => {
     assert.ok(text.includes("And to drink, it's coffee lover."), text);
   });
 
+  /* PM rule 2026-12-04 ("In what others see 'I eat south indian and
+     thai. ' is written. Neither profile nor how others see captures all
+     the food preferences. PLS FIX IT"): the old slice(0, 2) capped the
+     public eating line at two options and silently dropped the rest. */
+  test("the public summary says EVERY eating preference the person picked", () => {
+    const a = {
+      name: "Meha", is_new: "Yes, I'm new here",
+      food_veg: "South Indian | North Indian | Thai | Continental",
+    };
+    const pub = buildPublic(a as never);
+    assert.ok(pub.endsWith("I eat south indian, north indian, thai and continental."), pub);
+  });
+
   test("the public summary's eating line carries no drink either", () => {
     const a = {
       name: "Meha", is_new: "Yes, I'm new here",

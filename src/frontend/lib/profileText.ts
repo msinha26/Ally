@@ -409,7 +409,12 @@ function buildPublic(a: Record<string, string>): string {
   bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
 
   const eating = multi(a.food_veg).filter((l) => !DRINK_LABELS.includes(l));
-  if (eating.length) bits.push(`I eat ${eating.slice(0, 2).join(" and ").toLowerCase()}.`);
+  /* PM rule 2026-12-04 ("In what others see 'I eat south indian and
+     thai. ' is written. Neither profile nor how others see captures all
+     the food preferences. PLS FIX IT"): EVERY picked option is said, in
+     the stored order - the old slice(0, 2) silently dropped the rest of
+     what the person chose on the eating question. */
+  if (eating.length) bits.push(`I eat ${proseList(eating.join(" | ")).toLowerCase()}.`);
 
   const leisure = a.weekends || a.free_time || (a.about_you ? leisureFromAbout(a.about_you) : "");
   if (leisure) {

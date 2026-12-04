@@ -133,5 +133,22 @@ export function sanitizeSummaries(
   if (genderedInferred(priv, answers) || genderedInferred(pub, answers)) return null;
   if (!cityNamed(pub, answers) || !cityNamed(priv, answers)) return null;
 
-  return { summaryPrivate: priv, summaryPublic: pub, source: "mistral" };
+  /* PM rule 2026-12-04 ("Neither profile nor how others see captures all
+     the food preferences. PLS FIX IT"): the model may reword a summary but
+     may not DROP a preference the person picked. Every eating option they
+     chose must be readable in the private summary; any the model left out
+     are said in Ally's own food line, appended - the model proposes, the
+     rules decide, and a dropped option is a lost answer. */
+  let privOut = priv;
+  const eating = (answers.food_veg ?? "").split(" | ").map((x) => x.trim()).filter(Boolean);
+  if (eating.length > 0) {
+    const lower = privOut.toLowerCase();
+    const missing = eating.filter((l) => !lower.includes(l.toLowerCase()));
+    if (missing.length > 0) {
+      const line = `Food-wise, you're ${missing.map((l) => l.toLowerCase()).slice(0, -1).join(", ")}${missing.length > 1 ? " and " : ""}${missing[missing.length - 1].toLowerCase()}.`;
+      privOut = `${privOut}\n\n${line}`.slice(0, MAX_PRIVATE);
+    }
+  }
+
+  return { summaryPrivate: privOut, summaryPublic: pub, source: "mistral" };
 }
