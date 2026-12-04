@@ -33,6 +33,7 @@ const NOT_ARRIVED_YET = "Not arrived yet";
 
 const REASON_LINE: Record<string, string> = {
   "I moved for a job": "You're here for a job.",
+  "I moved for my spouse's job": "You're here for your spouse's job.",
   "I moved for my studies": "You're here for your studies.",
   "I'm here on a staycation or travelling": "You're here on a staycation, travelling through.",
   "I'm a homemaker, not working right now": "You're a homemaker, not working right now.",
@@ -273,6 +274,8 @@ function anchorLine(a: Record<string, string>): string {
   if (a.moved_reason === "I moved for my studies") return `Your college is in ${a.anchor_address}.`;
   if (a.moved_reason === "I'm a homemaker, not working right now")
     return `Your spouse's or family's work or college is in ${a.anchor_address}.`;
+  if (a.moved_reason === "I moved for my spouse's job")
+    return `Your spouse's office is in ${a.anchor_address}.`;
   if (a.moved_reason === "I moved for a job") return `Your office is in ${a.anchor_address}.`;
   return `Your days usually happen around ${a.anchor_address}.`;
 }

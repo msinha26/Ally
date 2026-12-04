@@ -109,7 +109,27 @@ describe("the versioned prompt file", () => {
     const v8 = readFileSync(join(ROOT, "onboarding-clarifier.v8.md"), "utf8");
     assert.ok(v8.includes("ANSWERED IN A FEW TYPED WORDS"));
     assert.ok(v8.includes('never say "pick all that fit"'));
-    assert.match(template, /onboarding-clarifier\.v8/);
+    assert.ok(!/moved_reason/.test(v8), "v8 predates the v9 stated-move-reason rule");
+    const v9 = readFileSync(join(ROOT, "onboarding-clarifier.v9.md"), "utf8");
+    assert.ok(v9.includes("ANSWERED IN A FEW TYPED WORDS"), "v9 carries every v8 rule");
+    assert.ok(v9.includes("moved_reason"), "v9 adds the stated-move-reason rule");
+    assert.ok(v9.includes("skip_questions\":[\"moved_reason\",\"moved_with\"]"), "the v9 example skips both");
+    assert.match(template, /onboarding-clarifier\.v9/);
+  });
+
+  test("the stated-move-reason rule is in the live version (v9, PM report 2026-12-04)", () => {
+    /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 5.59.01
+       PM", verbatim: "User had already sprcified tha she is moving
+       because her husband moved" — and the flow still asked "Which of
+       these best describes you?". v9 teaches the review that a SAID
+       reason for the move answers moved_reason, and the same sentence
+       often says who is coming, answering moved_with. No deterministic
+       rule reads the free text (PM rule 2026-12-04); the recognition is
+       the AI review's alone. */
+    assert.match(template, /A stated reason for the move answers moved_reason/);
+    assert.match(template, /name\s+moved_reason AND moved_with/);
+    /* The rule keeps the v7 bar: SAID, not likely. */
+    assert.match(template, /The bar is SAID, not likely/);
   });
 });
 

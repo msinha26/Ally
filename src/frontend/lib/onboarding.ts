@@ -891,7 +891,18 @@ export const QUESTIONS: Question[] = [
   {
     key: "moved_reason", group: "situation",
     prompt: "Which of these best describes you?", type: "choice",
-    options: ["I moved for a job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.59.01
+       PM"), verbatim: "User had already sprcified tha she is moving
+       because her husband moved" - and this screen still asked, with no
+       chip that fit a spouse's move. Two things changed. (1) The chip:
+       "I moved for my spouse's job" is on the list, so a person moving
+       with a transferred spouse is never forced into "Something else".
+       (2) The re-ask: no deterministic rule reads the free text (PM rule
+       2026-12-04), so the recognition lives in the AI review - clarifier
+       v9 names moved_reason (and moved_with) in skip_questions when the
+       person already SAID why they are moving. Without MISTRAL_API_KEY
+       nothing is skipped and this is asked, as every rule before agreed. */
+    options: ["I moved for a job", "I moved for my spouse's job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
   },

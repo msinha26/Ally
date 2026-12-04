@@ -268,14 +268,20 @@ describe("which of these best describes you", () => {
     assert.ok(q.detailPrompt && q.detailPrompt.length > 0);
   });
 
-  test("it offers work, studies, staycation and homemaker before something else", () => {
+  test("it offers work, a spouse's move, studies, staycation and homemaker before something else", () => {
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.59.01
+       PM"), verbatim: "User had already sprcified tha she is moving
+       because her husband moved" - and no chip fit a spouse's move. The
+       list now says a spouse's job outright, so she is never forced into
+       "Something else". */
     for (const o of [
-      "I moved for a job", "I moved for my studies",
+      "I moved for a job", "I moved for my spouse's job", "I moved for my studies",
       "I'm here on a staycation or travelling", "I'm a homemaker, not working right now",
     ]) {
       assert.ok(q.options!.includes(o));
       assert.notEqual(q.needsDetailWhen, o);
     }
+    assert.equal(q.options!.indexOf("Something else"), q.options!.length - 1, "Something else stays last");
   });
 
   test("it is asked of everyone (no branch rules)", () => {
