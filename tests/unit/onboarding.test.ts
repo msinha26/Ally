@@ -8,7 +8,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVED_FROM_ERROR, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
   MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, screenFlow,
   LOOKING_FOR_THEMES,
   type Answers,
@@ -575,7 +575,26 @@ describe("where you moved from is a validated city and state", () => {
     assert.ok(v("Narnia"), "no state at all must not pass");
     assert.ok(v("Pune"), "a city without the state is not a pick yet");
     assert.ok(v("Pune, Narnia"), "a made-up state must not pass");
-    assert.match(v("Pune"), /pick/i);
+    assert.match(v("Pune"), /type your city/i, "the error teaches the typed shape (PM 2026-12-04)");
+  });
+
+  /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at
+     5.49.19 PM"): "Remove duplicate state entries". The move-from screen
+     rides the destination city pair, which already asks the state once;
+     the source question must not ask the state again with a second
+     cascade, so its help teaches the ONE typed shape and its error says
+     the shape too. native_place (no pair) keeps the cascade and its old
+     help/error. */
+  test("the move-from question asks for the typed shape, not a second state dropdown", () => {
+    assert.ok(!/pick your state/i.test(q.help!), "no second state instruction on a paired screen");
+    assert.match(q.help!, /for example: patna, bihar/i);
+    assert.equal(v("Pune"), MOVED_FROM_ERROR, "the error teaches the typed shape");
+    assert.equal(v("Patna, Bihar"), null);
+
+    const native = questionByKey("native_place")!;
+    assert.match(native.help!, /pick the state/i, "the unpaired place keeps its cascade help");
+    assert.equal(native.validate!("Chhapra, Bihar"), null);
+    assert.ok(native.validate!("Pune"));
   });
 
   test("the typed-city rule is a shared contract, and the state half is strict", () => {

@@ -583,6 +583,13 @@ export const citiesInState = (state: string): string[] =>
 
 export const MOVE_FROM_ERROR = "Pick your state, then your city — or type your city if it isn't listed.";
 
+/* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.49.19 PM"):
+   "Remove duplicate state entries". The move-from screen asks the state
+   ONCE (for the destination city, the pair control above); the source
+   question is ONE typed "City, State" box now, so its error says the
+   shape it wants instead of describing dropdowns that are not there. */
+export const MOVED_FROM_ERROR = "Type your city and state. For example: Patna, Bihar.";
+
 /** A place of origin is honest when the STATE is real (picked from the
     list, never typed into being) and the city is either from the list
     or the person's own typed words. No fixed list can hold every Indian
@@ -786,13 +793,16 @@ export const QUESTIONS: Question[] = [
        one card asks where you are headed and where you came from, the
        two ends of the same move. */
     asksAlongside: "city",
-    /* The state first, then that state's cities (PM request 2026-12-03:
-       "all the cities are not listed"). The state is picked from the
-       list; the city is picked from the state's — or typed, when the
-       town isn't on it. What is stored is the one shape: "City, State". */
-    help: "Pick your state, then your city. If your city isn't listed, type it after picking the state.",
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.49.19
+       PM"): "Remove duplicate state entries". This screen already asks
+       the state ONCE, for the destination city (the pair control above);
+       the source is ONE typed "City, State" box, so the help says the
+       shape, not a second "pick your state" instruction. Any city passes
+       (the person's own words); the state must be real, exactly as
+       isRealPlace always required. */
+    help: "Your city and state before this one. For example: Patna, Bihar.",
     type: "place",
-    validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
+    validate: (v) => (isRealPlace(v) ? null : MOVED_FROM_ERROR),
   },
   {
     key: "arrived_on", group: "essential", mandatory: true,
