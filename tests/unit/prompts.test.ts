@@ -154,7 +154,16 @@ describe("the versioned prompt file", () => {
     assert.ok(v14.includes('skip_questions":["gender"]'), "the v14 example skips the gender question");
     assert.ok(v14.includes('"gender":"Woman"'), "the v14 example pins the value with the skip");
     assert.ok(!v14.includes("how to address you,"), "the v7 ban no longer lists gender among the never-skippable");
-    assert.match(template, /onboarding-clarifier\.v14/);
+    assert.ok(!/helper_role/.test(v14), "v14 predates the v15 newcomer-not-helper rule");
+    const v15 = readFileSync(join(ROOT, "onboarding-clarifier.v15.md"), "utf8");
+    assert.ok(v15.includes("ANSWERED IN A FEW TYPED WORDS"), "v15 carries every v8 rule");
+    assert.ok(v15.includes("A spouse named in the person's own words SAID the marital status"), "v15 carries the v11 spouse rule");
+    assert.ok(v15.includes("An origin stated in the person's own words SAID the native place"), "v15 carries the v12 origin rule");
+    assert.ok(v15.includes("A passion stated in the person's own words SAID the passion"), "v15 carries the v13 passion rule");
+    assert.ok(v15.includes("A gender stated in the person's own words SAID the gender"), "v15 carries the v14 stated-gender exception");
+    assert.ok(v15.includes("A newcomer is the person the helpers help, not a helper yet"), "v15 adds the newcomer-not-helper rule");
+    assert.ok(v15.includes('skip_questions":["gender","helper_role"]'), "the v15 example skips the helper question for a newcomer");
+    assert.match(template, /onboarding-clarifier\.v15/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -233,6 +242,31 @@ describe("the versioned prompt file", () => {
     assert.match(template, /PIN the value in the\s+same call\s+\(gender "Woman" or "Man"\)/);
     assert.match(template, /The ONE exception\s+is gender/);
     assert.ok(!template.includes("how to address you,"), "the v7 ban bullet no longer lists gender");
+    /* The rule keeps the v7 bar: SAID, not likely. */
+    assert.match(template, /The bar is SAID, not likely/);
+  });
+
+  test("the newcomer-not-helper rule is in the live version (v15, PM report 2026-12-04)", () => {
+    /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 6.13.15
+       PM", verbatim: 'WHY SHOULD THIS QUESTION APPEAR FOR A USER WHO
+       HERSELF IS A NEWCOMER?' - she is a newcomer herself, and the
+       "Would you be open to being reached by newcomers?" screen was
+       asked anyway. The settled-only branch rule that once hid
+       helper_role from a newcomer was removed by the PM's own
+       no-branch-rules rule, and the prompt taught the review nothing,
+       so the question kept its place for everyone. v15 teaches the
+       review the one irrelevance it may act on: a person whose own
+       words or already-told answers (is_new Yes, just arrived, still
+       settling in) say they are new to the city is the person the
+       helpers help, so helper_role is named in skip_questions. Never
+       for someone whose words say they have lived here long, and
+       never for any other question. No deterministic rule reads the
+       free text (PM rule 2026-12-04); the recognition is the AI
+       review's alone. */
+    assert.match(template, /A newcomer is the person the helpers help, not a helper yet/);
+    assert.match(template, /name helper_role in\s+skip_questions/);
+    assert.match(template, /NEVER\s+name it for someone whose words say they have lived here long/);
+    assert.match(template, /this irrelevance reason is\s+for helper_role alone/);
     /* The rule keeps the v7 bar: SAID, not likely. */
     assert.match(template, /The bar is SAID, not likely/);
   });
