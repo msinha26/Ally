@@ -142,6 +142,23 @@ describe("drink styles in free text", () => {
   test("no drink mentioned, no match", () => {
     assert.equal(drinkIn("water is fine"), null);
   });
+
+  /* PM report 2026-12-04: "I had mentioned that I am tea person. Why is
+     coffee question prompted?" — the live answer echoed the question's own
+     label ("Coffee or tea:") and the bare word coffee won the first match.
+     The affirmed drink now beats a merely named one. */
+  test("the drink the person AFFIRMS beats a drink they merely name", () => {
+    assert.equal(drinkIn("Coffee or tea: I am a tea person"), "Tea");
+    assert.equal(drinkIn("Coffee or tea: I am tea person"), "Tea");
+    assert.equal(drinkIn("Coffee or tea: I'm a coffee person"), "Coffee");
+  });
+
+  test("a refused drink never chooses the drink", () => {
+    assert.equal(drinkIn("I don't drink coffee, I'm a tea person"), "Tea");
+    assert.equal(drinkIn("not a coffee person, tea all the way"), "Tea");
+    assert.equal(drinkIn("I don't like coffee, chai is my thing"), "Chai");
+    assert.equal(drinkIn("no coffee for me, I take tea"), "Tea");
+  });
 });
 
 describe("extractFields", () => {
@@ -220,6 +237,26 @@ describe("followUpFor", () => {
     assert.match(fu.prompt, /how do you take your chai/);
     assert.ok(fu.prompt.includes("green tea"));
     assert.ok(!fu.prompt.includes("cappuccino"));
+  });
+
+  /* PM report 2026-12-04, the live defect: the answer named BOTH drinks (the
+     question's own label echoed back) and affirmed tea — the deep-dive asked
+     about coffee anyway. The tea person gets the tea question, and the pinned
+     food_drink is tea, never coffee. */
+  test("a tea person is never asked how they take their coffee", () => {
+    const text = "Coffee or tea: I am a tea person";
+    assert.equal(drinkIn(text), "Tea");
+    const fu = followUpFor("about_you", text, {});
+    assert.ok(fu);
+    assert.equal(fu.gap, "food_drink");
+    assert.match(fu.prompt, /how do you take your tea/);
+    assert.ok(!fu.prompt.includes("cappuccino"), "coffee styles are never offered to a tea person");
+    assert.match(fu.help, /You said tea/);
+  });
+
+  test("the pin matches the follow-up: a tea answer stores tea", () => {
+    const out = extractFields("Coffee or tea: I am a tea person", {});
+    assert.equal(out.food_drink, "Tea");
   });
 
   test("housing comes before food when both gaps are open", () => {

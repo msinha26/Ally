@@ -167,8 +167,63 @@ const DRINK_MAP: [RegExp, string][] = [
   [/\btea\b/i, "Tea"],
 ];
 
+/* PM report 2026-12-04: "I had mentioned that I am tea person. Why is
+   coffee question prompted?" — the live answer was "Coffee or tea: I am a
+   tea person" and the deep-dive asked how she takes her COFFEE, because the
+   text contains the bare word coffee (the question's own label, echoed back)
+   and the map below returns the FIRST match, which is coffee. The pinned
+   food_drink would have been "Coffee" too, on the same bug. Two fixes, both
+   deterministic (the model path is capped the same way at the merge):
+   1. A REFUSED drink is cut out of the text before anything matches, so a
+      refusal pins nothing and never chooses the drink.
+   2. The drink the person AFFIRMS ("tea person", "I love chai", "am a tea")
+      beats a drink they merely name. Only when nothing is affirmed does the
+      first bare word win, as before. */
+const DRINK_REFUSED =
+  /\b(?:don'?t|do not|never|hate|dislike|avoid)\s+(?:drink(?:ing)?\s+|having\s+|taking\s+|a\s+)?(coffee|tea|chai)\b/gi;
+const DRINK_NOT_A = /\bnot (?:a |an )?(coffee|tea|chai)(?: person| lover)?\b/gi;
+const NO_DRINK_FOR_ME = /\bno (coffee|tea|chai) (?:for me|thanks)\b/gi;
+const DRINK_AFFIRMED: [RegExp, "coffee" | "tea"][] = [
+  [/filter coffee|black coffee|cappuccino|latte|espresso|coffee perso|coffee lover|(?:love|like|drink|prefer|take|am|'m)\s*(?:a\s+)?coffee\b/i, "coffee"],
+  [/green tea|masala tea|herbal tea|ginger tea|tea perso|tea lover|(?:love|like|drink|prefer|take|am|'m)\s*(?:a\s+)?tea\b|\bchai\b/i, "tea"],
+];
+
 export function drinkIn(text: string): string | null {
-  for (const [re, label] of DRINK_MAP) if (re.test(text)) return label;
+  /* 1. Cut the refusals out first: they pin nothing and choose nothing. */
+  const refused = new Set<string>();
+  const kept = text
+    .replace(DRINK_REFUSED, (_m: string, d: string) => { refused.add(d.toLowerCase()); return ""; })
+    .replace(DRINK_NOT_A, (_m: string, d: string) => { refused.add(d.toLowerCase()); return ""; })
+    .replace(NO_DRINK_FOR_ME, (_m: string, d: string) => { refused.add(d.toLowerCase()); return ""; });
+
+  /* 2. A specific style ("filter coffee", "green tea") is a real answer on
+        its own, as before — unless its drink was refused. */
+  /* Bare words ("Coffee", "Tea", "Chai") are NOT a style: the echoed
+     question label "Coffee or tea:" must not win here. */
+  const specific = DRINK_MAP.find(([re, label]) => {
+    if (!re.test(kept)) return false;
+    if (["None", "Coffee", "Tea", "Chai"].includes(label)) return false;
+    const cls = /coffee/i.test(label) ? "coffee" : "tea";
+    return !refused.has(cls);
+  });
+  if (specific) return specific[1];
+
+  /* 3. The affirmed drink beats a merely named one. */
+  const affirmed = DRINK_AFFIRMED
+    .filter(([re]) => re.test(kept))
+    .map(([, cls]) => cls)
+    .filter((cls) => !refused.has(cls));
+  if (affirmed.length === 1) {
+    if (affirmed[0] === "coffee") return "Coffee";
+    return /\bchai\b/i.test(kept) ? "Chai" : "Tea";
+  }
+
+  /* 4. Nothing affirmed: the first bare word on the refusal-stripped text,
+        exactly the old rule. */
+  for (const [re, label] of DRINK_MAP) if (re.test(kept)) return label;
+
+  /* 5. Only a refusal was said: the person drinks none of it. */
+  if (refused.size > 0) return "None";
   return null;
 }
 
