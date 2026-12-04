@@ -73,6 +73,17 @@ export const COVERS: Record<string, RegExp> = {
     /\bpassionate about\b|\bhobb(?:y|ies)\b/i,
   moved_reason:
     /\bmoved (here )?(for|because)\b|\btransferred\b|\bnew job\b/i,
+  /* PM report 2026-12-04: "Why is this question prompted? User already
+     specified in a previous question that the user is moving because her
+     husband shifted due to work" - the person SAID who is coming (a
+     spouse's transfer means the spouse is coming too), yet "Who are you
+     planning to move to the city with?" was asked next. The company
+     question can be covered by the same rich answer that covers the
+     reason. Tight on purpose: a bare "husband" alone is a marital claim,
+     not a moving claim - the spouse must be tied to the move (with my
+     husband, husband's transfer/posting, moving alone, with friends). */
+  moved_with:
+    /\bwith my (husband|wife|spouse|family|partner|parents)\b|\b(moving|moved|shifting|shifted|relocating|came) (with|alone)\b|\bwith (my )?friends\b|\b(husband|wife|spouse)\b[^.!?]{0,40}\b(transfer|transferred|posting|posted|shift|shifted|job|work)\b|\bon my own\b|\bfamily (will join|joins? later|joining later)\b/i,
   absolute_nos:
     /\bi (hate|dislike|can'?t stand|never want)\b|\bstrictly no\b/i,
   gender:
@@ -104,6 +115,7 @@ export const COVERAGE_LABEL: Record<string, string> = {
   profession: "your work",
   passion: "what you're passionate about",
   moved_reason: "why you moved",
+  moved_with: "who you're moving with",
   absolute_nos: "what you'd never want suggested",
   gender: "how to address you",
   open_to_meet: "meeting people through Ally",

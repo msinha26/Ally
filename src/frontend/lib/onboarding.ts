@@ -613,7 +613,8 @@ export const isRealPlace = (v: string): boolean => {
     people, what you want from the city — and who you are: languages,
     single or married, what you do, your work, your passions, why you moved,
     what you'd never want suggested, how to address you, meeting people
-    through Ally, and where you're from. Every coverage key has a chip, or
+    through Ally, where you're from, and who's coming with you. Every
+    coverage key has a chip, or
     nobody asks for the topic (a unit test pins this). */
 /* A chip can ask for one topic or, after the 2026-12-03 merge request
     ("PLS KEEP THEM UNIQUE. REMOVE DUPLICATION"), several: `also` names the
@@ -655,6 +656,13 @@ export const ABOUT_YOU_CHIPS: {
      pins the clause that follows it. */
   { key: "passion", label: "Passion and hobbies", seed: "My hobbies and passions: " },
   { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
+  /* PM report 2026-12-04: "Why is this question prompted? User already
+     specified in a previous question that the user is moving because her
+     husband shifted due to work." The same sentence answers WHO is
+     coming, so the topic gets a chip and movedWithIn pins the stored
+     option from it. The starter names no person on its own, so a tapped
+     and abandoned chip grounds nothing (the empty-chip rule). */
+  { key: "moved_with", label: "Who's coming with me", seed: "Who's coming with me: ", onlyWhen: isNew },
   { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
   /* PM request 2026-12-03: the chip says "Gender" plainly now - the
      label names the thing, the question below still does the polite
@@ -883,7 +891,12 @@ export const QUESTIONS: Question[] = [
         : "Did you move alone or with company?",
     type: "choice",
     options: ["On my own", "With family", "With friends", "Family joining later"],
-    appliesWhen: isNew,
+    /* PM report 2026-12-04 ("Why is this question prompted? User already
+       specified in a previous question that the user is moving because
+       her husband shifted due to work"): the rich answer can say who is
+       coming, and movedWithIn pins the stored option from it, so this is
+       asked only when nothing did. */
+    appliesWhen: (a) => isNew(a) && !coveredBy(a.about_you ?? "", "moved_with"),
   },
 
   /* --- where their day happens, worded for WHO they said they are: a

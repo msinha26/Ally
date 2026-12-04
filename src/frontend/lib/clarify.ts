@@ -340,11 +340,38 @@ const REASON_MAP: [RegExp, string][] = [
      answered. Every transfer phrasing is a job reason: the noun
      ("husband's transfer"), the verb ("was transferred"), and the posting
      forms ("posted to", "posting at", "husband's posting"). */
-  [/\bfor (a )?(job|work)\b|\bnew job\b|\btransfer(red)?\b|\b(husband|wife|spouse|his|her|my)('?s)? (transfer|posting|job|work)\b|\bpost(ed|ing) (here|to|at)\b|\bgot posted\b/i, "I moved for a job"],
+  [/\bfor (a )?(job|work)\b|\bnew job\b|\btransfer(red)?\b|\b(husband|wife|spouse|his|her)('?s)? (transfer|posting|job|work|shift(ed)?)\b|\bpost(ed|ing) (here|to|at)\b|\bgot posted\b/i, "I moved for a job"],
 ];
 /** "Something else" is never guessed; the wired question has free text for it. */
 export function reasonIn(text: string): string | null {
   for (const [re, label] of REASON_MAP) if (re.test(text)) return label;
+  return null;
+}
+
+/* PM report 2026-12-04: "Why is this question prompted? User already
+   specified in a previous question that the user is moving because her
+   husband shifted due to work." A spouse's transfer moves the spouse
+   too, so the company question was already answered in the same words
+   that answered the reason. The stored option is pinned from those
+   words, exactly as reasonIn pins the reason; anything the patterns
+   cannot pin is left for the wired question - never guessed. The same
+   never-echoed rule as the marital and drink fixes: the PERSON the text
+   names wins, never a word merely present ("wife's posting" is With
+   family even though the sentence never says "with"). */
+const WITH_FAMILY =
+  /\bwith my (husband|wife|spouse|family|partner|parents)\b|\b(moving|shifting|relocating) with (my )?(husband|wife|spouse|family|partner|parents)\b|\b(husband|wife|spouse)\b[^.!?]{0,40}\b(transfer|transferred|posting|posted|shift|shifted|job|work)\b/i;
+const JOINING_LATER =
+  /\bfamily (will join|joins? later|joining later|will move later)\b|\b(husband|wife|spouse) (will join|joins? later|joining later)\b/i;
+const WITH_FRIENDS = /\bwith (my )?friends\b/i;
+const ON_MY_OWN = /\b(moving|moved|shifting|shifted|relocating|came) alone\b|\bon my own\b|\bby myself\b/i;
+/** The stored moved-with option the text pins, or null. */
+export function movedWithIn(text: string): string | null {
+  /* "Family joining later" says the family is NOT coming along - it must
+     beat the plainer family claims. */
+  if (JOINING_LATER.test(text)) return "Family joining later";
+  if (WITH_FAMILY.test(text)) return "With family";
+  if (WITH_FRIENDS.test(text)) return "With friends";
+  if (ON_MY_OWN.test(text)) return "On my own";
   return null;
 }
 
@@ -589,6 +616,10 @@ export function extractFields(text: string, answers: Answers): Partial<Answers> 
     const reason = reasonIn(text);
     if (reason) out.moved_reason = reason;
   }
+  if (!answers.moved_with) {
+    const withWhom = movedWithIn(text);
+    if (withWhom) out.moved_with = withWhom;
+  }
   if (!answers.profession) {
     const profession = professionIn(text);
     if (profession) out.profession = profession;
@@ -688,6 +719,8 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     lines.push(`You're open to finding company for everyday things.`);
   if (extracted.moved_reason)
     lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()}.`);
+  if (extracted.moved_with)
+    lines.push(`You're moving ${extracted.moved_with === "On my own" ? "on your own" : extracted.moved_with.toLowerCase()}.`);
   if (extracted.profession)
     lines.push(`${correctSpelling(extracted.profession.replace(/^I work as/, "You work as"))}.`);
   if (extracted.native_place)
@@ -789,11 +822,15 @@ export interface UpcomingQuestion {
       - the private and preference set (how to address you, age group, what
         you'd spend, the check-in consent): no free-text answer can cover
         them, so a model claiming they were "already covered" is guessing;
-      - the situational set (found a place, areas, stay length, moved with,
-        office or college): irrelevance there is a RULE the catalogue's
-        appliesWhen already applies (a settled resident never sees
-        has_place), and a model second-guessing the rule is how questions
-        that mattered quietly vanished — the defect this guard exists for. */
+      - the situational set (found a place, areas, stay length, office or
+        college): irrelevance there is a RULE the catalogue's appliesWhen
+        already applies (a settled resident never sees has_place), and a
+        model second-guessing the rule is how questions that mattered
+        quietly vanished — the defect this guard exists for. Who the
+        person is moving with JOINED the coverage topics on 2026-12-04
+        (PM report: the spouse's transfer had already said it), so its
+        skip is grounded in the deterministic moved_with regex like any
+        other coverage topic. */
 const MODEL_SKIPPABLE = new Set(Object.keys(COVERS));
 
 /** The model's proposed skips, reduced to what the flow can honor: keys

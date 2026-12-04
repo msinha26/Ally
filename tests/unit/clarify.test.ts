@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { MULTI_SEP, joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import { coveredBy } from "../../src/frontend/lib/coverage.ts";
 import {
-  areasIn, drinkIn, eatingIn, extractFields, mergeExtractions, notedLines, reAsksAnswered, sanitizeExtracted,
+  areasIn, drinkIn, eatingIn, extractFields, mergeExtractions, movedWithIn, notedLines, reAsksAnswered, sanitizeExtracted,
   validSkips, type UpcomingQuestion,
 } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, resetAreasForTests, setActiveCity, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
@@ -751,5 +751,45 @@ describe("followUpAskable: a model follow-up is typed, never picked", () => {
   test("empty is never askable", () => {
     assert.equal(followUpAskable(""), false);
     assert.equal(followUpAskable("   "), false);
+  });
+});
+
+/* PM report 2026-12-04: "Why is this question prompted? User already
+   specified in a previous question that the user is moving because her
+   husband shifted due to work" - the spouse's transfer says who is coming
+   too, so the company question must never re-ask it. */
+describe("movedWithIn: who is coming, read from the same words as the reason", () => {
+  test("a spouse's transfer or posting is With family", () => {
+    assert.equal(movedWithIn("I am moving because my husband shifted due to work"), "With family");
+    assert.equal(movedWithIn("I moved as my husband was transferred"), "With family");
+    assert.equal(movedWithIn("moving with my wife"), "With family");
+    assert.equal(movedWithIn("I am relocating with my family"), "With family");
+  });
+  test("the other stored options pin too, joining later beating plain family", () => {
+    assert.equal(movedWithIn("moving alone"), "On my own");
+    assert.equal(movedWithIn("I came on my own"), "On my own");
+    assert.equal(movedWithIn("I am shifting with friends"), "With friends");
+    assert.equal(movedWithIn("my family will join me later"), "Family joining later");
+    assert.equal(movedWithIn("my husband will join me in a few months"), "Family joining later");
+  });
+  test("a marital claim alone pins nothing - the spouse must be tied to the move", () => {
+    assert.equal(movedWithIn("I am married"), null);
+    assert.equal(movedWithIn("my husband likes cricket"), null);
+  });
+  test("the reading pins moved_with from her exact wording, with the reason", () => {
+    const out = extractFields("I am moving because my husband shifted due to work", {} as never);
+    assert.equal(out.moved_reason, "I moved for a job");
+    assert.equal(out.moved_with, "With family");
+  });
+});
+
+/* And the flow: the question is skipped only when the answer said it. */
+describe("the company question is covered by the rich answer", () => {
+  test("her wording skips the question", () => {
+    assert.ok(coveredBy("I am moving because my husband shifted due to work", "moved_with"));
+  });
+  test("a marital claim alone does not", () => {
+    assert.ok(!coveredBy("I am married", "moved_with"));
+    assert.ok(!coveredBy("my husband likes cricket", "moved_with"));
   });
 });
