@@ -508,6 +508,11 @@ describe("coverage: a question is never asked twice", () => {
     const help = questionByKey("about_you")!.help!;
     assert.match(help, /chip/i, "it points at the chips, not a paragraph");
     assert.match(help, /won't ask again/i, "and it promises not to ask twice");
+    /* PM request 2026-12-04: the screen says why detail is worth the
+       person's time — the better the information, the better the
+       personalised recommendations. */
+    assert.match(help, /more detailed and accurate/i, "it asks for detail");
+    assert.match(help, /personalised for your needs/i, "and promises personalisation back");
     for (const k of Object.keys(COVERS)) {
       /* where_you_work is the one exception (PM request 2026-12-03: the
          "My day is usually in" chip was badly and confusingly phrased, so

@@ -727,7 +727,12 @@ export const LANGUAGES = [
 
 export const ABOUT_YOU_HELP =
   "Whatever you'd tell someone you just met. Tap a chip below if you're stuck — " +
-  "anything you cover here, Ally won't ask again.";
+  "anything you cover here, Ally won't ask again. " +
+  /* PM request 2026-12-04: say why detail is worth the person's time —
+     the richness of this one answer is what personalises everything
+     Ally recommends after it. */
+  "The more detailed and accurate the information you provide, the better " +
+  "Ally's recommendations will be, personalised for your needs.";
 
 export const QUESTIONS: Question[] = [
   /* --- 1. who you are. Mandatory. --- */
