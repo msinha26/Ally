@@ -127,7 +127,15 @@ describe("the versioned prompt file", () => {
     assert.ok(v11.includes("A spouse named in the person's own words SAID the marital status"), "v11 adds the spouse-says-marital rule");
     assert.ok(v11.includes("skip_questions\":[\"moved_reason\",\"moved_with\",\"marital_status\"]"), "the v11 example skips all three");
     assert.ok(v11.includes("\"marital_status\":\"Married\""), "the v11 example pins the value with the skip");
-    assert.match(template, /onboarding-clarifier\.v11/);
+    assert.ok(!/native_place/.test(v11), "v11 predates the v12 stated-origin rule");
+    const v12 = readFileSync(join(ROOT, "onboarding-clarifier.v12.md"), "utf8");
+    assert.ok(v12.includes("ANSWERED IN A FEW TYPED WORDS"), "v12 carries every v8 rule");
+    assert.ok(v12.includes("A stated habit answers the habit questions"), "v12 carries the v10 habit rule");
+    assert.ok(v12.includes("A spouse named in the person's own words SAID the marital status"), "v12 carries the v11 spouse rule");
+    assert.ok(v12.includes("An origin stated in the person's own words SAID the native place"), "v12 adds the stated-origin rule");
+    assert.ok(v12.includes('skip_questions":["native_place"]'), "the v12 example skips the native place question");
+    assert.ok(v12.includes('"native_place":"Lucknow"'), "the v12 example pins the value with the skip");
+    assert.match(template, /onboarding-clarifier\.v12/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -135,7 +143,7 @@ describe("the versioned prompt file", () => {
        PM", verbatim: "Whether I am single or married was already
        secified in a previous question" - she had said she is moving
        with her husband and kids, and "Single or married?" was asked
-       anyway. v11 teaches the review that the person's OWN named
+       anyway. v12 teaches the review that the person's OWN named
        husband or wife SAID the marital status (never "partner", never
        someone else's spouse), and that the value is PINNED with the
        skip so the answer is not lost. No deterministic rule reads the
@@ -143,6 +151,26 @@ describe("the versioned prompt file", () => {
        review's alone. */
     assert.match(template, /A spouse named in the person's own words SAID the marital status/);
     assert.match(template, /PIN its value in the\s+same call/);
+    assert.match(template, /The bar is SAID, not likely/);
+  });
+
+  test("the stated-origin rule is in the live version (v12, PM report 2026-12-04)", () => {
+    /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 6.08.52
+       PM", verbatim: 'Why is native place asked when it was already
+       asked "I am originaly from" in he tell me abut yourself question' -
+       she had said in the tell-me-about-yourself answer that she is
+       originally from somewhere, and the "What is your native place?"
+       screen was asked anyway. v12 teaches the review that an origin
+       SAID in the person's own words answers the native place, and that
+       the value is PINNED with the skip so the answer is not lost -
+       while "originally from" still does NOT answer where they moved
+       from. No deterministic rule reads the free text (PM rule
+       2026-12-04); the recognition is the AI review's alone. */
+    assert.match(template, /An origin stated in the person's own words SAID the native place/);
+    assert.match(template, /name\s+native_place in skip_questions/);
+    assert.match(template, /PIN the value in the\s+same call \(native_place "Lucknow"\)/);
+    assert.match(template, /does NOT say where they\s+moved here from/);
+    /* The rule keeps the v7 bar: SAID, not likely. */
     assert.match(template, /The bar is SAID, not likely/);
   });
 
