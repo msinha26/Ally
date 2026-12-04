@@ -491,11 +491,10 @@ export default function OnboardingPage() {
                   </span>
                 ))}
               </div>
-              <span style={{ display: "block", marginTop: 8 }}>
-                {justCovered.length === 1
-                  ? "That question is skipped."
-                  : `Those ${justCovered.length} questions are skipped.`}
-              </span>
+              {/* PM rule 2026-12-04: "Remove this from display - Those 12
+                  questions are skipped. // User doesn't need to know how
+                  many questions were skipped." The count sentence is gone;
+                  the chips say which topics the answer already covered. */}
             </div>
           )}
 
