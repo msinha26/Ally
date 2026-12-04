@@ -144,7 +144,17 @@ describe("the versioned prompt file", () => {
     assert.ok(v13.includes("A passion stated in the person's own words SAID the passion"), "v13 adds the stated-passion rule");
     assert.ok(v13.includes('skip_questions":["native_place","passion"]'), "the v13 example skips both");
     assert.ok(v13.includes('"passion":"baking"'), "the v13 example pins the passion with the skip");
-    assert.match(template, /onboarding-clarifier\.v13/);
+    assert.ok(!/"gender":"Woman"/.test(v13), "v13 predates the v14 stated-gender exception");
+    const v14 = readFileSync(join(ROOT, "onboarding-clarifier.v14.md"), "utf8");
+    assert.ok(v14.includes("ANSWERED IN A FEW TYPED WORDS"), "v14 carries every v8 rule");
+    assert.ok(v14.includes("A spouse named in the person's own words SAID the marital status"), "v14 carries the v11 spouse rule");
+    assert.ok(v14.includes("An origin stated in the person's own words SAID the native place"), "v14 carries the v12 origin rule");
+    assert.ok(v14.includes("A passion stated in the person's own words SAID the passion"), "v14 carries the v13 passion rule");
+    assert.ok(v14.includes("A gender stated in the person's own words SAID the gender"), "v14 adds the stated-gender exception");
+    assert.ok(v14.includes('skip_questions":["gender"]'), "the v14 example skips the gender question");
+    assert.ok(v14.includes('"gender":"Woman"'), "the v14 example pins the value with the skip");
+    assert.ok(!v14.includes("how to address you,"), "the v7 ban no longer lists gender among the never-skippable");
+    assert.match(template, /onboarding-clarifier\.v14/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -199,6 +209,30 @@ describe("the versioned prompt file", () => {
     assert.match(template, /A passion stated in the person's own words SAID the passion/);
     assert.match(template, /name\s+passion in\s+skip_questions/);
     assert.match(template, /PIN the value in the\s+same call\s+\(passion "baking"\)/);
+    /* The rule keeps the v7 bar: SAID, not likely. */
+    assert.match(template, /The bar is SAID, not likely/);
+  });
+
+  test("the stated-gender exception is in the live version (v14, PM report 2026-12-04)", () => {
+    /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 6.11.58
+       PM", verbatim: 'gender was alaso asked in the "tell me about
+       yourself" question' - she had said in the tell-me-about-yourself
+       answer that she is a woman, and the "Gender" screen was asked
+       anyway. v7's ban had lumped gender in with the never-skippable
+       private questions, so even a stated gender kept its screen. v14
+       lifts gender out of the ban: the person's own explicit words
+       ("I am a woman") name gender in skip_questions with the value
+       PINNED in the same call, while grammar, names, spouses and
+       children never count, "Prefer not to say" and "Other" stay the
+       person's own picks, and age group, spend and the check-in
+       consent remain never-skippable. No deterministic rule reads the
+       free text (PM rule 2026-12-04); the recognition is the AI
+       review's alone. */
+    assert.match(template, /A gender stated in the person's own words SAID the gender/);
+    assert.match(template, /name gender in\s+skip_questions/);
+    assert.match(template, /PIN the value in the\s+same call\s+\(gender "Woman" or "Man"\)/);
+    assert.match(template, /The ONE exception\s+is gender/);
+    assert.ok(!template.includes("how to address you,"), "the v7 ban bullet no longer lists gender");
     /* The rule keeps the v7 bar: SAID, not likely. */
     assert.match(template, /The bar is SAID, not likely/);
   });
