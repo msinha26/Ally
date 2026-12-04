@@ -985,6 +985,16 @@ export const QUESTIONS: Question[] = [
     key: "marital_status", group: "you",
     prompt: "Single or married?", type: "choice",
     options: ["Single", "Married", "Prefer not to say"],
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 6.03.45
+       PM"), verbatim: "Whether I am single or married was already
+       secified in a previous question" - the person had said she is
+       moving with her husband and kids, and this screen was asked
+       anyway. No deterministic rule reads the free text (PM rule
+       2026-12-04): the recognition lives in the AI review - clarifier
+       v11 names marital_status in skip_questions (and pins "Married")
+       when the person's own words name their husband or wife. Without
+       MISTRAL_API_KEY nothing is skipped and this is asked, as every
+       rule before agreed. */
   },
   {
     key: "occupation", group: "you",

@@ -120,7 +120,30 @@ describe("the versioned prompt file", () => {
     assert.ok(v10.includes("moved_reason"), "v10 carries the v9 move-reason rule");
     assert.ok(v10.includes("A stated habit answers the habit questions"), "v10 adds the stated-habit rule");
     assert.ok(v10.includes("skip_questions\":[\"weekends\"]"), "the v10 example skips weekends alone");
-    assert.match(template, /onboarding-clarifier\.v10/);
+    assert.ok(!/marital_status/.test(v10), "v10 predates the v11 spouse-says-marital rule");
+    const v11 = readFileSync(join(ROOT, "onboarding-clarifier.v11.md"), "utf8");
+    assert.ok(v11.includes("ANSWERED IN A FEW TYPED WORDS"), "v11 carries every v8 rule");
+    assert.ok(v11.includes("A stated habit answers the habit questions"), "v11 carries the v10 habit rule");
+    assert.ok(v11.includes("A spouse named in the person's own words SAID the marital status"), "v11 adds the spouse-says-marital rule");
+    assert.ok(v11.includes("skip_questions\":[\"moved_reason\",\"moved_with\",\"marital_status\"]"), "the v11 example skips all three");
+    assert.ok(v11.includes("\"marital_status\":\"Married\""), "the v11 example pins the value with the skip");
+    assert.match(template, /onboarding-clarifier\.v11/);
+  });
+
+  test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
+    /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 6.03.45
+       PM", verbatim: "Whether I am single or married was already
+       secified in a previous question" - she had said she is moving
+       with her husband and kids, and "Single or married?" was asked
+       anyway. v11 teaches the review that the person's OWN named
+       husband or wife SAID the marital status (never "partner", never
+       someone else's spouse), and that the value is PINNED with the
+       skip so the answer is not lost. No deterministic rule reads the
+       free text (PM rule 2026-12-04); the recognition is the AI
+       review's alone. */
+    assert.match(template, /A spouse named in the person's own words SAID the marital status/);
+    assert.match(template, /PIN its value in the\s+same call/);
+    assert.match(template, /The bar is SAID, not likely/);
   });
 
   test("the stated-habit rule is in the live version (v10, PM report 2026-12-04)", () => {
