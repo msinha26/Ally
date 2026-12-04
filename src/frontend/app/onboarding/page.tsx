@@ -591,6 +591,19 @@ export default function OnboardingPage() {
               </div>
             )}
 
+            {/* PM instruction 2026-12-04, verbatim: "we can repeat the
+                question with the already provided answer highlighted, so
+                that user knows what he answered before, and he can either
+                change or he can add more options". A value here means the
+                AI review of an earlier answer pinned it (the chips show
+                it highlighted, the text box shows it filled); the note
+                says where it came from so the person knows they may
+                change or add to it, not answer from scratch. */}
+            {(answers[q.key] ?? "") !== "" && q.key !== "about_you" && (
+              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
+                From what you told Ally earlier - change it, or add more.
+              </p>
+            )}
             {q.help && (
               q.privateNote ? (
                 <span

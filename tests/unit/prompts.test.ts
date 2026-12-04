@@ -163,7 +163,17 @@ describe("the versioned prompt file", () => {
     assert.ok(v15.includes("A gender stated in the person's own words SAID the gender"), "v15 carries the v14 stated-gender exception");
     assert.ok(v15.includes("A newcomer is the person the helpers help, not a helper yet"), "v15 adds the newcomer-not-helper rule");
     assert.ok(v15.includes('skip_questions":["gender","helper_role"]'), "the v15 example skips the helper question for a newcomer");
-    assert.match(template, /onboarding-clarifier\.v15/);
+    assert.ok(!/A partial answer is never a skip/.test(v15), "v15 predates the v16 general review");
+    const v16 = readFileSync(join(ROOT, "onboarding-clarifier.v16.md"), "utf8");
+    assert.ok(v16.includes("A spouse named in the person's own words SAID the marital status"), "v16 carries the v11 spouse rule");
+    assert.ok(v16.includes("An origin stated in the person's own words SAID the native place"), "v16 carries the v12 origin rule");
+    assert.ok(v16.includes("A passion stated in the person's own words SAID the passion"), "v16 carries the v13 passion rule");
+    assert.ok(v16.includes("A gender stated in the person's own words SAID the gender"), "v16 carries the v14 stated-gender exception");
+    assert.ok(v16.includes("A newcomer is the person the helpers help, not a helper yet"), "v16 carries the v15 newcomer-not-helper rule");
+    assert.ok(v16.includes("Review EVERY one of"), "v16 adds the general four-way review");
+    assert.ok(v16.includes("A partial answer is never a skip"), "v16 adds the PARTIAL case");
+    assert.ok(v16.includes("That wasn't quite clear - how do you usually spend"), "v16 adds the VAGUE case");
+    assert.match(template, /onboarding-clarifier\.v16/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -269,6 +279,38 @@ describe("the versioned prompt file", () => {
     assert.match(template, /this irrelevance reason is\s+for helper_role alone/);
     /* The rule keeps the v7 bar: SAID, not likely. */
     assert.match(template, /The bar is SAID, not likely/);
+  });
+
+  test("the general four-way review is in the live version (v16, PM instruction 2026-12-04)", () => {
+    /* PM instruction 2026-12-04, verbatim: "AI must and must and must
+       review every question, every answer the user has provided. And
+       when the user has already provided answer satisfactorily, then
+       the following questions should not be asked. If the user has
+       provided vague answer, the AI should ask again ... If the user
+       skipped something, did not provide, say, food habits, did not
+       tell about what type of evening he likes to spend, then we
+       should definitely ask the same question" - and, for questions
+       with more than one possible answer: "it can happen that the
+       user likes biryani also, and chicken also, and Chinese also,
+       and the user just typed one answer ... we can repeat the
+       question with the already provided answer highlighted". v16
+       turns the named skip rules into the general four-way review
+       (COMPLETE skips and pins, PARTIAL pins and stays, VAGUE leaves
+       it in with a plain follow-up, SILENT leaves it in), keeping
+       every named rule as an instance of COMPLETE. No deterministic
+       rule reads the free text (PM rule 2026-12-04); the review is
+       the AI's alone. */
+    assert.match(template, /Review EVERY one of\s+them against the answer/);
+    assert.match(template, /COMPLETE: the answer, or what the person already told Ally, gives\s+a clear, sufficient answer/);
+    assert.match(template, /A partial answer is never a skip/);
+    assert.match(template, /VAGUE: the answer touched the topic without a clear answer/);
+    assert.match(template, /SILENT: the answer said nothing about the topic/);
+    /* The prefill contract: a PARTIAL answer pins what was said and
+       the screen comes again with those answers highlighted. */
+    assert.match(template, /comes again with the pinned answers\s+highlighted/);
+    /* The bar for a skip stays: SAID, not likely - and PARTIAL is
+       not COMPLETE. */
+    assert.match(template, /COMPLETE means the whole answer, and a PARTIAL answer is\s+not COMPLETE/);
   });
 
   test("the stated-habit rule is in the live version (v10, PM report 2026-12-04)", () => {
