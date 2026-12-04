@@ -53,9 +53,10 @@ export interface Question {
   /** Choosing this option demands a written reason before Next is enabled. */
   needsDetailWhen?: string;
   detailPrompt?: string;
-  /** False when an earlier answer makes this question irrelevant. */
-  appliesWhen?: (a: Answers) => boolean;
-  privateNote?: boolean;
+  /* `appliesWhen` is DELETED (PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER")): no branch rule decided which question
+     shows. Every question is in the flow for everyone; only the AI
+     review of an answer (/api/clarify) may name one as already answered
+     or irrelevant, and until it does the question keeps its place. */  privateNote?: boolean;
   /** The chips are starting points, and the person's own words go beside
       them: a multi-select question with this flag renders a type-your-own
       box under the chips, and anything typed in joins the selection as it
@@ -752,10 +753,10 @@ export const QUESTIONS: Question[] = [
      question the whole app reads: the areas registry, the map, the prose
      and the company search all take the city from here, never from a
      constant. Someone planning a move answers it before they land.
-     For a NEWCOMER it is asked on the same screen as "Where did you move
-     from?" (moved_from.asksAlongside) — a move is one story, told once.
-     On its own screen it is shown only when the move-from question is
-     not in the flow, so a settled local still answers it here. */
+     It is asked on the same screen as "Where did you move from?"
+     (moved_from.asksAlongside) — a move is one story, told once. On its
+     own screen only when the move-from question was skipped by the AI
+     review, so the city is never lost with it. */
   {
     key: "city", group: "essential", mandatory: true,
     prompt: "Which city are you setting up in?",
@@ -768,7 +769,10 @@ export const QUESTIONS: Question[] = [
     options: CITY_OPTIONS,
   },
 
-  /* --- 2. new or settled. Mandatory, and it branches everything after it. --- */
+  /* --- 2. new or settled. Mandatory. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answer no longer
+         decides which questions show - it still words some prompts and
+         option lists (promptFor / optionsFor), which is content, not
+         flow. --- */
   {
     key: "is_new", group: "essential", mandatory: true,
     prompt: "Are you new to the city?",
@@ -788,7 +792,6 @@ export const QUESTIONS: Question[] = [
        town isn't on it. What is stored is the one shape: "City, State". */
     help: "Pick your state, then your city. If your city isn't listed, type it after picking the state.",
     type: "place",
-    appliesWhen: isNew,
     validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
   },
   {
@@ -833,13 +836,14 @@ export const QUESTIONS: Question[] = [
     optionsFor: () => LOOKING_FOR_THEMES,
   },
 
-  /* --- where you are. Asked ONLY if the rich answer did not already say:
-         "I've found a flat in Koramangala" in question 3 answers both at once. --- */
+  /* --- where you are. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): shown to everyone; the AI review of an
+         answer may name it as already answered ("I've found a flat in
+         Koramangala" said it in one sentence), and until it does the
+         question keeps its place. --- */
   {
     key: "has_place", group: "essential",
     prompt: "Have you found a place to stay yet?", type: "choice",
     options: ["Yes", "Not yet", "Staying somewhere temporary"],
-    appliesWhen: isNew,
   },
   {
     /* PM rule 2026-12-04 ("This question must allow user to select area
@@ -871,14 +875,12 @@ export const QUESTIONS: Question[] = [
     options: ["I moved for a job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
-    appliesWhen: isNew,
   },
   {
     key: "stay_length", group: "situation",
     prompt: "Is your stay in the city long term or short term?",
     help: "A short stay changes the plan: no house hunt, and Ally concentrates on what's near where you're staying.",
     type: "choice", options: ["Long term", "Short term, under four months", "Not sure yet"],
-    appliesWhen: isNew,
   },
   {
     key: "moved_with", group: "situation",
@@ -899,7 +901,6 @@ export const QUESTIONS: Question[] = [
        her husband shifted due to work"): the rich answer can say who is
        coming, so the AI review of the rich answer may name this question
        as already answered; no keyword rule does. */
-    appliesWhen: isNew,
   },
 
   /* PM rule 2026-12-04 ("This question makes no sense. Pls remove", on the
@@ -951,22 +952,18 @@ export const QUESTIONS: Question[] = [
     prompt: "Which of these describe you? Pick all that fit.",
     type: "multi",
     options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
-    /* PM report 2026-12-03: a question whose field is already answered
-       never appears - the reading derived "Working professional" from
-       her stated profession, so asking the labels again was the same
-       question twice. */
-    appliesWhen: (a) => !a.occupation,
+    /* PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answered-field branch rule is gone too. The AI review
+       that pinned the field may also name this question as already
+       answered; no rule does. */
   },
   {
     key: "profession", group: "you",
     prompt: "And what exactly do you do?",
     help: "For example: I work as a product manager.",
     type: "text",
-    /* Only meaningful for someone who said they work; a student's college
-       is asked separately, and a homemaker has already said it. The rich
-       answer can answer it directly ("I work as a product manager"), which
-       both pins the value and skips this. */
-    appliesWhen: (a) => /Working professional|Freelancer/.test(a.occupation ?? ""),
+    /* PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the occupation test that gated this is gone. The AI review of
+       an answer may skip it for someone it read as not working; no rule
+       does. */
   },
   {
     /* The one Profile row onboarding never asked (the 2026-12-03 request):
@@ -975,17 +972,14 @@ export const QUESTIONS: Question[] = [
        "Where did you move from?" uses. What is stored is one shape:
        "Lucknow, Uttar Pradesh".
 
-       NOT ASKED WHEN THE PERSON ALREADY ANSWERED IT EARLIER (PM request
-       2026-12-03): a newcomer answered "Where did you move from?" two
-       screens before, and asking "where are you originally from" again
-       is the same question twice. A settled person, who is never asked
-       moved_from, still gets this one. */
+       PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the moved_from guard that hid this from a newcomer is gone.
+       The AI review may still name it as already answered; no rule
+       does. */
     key: "native_place", group: "you",
     prompt: "What is your native place?",
     help: "Home, before here. Pick the state, then the city.",
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
-    appliesWhen: (a) => !a.moved_from,
   },
   {
     key: "passion", group: "you",
@@ -1067,21 +1061,25 @@ export const QUESTIONS: Question[] = [
     type: "choice",
     options: ["Yes, that's fine", "Only on WhatsApp", "Only on email", "No, in the app only"],
   },
-  /* --- helping. Asked ONLY of someone who said they've been living here
-         a while: a newcomer on day two has nothing to be reached about. --- */
+  /* --- helping. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the settled-only branch rule is gone; a newcomer
+         sees it too, and the help line already lets them answer for
+         later. The AI review may skip it for someone it reads as newly
+         arrived; no rule does. --- */
   {
     key: "helper_role", group: "helping",
     prompt: "Would you be open to being reached by newcomers?",
     help: "You can answer for later, once you feel settled. Saying no means you're never surfaced to anyone.",
     type: "choice",
     options: ["Answer questions about my area", "Be company for someone", "Both", "Neither"],
-    appliesWhen: (a) => !isNew(a),
   },
 ];
 
-/** The questions that apply, in order, for a given set of answers. */
-export function applicableFor(a: Answers): Question[] {
-  return QUESTIONS.filter((q) => !q.appliesWhen || q.appliesWhen(a));
+/** The questions that apply, in order. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): NOTHING about the answers
+    decides which question shows - every question applies to everyone.
+    Only the AI review's skip list (screenFlow's second argument) removes
+    a question, and nothing else ever does. */
+export function applicableFor(_a: Answers): Question[] {
+  return QUESTIONS;
 }
 
 /** The screens the person actually walks (PM request 2026-12-03): the

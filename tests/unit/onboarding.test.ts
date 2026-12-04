@@ -88,10 +88,12 @@ describe("the destination city is asked on the move-from screen (PM request 2026
     );
   });
 
-  test("a SETTLED local still answers the city, on its own screen", () => {
+  test("a SETTLED local answers the city on the move-from screen too (no branch rules)", () => {
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": no branch rule hides the move-from question from a settled
+       person any more - the city rides that screen for everyone. */
     const order = screens(settled);
-    assert.ok(order.includes("city"), "no move-from screen, so the city needs its own");
-    assert.equal(order.indexOf("city"), 1, "still second, right after the name");
+    assert.ok(!order.includes("city"), "the city rides the move-from screen");
+    assert.ok(order.includes("moved_from"), "the move screen is shown to everyone");
   });
 
   test("a move the AI review skipped puts the city back on its own screen", () => {
@@ -170,10 +172,9 @@ describe("the mandatory questions", () => {
     assert.equal(keys(newcomer).indexOf("about_you"), 5);
   });
 
-  test("it is mandatory for someone settled too, one step earlier", () => {
-    // name, city, is_new, arrived_on, about_you: no 'where did you move from'.
-    assert.ok(keys(settled).includes("about_you"));
-    assert.equal(keys(settled).indexOf("about_you"), 4);
+  test("it sits in the same place for everyone (no branch rules)", () => {
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER" */
+    assert.equal(keys(settled).indexOf("about_you"), 5, "no branch rule shifts anyone's flow");
   });
 
   test("everything else is skippable", () => {
@@ -182,11 +183,13 @@ describe("the mandatory questions", () => {
     for (const q of optional) assert.notEqual(q.mandatory, true);
   });
 
-  test("where did you move from is mandatory, and only for someone new", () => {
+  test("where did you move from is mandatory, and shown to everyone", () => {
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the settled-only branch rule is gone. The AI review may skip it
+       for someone it reads as a settled local; no rule does. */
     const q = questionByKey("moved_from")!;
     assert.equal(q.mandatory, true);
     assert.ok(keys(newcomer).includes("moved_from"));
-    assert.ok(!keys(settled).includes("moved_from"), "a settled person is not asked where they moved from");
+    assert.ok(keys(settled).includes("moved_from"), "a settled person is asked it too");
   });
 
   test("when did you arrive is asked of BOTH, and is mandatory", () => {
@@ -212,34 +215,42 @@ describe("the mandatory questions", () => {
 
 /* ------------------------------------------------------------ branching --- */
 
-describe("new or settled changes the flow", () => {
-  test("a settled person is not asked the newcomer questions", () => {
+/* ------------------------------------------------------------ branching ---
+   PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the new-or-settled branch rules are gone. Everyone walks the same
+   catalogue; only the AI review's skip list removes a question. */
+describe("no deterministic branching: everyone walks the same flow", () => {
+  test("a settled person is asked the newcomer questions too", () => {
     const k = keys(settled);
-    for (const skip of ["moved_from", "has_place", "moved_reason", "stay_length", "moved_with"]) {
-      assert.ok(!k.includes(skip), `${skip} should not be asked`);
+    for (const ask of ["moved_from", "has_place", "moved_reason", "stay_length", "moved_with"]) {
+      assert.ok(k.includes(ask), `${ask} keeps its place - no rule hides it`);
     }
   });
 
-  test("a settled person IS still asked who they are and how to reach them", () => {
-    const k = keys(settled);
-    for (const ask of ["name", "is_new", "arrived_on", "about_you", "home_area", "gender", "helper_role"]) {
-      assert.ok(k.includes(ask), `${ask} should be asked`);
-    }
+  test("a newcomer is asked the settled questions too", () => {
+    const k = keys(newcomer);
+    assert.ok(k.includes("helper_role"), "the help line already lets them answer for later");
+  });
+
+  test("the flow is IDENTICAL for a newcomer and a settled local", () => {
+    assert.deepEqual(keys(settled), keys(newcomer), "nothing about the answers decides which question shows");
+  });
+
+  test("the AI review's skip list is the only thing that removes a question", () => {
+    const skipped = screenFlow(newcomer, { moved_with: true, helper_role: true }).map((q) => q.key);
+    assert.ok(!skipped.includes("moved_with"));
+    assert.ok(!skipped.includes("helper_role"));
+    assert.ok(skipped.includes("stay_length"), "an unnamed question keeps its place");
   });
 
   test("there is no housing budget question: Ally does not ask rent numbers", () => {
     assert.ok(!QUESTIONS.some((x) => x.key === "housing_budget"));
   });
 
-  test("what they do is asked only once they say they work", () => {
-    assert.ok(keys({ ...newcomer, occupation: "Working professional | Freelancer" }).includes("profession"));
-    assert.ok(!keys({ ...newcomer, occupation: "Student" }).includes("profession"));
-  });
-
-  test("a settled person has a noticeably shorter flow", () => {
-    /* One newcomer question fewer since the PM rule of 2026-12-04 retired
-       the day-place question, so the honest gap is one smaller. */
-    assert.ok(keys(settled).length < keys(newcomer).length - 3);
+  test("what exactly you do keeps its place whatever the occupation says", () => {
+    /* The old /Working professional|Freelancer/ gate on the occupation
+       answer was a deterministic rule deciding which question shows. */
+    assert.ok(keys({ ...newcomer, occupation: "Student" }).includes("profession"));
+    assert.ok(keys({ ...newcomer }).includes("profession"));
   });
 });
 
@@ -263,9 +274,10 @@ describe("which of these best describes you", () => {
     }
   });
 
-  test("it is only asked of someone new", () => {
+  test("it is asked of everyone (no branch rules)", () => {
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER" */
     assert.ok(keys(newcomer).includes("moved_reason"));
-    assert.ok(!keys(settled).includes("moved_reason"));
+    assert.ok(keys(settled).includes("moved_reason"), "the isNew branch rule is gone");
   });
 
   test("it comes before the office question, the stay length and who came", () => {
@@ -366,8 +378,11 @@ describe("the private and preference questions talk like a person", () => {
     assert.ok(!QUESTIONS.some((x) => x.key === "checkin_time"), "the time question is gone");
   });
 
-  test("helper is asked only of someone settled, never of a newcomer", () => {
-    assert.ok(!keys(newcomer).includes("helper_role"), "a newcomer on day two has nothing to be reached about");
+  test("helper is asked of everyone (no branch rules)", () => {
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the settled-only branch rule is gone; the help line already
+       says "you can answer for later". The AI review may skip it for
+       someone it reads as newly arrived; no rule does. */
+    assert.ok(keys(newcomer).includes("helper_role"));
     assert.ok(keys(settled).includes("helper_role"));
   });
 
@@ -583,8 +598,8 @@ describe("where you moved from is a validated city and state", () => {
     assert.ok(citiesInState("Bihar").includes("Chhapra"));
   });
 
-  test("a settled person is never asked", () => {
-    assert.ok(!keys(settled).includes("moved_from"));
+  test("a settled person is asked it too (PM rule 2026-12-04: no branch rules)", () => {
+    assert.ok(keys(settled).includes("moved_from"), "only the AI review may skip it; no rule does");
   });
 });
 
@@ -695,11 +710,11 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.notEqual(q.mandatory, true, "the R-03 mandatory set is still six");
     assert.ok(!MANDATORY_KEYS.includes("native_place"));
     assert.ok(keys(settled).includes("native_place"), "a settled person has one too");
-    /* The same question is never asked twice (PM request 2026-12-03): a
-       newcomer answered "Where did you move from?" earlier, so the native
-       place question does not follow it. */
-    assert.ok(!keys({ ...newcomer, moved_from: "Lucknow, Uttar Pradesh" }).includes("native_place"),
-      "a newcomer who named where they moved from is not asked it again as native place");
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the moved_from guard that hid this from a newcomer is gone -
+       the answer no longer decides which question shows. The AI review
+       may name it as already answered; no rule does. */
+    assert.ok(keys({ ...newcomer, moved_from: "Lucknow, Uttar Pradesh" }).includes("native_place"),
+      "the flow keeps its place; only the AI review may skip it");
   });
 
   test("the questions themselves keep their own wording, for someone who does not write it", () => {
@@ -742,15 +757,15 @@ describe("multi questions: the chips are starting points, or a contract", () => 
     }
   });
 
-  test("the occupation question never appears once the field is answered (PM 2026-12-03)", () => {
-    /* Her report: "I already specified I am a content writer - why was I
-       asked whether I am working professional, student, etc.?" The
-       reading derives Working professional from the stated profession;
-       the question leaves the flow instead of asking twice. */
+  test("an answered field no longer hides its own question (no branch rules)", () => {
+    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the !a.occupation branch rule was a deterministic rule deciding
+       which question shows. It is gone: the question keeps its place,
+       and only the AI review that pinned the field may also name the
+       question as already answered. */
     const before = screenFlow({ about_you: "A free evening for me is reading." } as Answers);
     assert.ok(before.some((q) => q.key === "occupation"));
     const after = screenFlow({ occupation: "Working professional", profession: "I work as a content writer" } as Answers);
-    assert.ok(!after.some((q) => q.key === "occupation"), "answered: never asked again");
+    assert.ok(after.some((q) => q.key === "occupation"), "no rule removes it; the review may");
   });
 
   test("a typed entry joins the selection verbatim — MULTI_SEP keeps it whole", () => {

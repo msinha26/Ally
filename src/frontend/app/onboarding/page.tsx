@@ -202,9 +202,11 @@ export default function OnboardingPage() {
     setDraft(" ");
   };
 
-  /* The flow the person walks: the catalogue's own branch rules
-     (appliesWhen, which read only explicit answers) MINUS the questions
-     the AI review skipped. A question named as skipped
+  /* The flow the person walks: the full catalogue (PM rule 2026-12-04:
+     "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN
+     DECIDING WHICH QUESTION TO SHOW TO THE USER" - no branch rule decides
+     which question shows; every question applies to everyone) MINUS the
+     questions the AI review skipped. A question named as skipped
      must actually disappear from the flow — the "Ally won't ask you
      these" notice names them, so asking one right after that notice is
      a broken promise (the live defect of 2026-12-03: the notice listed
@@ -329,7 +331,7 @@ export default function OnboardingPage() {
       setThinking(true);
       /* The wired questions that would come next, for the review's
          already-answered/irrelevance screen (prompt v8). Their base
-         prompts; appliesWhen has already filtered what cannot apply. */
+         prompts; every question applies until the review says otherwise. */
       const upcoming: UpcomingQuestion[] = applicable
         .slice(index + 1)
         .map((x) => ({ key: x.key, prompt: x.prompt, mandatory: !!x.mandatory }));
