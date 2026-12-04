@@ -331,7 +331,16 @@ const REASON_MAP: [RegExp, string][] = [
   [/\bstaycation\b|\btravell?ing\b|\bon holiday\b/i, "I'm here on a staycation or travelling"],
   [/\bfor (my )?studies\b|\bto study\b|\bfor college\b/i, "I moved for my studies"],
   [/\bhomemaker\b|\bhousewife\b/i, "I'm a homemaker, not working right now"],
-  [/\bfor (a )?(job|work)\b|\bnew job\b|\btransferred\b/i, "I moved for a job"],
+  /* PM report 2026-12-04: "Why was this question asked? I already informed
+     in the earlier screen that I moved as my husband was transferred." The
+     person HAD said why — a spouse's transfer — but the map matched only
+     the verb "transferred", so "husband's posting", "got posted here",
+     "his transfer" read as no reason at all, the coverage rule skipped the
+     wired reason question, and the deep-dive re-asked what was already
+     answered. Every transfer phrasing is a job reason: the noun
+     ("husband's transfer"), the verb ("was transferred"), and the posting
+     forms ("posted to", "posting at", "husband's posting"). */
+  [/\bfor (a )?(job|work)\b|\bnew job\b|\btransfer(red)?\b|\b(husband|wife|spouse|his|her|my)('?s)? (transfer|posting|job|work)\b|\bpost(ed|ing) (here|to|at)\b|\bgot posted\b/i, "I moved for a job"],
 ];
 /** "Something else" is never guessed; the wired question has free text for it. */
 export function reasonIn(text: string): string | null {

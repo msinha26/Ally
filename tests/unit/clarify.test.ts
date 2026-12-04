@@ -684,6 +684,25 @@ describe("status, work and identity in free text", () => {
     assert.equal(reasonIn("I came here for my studies"), "I moved for my studies");
     assert.equal(reasonIn("just travelling through for a while"), "I'm here on a staycation or travelling");
     assert.equal(reasonIn("I moved because my family is here"), null, "'something else' is never guessed");
+
+    /* PM report 2026-12-04: "Why was this question asked? I already
+       informed in the earlier screen that I moved as my husband was
+       transferred." The transfer was said but not read: a spouse's posting
+       or transfer is a job reason, and the deep-dive must never re-ask a
+       reason the answer already gave. */
+    test("every transfer phrasing is a job reason, so the reason deep-dive never re-asks", () => {
+      assert.equal(reasonIn("I moved as my husband was transferred"), "I moved for a job");
+      assert.equal(reasonIn("I moved because of my husband's posting"), "I moved for a job");
+      assert.equal(reasonIn("my husband got posted here"), "I moved for a job");
+      assert.equal(reasonIn("his transfer brought us here"), "I moved for a job");
+      assert.equal(reasonIn("posted to Bengaluru last month"), "I moved for a job");
+      /* The reason stated, the pin lands and the deep-dive stays away. */
+      const answers = { is_new: "Yes, I'm new here" } as Answers;
+      assert.equal(followUpFor("about_you", "I moved because of my husband's posting", answers), null);
+      assert.equal(extractFields("I moved because of my husband's posting", answers).moved_reason, "I moved for a job");
+      /* A place that merely sounds like one ("post office") pins nothing. */
+      assert.equal(reasonIn("the post office near my house is great"), null);
+    });
   });
 
   test("their work, passion, dislikes and native place, in their own words", () => {
