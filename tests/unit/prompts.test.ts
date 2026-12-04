@@ -114,7 +114,28 @@ describe("the versioned prompt file", () => {
     assert.ok(v9.includes("ANSWERED IN A FEW TYPED WORDS"), "v9 carries every v8 rule");
     assert.ok(v9.includes("moved_reason"), "v9 adds the stated-move-reason rule");
     assert.ok(v9.includes("skip_questions\":[\"moved_reason\",\"moved_with\"]"), "the v9 example skips both");
-    assert.match(template, /onboarding-clarifier\.v9/);
+    assert.ok(!/weekends/.test(v9), "v9 predates the v10 stated-habit rule");
+    const v10 = readFileSync(join(ROOT, "onboarding-clarifier.v10.md"), "utf8");
+    assert.ok(v10.includes("ANSWERED IN A FEW TYPED WORDS"), "v10 carries every v8 rule");
+    assert.ok(v10.includes("moved_reason"), "v10 carries the v9 move-reason rule");
+    assert.ok(v10.includes("A stated habit answers the habit questions"), "v10 adds the stated-habit rule");
+    assert.ok(v10.includes("skip_questions\":[\"weekends\"]"), "the v10 example skips weekends alone");
+    assert.match(template, /onboarding-clarifier\.v10/);
+  });
+
+  test("the stated-habit rule is in the live version (v10, PM report 2026-12-04)", () => {
+    /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 6.01.21
+       PM", verbatim: "On weekend I like to " was already specified in a
+       previous question" - and the weekends question was asked anyway.
+       v10 teaches the review that a SAID habit answers its own habit
+       question, each named ALONE: an answer about weekends does not
+       answer free_time. No deterministic rule reads the free text (PM
+       rule 2026-12-04); the recognition is the AI review's alone. */
+    assert.match(template, /A stated habit answers the habit questions/);
+    assert.match(template, /EACH ONE ALONE/);
+    assert.match(template, /An\s+answer about weekends does not answer free_time/);
+    /* The rule keeps the v7 bar: SAID, not likely. */
+    assert.match(template, /The bar is SAID, not likely/);
   });
 
   test("the stated-move-reason rule is in the live version (v9, PM report 2026-12-04)", () => {

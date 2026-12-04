@@ -950,6 +950,15 @@ export const QUESTIONS: Question[] = [
   {
     key: "weekends", group: "you",
     prompt: "How do you like to spend a weekend?", type: "long", voice: true,
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 6.01.21
+       PM"), verbatim: "On weekend I like to " was already specified in a
+       previous question" - and this screen was asked anyway. No
+       deterministic rule reads the free text (PM rule 2026-12-04): the
+       recognition lives in the AI review - clarifier v10 names
+       weekends (alone, never as a set with weekdays/free_time) in
+       skip_questions when the person already SAID how they spend their
+       weekends. Without MISTRAL_API_KEY nothing is skipped and this is
+       asked, as every rule before agreed. */
   },
   {
     key: "free_time", group: "you",
