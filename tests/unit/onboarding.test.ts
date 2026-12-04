@@ -70,41 +70,45 @@ describe("question order", () => {
 
 /* ------------------------------------------------- the screens walked (2026-12-03) --- */
 
-describe("the destination city is asked on the move-from screen (PM request 2026-12-03)", () => {
+describe("the destination state and city are ASKED, on their own screen (PM rule 2026-12-04)", () => {
   const screens = (a: Answers, skip: Record<string, boolean> = {}) =>
     screenFlow(a, skip).map((q) => q.key);
 
-  test("the move-from question carries the city question on its screen", () => {
-    assert.equal(questionByKey("moved_from")!.asksAlongside, "city");
+  /* PM rule 2026-12-04, verbatim: "PLS ASK destination state and city
+     and only show areas on the selected destination city. DO NOT ASSUME
+     DESTINATION CITY TO BE BENGALURU". The destination city no longer
+     rides the move-from card: it has its own screen, second in the flow,
+     for everyone - and it is never filled in from a default. */
+  test("the move-from question carries nothing alongside any more", () => {
+    assert.equal(questionByKey("moved_from")!.asksAlongside, undefined);
   });
 
-  test("a NEWCOMER never sees the city on a screen of its own", () => {
-    const order = screens(newcomer);
-    assert.ok(!order.includes("city"), "the city rides the move-from screen");
-    assert.equal(order.indexOf("moved_from"), 2, "name, is_new, then the move screen");
-    assert.equal(
-      order.indexOf("moved_from") + 1, order.indexOf("arrived_on"),
-      "the move screen sits where the move-from question always did",
-    );
+  test("every person is ASKED the destination city on its own screen, newcomer and settled alike", () => {
+    for (const a of [newcomer, settled]) {
+      const order = screens(a);
+      assert.equal(order.indexOf("city"), 1, "name, then the destination state and city");
+      assert.equal(order.indexOf("moved_from"), 3, "name, city, is_new, then the move-from card");
+    }
   });
 
-  test("a SETTLED local answers the city on the move-from screen too (no branch rules)", () => {
-    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": no branch rule hides the move-from question from a settled
-       person any more - the city rides that screen for everyone. */
-    const order = screens(settled);
-    assert.ok(!order.includes("city"), "the city rides the move-from screen");
-    assert.ok(order.includes("moved_from"), "the move screen is shown to everyone");
-  });
-
-  test("a move the AI review skipped puts the city back on its own screen", () => {
+  test("a move the AI review skipped removes only the move screen, never the city", () => {
     const order = screens(newcomer, { moved_from: true });
     assert.ok(!order.includes("moved_from"), "skipped, so no move screen");
-    assert.ok(order.includes("city"), "the city is never lost with it");
+    assert.equal(order.indexOf("city"), 1, "the destination is still asked on its own screen");
   });
 
-  test("a city answer already stored is not asked again", () => {
+  test("a stored city answer hydrates its screen - the destination is asked, never assumed", () => {
+    /* "DO NOT ASSUME DESTINATION CITY TO BE BENGALURU": the screen is
+       shown, with the stored answer rehydrated into the cascade - the
+       city always comes from the person's own pick, never a default. */
     const order = screens({ ...newcomer, city: "Pune" });
-    assert.ok(!order.includes("city"), "the screen shows it as answered, never asks it again");
+    assert.ok(order.includes("city"), "the city screen is in the flow");
+    assert.equal(questionByKey("city")!.mandatory, true);
+  });
+
+  test("the areas question comes after the destination city, so its list is the person's own pick", () => {
+    const order = QUESTIONS.map((q) => q.key);
+    assert.ok(order.indexOf("city") < order.indexOf("home_area"), "city is asked first");
   });
 
   test("the destination city is a STATE-CITY cascade, not a flat list (PM request 2026-12-03)", () => {
@@ -144,7 +148,7 @@ describe("the destination city is asked on the move-from screen (PM request 2026
     assert.deepEqual(questionByKey("city")!.options, CITY_OPTIONS);
   });
 
-  test("the paired city is mandatory on the screen it shares", () => {
+  test("the destination city and the move-from are both mandatory, each on its own screen (PM rule 2026-12-04)", () => {
     assert.equal(questionByKey("city")!.mandatory, true);
     assert.equal(questionByKey("moved_from")!.mandatory, true);
   });
@@ -579,12 +583,12 @@ describe("where you moved from is a validated city and state", () => {
   });
 
   /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at
-     5.49.19 PM"): "Remove duplicate state entries". The move-from screen
-     rides the destination city pair, which already asks the state once;
-     the source question must not ask the state again with a second
-     cascade, so its help teaches the ONE typed shape and its error says
-     the shape too. native_place (no pair) keeps the cascade and its old
-     help/error. */
+     5.49.19 PM"): "Remove duplicate state entries" — and PM rule
+     2026-12-04: "PLS ASK destination state and city" (the city is asked
+     on its OWN screen now, so nothing shares this card). The move-from
+     question is ONE typed "City, State" box: its help teaches the typed
+     shape and its error says the shape too, never a state dropdown of
+     its own. native_place keeps the cascade and its old help/error. */
   test("the move-from question asks for the typed shape, not a second state dropdown", () => {
     assert.ok(!/pick your state/i.test(q.help!), "no second state instruction on a paired screen");
     assert.match(q.help!, /for example: patna, bihar/i);

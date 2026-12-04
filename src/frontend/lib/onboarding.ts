@@ -760,10 +760,13 @@ export const QUESTIONS: Question[] = [
      question the whole app reads: the areas registry, the map, the prose
      and the company search all take the city from here, never from a
      constant. Someone planning a move answers it before they land.
-     It is asked on the same screen as "Where did you move from?"
-     (moved_from.asksAlongside) — a move is one story, told once. On its
-     own screen only when the move-from question was skipped by the AI
-     review, so the city is never lost with it. */
+     PM rule 2026-12-04, verbatim: "PLS ASK destination state and city
+     and only show areas on the selected destination city. DO NOT ASSUME
+     DESTINATION CITY TO BE BENGALURU". So the destination is ASKED, on
+     its OWN screen, second in the flow (never silently riding another
+     question's card), for every person - a newcomer and a settled local
+     alike - and the areas question later shows only THIS city's areas.
+     Nothing anywhere may fall back to Bengaluru as a default answer. */
   {
     key: "city", group: "essential", mandatory: true,
     prompt: "Which city are you setting up in?",
@@ -789,17 +792,17 @@ export const QUESTIONS: Question[] = [
   {
     key: "moved_from", group: "essential", mandatory: true,
     prompt: "Where did you move from?",
-    /* The destination city rides on this screen (PM request 2026-12-03):
-       one card asks where you are headed and where you came from, the
-       two ends of the same move. */
-    asksAlongside: "city",
-    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.49.19
-       PM"): "Remove duplicate state entries". This screen already asks
-       the state ONCE, for the destination city (the pair control above);
-       the source is ONE typed "City, State" box, so the help says the
-       shape, not a second "pick your state" instruction. Any city passes
-       (the person's own words); the state must be real, exactly as
-       isRealPlace always required. */
+    /* PM rule 2026-12-04, verbatim: "PLS ASK destination state and city
+       and only show areas on the selected destination city. DO NOT
+       ASSUME DESTINATION CITY TO BE BENGALURU". The destination city no
+       longer rides this screen (asksAlongside removed): it is asked on
+       its OWN screen before this one, so this card is the move story
+       alone.
+       PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.49.19
+       PM"): "Remove duplicate state entries". The source is ONE typed
+       "City, State" box, so the help says the shape, never a state
+       dropdown of its own. Any city passes (the person's own words); the
+       state must be real, exactly as isRealPlace always required. */
     help: "Your city and state before this one. For example: Patna, Bihar.",
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVED_FROM_ERROR),
@@ -871,7 +874,13 @@ export const QUESTIONS: Question[] = [
        static list here was Bengaluru's, shown in every city. "Not sure
        yet" is appended by the page. A name that is not the city's real
        area never becomes a pin: applyOnboardingAnswers resolves it
-       against the runtime list by name. */
+       against the runtime list by name.
+       PM rule 2026-12-04, verbatim: "only show areas on the selected
+       destination city. DO NOT ASSUME DESTINATION CITY TO BE BENGALURU":
+       the areas are the SELECTED destination city's - the answer to the
+       city question asked earlier in this flow - and nothing may fill
+       them from a default. The city question is mandatory and comes
+       before this one, so the areas are always the person's own pick. */
     type: "multi", options: [],
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
   },

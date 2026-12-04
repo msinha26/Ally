@@ -605,20 +605,21 @@ export default function OnboardingPage() {
                 draft holds it so the city list can follow; the validate
                 rule holds Next until a real "City, State" is in. */}
             {q.type === "place" && (
-              pairKey ? (
-                /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04
-                   at 5.49.19 PM"): "Remove duplicate state entries". This
-                   screen (the move-from card) already asks the state ONCE,
-                   for the destination city in the pair control above; the
-                   source question used to ask it AGAIN with its own state
-                   and city dropdowns, so one screen showed two state
-                   dropdowns and two near-identical "pick your state"
-                   instructions. The source is ONE typed box now: the
-                   stored value keeps the one shape "City, State", and
-                   isRealPlace validates it exactly as before - the state
-                   must be real, the city is the person's own words, so an
-                   unlisted town still passes (PM request 2026-12-03:
-                   "all the cities are not listed"). */
+              (pairKey || q.key === "moved_from") ? (
+                /* PM rule 2026-12-04, verbatim: "PLS ASK destination
+                   state and city and only show areas on the selected
+                   destination city. DO NOT ASSUME DESTINATION CITY TO BE
+                   BENGALURU". The destination city is asked on its OWN
+                   screen now (nothing rides this card any more), and the
+                   move-from answer keeps the shape the earlier fix
+                   (screenshot "Screenshot 2026-12-04 at 5.49.19 PM",
+                   "Remove duplicate state entries") gave it: ONE typed
+                   "City, State" box, never a state dropdown of its own.
+                   The stored value keeps the one shape "City, State",
+                   and isRealPlace validates it exactly as before - the
+                   state must be real, the city is the person's own
+                   words, so an unlisted town still passes (PM request
+                   2026-12-03: "all the cities are not listed"). */
                 <input
                   className="input"
                   type="text"

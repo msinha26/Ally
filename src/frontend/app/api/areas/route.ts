@@ -1,20 +1,46 @@
-/* GET /api/areas?city=<name> — the ACTIVE city's runtime areas, live
+/* GET /api/areas?city=<name> — the SELECTED city's runtime areas, live
    from the area source (OSM first, Google second). PM rule 2026-12-03
    ("I am entering real customer data. There is no test data."): the
    onboarding area options come from HERE, not from a hard-coded list.
-   The old static list was Bengaluru's shown in every city. If the city
-   is unknown or missing the route falls back to the process's active
-   city, and a failed fetch is an honest empty list (the client shows a
-   loading/empty state, and the person can still type an answer). */
+
+   PM rule 2026-12-04, verbatim: "PLS ASK destination state and city and
+   only show areas on the selected destination city. DO NOT ASSUME
+   DESTINATION CITY TO BE BENGALURU" (screenshot "Screenshot 2026-12-04
+   at 5.57.03 PM": the areas screen offered "Select an area in
+   Bengaluru" for a city that was not Bengaluru). The old route fell back
+   to the process's ACTIVE city whenever the requested name was unknown
+   or missing - and on a cold start the active city IS Bengaluru, so a
+   city the registry never held silently got Bengaluru's areas. That
+   fallback is gone:
+
+   - no city asked for -> no areas, never the active city's;
+   - a registry or live city -> its own areas;
+   - a city only the state's warm cache knows (a baseline or live pick,
+     registered at onboarding confirm) -> it is registered HERE from its
+     own position and its areas are served;
+   - a name nothing knows -> an honest empty list, and the client shows
+     its typed fallback. No assumption, ever. */
 
 import * as areas from "@/lib/areas";
 import * as cities from "@/lib/cities";
+import * as stateCities from "@/lib/stateCities";
 
 export async function GET(request: Request) {
   const city = new URL(request.url).searchParams.get("city") ?? "";
-  if (city) {
-    const c = cities.cityByName(city);
-    if (c) areas.setActiveCity(c.id);
+  if (!city.trim()) return Response.json({ areas: [] });
+
+  const known = cities.cityByName(city);
+  if (known) {
+    areas.setActiveCity(known.id);
+  } else {
+    /* A baseline or live city picked from the state's dropdown: the
+       onboarding flow already warmed the state's cache (GET /api/cities
+       when the state was picked), so the city's own position is here.
+       Registering it now - exactly the way the onboarding confirm will -
+       keeps the areas off Bengaluru without waiting for the confirm. */
+    const live = stateCities.liveCoordsFor(city);
+    if (!live) return Response.json({ areas: [] });
+    areas.setActiveCity(cities.registerLiveCity(live).id);
   }
   await areas.getAreas();
   return Response.json({
