@@ -47,11 +47,16 @@ export function matchAreaName(body: unknown): string | null {
    and the nearest runtime area is the fallback; without one, the nearest
    runtime area IS the answer, because the runtime list is real data, not
    a seed. */
-function resolve(point: { lat: number; lng: number }): Promise<{
+/* Synchronous: it reads the warm runtime area list, it does not fetch.
+   It was annotated as returning a Promise while returning plain objects,
+   so every `return { areaId ... }` here was type-checked against
+   Promise<...>. Callers are all inside async functions, which is why it
+   worked at run time. */
+function resolve(point: { lat: number; lng: number }): {
   areaId: string | null;
   areaName: string | null;
   outsideCity: boolean;
-}> {
+} {
   const r = areaForPosition(point);
   if (!r.area) return { areaId: null, areaName: null, outsideCity: true };
   return { areaId: r.area.id, areaName: r.area.name, outsideCity: false };

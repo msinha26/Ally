@@ -675,13 +675,14 @@ export default function OnboardingPage() {
                 <select
                   className="input"
                   value={placeCityOf(current) || ""}
-                  onChange={(e) => setDraft(e.target.value ? `${e.target.value}, ${placeStateOf(current)}` : (placeStateOf(current) ?? ""))}
+                  onChange={(e) => setDraft(e.target.value ? `${e.target.value}, ${placeStateOf(current) ?? ""}` : (placeStateOf(current) ?? ""))}
                   disabled={!placeStateOf(current)}
                   aria-label={`${prompt} — city`}
                 >
                   <option value="">Select a city</option>
-                  {placeStateOf(current) &&
-                    citiesInState(placeStateOf(current)).map((c) => <option key={c} value={c}>{c}</option>)}
+                  {((st) => st
+                    ? citiesInState(st).map((c) => <option key={c} value={c}>{c}</option>)
+                    : null)(placeStateOf(current))}
                 </select>
                 {/* No list holds every town in India (PM request 2026-12-03:
                     "all the cities are not listed" — Chhapra, Bihar was
@@ -692,12 +693,9 @@ export default function OnboardingPage() {
                   className="input"
                   type="text"
                   placeholder={placeStateOf(current) ? "City not listed? Type it here" : "Select a state first"}
-                  value={
-                    placeStateOf(current) && placeCityOf(current) &&
-                    !citiesInState(placeStateOf(current)).includes(placeCityOf(current))
-                      ? placeCityOf(current)
-                      : ""
-                  }
+                  value={((st, ct) =>
+                    st && ct && !citiesInState(st).includes(ct) ? ct : ""
+                  )(placeStateOf(current), placeCityOf(current))}
                   onChange={(e) =>
                     setDraft(e.target.value.trim()
                       ? `${e.target.value}, ${placeStateOf(current)}`

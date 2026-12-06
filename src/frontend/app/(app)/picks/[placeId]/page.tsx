@@ -179,7 +179,7 @@ export default async function PickDetailsPage({
         placeId={detail.id}
         placeName={detail.name}
         mapsUrl={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(detail.name)}`}
-        areaId={areaId ?? ""}
+        areaId={pickRequest?.areaId ?? ""}
         saved={pick?.saved ?? false}
       />
     </div>

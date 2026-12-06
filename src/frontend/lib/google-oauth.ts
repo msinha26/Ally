@@ -160,7 +160,7 @@ export async function verifyIdToken(args: {
   const fetchFn = args.fetchFn ?? fetch;
   try {
     const res = await fetchFn(
-      `${TOKENINFO_ENDPOINT}?id_token=${encodeURIComponent(args.id_token)}`,
+      `${TOKENINFO_ENDPOINT}?id_token=${encodeURIComponent(args.idToken)}`,
     );
     if (!res.ok) return { error: "bad_token" };
     const t = (await res.json()) as {

@@ -126,6 +126,20 @@ describe("the id_token check", () => {
       email: "someone@gmail.com", name: null, picture: null,
     });
   });
+  /* The live defect of 2026-12-06: the URL was built from `args.id_token`,
+     a field this function does not take, so every real call asked Google
+     about `id_token=undefined` and came back bad_token. The stub above
+     ignores the URL (`_u`), so the whole describe block stayed green while
+     Google sign-in was broken for everyone. This test reads the URL. */
+  test("asks Google about the token it was given, not undefined", async () => {
+    let asked = "";
+    await verifyIdToken({
+      idToken: "the-real-token", clientId: CONFIG.clientId,
+      fetchFn: (async (u: any) => { asked = String(u); return token(); }) as any,
+    });
+    assert.match(asked, /[?&]id_token=the-real-token(&|$)/);
+    assert.doesNotMatch(asked, /undefined/);
+  });
   test("refuses a token minted for another client", async () => {
     const r = await verifyIdToken({
       idToken: "t", clientId: CONFIG.clientId,

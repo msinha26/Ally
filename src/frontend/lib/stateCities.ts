@@ -110,7 +110,9 @@ export function liveCoordsFor(name: string): { name: string; state: string; lat:
   const key = stateNameKey(name);
   if (!key) return null;
   for (const entry of cacheMap().values()) {
-    const hit = entry.list.find((c) => stateNameKey(c.name) === key);
+    const hit = entry.list.find(
+      (c: { name: string; lat: number; lng: number }) => stateNameKey(c.name) === key,
+    );
     if (hit) return { name: hit.name, state: entry.stateName, lat: hit.lat, lng: hit.lng };
   }
   return null;
