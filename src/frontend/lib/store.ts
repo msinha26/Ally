@@ -2724,6 +2724,33 @@ export function applyOnboardingAnswers(
     await persist.persistOnboardingAnswers(p.userId, answers);
   });
   recordProfileVersion("onboarding", null, "ally");
+  /* The 17 answers that had no structured column until 2026-12-06 (PM
+     question: "are all columns consistent with whats asked to user or
+     captured on UI?"). Queued AFTER recordProfileVersion on purpose:
+     profiles.summary_private is NOT NULL, so the row has to exist before
+     these columns can be merged into it, and persist.mirror runs whole
+     tasks in submission order. */
+  const answerCols = {
+    cityId: u.cityId ?? null,
+    arrivedOn: u.arrivedOn ?? null,
+    aboutYou: answers.about_you ?? null,
+    lookingFor: answers.looking_for ?? null,
+    weekdays: answers.weekdays ?? null,
+    freeTime: answers.free_time ?? null,
+    meetingPeople: answers.meeting_people ?? null,
+    languages: u.languages.map((l) => ({ code: l.code, level: l.level })),
+    maritalStatus: answers.marital_status ?? null,
+    movedReason: p.movedReason,
+    movedWith: answers.moved_with ?? null,
+    stayLength: answers.stay_length ?? null,
+    hasPlace: answers.has_place ? /^yes/i.test(answers.has_place) : null,
+    housing: answers.housing ?? null,
+    openToPeople: answers.open_to_meet ? /^yes/i.test(answers.open_to_meet) : null,
+    checkinOk: answers.checkin_ok ? /^yes/i.test(answers.checkin_ok) : null,
+    helperRole: answers.helper_role ?? null,
+  };
+  const colUserId = p.userId;
+  persist.mirror(() => persist.persistAnswerColumns(colUserId, answerCols));
 }
 
 /** The person edits their own profile from the Profile tab. NAME and

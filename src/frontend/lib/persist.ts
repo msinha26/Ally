@@ -129,6 +129,80 @@ export async function persistProfile(
   }], "user_id");
 }
 
+/**
+ * The 17 answers that had no structured column until 2026-12-06.
+ *
+ * PM question: "are all columns consistent with whats asked to user or
+ * captured on UI?" They were not - an audit of the 32 onboarding questions
+ * found 17 with no column. Each was still preserved as raw text in
+ * onboarding_answers, so nothing was lost, but none of it was queryable:
+ * not the destination CITY (and the whole app is city-scoped), not the
+ * ARRIVAL DATE (the 90-day count's own anchor), and not the three consent
+ * decisions rule 5 treats as explicit.
+ *
+ * Fed from the person's own answers at confirm, so the codes the app stores
+ * and the words the person used stay in step. gender and age_band are NOT
+ * here: rule 3, and rules.answersSafeToMirror keeps them out.
+ */
+export async function persistAnswerColumns(
+  userId: string,
+  cols: {
+    cityId?: string | null;
+    arrivedOn?: string | null;
+    aboutYou?: string | null;
+    lookingFor?: string | null;
+    weekdays?: string | null;
+    freeTime?: string | null;
+    meetingPeople?: string | null;
+    languages?: Array<{ code: string; level: string }>;
+    maritalStatus?: string | null;
+    movedReason?: "job" | "transfer" | "study" | "other" | null;
+    movedWith?: string | null;
+    stayLength?: string | null;
+    hasPlace?: boolean | null;
+    housing?: string | null;
+    openToPeople?: boolean | null;
+    checkinOk?: boolean | null;
+    helperRole?: string | null;
+  },
+): Promise<void> {
+  if (!supabaseOn()) return;
+  const now = nowIso();
+  /* The city and the arrival date belong to the person, not the profile. */
+  await sbUpsert("users", [{
+    id: mirrorUuid(userId),
+    city_id: cols.cityId ?? null,
+    arrived_on: cols.arrivedOn ?? null,
+    updated_at: now,
+  }], "id");
+  /* A consent carries the moment it was given, never just a boolean: rule 5
+     is about an explicit yes, and "true" with no timestamp cannot evidence
+     one. A no clears the timestamp with it. */
+  const at = (v: boolean | null | undefined) => (v === true ? now : null);
+  await sbUpsert("profiles", [{
+    user_id: mirrorUuid(userId),
+    about_you: cols.aboutYou ?? null,
+    looking_for: cols.lookingFor ?? null,
+    weekdays: cols.weekdays ?? null,
+    free_time: cols.freeTime ?? null,
+    meeting_people: cols.meetingPeople ?? null,
+    languages: cols.languages ?? [],
+    marital_status: cols.maritalStatus ?? null,
+    moved_reason: cols.movedReason ?? null,
+    moved_with: cols.movedWith ?? null,
+    stay_length: cols.stayLength ?? null,
+    has_place: cols.hasPlace ?? null,
+    housing: cols.housing ?? null,
+    open_to_people: cols.openToPeople ?? null,
+    open_to_people_at: at(cols.openToPeople),
+    checkin_ok: cols.checkinOk ?? null,
+    checkin_ok_at: at(cols.checkinOk),
+    helper_role: cols.helperRole ?? null,
+    helper_role_at: cols.helperRole ? now : null,
+    updated_at: now,
+  }], "user_id");
+}
+
 /** Step 3: the version history — append-only, who and when. The live row is
     the newest version; this row is the proof of what changed. */
 export async function persistProfileVersion(

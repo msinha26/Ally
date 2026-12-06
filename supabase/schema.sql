@@ -241,6 +241,56 @@ create index if not exists lantern_events_user_idx on lantern_events (user_id, c
 create unique index if not exists lantern_events_thread_reason_idx
   on lantern_events (user_id, thread_id, reason) where thread_id is not null;
 
+-- ---------- the answers that had nowhere to go (2026-12-06) ---------------------
+-- PM question 2026-12-06: "are all columns consistent with whats asked to user
+-- or captured on UI?" They were not. An audit of the 32 onboarding questions
+-- against this schema found 17 with no structured column. Every one was still
+-- preserved as raw text in onboarding_answers, so nothing was ever lost - but
+-- none of it was queryable, which is what matching, filtering and any later
+-- report need. The worst absences were the destination CITY (everything in the
+-- app is city-scoped), the ARRIVAL DATE (the 90-day count's own anchor), and
+-- the three consent decisions, which rule 5 treats as explicit and which
+-- therefore belong in the ledger with the moment they were given.
+--
+-- Written as `add column if not exists` on purpose: this file is run against
+-- an already-provisioned database, so it has to be re-runnable.
+--
+-- NOT added, deliberately: gender and age_band. Constitution rule 3 - they
+-- live in private_attributes and are never selected into a response. There is
+-- no general column for either, and lib/rules.ts keeps them out of the mirror.
+
+-- The move reason as a CODE, matching lib/types.ts's union exactly, so the
+-- database refuses a value the app's own type forbids.
+do $$ begin
+  create type moved_reason_kind as enum ('job', 'transfer', 'study', 'other');
+exception when duplicate_object then null; end $$;
+
+alter table users
+  add column if not exists city_id text,                       -- the destination city
+  add column if not exists arrived_on date;                     -- null while "Not arrived yet"
+
+alter table profiles
+  add column if not exists about_you text,                      -- the richest free-text answer
+  add column if not exists looking_for text,
+  add column if not exists weekdays text,
+  add column if not exists free_time text,
+  add column if not exists meeting_people text,
+  add column if not exists languages jsonb not null default '[]'::jsonb,
+  add column if not exists marital_status text,
+  add column if not exists moved_reason moved_reason_kind,
+  add column if not exists moved_with text,
+  add column if not exists stay_length text,
+  add column if not exists has_place boolean,
+  add column if not exists housing text,
+  -- The three consents (rule 5: one consent never implies another). Each is a
+  -- yes the person gave, with the moment they gave it.
+  add column if not exists open_to_people boolean,
+  add column if not exists open_to_people_at timestamptz,
+  add column if not exists checkin_ok boolean,
+  add column if not exists checkin_ok_at timestamptz,
+  add column if not exists helper_role text,
+  add column if not exists helper_role_at timestamptz;
+
 -- ---------- row-level security ---------------------------------------------------
 -- The app server writes with the service key (which bypasses RLS by design);
 -- RLS exists so no client key can ever read another person's rows. Client
