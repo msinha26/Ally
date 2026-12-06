@@ -49,32 +49,7 @@ export const areaById = (id: string) => areas.find((a) => a.id === id);
 /* Landmarks, so a person can say where they are asking from without giving an
    address. Each is a public place anyone could name, plotted near its area's
    own position on the schematic map. Never a home, never a workplace. */
-export const landmarks: Landmark[] = [
-  { id: "lm-hsr-club",   areaId: "area-hsr",   name: "HSR BDA Complex",        plot: { x: 47, y: 59 } },
-  { id: "lm-hsr-park",   areaId: "area-hsr",   name: "Agara Lake",             plot: { x: 54, y: 65 } },
-  { id: "lm-hsr-27th",   areaId: "area-hsr",   name: "27th Main",              plot: { x: 50, y: 62 } },
-  { id: "lm-kora-forum", areaId: "area-kora",  name: "The Forum Mall",         plot: { x: 36, y: 42 } },
-  { id: "lm-kora-80ft",  areaId: "area-kora",  name: "80 Feet Road",           plot: { x: 40, y: 46 } },
-  { id: "lm-indi-metro", areaId: "area-indi",  name: "Indiranagar Metro",      plot: { x: 58, y: 20 } },
-  { id: "lm-indi-100ft", areaId: "area-indi",  name: "100 Feet Road",          plot: { x: 61, y: 23 } },
-  { id: "lm-jaya-4th",   areaId: "area-jaya",  name: "Jayanagar 4th Block",    plot: { x: 18, y: 52 } },
-  { id: "lm-jaya-lb",    areaId: "area-jaya",  name: "Lalbagh South Gate",     plot: { x: 22, y: 48 } },
-  { id: "lm-mara-brook", areaId: "area-mara",  name: "Brookefield Mall",       plot: { x: 80, y: 30 } },
-  { id: "lm-mara-outer", areaId: "area-mara",  name: "Outer Ring Road junction", plot: { x: 77, y: 33 } },
-  { id: "lm-whit-forum", areaId: "area-whit",  name: "Phoenix Marketcity",     plot: { x: 92, y: 24 } },
-  { id: "lm-whit-rail",  areaId: "area-whit",  name: "Whitefield Railway Station", plot: { x: 89, y: 27 } },
-  { id: "lm-ecity-gate", areaId: "area-ecity", name: "Electronic City Phase 1 gate", plot: { x: 62, y: 90 } },
-  { id: "lm-ecity-flyo", areaId: "area-ecity", name: "Hosur Road flyover",     plot: { x: 59, y: 86 } },
-  { id: "lm-yela-air",   areaId: "area-yela",  name: "Yelahanka New Town bus stand", plot: { x: 24, y: 4 } },
-  { id: "lm-yela-lake",  areaId: "area-yela",  name: "Yelahanka Lake",         plot: { x: 27, y: 7 } },
-];
-
-export const landmarksIn = (areaId: string) => landmarks.filter((l) => l.areaId === areaId);
-export const landmarkById = (id: string) => landmarks.find((l) => l.id === id);
-
 /** The point every recorded place distance is measured from. */
-export const DISTANCE_REFERENCE_AREA_ID = "area-hsr";
-
 /* ------------------------------------------------------------------ users -- */
 
 const base = {
@@ -90,9 +65,6 @@ const base = {
    seeded state cannot be reached is a build nobody can review. Both seeded
    accounts use it; the real system has no such thing. */
 export const DEMO_PASSWORD = "ally-demo-password";
-export const DEMO_PASSWORD_HASH =
-  "scrypt:a5343aabf4cc37ddfdfad173b615469c:68070a092c8455fab864e8e91483e75d2727b5a0419f323b106376249a6fcd2144580c06458b57ad33c2e6e7e6d1d4ddfbf819f90b10a98c35b91408827211c2";
-
 export const users: User[] = [
   /* --- lives beyond 20 km. Exists to be correctly filtered out. --- */
   {
@@ -243,8 +215,6 @@ export const users: User[] = [
 /* PM request 2026-12-03: all newcomer seed data removed — a newcomer
    exists only through a real signup and onboarding. The demo account is a
    SETTLED local, so nothing on any screen pretends a newcomer said it. */
-export const CURRENT_USER_ID = "u-priya";
-
 /** Never serialised into any response about another person (R-05, PRD 8.3). */
 export const privateAttributes: PrivateAttributes[] = [
   { userId: "u-priya",  gender: "woman", ageBand: "25_34" },
@@ -280,8 +250,6 @@ export const profiles: Profile[] = [
 ];
 
 /* The newcomer's learned lines are gone with the newcomer. */
-export const learnings: Learning[] = [];
-
 export const helperSettings: HelperSettings[] = [
   {
     userId: "u-priya", role: "both", areas: ["area-kora", "area-hsr"],
@@ -428,6 +396,10 @@ export const places: Place[] = [
    This is the seam where the real system reads a Google Places geometry
    instead, and then this block disappears. */
 
+/* The reference area the test fixture's positions are derived from.
+   NOT exported: nothing outside this fixture may depend on it. */
+const DISTANCE_REFERENCE_AREA_ID = "area-hsr";
+
 const REFERENCE_CENTROID = areaById(DISTANCE_REFERENCE_AREA_ID)!.centroid;
 
 /** A stable bearing for a place that sits in the reference area itself, so
@@ -451,33 +423,7 @@ export const placePosition: Record<string, { lat: number; lng: number }> = Objec
 
 
 /** Which area a place sits in. Ally's own record, not Google's. */
-export const placeAreaId = (id: string) => places.find((p) => p.googlePlaceId === id)?.areaId ?? null;
-
-export const placeById = (id: string) => places.find((p) => p.googlePlaceId === id);
-
 /** The ONLY input to a safety flag, and only rows where authorVerified. */
-export const placeFlags: PlaceFlag[] = [
-  { googlePlaceId: "gp-reading-cafe", userId: "u-priya",  verdict: "safe", atHour: 21, authorVerified: true },
-  { googlePlaceId: "gp-reading-cafe", userId: "u-fatima", verdict: "safe", atHour: 22, authorVerified: true },
-  { googlePlaceId: "gp-reading-cafe", userId: "u-arjun",  verdict: "safe", atHour: 20, authorVerified: true },
-  /* Meera's flag went with Meera (PM 2026-12-03). Rahul keeps the verified
-     sample at four, which is the minimum the safety-flag rule counts. */
-  { googlePlaceId: "gp-reading-cafe", userId: "u-rahul",  verdict: "safe", atHour: 19, authorVerified: true },
-  // Unverified author: present, and deliberately not counted.
-  { googlePlaceId: "gp-reading-cafe", userId: "u-sneha",  verdict: "caution", atHour: 23, authorVerified: false },
-
-  { googlePlaceId: "gp-cubbon", userId: "u-priya",  verdict: "safe",    atHour: 7,  authorVerified: true },
-  { googlePlaceId: "gp-cubbon", userId: "u-arjun",  verdict: "safe",    atHour: 8,  authorVerified: true },
-  { googlePlaceId: "gp-cubbon", userId: "u-fatima", verdict: "caution", atHour: 21, authorVerified: true },
-
-  { googlePlaceId: "gp-latenight", userId: "u-fatima", verdict: "caution", atHour: 1, authorVerified: true },
-  { googlePlaceId: "gp-latenight", userId: "u-priya",  verdict: "safe",    atHour: 22, authorVerified: true },
-
-  // Only two verified flags: under the minimum sample, so no flag renders.
-  { googlePlaceId: "gp-garden-cafe", userId: "u-priya", verdict: "safe", atHour: 18, authorVerified: true },
-  { googlePlaceId: "gp-garden-cafe", userId: "u-arjun", verdict: "safe", atHour: 19, authorVerified: true },
-];
-
 export const events: EventItem[] = [
   {
     id: "ev-bookclub", title: "Book club: short stories", areaId: "area-hsr",
@@ -566,82 +512,16 @@ export const contentItems: ContentItem[] = [
 
 /* The seeded conversations were the newcomer's; they are gone with him.
    A conversation now exists only because a person started one. */
-export const threads: Thread[] = [];
-
-export const messages: Message[] = [];
-
 /* The newcomer's settle-in plan, rhythm and survey history are gone with
    the newcomer. A settled local has none of them by default: the plan is
    built when there is one to build, the rhythm when the person taps. */
-export const planSteps: { contentItemId: string; status: "done" | "todo" }[] = [];
-
-export const rhythmSlots: RhythmSlot[] = [];
-
-export const rhythmMarks: RhythmMark[] = [];
-
-export const surveyResponses: SurveyResponse[] = [
-];
-
 /* Aarav signed up with email, so that one is live. WhatsApp and the calendar
    are not, which is what makes the Home prompt appear. */
 /* The demo account signed up with email, so that one is live. WhatsApp and
    the calendar are not, which is what makes the Home prompt appear. */
-export const connections: Connections[] = [
-  {
-    userId: "u-priya",
-    whatsapp: { connected: false, numberHint: null, connectedAt: null },
-    email: { connected: true, address: "priya@example.in", connectedAt: daysAgo(400) },
-    googleCalendar: { connected: false, connectedAt: null },
-  },
-];
-
-export const checkinSettings: CheckinSettings[] = [
-  {
-    userId: "u-priya", dailyEnabled: true, weeklyEnabled: true,
-    // Must agree with `connections` above: WhatsApp is not connected yet, so
-    // it cannot be a live check-in channel.
-    preferredTime: "20:30", learnedTime: null, channels: ["email"], pausedUntil: null,
-  },
-];
-
 /* -------------------------------------------------------------- moderation -- */
 
 /* The seeded report was a newcomer's; gone with her. A report now exists
    only because someone filed one. */
-export const reports: Report[] = [];
-
-export const moderationCases: ModerationCase[] = [
-  {
-    id: "seed-case-2", kind: "id_check", subjectId: "u-sneha", reportId: null,
-    urgency: 25, triageReason: "ID submitted, awaiting review.",
-    slaDueAt: new Date(Date.now() + 4 * 3_600_000).toISOString(), state: "open", createdAt: hoursAgo(2),
-  },
-  {
-    id: "seed-case-3", kind: "ai_flag", subjectId: "u-vikram", reportId: null,
-    urgency: 75, triageReason: "Chat content check blocked two messages in one conversation.",
-    slaDueAt: new Date(Date.now() + 30 * 60_000).toISOString(), state: "open", createdAt: hoursAgo(5.5),
-  },
-];
-
 /** Two previous requests, so Home has a history and a latest question. */
-export const seedRequests = [
-  {
-    id: "r-seed-safety", kind: "ask_locals" as const, questionText: "Is 4th Street safe at night?",
-    areaId: "area-kora", status: "notifying" as const, createdAt: hoursAgo(27),
-  },
-  {
-    id: "r-seed-housing", kind: "housing" as const, questionText: "A 1 BHK near my office, furnished",
-    areaId: "area-hsr", status: "notifying" as const, createdAt: daysAgo(6),
-  },
-  {
-    id: "r-seed-sim", kind: "fact" as const, questionText: "Where can I get a SIM card?",
-    areaId: "area-hsr", status: "answered" as const, createdAt: daysAgo(9),
-  },
-];
-
-export const seedNotifications = [
-  { requestId: "r-seed-safety", helperIds: ["u-fatima", "u-sneha", "u-arjun"] },
-  { requestId: "r-seed-housing", helperIds: ["u-rahul"] },
-];
-
 export const TODAY = () => now().toISOString().slice(0, 10);
