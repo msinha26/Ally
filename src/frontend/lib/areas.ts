@@ -77,12 +77,34 @@ function overpassQuery() {
   );
 }
 
-/** Overpass mirrors, tried in order. Public, no key, no account. */
+/** Overpass mirrors, tried in order. Public, no key, no account.
+ *
+ *  Measured 2026-12-06 against the live query for Jaipur: overpass-api.de
+ *  and overpass.private.coffee both answer with real JSON (53 areas);
+ *  overpass.kumi.systems answered an HTML error page on every attempt, so
+ *  it is no longer in the list - a mirror that never parses is not a
+ *  fallback, it is two wasted seconds before the real one. */
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
 ];
+
+/** How many times to walk the whole mirror list before giving up.
+ *
+ *  The mirrors throttle per IP and recover within seconds: the same query
+ *  that returned 53 Jaipur areas returned 502/504/HTML a minute later.
+ *  One pass over two mirrors is a coin toss; two passes with a pause
+ *  between them is what makes a cold dropdown reliably populate. */
+const OVERPASS_PASSES = 2;
+const OVERPASS_RETRY_PAUSE_MS = 1_200;
+
+/** Below this, a city's list is not credible as "the areas of a city" -
+ *  it is one stray node or a handful of Text Search colonies. A thin list
+ *  is not served as if it were the city; the next source is asked and its
+ *  results are ADDED (PM report 2026-12-06: Jaipur offered five obscure
+ *  colonies - "Housing Board", "Tanaji Marg Residential Colony" - while
+ *  OpenStreetMap had Bani Park, Vaishali Nagar, Sodala and 50 more). */
+const MIN_CREDIBLE_AREAS = 10;
 
 /* PM report 2026-12-03 ("Why is it not loaded yet?" - Mumbai areas
    aren't loaded yet): Node's fetch sends NO User-Agent, and the mirrors
@@ -95,8 +117,11 @@ export const OVERPASS_USER_AGENT = "Ally/1.0 (area lookup; https://github.com/ms
 
 /** How long a fetched list is trusted before a background refetch is due. */
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-/** A dropdown must not hang behind a slow mirror. */
-const FETCH_TIMEOUT_MS = 9_000;
+/** A dropdown must not hang behind a slow mirror - but 9 s was under the
+ *  mirrors' own answer time for a city-sized bbox (the query itself asks
+ *  for [timeout:25]), so a healthy mirror was being aborted as "down"
+ *  and the whole chain fell through to Google. */
+const FETCH_TIMEOUT_MS = 20_000;
 
 /** What the live source returns for one area. `osmId` is null when the
  *  area came from the Google fallback, whose ids are minted from the name. */
@@ -183,8 +208,18 @@ async function fetchCityAreas(): Promise<RawCityArea[] | null> {
     }
   }
   const osm = await overpassFetch();
-  if (osm) return osm;
-  /* OpenStreetMap first, Google second (PM, 2026-12-03). */
+  if (osm && osm.length >= MIN_CREDIBLE_AREAS) return osm;
+  /* OpenStreetMap first, Google second (PM, 2026-12-03) - but a THIN
+     OpenStreetMap answer is real data and is never thrown away. Google
+     Text Search is a relevance search, not a gazetteer: asked for
+     "residential areas in Jaipur" it returns a handful of colonies ranked
+     by wording. It may ADD to a real list; it may not replace one. */
+  if (osm && osm.length > 0) {
+    const extra = await googleFetch();
+    if (!extra) return osm;
+    const seen = new Set(osm.map((a) => nameKey(a.name)));
+    return [...osm, ...extra.filter((a) => !seen.has(nameKey(a.name)))];
+  }
   return googleFetch();
 }
 
@@ -308,33 +343,83 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
   return out.length > 0 ? out : null;
 }
 
+/** One mirror, one attempt. Returns the parsed areas, or a status string
+ *  saying why not - never throws, so the caller just walks the list.
+ *
+ *  Two things here were the live defect of 2026-12-06:
+ *
+ *  - The query went as `?data=<urlencoded>` on a GET. Overpass's own
+ *    documented form is a POST with the query as the body, and the GET
+ *    form is what the CDN in front of a throttling mirror mangles.
+ *  - A throttled mirror answers HTTP **200** with an HTML page. `res.ok`
+ *    was therefore true, `res.json()` threw, and the catch logged a bare
+ *    "SyntaxError" - which reads like a bug in our query rather than
+ *    "the mirror is rate-limiting us". The content type is now checked
+ *    before parsing and the status says `throttled (html)` instead. */
+async function overpassAttempt(
+  endpoint: string,
+): Promise<{ areas: RawCityArea[] } | { status: string }> {
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      body: overpassQuery(),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: { "User-Agent": OVERPASS_USER_AGENT, "Content-Type": "text/plain" },
+    });
+    if (!res.ok) return { status: `http ${res.status}` };
+    /* HTTP 200 + text/html is a throttle or error page, not an answer. */
+    const ctype = res.headers.get("content-type") ?? "";
+    if (!/json/i.test(ctype)) {
+      return { status: `throttled (${ctype.split(";")[0] || "no content-type"})` };
+    }
+    const data = (await res.json()) as {
+      elements?: Array<{ id: number; lat?: number; lon?: number; tags?: { name?: string } }>;
+    };
+    const areas: RawCityArea[] = [];
+    for (const el of data.elements ?? []) {
+      const name = el.tags?.name;
+      if (!name || typeof el.lat !== "number" || typeof el.lon !== "number") continue;
+      areas.push({ osmId: el.id, name: name.trim(), lat: el.lat, lng: el.lon });
+    }
+    if (areas.length === 0) return { status: "answered, but no named areas" };
+    return { areas };
+  } catch (e) {
+    /* Mirror down, slow, or aborted. */
+    return { status: String((e as Error).cause ?? (e as Error).name) };
+  }
+}
+
 async function overpassFetch(): Promise<RawCityArea[] | null> {
   const statuses: string[] = [];
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const res = await fetch(`${endpoint}?data=${encodeURIComponent(overpassQuery())}`, {
-        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        headers: { "User-Agent": OVERPASS_USER_AGENT },
-      });
-      if (!res.ok) {
-        statuses.push(`${endpoint}: http ${res.status}`);
-        continue;
+  /* The mirrors throttle per IP and recover in seconds, so the list is
+     walked more than once before Google is asked. The best result across
+     all attempts is kept: a mirror that answers 12 areas beats one that
+     answers 1, and a later pass never discards an earlier good answer. */
+  let best: RawCityArea[] | null = null as RawCityArea[] | null;
+  for (let pass = 1; pass <= OVERPASS_PASSES; pass++) {
+    for (const endpoint of OVERPASS_ENDPOINTS) {
+      const r = await overpassAttempt(endpoint);
+      if ("areas" in r) {
+        if (!best || r.areas.length > best.length) best = r.areas;
+        /* Credible enough to stop paying for more requests. */
+        if (best.length >= MIN_CREDIBLE_AREAS) return best;
+      } else {
+        statuses.push(`${endpoint} (pass ${pass}): ${r.status}`);
       }
-      const data = (await res.json()) as {
-        elements?: Array<{ id: number; lat?: number; lon?: number; tags?: { name?: string } }>;
-      };
-      const out: RawCityArea[] = [];
-      for (const el of data.elements ?? []) {
-        const name = el.tags?.name;
-        if (!name || typeof el.lat !== "number" || typeof el.lon !== "number") continue;
-        out.push({ osmId: el.id, name: name.trim(), lat: el.lat, lng: el.lon });
-      }
-      if (out.length > 0) return out;
-      statuses.push(`${endpoint}: http ${res.status}`);
-    } catch (e) {
-      /* Mirror down or slow: the next one. */
-      statuses.push(`${endpoint}: ${(e as Error).cause ?? (e as Error).name}`);
     }
+    if (best && best.length >= MIN_CREDIBLE_AREAS) return best;
+    if (pass < OVERPASS_PASSES) {
+      await new Promise((r) => setTimeout(r, OVERPASS_RETRY_PAUSE_MS));
+    }
+  }
+  if (best) {
+    /* Thin, but real. Handed back so the caller can ADD Google's results
+       to it rather than throw away genuine OpenStreetMap data. */
+    console.warn(
+      `[areas] Overpass answered thin for ${activeCityId}: ${best.length} area(s), ` +
+        `below the ${MIN_CREDIBLE_AREAS} needed to stand alone. ${statuses.join("; ")}`,
+    );
+    return best;
   }
   /* One line on the server console, so "areas aren't loaded yet" is
      diagnosable from the dev server log instead of being a mystery. */
@@ -355,12 +440,23 @@ async function overpassFetch(): Promise<RawCityArea[] | null> {
    "enclave" are real Indian area suffixes (HSR Layout, Defence Colony) and
    stay. */
 const NOT_AN_AREA =
-  /\bhousing (society|estate|complex)\b|\bco-?opera?tive\b|\b(lig|mig|ews)[ -]?housing\b|\bapartments?\b|\btowers?\b/i;
+  /\bhousing (society|estate|complex|board)\b|\bco-?opera?tive\b|\b(lig|mig|ews)[ -]?housing\b|\bapartments?\b|\btowers?\b/i;
+
+/** A name that is ONLY a block or sector designator, with no locality in
+ *  it: "Block A", "C Block", "D Block". Observed verbatim in the live
+ *  Jaipur list on 2026-12-06 alongside the real areas. Anchored on the
+ *  WHOLE name on purpose, so "G Block - Shyam Nagar" - which does name a
+ *  locality - still reaches the dropdown. */
+const BARE_BLOCK = /^(?:block\s*[-#]?\s*[a-z0-9]{1,3}|[a-z0-9]{1,3}\s*block)$/i;
 
 /** True when a name is an area a person would pick, not a building or a
     complex. Pure, so the junk filter is tested. */
 export function looksLikeAnArea(name: string): boolean {
-  return !NOT_AN_AREA.test(name);
+  const n = name.trim();
+  /* A single letter or a bare number is not a place anyone picks. */
+  if (n.length < 3) return false;
+  if (BARE_BLOCK.test(n)) return false;
+  return !NOT_AN_AREA.test(n);
 }
 
 export function mergeCityAreas(raw: RawCityArea[]): Area[] {

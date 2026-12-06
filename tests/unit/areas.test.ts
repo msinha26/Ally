@@ -247,6 +247,30 @@ describe("looksLikeAnArea: buildings are not areas", () => {
     assert.ok(looksLikeAnArea("Defence Colony"));
     assert.ok(looksLikeAnArea("Whitefield"));
   });
+  /* The live Jaipur list, 2026-12-06: Google Text Search offered "Housing
+     Board" and OpenStreetMap offered "Block A", "Block E", "C Block" and
+     "D Block" among the 53 real areas. None is a place a person picks. */
+  test("drops a bare block label and the housing board (live Jaipur, 2026-12-06)", () => {
+    assert.equal(looksLikeAnArea("Housing Board"), false);
+    assert.equal(looksLikeAnArea("Block A"), false);
+    assert.equal(looksLikeAnArea("Block E"), false);
+    assert.equal(looksLikeAnArea("C Block"), false);
+    assert.equal(looksLikeAnArea("D Block"), false);
+  });
+  test("a block label that also names a locality survives", () => {
+    assert.ok(looksLikeAnArea("G Block - Shyam Nagar"));
+  });
+  test("a name too short to be a place is dropped", () => {
+    assert.equal(looksLikeAnArea("A"), false);
+    assert.equal(looksLikeAnArea("7"), false);
+  });
+  /* The real Jaipur areas the PM expected and did not get. */
+  test("keeps the Jaipur areas OpenStreetMap actually has", () => {
+    for (const n of ["Bani Park", "Vaishali Nagar", "Sodala", "Jagatpura",
+                     "Vidyadhar Nagar", "Gopalpura", "Tonk Phatak", "Shyam Nagar"]) {
+      assert.ok(looksLikeAnArea(n), `${n} must reach the dropdown`);
+    }
+  });
   test("the merge drops the junk before it reaches the dropdown", () => {
     const list = mergeCityAreas([
       { osmId: null, name: "Abhyudoy Housing Society", lat: 22.57, lng: 88.36 },
