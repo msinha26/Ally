@@ -128,14 +128,44 @@ function extractionSchema(areaNames: string[]) {
             "True only for a clear signal of real distress in the answer. " +
             "When true, every other field must be empty or null.",
         },
+        /* The verdict on THIS answer, v17. Before it, a vague non-answer
+           was indistinguishable from a real one: the live model read
+           "its ok fine" for the weekend question, pinned it as the
+           weekends VALUE, and wrote a follow-up that repeated the
+           question word for word; and "asdkjh asdkjh zzz" produced no
+           follow-up at all, so a person could advance on garbage
+           (measured against the live call, 2026-12-06). The verdict
+           makes the four cases the prompt already describes explicit in
+           the OUTPUT, so code can act on them. */
+        verdict: {
+          type: "string",
+          enum: ["complete", "partial", "vague", "silent"],
+          description:
+            "How well THIS answer answers THIS question. " +
+            "'complete': a clear, sufficient answer to a question that has one answer. " +
+            "'partial': the question can have MORE than one answer and the person gave some " +
+            "of them - pin what they said, and ask for the REST. " +
+            "'vague': they wrote something, but it does not answer the question (\"its ok fine\", " +
+            "\"normal\", \"nothing much\"). " +
+            "'silent': the answer says nothing about this question's topic, or is not language at " +
+            "all (\"asdkjh zzz\", a mashed keyboard, a single punctuation mark). " +
+            "For 'vague' and 'silent' every extracted field for THIS question MUST be null or " +
+            "empty: a non-answer is never stored as the person's answer.",
+        },
         follow_up: {
           type: ["string", "null"],
           description:
-            "ONE short follow-up question in Ally's voice about the single most useful " +
-            "detail the answer left out (a stay with no area, food with no veg/non-veg stance, " +
-            "a drink with no style). Null when the answer is complete enough. Never a question " +
-            "about health, religion or caste, and never about a field the person has already " +
-            "answered (see 'What the person has already told Ally') - duplicates are dropped.",
+            "ONE short follow-up question in Ally's voice. " +
+            "On 'partial': name what they DID say, then ask for what is missing - " +
+            "\"Got biryani. What else do you usually eat?\" NEVER a deep-dive into the one " +
+            "thing they named (not \"what kind of biryani?\"). " +
+            "On 'vague' or 'silent': say plainly that it did not come through and ask for the " +
+            "answer in different words - \"I didn't quite catch that - what do you actually end " +
+            "up doing on a Saturday?\" It must NEVER restate the question as written; " +
+            "rephrasing the question alone counts as restating it. " +
+            "On 'complete': null. " +
+            "Never a question about health, religion or caste, and never about a field the " +
+            "person has already answered (see 'What the person has already told Ally').",
         },
         skip_questions: {
           type: "array",
@@ -150,7 +180,7 @@ function extractionSchema(areaNames: string[]) {
         "home_area", "food_veg", "languages", "food_drink",
         "profession", "native_place", "passion", "weekends", "hopes",
         "marital_status", "gender",
-        "distress", "follow_up", "skip_questions",
+        "distress", "verdict", "follow_up", "skip_questions",
       ],
       additionalProperties: false,
     },

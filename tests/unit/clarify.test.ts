@@ -26,7 +26,7 @@ const ROOT_FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
 
 import { joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import * as clarify from "../../src/frontend/lib/clarify.ts";
-import { notedLines, sanitizeExtracted, validSkips, type UpcomingQuestion } from "../../src/frontend/lib/clarify.ts";
+import { notedLines, sanitizeExtracted, validSkips, verdictOf, type UpcomingQuestion } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
 
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no
@@ -214,5 +214,71 @@ describe("the review call is wired (PM bug report 2026-12-04)", () => {
     /* And the list exists before the call: POST warms the areas and
        builds the names, exactly once, before the review runs. */
     assert.match(route, /const areaNames = knownAreaNames\(\);/);
+  });
+});
+
+/* ===========================================================================
+   v17: a vague, garbage or partial answer (PM rule 2026-12-06, verbatim:
+   "if user enters any vague answer or garbage anwer or anything which
+   doesn't answer the question, AI must prompt the user to enter valid
+   answer or additional (missing) answer in case of partial answer").
+
+   Measured against the LIVE Mistral call on v16, before this change:
+     "asdkjh asdkjh zzz" -> no follow-up at all; the person could advance
+     "its ok fine"       -> follow_up repeated the question WORD FOR WORD,
+                            and the non-answer was pinned as the weekends
+                            VALUE, so her profile said her weekends were
+                            "its ok fine"
+     "I love biryani"    -> "What kind of biryani do you prefer?" (a
+                            deep-dive into the one thing known) and
+                            nothing pinned, so the re-shown screen would
+                            have had nothing highlighted
+   =========================================================================== */
+
+describe("v17: a non-answer is never stored as the answer", () => {
+  test("a vague verdict pins nothing, whatever the model put in the fields", () => {
+    const out = sanitizeExtracted(
+      { verdict: "vague", weekends: "its ok fine", food_veg: ["Veg only"], passion: "cooking" },
+      {} as never,
+    );
+    assert.deepEqual(out, {}, "a vague answer must reach no field at all");
+  });
+
+  test("a silent verdict pins nothing either", () => {
+    const out = sanitizeExtracted(
+      { verdict: "silent", passion: "cooking", food_drink: "filter coffee" },
+      {} as never,
+    );
+    assert.deepEqual(out, {});
+  });
+
+  test("a partial verdict still pins what WAS said - that is the whole point", () => {
+    const out = sanitizeExtracted({ verdict: "partial", food_veg: ["North Indian"] }, {} as never);
+    assert.equal(out.food_veg, "North Indian", "a partial answer pins so the re-show can highlight it");
+  });
+
+  test("a complete verdict pins as before", () => {
+    const out = sanitizeExtracted({ verdict: "complete", passion: "cooking" }, {} as never);
+    assert.equal(out.passion, "cooking");
+  });
+
+  test("a reply with no verdict field behaves exactly as before (nothing regresses)", () => {
+    const out = sanitizeExtracted({ passion: "cooking" }, {} as never);
+    assert.equal(out.passion, "cooking");
+  });
+});
+
+describe("v17: verdictOf reads only the four allowed verdicts", () => {
+  test("each verdict is read back", () => {
+    for (const v of ["complete", "partial", "vague", "silent"] as const) {
+      assert.equal(verdictOf({ verdict: v }), v);
+    }
+  });
+  test("anything else is null, never trusted", () => {
+    assert.equal(verdictOf({ verdict: "maybe" }), null);
+    assert.equal(verdictOf({ verdict: 7 }), null);
+    assert.equal(verdictOf({}), null);
+    assert.equal(verdictOf(null), null);
+    assert.equal(verdictOf("vague"), null);
   });
 });

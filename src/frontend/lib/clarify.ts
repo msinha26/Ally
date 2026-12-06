@@ -117,9 +117,26 @@ const GENDER_ALLOWED = ["Woman", "Man", "Prefer not to say"];
     free text is capped and stripped of markup or prompt-injection shapes,
     and a field the person already answered is never overwritten. An
     empty object is a perfectly good result. */
+/** The model's verdict on the answer it just read, or null when the reply
+    predates the field (v17). */
+export function verdictOf(raw: unknown): "complete" | "partial" | "vague" | "silent" | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const v = (raw as Record<string, unknown>).verdict;
+  return v === "complete" || v === "partial" || v === "vague" || v === "silent" ? v : null;
+}
+
 export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answers> {
   const out: Partial<Answers> = {};
   if (typeof raw !== "object" || raw === null) return out;
+  /* A non-answer is NEVER stored as the person's answer (v17).
+     The live model read "its ok fine" for "How do you usually spend a
+     weekend?" and returned it as the weekends VALUE, so the profile then
+     said her weekends were "its ok fine" - worse than having asked
+     nothing. The prompt now also forbids it, but the prompt is a request
+     and this is the guarantee: on a vague or silent verdict NOTHING is
+     pinned, whatever the model put in the fields. */
+  const verdict = verdictOf(raw);
+  if (verdict === "vague" || verdict === "silent") return out;
   const r = raw as Record<string, unknown>;
 
   const pick = (key: string, allowed: string[]): string[] => {

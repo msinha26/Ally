@@ -173,7 +173,16 @@ describe("the versioned prompt file", () => {
     assert.ok(v16.includes("Review EVERY one of"), "v16 adds the general four-way review");
     assert.ok(v16.includes("A partial answer is never a skip"), "v16 adds the PARTIAL case");
     assert.ok(v16.includes("That wasn't quite clear - how do you usually spend"), "v16 adds the VAGUE case");
-    assert.match(template, /onboarding-clarifier\.v16/);
+    assert.ok(!/verdict/.test(v16), "v16 predates the v17 verdict field");
+    assert.ok(!/PIN NOTHING/.test(v16), "v16 predates the v17 pin-nothing rule");
+
+    const v17 = readFileSync(join(ROOT, "onboarding-clarifier.v17.md"), "utf8");
+    assert.ok(v17.includes("Review EVERY one of"), "v17 carries the v16 general review");
+    assert.ok(v17.includes("A partial answer is never a skip"), "v17 carries the v16 PARTIAL case");
+    assert.ok(v17.includes("A newcomer is the person the helpers help, not a helper yet"), "v17 carries the v15 rule");
+    assert.ok(v17.includes("PIN NOTHING"), "v17 adds the pin-nothing rule for a vague answer");
+    assert.ok(v17.includes("mashed keyboard"), "v17 adds the nonsense case");
+    assert.match(template, /onboarding-clarifier\.v17/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -303,7 +312,13 @@ describe("the versioned prompt file", () => {
     assert.match(template, /Review EVERY one of\s+them against the answer/);
     assert.match(template, /COMPLETE: the answer, or what the person already told Ally, gives\s+a clear, sufficient answer/);
     assert.match(template, /A partial answer is never a skip/);
-    assert.match(template, /VAGUE: the answer touched the topic without a clear answer/);
+    /* v16's wording was "VAGUE: the answer touched the topic without a
+       clear answer". v17 replaced it, because that phrasing let the live
+       model treat a vague reply as an answer: it pinned "its ok fine" as
+       the weekends value. The four-way review is still asserted here;
+       the VAGUE clause itself is now pinned by the v17 describe block
+       below, against v17's own text. */
+    assert.match(template, /- VAGUE: they wrote something, but it does not answer the question/);
     assert.match(template, /SILENT: the answer said nothing about the topic/);
     /* The prefill contract: a PARTIAL answer pins what was said and
        the screen comes again with those answers highlighted. */
@@ -450,5 +465,47 @@ describe("composeSystemPrompt", () => {
 
   test("a missing block file means no prompt is sent — the composer throws", () => {
     assert.throws(() => composeSystemPrompt(CLARIFYER_PROMPT, ["/nowhere"]));
+  });
+});
+
+/* v17 (PM rule 2026-12-06): the vague / garbage / partial contract. */
+describe("the clarifier prompt, v17", () => {
+  const ROOT17 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
+  const v17 = readFileSync(join(ROOT17, "onboarding-clarifier.v17.md"), "utf8");
+
+  test("v17 is the live clarifier prompt", () => {
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v17.md");
+  });
+
+  test("v16 is kept, unedited (PRD 12.8)", () => {
+    const v16 = readFileSync(join(ROOT17, "onboarding-clarifier.v16.md"), "utf8");
+    assert.match(v16, /onboarding-clarifier\.v16/);
+    assert.doesNotMatch(v16, /verdict/, "v16 must not have been edited to add v17's field");
+  });
+
+  test("the verdict field is required of every reply", () => {
+    assert.match(v17, /- verdict: one of "complete", "partial", "vague", "silent"/);
+    assert.match(v17, /It is REQUIRED on every reply/);
+  });
+
+  test("a vague or silent answer pins NOTHING", () => {
+    assert.match(v17, /PIN NOTHING/);
+    assert.match(v17, /a non-answer is never stored as the person's\s+answer/);
+  });
+
+  test("a vague answer is asked again, and never by restating the question", () => {
+    assert.match(v17, /ask again IN DIFFERENT WORDS/);
+    assert.match(v17, /Restating the question as written is\s+forbidden/);
+  });
+
+  test("nonsense is treated as silent and always re-asked", () => {
+    assert.match(v17, /mashed keyboard/);
+    assert.match(v17, /never be able to move on from a question by typing\s+nonsense/);
+  });
+
+  test("a partial answer asks for the REST, not for detail on what is known", () => {
+    assert.match(v17, /asks for THE REST, never for\s+detail on the one thing they named/);
+    assert.match(v17, /What\s+else do you usually eat\?/);
+    assert.match(v17, /what kind of biryani do you\s+prefer\?" is WRONG/);
   });
 });
