@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
-  nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests, type RawCityArea,
+  nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests,
+  baselineFor, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -122,10 +123,56 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
     assert.equal(areaByName("bellandur")?.id, "area-osm-55");
   });
 
-  test("the source unreachable is an honest EMPTY list, never the seed list (PM rule 2026-12-03)", async () => {
+  test("the source unreachable serves the committed baseline, never the seed list", async () => {
+    /* CHANGED 2026-12-06 (PM rule: "Pls fix to ensure that area is fetched
+       reliably every time"). This used to assert an empty list, and empty
+       was what a person actually got: the free Overpass mirrors rate-limit
+       per IP and answer HTTP 200 with HTML when they do, so the dropdown
+       was blank most of the time (Jaipur five junk colonies one minute, 49
+       real areas the next; Pune and Mumbai nothing at all).
+
+       lib/areaBaseline.ts now answers instead. That is NOT the seed list
+       the 2026-12-03 rule banned: it is real OpenStreetMap data for that
+       real city, fetched by scripts/fetch-area-baseline.ts and committed,
+       the same shape as lib/stateCitiesBaseline.ts. The rule was about
+       demo data presented as real, and this is the city's own data.
+
+       So: whatever the baseline holds for the active city is what the
+       dropdown shows when the live source cannot answer - and a city with
+       no baseline row still degrades to an honest empty list. */
     setAreaFetcherForTests(async () => null);
     const list = await getAreas();
-    assert.deepEqual(list, []);
+    const expected = baselineFor("city-blr");
+    if (expected.length === 0) {
+      assert.deepEqual(list, [], "no baseline for this city: still honestly empty");
+    } else {
+      assert.ok(list.length > 0, "the baseline must fill the dropdown when the source is down");
+      for (const b of expected) {
+        assert.ok(
+          list.some((a) => nameKey(a.name) === nameKey(b.name)),
+          `${b.name} is in the baseline but not in the served list`,
+        );
+      }
+    }
+  });
+
+  test("a live answer is never SHORTER than the baseline already known", async () => {
+    /* A throttled mirror or a single Google Text Search page can come back
+       with one or two areas. The baseline joins the live answer rather than
+       being replaced by it, so a person never sees a shorter list than the
+       one already known to be real. */
+    setAreaFetcherForTests(async () => [
+      { osmId: 999, name: "Bellandur", lat: 12.935, lng: 77.668 },
+    ]);
+    const list = await getAreas();
+    const base = baselineFor("city-blr");
+    assert.ok(list.some((a) => a.id === "area-osm-999"), "the live area is present");
+    for (const b of base) {
+      assert.ok(
+        list.some((a) => nameKey(a.name) === nameKey(b.name)),
+        `${b.name} was dropped by a thin live answer`,
+      );
+    }
   });
 
   test("the GOOGLE FALLBACK fills the dropdown when every Overpass mirror is down (PM: no blank dropdown)", async () => {

@@ -19,16 +19,40 @@
      from the area's centroid, not by a hard-coded list.
 
    - DEGRADATION, NOT SILENCE. If the live source is unreachable the
-     process serves the last successful fetch — and, on a cold start, the
-     continuity areas only — rather than showing an empty city. It is an
-     availability fallback, not the data source; the next successful fetch
-     replaces it.
+     process serves the last successful fetch, then the COMMITTED BASELINE
+     (below), rather than showing an empty city. It is an availability
+     fallback, not the data source; the next successful fetch enriches it.
+
+   THE BASELINE (PM rule 2026-12-06: "Pls fix to ensure that area is fetched
+   reliably every time").
+
+   The free Overpass mirrors cannot be a per-request source for a dropdown a
+   person is waiting on. Measured that day, the SAME query for Jaipur
+   returned 53 areas, then 502/504/HTML a minute later, then 49, then 8; Pune
+   and Mumbai returned nothing at all. They rate-limit per IP and answer HTTP
+   200 with an HTML page when they do. Retrying inside a web request cannot
+   fix that: the request has to answer in under a second, and the mirror may
+   simply be refusing.
+
+   So the fetch moved OUT of the request path. scripts/fetch-area-baseline.ts
+   asks once, offline and patiently, for every registry city, and commits the
+   answer to lib/areaBaseline.ts. A city's neighbourhoods change on the order
+   of years, so asking once is not a cache — it is the right shape for the
+   data. This is REFERENCE data, not the seeded demo data the 2026-12-03 rule
+   banned: every name and centroid is real OpenStreetMap data for that real
+   city, exactly as lib/stateCitiesBaseline.ts holds real state-city rows.
+
+   The live fetch still runs and still wins a name collision, because its
+   centroid is the current one. The baseline only ever ADDS: a thin live
+   answer (one throttled mirror, one Google Text Search page) can never make
+   the dropdown shorter than the list already known to be real.
    =========================================================================== */
 
 import type { Area } from "./types.ts";
 import { metresBetween } from "./rules.ts";
 import { areas as continuityAreas, CITY_ID } from "./seed.ts";
 import { cityById } from "./cities.ts";
+import { AREA_BASELINE } from "./areaBaseline.ts";
 
 /* ANY CITY (PM scope 2026-12-03): the registry serves whichever city the
    acting person is setting up in. One cache entry per city, one Overpass
@@ -179,15 +203,37 @@ export async function getAreas(): Promise<Area[]> {
 
   const raw = await fetchCityAreas();
   if (raw) {
-    const merged = mergeCityAreas(raw);
+    /* The baseline joins the live answer rather than being replaced by it:
+       a live fetch can come back thin (one throttled mirror, one Google
+       Text Search page) and a person must never see a SHORTER list than
+       the one already known to be real. Live names win on a collision,
+       because they carry the current centroid. */
+    const merged = mergeCityAreas(withBaseline(raw));
     cache.set(activeCityId, { at: Date.now(), list: merged });
     return merged;
   }
 
-  /* The source unreachable: serve what the process already has, and on a
-     cold start that is an honest EMPTY list (PM rule 2026-12-03: no test
-     data shown as real). The failed attempt is NOT cached for six hours —
-     one minute later the next render retries the live source. */
+  /* The source unreachable. PM rule 2026-12-06 ("ensure that area is
+     fetched reliably every time"): the committed baseline answers, which
+     is real OpenStreetMap data for this city, not seeded demo data - so
+     this is degradation, not test data shown as real. Before the baseline
+     existed this returned an empty list and the dropdown simply had
+     nothing in it whenever the mirrors were rate-limiting, which was
+     most of the time (PM report: Jaipur five junk colonies one minute,
+     49 real areas the next, Pune and Mumbai nothing at all).
+
+     Cached SHORT, not for six hours: the baseline is a floor, and the
+     next render still tries the live source so a real fetch can enrich
+     it. */
+  const base = baselineFor(activeCityId);
+  if (base.length > 0) {
+    const merged = mergeCityAreas(base);
+    cache.set(activeCityId, { at: Date.now() - CACHE_TTL_MS + 60_000, list: merged });
+    return merged;
+  }
+
+  /* No baseline for this city either (a city added since the last
+     generation run): the honest empty state, retried a minute later. */
   if (!cached) {
     cache.set(activeCityId, {
       at: Date.now() - CACHE_TTL_MS + 60_000,
@@ -195,6 +241,22 @@ export async function getAreas(): Promise<Area[]> {
     });
   }
   return cache.get(activeCityId)!.list;
+}
+
+/** The committed baseline for a city, in the live source's own shape. */
+export function baselineFor(cityId: string): RawCityArea[] {
+  return (AREA_BASELINE[cityId] ?? []).map((a) => ({
+    osmId: a.osmId, name: a.name, lat: a.lat, lng: a.lng,
+  }));
+}
+
+/** The live answer, with any baseline area it did not mention added to it.
+ *  Live wins a name collision: its centroid is the current one. */
+function withBaseline(live: RawCityArea[]): RawCityArea[] {
+  const base = baselineFor(activeCityId);
+  if (base.length === 0) return live;
+  const seen = new Set(live.map((a) => nameKey(a.name)));
+  return [...live, ...base.filter((a) => !seen.has(nameKey(a.name)))];
 }
 
 async function fetchCityAreas(): Promise<RawCityArea[] | null> {

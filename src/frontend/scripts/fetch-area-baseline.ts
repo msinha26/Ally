@@ -1,0 +1,191 @@
+/* ===========================================================================
+   Generate lib/areaBaseline.ts — every registry city's areas, fetched once,
+   OFFLINE, and committed.
+
+   WHY THIS EXISTS (PM rule 2026-12-06: "Pls fix to ensure that area is
+   fetched reliably every time").
+
+   The free Overpass mirrors cannot be a per-request source for a dropdown a
+   person is waiting on. Measured on 2026-12-06, the SAME query for Jaipur
+   returned 53 real areas, then 502/504/HTML a minute later, then 49, then 8.
+   They rate-limit per IP and answer HTTP 200 with an HTML page when they do.
+   No amount of retrying inside a web request fixes that: the request has to
+   answer in under a second, and the mirror may simply be refusing today.
+
+   So the fetch moves OUT of the request path. A city's neighbourhoods change
+   on the order of years, not minutes, so asking once and committing the
+   answer is not a cache — it is the right shape for the data. This script is
+   patient in a way a web request can never be: it waits, it backs off, it
+   retries across mirrors for as long as it takes.
+
+   This is REFERENCE data, not seeded demo data: every name and centroid here
+   came from OpenStreetMap for that real city. It is the same precedent the
+   PM already accepted for lib/stateCitiesBaseline.ts ("a bundled state-city
+   baseline so the city dropdown is always populated").
+
+   RUN:  node --experimental-strip-types src/frontend/scripts/fetch-area-baseline.ts
+         (from the repo root; add a city to lib/cities.ts and re-run)
+   =========================================================================== */
+
+import { writeFileSync } from "node:fs";
+import { CITIES } from "../lib/cities.ts";
+import { looksLikeAnArea, nameKey, OVERPASS_USER_AGENT } from "../lib/areas.ts";
+
+/* Both mirrors measured as answering real JSON on 2026-12-06. */
+const MIRRORS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+];
+
+/* The binding constraint is the NUMBER OF REQUESTS, not their size: the
+   mirrors rate-limit per IP, and one query per city burned the budget long
+   before the list was done (measured: Bengaluru 298, Mumbai 186 after four
+   failures, then Delhi 0 after eight). Overpass accepts many bboxes in a
+   single query, so cities are asked in BATCHES and each node is assigned to
+   its city locally. 43 cities become ~7 requests instead of 43-plus-retries. */
+const CITIES_PER_BATCH = 6;
+const TIMEOUT_MS = 240_000;
+const MAX_ATTEMPTS_PER_BATCH = 4;
+const PAUSE_BETWEEN_BATCHES_MS = 20_000;
+const BACKOFF_MS = [20_000, 45_000, 90_000, 90_000];
+/* After one pass, batches that came back empty are swept again - by then the
+   per-IP budget has recovered, which retrying in place never waits for. */
+const SWEEPS = 3;
+
+type Raw = { osmId: number; name: string; lat: number; lng: number };
+type Bbox = { south: number; west: number; north: number; east: number };
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/* The same place kinds the runtime query asks for, so the baseline and a
+   live refresh describe the same thing. */
+function query(boxes: Bbox[]): string {
+  const clauses = boxes
+    .map((b) =>
+      `node["place"="suburb"](${b.south},${b.west},${b.north},${b.east});` +
+      `node["place"="quarter"](${b.south},${b.west},${b.north},${b.east});`)
+    .join("");
+  return `[out:json][timeout:600];(${clauses});out;`;
+}
+
+const inside = (b: Bbox, lat: number, lng: number) =>
+  lat >= b.south && lat <= b.north && lng >= b.west && lng <= b.east;
+
+async function attempt(mirror: string, body: string): Promise<Raw[] | string> {
+  try {
+    const res = await fetch(mirror, {
+      method: "POST",
+      body,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+      headers: { "User-Agent": OVERPASS_USER_AGENT, "Content-Type": "text/plain" },
+    });
+    if (!res.ok) return `http ${res.status}`;
+    const ctype = res.headers.get("content-type") ?? "";
+    if (!/json/i.test(ctype)) return `throttled (${ctype.split(";")[0] || "no type"})`;
+    const data = (await res.json()) as {
+      elements?: Array<{ id: number; lat?: number; lon?: number; tags?: { name?: string } }>;
+    };
+    const out: Raw[] = [];
+    for (const el of data.elements ?? []) {
+      const name = el.tags?.name?.trim();
+      if (!name || typeof el.lat !== "number" || typeof el.lon !== "number") continue;
+      out.push({ osmId: el.id, name, lat: el.lat, lng: el.lon });
+    }
+    return out;
+  } catch (e) {
+    return String((e as Error).cause ?? (e as Error).name);
+  }
+}
+
+/** One batch, retried across mirrors. Returns every node in the batch's
+    bboxes, or null when no attempt answered. */
+async function fetchBatch(batch: (typeof CITIES)[number][]): Promise<Raw[] | null> {
+  const body = query(batch.map((c) => c.bbox));
+  for (let i = 0; i < MAX_ATTEMPTS_PER_BATCH; i++) {
+    const r = await attempt(MIRRORS[i % MIRRORS.length], body);
+    if (Array.isArray(r)) return r;
+    process.stdout.write(` [${r}]`);
+    if (i < MAX_ATTEMPTS_PER_BATCH - 1) await sleep(BACKOFF_MS[i]);
+  }
+  return null;
+}
+
+/* ------------------------------------------------------------------- run -- */
+
+const batches: (typeof CITIES)[number][][] = [];
+for (let i = 0; i < CITIES.length; i += CITIES_PER_BATCH) {
+  batches.push(CITIES.slice(i, i + CITIES_PER_BATCH));
+}
+
+/** Dedupe by name and drop what is not a place a person picks — the same
+    filter the runtime merge applies, so the baseline is already clean. */
+function clean(raw: Raw[]): Raw[] {
+  const seen = new Set<string>();
+  return raw
+    .filter((a) => {
+      const k = nameKey(a.name);
+      if (!k || seen.has(k) || !looksLikeAnArea(a.name)) return false;
+      seen.add(k);
+      return true;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const result: Record<string, Raw[]> = {};
+for (const c of CITIES) result[c.id] = [];
+
+for (let sweep = 1; sweep <= SWEEPS; sweep++) {
+  const todo = batches.filter((b) => b.some((c) => result[c.id].length === 0));
+  if (todo.length === 0) break;
+  console.log(`\n--- sweep ${sweep}: ${todo.length} batch(es) still to fetch`);
+  for (const batch of todo) {
+    process.stdout.write(batch.map((c) => c.name).join(", ").slice(0, 60).padEnd(62));
+    const raw = await fetchBatch(batch);
+    if (!raw) {
+      console.log(" -> no mirror answered");
+    } else {
+      /* Assign every node to the city whose bbox holds it. Boxes are
+         generous and can overlap at the edges; first match wins, and the
+         batch's own order is the registry's. */
+      for (const city of batch) {
+        const mine = raw.filter((n) => inside(city.bbox, n.lat, n.lng));
+        const kept = clean(mine);
+        if (kept.length > result[city.id].length) result[city.id] = kept;
+      }
+      console.log(` -> ${batch.map((c) => `${c.name}:${result[c.id].length}`).join(" ")}`);
+    }
+    await sleep(PAUSE_BETWEEN_BATCHES_MS);
+  }
+}
+
+const total = Object.values(result).reduce((n, a) => n + a.length, 0);
+const thin = CITIES.filter((c) => result[c.id].length < 10)
+  .map((c) => `${c.name} (${result[c.id].length})`);
+
+const header = `/* GENERATED by scripts/fetch-area-baseline.ts — do not edit by hand.
+ *
+ * Every registry city's areas, from OpenStreetMap, fetched ${new Date().toISOString().slice(0, 10)}.
+ * REFERENCE data, not seeded demo data: every name and centroid below came
+ * from OSM for that real city, the way lib/stateCitiesBaseline.ts holds real
+ * state-city rows. It exists so the area dropdown is NEVER empty and never
+ * waits on a rate-limited mirror (PM rule 2026-12-06: "ensure that area is
+ * fetched reliably every time").
+ *
+ * A live fetch still runs and still wins: lib/areas.ts serves this instantly,
+ * then merges whatever OpenStreetMap returns on top. Re-run the script to
+ * refresh, or after adding a city to lib/cities.ts.
+ *
+ * ${CITIES.length} cities, ${total} areas.
+ */
+
+export interface BaselineArea { osmId: number; name: string; lat: number; lng: number }
+
+export const AREA_BASELINE: Record<string, BaselineArea[]> = `;
+
+writeFileSync(
+  new URL("../lib/areaBaseline.ts", import.meta.url),
+  header + JSON.stringify(result, null, 2) + ";\n",
+);
+
+console.log(`\n${CITIES.length} cities, ${total} areas -> lib/areaBaseline.ts`);
+if (thin.length) console.log(`thin (under 10), re-run to improve: ${thin.join(", ")}`);
