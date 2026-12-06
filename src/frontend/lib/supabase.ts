@@ -119,6 +119,29 @@ async function request(
 }
 
 /** Insert rows; a duplicate key is logged, not thrown. */
+/**
+ * Merge columns INTO a row that already exists. A PATCH, not an upsert.
+ *
+ * An upsert cannot do this job. PostgREST sends an upsert as
+ * `INSERT ... ON CONFLICT DO UPDATE`, and PostgreSQL validates NOT NULL on
+ * the proposed insert tuple BEFORE it resolves the conflict - so an upsert
+ * carrying only some columns fails with 23502 even when the row is already
+ * there. Found the moment the new answer columns went live: both
+ * `users` (email, display_name, member_kind are NOT NULL) and `profiles`
+ * (summary_private is NOT NULL) 400'd on every write.
+ *
+ * The caller is responsible for the row existing; persist.mirror's ordering
+ * is what guarantees it.
+ */
+export async function sbUpdate(
+  table: string,
+  filter: string,
+  row: Record<string, unknown>,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await request("PATCH", table, row, `?${filter}`);
+}
+
 export async function sbInsert(table: string, rows: Record<string, unknown>[]): Promise<void> {
   if (!supabaseOn() || rows.length === 0) return;
   await request("POST", table, rows, "");

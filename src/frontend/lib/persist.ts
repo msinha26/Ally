@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbInsert, sbUpsert, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbInsert, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -168,19 +168,21 @@ export async function persistAnswerColumns(
 ): Promise<void> {
   if (!supabaseOn()) return;
   const now = nowIso();
-  /* The city and the arrival date belong to the person, not the profile. */
-  await sbUpsert("users", [{
-    id: mirrorUuid(userId),
+  /* The city and the arrival date belong to the person, not the profile.
+     A PATCH, never an upsert: an upsert carrying only these columns fails
+     NOT NULL on users.email before the conflict is resolved. The row is
+     already there, written by persistUser earlier in the queue. */
+  const uuid = mirrorUuid(userId);
+  await sbUpdate("users", `id=eq.${uuid}`, {
     city_id: cols.cityId ?? null,
     arrived_on: cols.arrivedOn ?? null,
     updated_at: now,
-  }], "id");
+  });
   /* A consent carries the moment it was given, never just a boolean: rule 5
      is about an explicit yes, and "true" with no timestamp cannot evidence
      one. A no clears the timestamp with it. */
   const at = (v: boolean | null | undefined) => (v === true ? now : null);
-  await sbUpsert("profiles", [{
-    user_id: mirrorUuid(userId),
+  await sbUpdate("profiles", `user_id=eq.${uuid}`, {
     about_you: cols.aboutYou ?? null,
     looking_for: cols.lookingFor ?? null,
     weekdays: cols.weekdays ?? null,
@@ -200,7 +202,7 @@ export async function persistAnswerColumns(
     helper_role: cols.helperRole ?? null,
     helper_role_at: cols.helperRole ? now : null,
     updated_at: now,
-  }], "user_id");
+  });
 }
 
 /** Step 3: the version history — append-only, who and when. The live row is

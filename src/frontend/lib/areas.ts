@@ -225,7 +225,7 @@ export async function getAreas(): Promise<Area[]> {
      Cached SHORT, not for six hours: the baseline is a floor, and the
      next render still tries the live source so a real fetch can enrich
      it. */
-  const base = baselineFor(activeCityId);
+  const base = baselineRaw(activeCityId);
   if (base.length > 0) {
     const merged = mergeCityAreas(base);
     cache.set(activeCityId, { at: Date.now() - CACHE_TTL_MS + 60_000, list: merged });
@@ -243,17 +243,37 @@ export async function getAreas(): Promise<Area[]> {
   return cache.get(activeCityId)!.list;
 }
 
-/** The committed baseline for a city, in the live source's own shape. */
-export function baselineFor(cityId: string): RawCityArea[] {
+/** The committed baseline for a city, in the live source's own shape.
+ *  Always the committed data, ignoring any test override - this is what the
+ *  generator wrote, and what a test asserts against. */
+export function committedBaseline(cityId: string): RawCityArea[] {
   return (AREA_BASELINE[cityId] ?? []).map((a) => ({
     osmId: a.osmId, name: a.name, lat: a.lat, lng: a.lng,
   }));
 }
 
+/** The baseline the FETCH uses, which a test may replace.
+ *
+ *  setAreaFetcherForTests exists so a test gets "no Overpass, and no Google
+ *  either". The baseline is a THIRD source and has to obey the same rule, or
+ *  a test that injects two areas silently gets those two plus 298 real
+ *  Bengaluru ones - which is exactly what broke five tests the moment the
+ *  generated baseline landed. resetAreasForTests therefore turns it OFF, and
+ *  the two tests that are ABOUT the baseline turn it back on explicitly. */
+let baselineForTests: RawCityArea[] | null = null;
+
+export function setAreaBaselineForTests(list: RawCityArea[] | null): void {
+  baselineForTests = list;
+}
+
+function baselineRaw(cityId: string): RawCityArea[] {
+  return baselineForTests ?? committedBaseline(cityId);
+}
+
 /** The live answer, with any baseline area it did not mention added to it.
  *  Live wins a name collision: its centroid is the current one. */
 function withBaseline(live: RawCityArea[]): RawCityArea[] {
-  const base = baselineFor(activeCityId);
+  const base = baselineRaw(activeCityId);
   if (base.length === 0) return live;
   const seen = new Set(live.map((a) => nameKey(a.name)));
   return [...live, ...base.filter((a) => !seen.has(nameKey(a.name)))];
@@ -581,4 +601,7 @@ export function resetAreasForTests(): void {
   g.__allyAreasByCity = undefined;
   activeCityId = CITY_ID;
   fetcherForTests = null;
+  /* No baseline by default in tests, for the same reason as no Overpass and
+     no Google: a test's area list is the one the test injected. */
+  baselineForTests = [];
 }

@@ -146,3 +146,43 @@ describe("every onboarding question has a structured home", () => {
     );
   });
 });
+
+describe("the answer columns are MERGED into existing rows, not upserted", () => {
+  /* The live defect of 2026-12-06, found the moment the columns went live:
+     persistAnswerColumns upserted `users` and `profiles` carrying only the
+     new columns, and BOTH 400'd with 23502 (not-null violation) on every
+     write.
+         users POST 400: Failing row contains (uuid, null, null, null, ...)
+     PostgREST sends an upsert as INSERT ... ON CONFLICT DO UPDATE, and
+     PostgreSQL validates NOT NULL on the proposed INSERT tuple BEFORE it
+     resolves the conflict. So a partial upsert can never work on a table
+     with NOT NULL columns - users.email, users.display_name,
+     users.member_kind and profiles.summary_private are all NOT NULL - even
+     though the row was already there.
+     The fix is a PATCH. These tests read the source, because the failure is
+     in which HTTP verb is used and no in-process test can see that. */
+  const persistSrc = readFileSync(
+    resolve(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"),
+    "utf8",
+  );
+  const answerCols = /export async function persistAnswerColumns[\s\S]*?\n}/.exec(persistSrc)![0];
+
+  test("it patches both tables and upserts neither", () => {
+    assert.match(answerCols, /sbUpdate\("users", `id=eq\.\$\{uuid\}`/);
+    assert.match(answerCols, /sbUpdate\("profiles", `user_id=eq\.\$\{uuid\}`/);
+    assert.doesNotMatch(
+      answerCols, /sbUpsert\(/,
+      "an upsert here 400s on NOT NULL before the conflict is resolved",
+    );
+  });
+
+  test("sbUpdate issues a PATCH, and says why it exists", () => {
+    const sb = readFileSync(
+      resolve(import.meta.dirname, "..", "..", "src", "frontend", "lib", "supabase.ts"),
+      "utf8",
+    );
+    const fn = /export async function sbUpdate[\s\S]*?\n}/.exec(sb)![0];
+    assert.match(fn, /request\("PATCH"/);
+    assert.doesNotMatch(fn, /upsert/i);
+  });
+});

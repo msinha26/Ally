@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
   nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests,
-  baselineFor, type RawCityArea,
+  committedBaseline, setAreaBaselineForTests, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -140,9 +140,10 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
        So: whatever the baseline holds for the active city is what the
        dropdown shows when the live source cannot answer - and a city with
        no baseline row still degrades to an honest empty list. */
+    setAreaBaselineForTests(committedBaseline("city-blr"));
     setAreaFetcherForTests(async () => null);
     const list = await getAreas();
-    const expected = baselineFor("city-blr");
+    const expected = committedBaseline("city-blr");
     if (expected.length === 0) {
       assert.deepEqual(list, [], "no baseline for this city: still honestly empty");
     } else {
@@ -161,11 +162,12 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
        with one or two areas. The baseline joins the live answer rather than
        being replaced by it, so a person never sees a shorter list than the
        one already known to be real. */
+    setAreaBaselineForTests(committedBaseline("city-blr"));
     setAreaFetcherForTests(async () => [
       { osmId: 999, name: "Bellandur", lat: 12.935, lng: 77.668 },
     ]);
     const list = await getAreas();
-    const base = baselineFor("city-blr");
+    const base = committedBaseline("city-blr");
     assert.ok(list.some((a) => a.id === "area-osm-999"), "the live area is present");
     for (const b of base) {
       assert.ok(
