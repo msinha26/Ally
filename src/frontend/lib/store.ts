@@ -760,12 +760,23 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     return { ...k, fit: fit.score, because: fit.because };
   });
 
-  /* Ranked by fit, then by how long it actually takes to get there. */
+  /* Ranked by fit, then by how long it actually takes to get there.
+     secondsFor holds a TravelSeconds OBJECT per place ({walk, twoWheeler,
+     car}), not a number, so the old tiebreak subtracted two objects:
+     `object - object` is NaN, the comparator returned NaN on every tie,
+     and Array.prototype.sort left those places in an unspecified order.
+     The travel-time half of this ranking silently did nothing. The mode
+     the person would actually use decides it, falling back to straight
+     line distance when the routing API answered for no mode at all. */
+  const travelRank = (id: string, fallbackM: number): number => {
+    const s = secondsFor.get(id);
+    const chosen = s ? preferredTravelMode(s) : null;
+    return chosen ? chosen.seconds : fallbackM;
+  };
   scored.sort(
     (a, b) =>
       b.fit - a.fit ||
-      (secondsFor.get(a.result.id) ?? a.distanceM) -
-        (secondsFor.get(b.result.id) ?? b.distanceM),
+      travelRank(a.result.id, a.distanceM) - travelRank(b.result.id, b.distanceM),
   );
   const top = scored.slice(0, 5);
 
@@ -1013,6 +1024,28 @@ export function greeting(): string {
 
 /* ---------------------------------------------------------------- feedback -- */
 
+/** Write one person's users row to the mirror, and wait for it.
+ *
+ *  Almost every table in the ledger has a `user_id ... references
+ *  users(id)`: requests, picks' feedback, thread_participants, messages,
+ *  thread_outcomes, helper_reply_assessments, lantern_events. But a users
+ *  row was only ever written at that person's OWN onboarding confirm, so
+ *  anything about somebody else - a local you talk to, a helper being
+ *  awarded a Lantern - referenced a row that did not exist and 400'd on
+ *  the foreign key. The mirror logs and never throws, so the whole chat
+ *  and feedback half of the ledger stayed empty with no symptom
+ *  (verified 2026-12-06: users 2, onboarding_answers 58, every other
+ *  table 0). Upserting is idempotent, so calling this before a dependent
+ *  write is cheap and always safe. */
+async function mirrorUserRow(uid: string): Promise<void> {
+  const u = userById(uid);
+  if (!u) return;
+  await persist.persistUser({
+    id: u.id, email: u.email, name: u.displayName,
+    isNew: u.memberKind === "newcomer",
+  });
+}
+
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at: nowIso() });
@@ -1020,12 +1053,20 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
      with it — the PM's ledger. */
   if (pk) {
     const owning = db().requests.find((r) => r.picks.some((x) => x.id === pickId));
-    if (owning)
-      void persist.persistPickFeedback(
-        actingUserId(),
-        { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
-        action, reason, owning
-      );
+    if (owning) {
+      /* requests.user_id references users(id), so the person's row goes
+         first or the whole chain (requests -> picks -> pick_feedback)
+         400s and the like is never recorded. */
+      const uid = actingUserId();
+      persist.mirror(async () => {
+        await mirrorUserRow(uid);
+        await persist.persistPickFeedback(
+          uid,
+          { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
+          action, reason, owning
+        );
+      });
+    }
   }
 
   if (action === "save") {
@@ -1526,24 +1567,49 @@ export function collapseThread(tid: string): void {
     mirror — persist-before-deliver, so the ledger holds what actually
     happened even if the demo restarts. */
 function mirrorThreadAndMessage(t: Thread, msg: Message): void {
-  void persist.persistThread(
-    {
-      id: t.id, requestId: t.requestId, kind: t.kind, state: t.state,
-      startedAt: t.startedAt, lastMessageAt: t.lastUsedAt,
-      endedAt: t.state === "frozen" || t.state === "closed" ? t.lastUsedAt : null,
-    },
-    [
-      { userId: t.participantIds[0], role: "asker" },
-      ...t.participantIds.slice(1).map((pid) => ({ userId: pid, role: "helper" })),
-    ],
-    /* The REAL request, so the requests row the thread references exists
-       before the thread is written - and carries the real question, kind,
-       area and status instead of a placeholder. */
-    t.requestId ? requestById(t.requestId) : null
-  );
-  void persist.persistMessage({
-    id: msg.id, threadId: msg.threadId, senderId: msg.senderId,
-    body: msg.body, status: msg.status, createdAt: msg.createdAt,
+  /* CHAINED, for two foreign keys that were both losing a race
+     (verified against the live database 2026-12-06, every chat table
+     empty):
+
+     1. messages.thread_id references threads(id). persistThread and
+        persistMessage were fired as two independent unawaited promises,
+        so the message could reach PostgREST first and 400 on the FK -
+        silently. "Persist-before-deliver" has to mean persist IN ORDER.
+     2. thread_participants.user_id and messages.sender_id both
+        reference users(id), and persistUser only ever ran for the
+        ACTING user (their own onboarding confirm). A local you talk to
+        has no mirrored users row, so the participant write failed for
+        every conversation. Every participant's row is written first. */
+  const participants = [
+    { userId: t.participantIds[0], role: "asker" },
+    ...t.participantIds.slice(1).map((pid) => ({ userId: pid, role: "helper" })),
+  ];
+  persist.mirror(async () => {
+    for (const pid of t.participantIds) {
+      const u = userById(pid);
+      if (u) {
+        await persist.persistUser({
+          id: u.id, email: u.email, name: u.displayName,
+          isNew: u.memberKind === "newcomer",
+        });
+      }
+    }
+    await persist.persistThread(
+      {
+        id: t.id, requestId: t.requestId, kind: t.kind, state: t.state,
+        startedAt: t.startedAt, lastMessageAt: t.lastUsedAt,
+        endedAt: t.state === "frozen" || t.state === "closed" ? t.lastUsedAt : null,
+      },
+      participants,
+      /* The REAL request, so the requests row the thread references exists
+         before the thread is written - and carries the real question, kind,
+         area and status instead of a placeholder. */
+      t.requestId ? requestById(t.requestId) ?? null : null
+    );
+    await persist.persistMessage({
+      id: msg.id, threadId: msg.threadId, senderId: msg.senderId,
+      body: msg.body, status: msg.status, createdAt: msg.createdAt,
+    });
   });
 }
 
@@ -1556,15 +1622,24 @@ export function applyReplyAssessment(
 ): void {
   const t = threadById(threadId);
   if (!t) return;
-  void persist.persistReplyAssessment(threadId, messageId, helperId, meaningful, rationale, model);
-  if (!meaningful) return;
-  const already = db().lanternEvents.some(
+  /* helper_reply_assessments.helper_id and lantern_events.user_id both
+     reference users(id) - and the HELPER is exactly the person whose row
+     their own onboarding never wrote into this mirror. Row first, then
+     the assessment, then the award. */
+  const earns = meaningful && !db().lanternEvents.some(
     (e) => e.threadId === threadId && e.reason === "meaningful_reply" && e.userId === helperId
   );
-  if (already) return;
-  const award = rules.meaningfulReplyFor();
-  db().lanternEvents.push({ userId: helperId, delta: award.delta, reason: award.reason, threadId });
-  void persist.persistLanternEvent(helperId, award.delta, award.reason, threadId);
+  const award = earns ? rules.meaningfulReplyFor() : null;
+  if (award) {
+    db().lanternEvents.push({ userId: helperId, delta: award.delta, reason: award.reason, threadId });
+  }
+  persist.mirror(async () => {
+    await mirrorUserRow(helperId);
+    await persist.persistReplyAssessment(threadId, messageId, helperId, meaningful, rationale, model);
+    if (award) {
+      await persist.persistLanternEvent(helperId, award.delta, award.reason, threadId);
+    }
+  });
 }
 
 /** Judge a helper's reply and apply the assessment. Fire-and-forget: the
@@ -1595,13 +1670,26 @@ export function recordOutcome(tid: string, helped: boolean): void {
   const award = rules.lanternFor({ helped });
   /* The outcome itself is the ledger too: which conversation, which asker,
      helped or not, when. */
-  void persist.persistOutcome(tid, actingUserId(), helped, t.outcome.answeredAt);
-  if (!award) return;
-  const otherId = t.participantIds.find((p) => p !== actingUserId())!;
-  const already = db().lanternEvents.some((e) => e.threadId === tid && e.reason === award.reason);
-  if (already) return;
-  db().lanternEvents.push({ userId: otherId, delta: award.delta, reason: award.reason, threadId: tid });
-  void persist.persistLanternEvent(otherId, award.delta, award.reason, tid);
+  /* thread_outcomes references BOTH threads(id) and users(id), and
+     lantern_events references the HELPER's users row - the one person
+     whose row onboarding never wrote here. Chained, asker row first. */
+  const askerId = actingUserId();
+  const answeredAt = t.outcome.answeredAt;
+  const otherId = award ? t.participantIds.find((p) => p !== askerId)! : null;
+  const already = award
+    ? db().lanternEvents.some((e) => e.threadId === tid && e.reason === award.reason)
+    : true;
+  if (award && otherId && !already) {
+    db().lanternEvents.push({ userId: otherId, delta: award.delta, reason: award.reason, threadId: tid });
+  }
+  persist.mirror(async () => {
+    await mirrorUserRow(askerId);
+    await persist.persistOutcome(tid, askerId, helped, answeredAt);
+    if (award && otherId && !already) {
+      await mirrorUserRow(otherId);
+      await persist.persistLanternEvent(otherId, award.delta, award.reason, tid);
+    }
+  });
 }
 
 export function openThread(requestId: string, participantId: string): Thread {
@@ -1763,7 +1851,12 @@ export function decideCase(cid: string, action: string, rationale: string): void
     const reset = rules.lanternResetFor({ lanterns: lanternsOf(subject.id) });
     if (reset) {
       db().lanternEvents.push({ userId: subject.id, delta: reset.delta, reason: reset.reason, threadId: null });
-      void persist.persistLanternEvent(subject.id, reset.delta, reset.reason, null);
+      /* lantern_events.user_id references users(id). */
+      const sid = subject.id;
+      persist.mirror(async () => {
+        await mirrorUserRow(sid);
+        await persist.persistLanternEvent(sid, reset.delta, reset.reason, null);
+      });
     }
     for (const t of db().threads) if (t.participantIds.includes(subject.id)) { t.state = "closed"; }
   }
@@ -2224,6 +2317,13 @@ export function meView() {
     helperSettings: hs,
     /* The owner's own view only, and labelled. Present in no other response. */
     privateAttributes: { gender: priv.gender, ageBand: priv.ageBand, maritalStatus: priv.maritalStatus ?? "undisclosed" },
+    /* The person's own raw answers, for their OWN page only. The Profile
+       screen needs these for answers that pin no typed field - "Not
+       arrived yet" leaves arrivedOn null, and showing "not set yet" for a
+       question she answered is a lie about her own answer (PM request
+       2026-12-03). meView is the owner's private view; nothing here is
+       ever read for another person. */
+    onboardingAnswers: db().onboardingAnswers,
     absoluteNos: p.absoluteNos,
     languages: me.languages,
     /* What the person told Ally about themselves in onboarding. Shown on the
@@ -2414,12 +2514,23 @@ function recordProfileVersion(
   const summaryPrivate = p.summaryPrivate ?? "";
   const summaryPublic = me.publicSummary.summary ?? "";
   db().profileHistory.push({ userId: me.id, version, source, changedBy, changedByLabel, at: nowIso(), fields });
-  void persist.persistUser({ id: me.id, email: me.email, name: me.displayName, isNew: me.memberKind === "newcomer" });
-  void persist.persistProfile(me.id, {
-    summaryPrivate, confirmedAt: p.confirmedAt ?? nowIso(),
-    ...fields as never,
+  /* CHAINED, not fired in parallel. Both profiles.user_id and
+     profile_history.user_id reference users(id), so three unawaited
+     promises raced the user row and whichever profile write arrived
+     first 400'd on the foreign key - silently, because the mirror logs
+     and never throws. That is why 58 onboarding answers and 2 users sat
+     in the database with profiles and profile_history both EMPTY
+     (verified 2026-12-06; the same upsert succeeds by hand).
+     The same lesson as the onboarding-answers fix and the thread mirror:
+     write the row a foreign key points at, THEN the rows that point. */
+  persist.mirror(async () => {
+    await persist.persistUser({ id: me.id, email: me.email, name: me.displayName, isNew: me.memberKind === "newcomer" });
+    await persist.persistProfile(me.id, {
+      summaryPrivate, confirmedAt: p.confirmedAt ?? nowIso(),
+      ...(fields as Partial<Parameters<typeof persist.persistProfile>[1]>),
+    });
+    await persist.persistProfileVersion(me.id, version, fields, summaryPrivate, summaryPublic, source, changedBy, changedByLabel);
   });
-  void persist.persistProfileVersion(me.id, version, fields, summaryPrivate, summaryPublic, source, changedBy, changedByLabel);
 }
 
 export function applyOnboardingAnswers(
@@ -2427,6 +2538,21 @@ export function applyOnboardingAnswers(
   summaryPrivate: string
 ): void {
   const p = profile();
+  /* The per-question record, kept as the person gave it.
+     db().onboardingAnswers was declared with a `modality: "typed" |
+     "spoken"` per answer and then written NOWHERE - an empty shell. The
+     Profile screen already read it (`me.onboardingAnswers.arrived_on`)
+     and crashed, because "Not arrived yet" is an answer that leaves
+     users.arrivedOn null, so the raw answer is the only record of it.
+     Filled here, which is also the seam a voice answer needs: the
+     transcript arrives as the same answer with modality "spoken". */
+  for (const [key, value] of Object.entries(answers)) {
+    db().onboardingAnswers[key] = {
+      value: value === "" ? null : value,
+      skipped: value === "",
+      modality: "typed",
+    };
+  }
   if (answers.profession) p.profession = answers.profession;
   if (answers.moved_from) p.movedFrom = answers.moved_from;
   if (answers.native_place) p.nativePlace = answers.native_place;
@@ -2539,7 +2665,27 @@ export function applyOnboardingAnswers(
   const spendDigits = answers.spend_max?.replace(/[^0-9]/g, "");
   if (spendDigits) p.budgetDefaultMinor = Math.round(parseInt(spendDigits, 10) * 100);
   /* The move reason: a known option, or a "Something else — " answer. */
-  if (answers.moved_reason && answers.moved_reason !== "Something else") p.movedReason = answers.moved_reason;
+  /* movedReason is a four-value union ("job" | "transfer" | "study" |
+     "other"), but the question's chips are sentences ("I moved for a
+     job"). The raw sentence was being assigned straight into the union,
+     so the field held a value its own type forbids - harmless only
+     because nothing reads it yet, and a corrupt column the moment the
+     mirror gains one. Mapped here instead.
+
+     The person's own wording is NOT lost: it stays verbatim in
+     onboarding_answers and in both summaries. Note "I moved for my
+     spouse's job" maps to "other" because the union has no value for
+     it - widening the union is a product decision, not a mapping one. */
+  const MOVED_REASON: Record<string, "job" | "transfer" | "study" | "other"> = {
+    "I moved for a job": "job",
+    "I moved for my studies": "study",
+    "I moved for my spouse's job": "other",
+    "I'm here on a staycation or travelling": "other",
+    "I'm a homemaker, not working right now": "other",
+  };
+  if (answers.moved_reason && answers.moved_reason !== "Something else") {
+    p.movedReason = MOVED_REASON[answers.moved_reason.trim()] ?? "other";
+  }
   /* Openness: any "Yes, ..." opens; "Not right now" closes. */
   if (answers.open_to_meet) p.openToPeople = /^yes/i.test(answers.open_to_meet);
   /* Languages: names to codes; the level is a conservative floor
@@ -2573,8 +2719,10 @@ export function applyOnboardingAnswers(
      raw answers lose the race to a foreign-key violation (PM report
      2026-12-03: "All the credentials are correct. Why is data not getting
      saved"). Chained, the answers always land after their user row. */
-  void persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: u.memberKind === "newcomer" })
-    .then(() => persist.persistOnboardingAnswers(p.userId, answers));
+  persist.mirror(async () => {
+    await persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: u.memberKind === "newcomer" });
+    await persist.persistOnboardingAnswers(p.userId, answers);
+  });
   recordProfileVersion("onboarding", null, "ally");
 }
 

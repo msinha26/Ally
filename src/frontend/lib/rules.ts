@@ -264,6 +264,39 @@ export function accessLevel(): "full" {
   return "full";
 }
 
+/* --------------------------------------------------------- private fields -- */
+
+/** The onboarding answers that may NEVER be written to a general table.
+ *
+ *  Constitution rule 3 (PRD section 8): gender and age group are never
+ *  shown to anyone, moderators included; they live in private_attributes
+ *  and are never selected into a response. The database mirror wrote
+ *  EVERY answer key into `onboarding_answers` unfiltered, so both landed
+ *  in a table the whole app selects from - verified against the live
+ *  database 2026-12-06, four rows across two users. A rule this one lives
+ *  in code, not in a comment, so the mirror cannot forget it again.
+ *
+ *  This is the one deliberate, reviewed mention of these two names
+ *  outside private_attributes (CLAUDE.md conventions: "a grep for either
+ *  term is a privacy review" - this is that review). */
+export const PRIVATE_ANSWER_KEYS: readonly string[] = ["gender", "age_band"];
+
+export function isPrivateAnswerKey(key: string): boolean {
+  return PRIVATE_ANSWER_KEYS.includes(key);
+}
+
+/** The answers a general table may hold: everything the person said,
+ *  minus the two that may only ever live in private_attributes. */
+export function answersSafeToMirror(
+  answers: Record<string, string>,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(answers)) {
+    if (!isPrivateAnswerKey(k)) out[k] = v;
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------- SLA --- */
 
 export const MODERATION_SLA_HOURS = 6;

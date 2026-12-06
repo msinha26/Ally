@@ -1722,7 +1722,13 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.equal(me.basics.anchorName, "Indiranagar", "the office answer lands — it used to be asked and then dropped");
     assert.equal(store.currentUser().anchorAreaId, "area-indi");
     assert.equal(store.profile().budgetDefaultMinor, 40000, "spend lands in minor units");
-    assert.equal(store.profile().movedReason, "I moved for a job", "the move reason lands");
+    /* movedReason is typed "job" | "transfer" | "study" | "other" | null.
+       This assertion used to expect the chip's whole sentence, which
+       pinned a value the field's own union forbids - the raw answer was
+       being assigned straight in (found by typecheck, 2026-12-06). The
+       person's own wording is still kept verbatim in the onboarding
+       answers and in both summaries; this column holds the code. */
+    assert.equal(store.profile().movedReason, "job", "the move reason lands, as its code");
     assert.equal(me.openToPeople, true, "openness lands");
 
     /* Single or married: asked in onboarding, now captured as a Basics row

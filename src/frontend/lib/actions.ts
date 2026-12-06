@@ -510,7 +510,11 @@ export async function publicSummaryAction(formData: FormData) {
   /* The public summary is its own agreement; the database mirror holds it
      with its visibility, so the ledger knows what others could see, when. */
   const me = store.currentUser();
-  void persist.persistPublicSummary(me.id, me.publicSummary.summary, me.publicSummary.visible);
+  /* profile_public_summaries.user_id references users(id). */
+  persist.mirror(async () => {
+    await persist.persistUser({ id: me.id, email: me.email, name: me.displayName, isNew: me.memberKind === "newcomer" });
+    await persist.persistPublicSummary(me.id, me.publicSummary.summary, me.publicSummary.visible);
+  });
   revalidatePath("/settings");
   revalidatePath("/profile");
 }

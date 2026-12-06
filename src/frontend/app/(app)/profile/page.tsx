@@ -48,7 +48,7 @@ export default async function ProfilePage({
     : /* She answered the arrival question — "Not arrived yet" — so
          "not set yet" is a lie about her own answer (PM request
          2026-12-03). Her answer is shown as she gave it. */
-      me.onboardingAnswers.arrived_on?.value === NOT_ARRIVED_YET
+      m.onboardingAnswers.arrived_on?.value === NOT_ARRIVED_YET
         ? "Not arrived yet"
         : null;
 

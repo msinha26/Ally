@@ -18,8 +18,51 @@
    (void-returned promises), because the app never waits on its ledger. */
 
 import { mirrorUuid, sbInsert, sbUpsert, supabaseOn } from "./supabase.ts";
+import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
+
+/* ------------------------------------------------------------ the queue -- */
+
+/** The tail of the mirror queue. Every mirror task runs after the one
+ *  submitted before it has FINISHED. */
+let tail: Promise<void> = Promise.resolve();
+
+/**
+ * Submit one whole mirror task, to run after every task submitted before
+ * it. Fire-and-forget to the caller, strictly ordered underneath.
+ *
+ * This exists because almost every table in the ledger has a foreign key
+ * into a row another task writes, and the call sites were independent
+ * unawaited promises. Chaining the awaits INSIDE each task was not
+ * enough: two tasks still interleave at every `await`, so "write the
+ * thread, then its message" and "write the outcome of that thread" raced
+ * whenever they were started close together - and the loser 400'd
+ * silently, because the mirror logs and never throws.
+ *
+ * Measured against the live database, 2026-12-06. Before: users 2,
+ * onboarding_answers 58, every other table 0. After chaining inside the
+ * tasks: profiles, requests, picks, pick_feedback, threads,
+ * thread_participants and messages all landed, but thread_outcomes,
+ * helper_reply_assessments and lantern_events still failed with
+ * `Key (thread_id)=(...) is not present in table "threads"` - the thread
+ * task had not finished when the outcome task ran. Serializing whole
+ * tasks is what closes it.
+ *
+ * A failing task never blocks the next one: the ledger is a mirror, not
+ * the app's truth.
+ */
+export function mirror(task: () => Promise<void>): void {
+  if (!supabaseOn()) return;
+  tail = tail.then(task).catch((e) => {
+    console.error("supabase mirror task failed", e instanceof Error ? e.message : e);
+  });
+}
+
+/** Tests and probes: resolve once every queued mirror task has run. */
+export function mirrorIdle(): Promise<void> {
+  return tail;
+}
 
 /** A minimal user row, mirrored so every other table's foreign key holds. */
 export async function persistUser(user: { id: string; email: string; name: string; isNew: boolean }): Promise<void> {
@@ -38,7 +81,10 @@ export async function persistOnboardingAnswers(
   answers: Record<string, string>
 ): Promise<void> {
   if (!supabaseOn()) return;
-  const rows = Object.entries(answers)
+  /* Constitution rule 3: gender and age group never reach a general
+     table. The filter is rules.answersSafeToMirror, in code, not a
+     hand-maintained list here. */
+  const rows = Object.entries(rules.answersSafeToMirror(answers))
     .filter(([, v]) => v && v.trim())
     .map(([questionKey, value]) => ({
       user_id: mirrorUuid(userId),
