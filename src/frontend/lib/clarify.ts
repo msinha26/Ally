@@ -154,6 +154,78 @@ export function groundFollowUp(
   };
 }
 
+/* A follow-up may not be a wired question wearing a hat.
+
+   PM report 2026-12-07, verbatim: "User had speciified that she prefers
+   fresh fruit juice. Yet she was asked the attached question. SHE MUST
+   NEVER HAVE BEEN ASKED ABOUT HOW SHE TAKES HER TEA OR COFFEE ONCE SHE
+   HAS SPECIFIED THAT SHE IS A FRUIT JUICE PERSON". The screen was a
+   "One more thing" card reading "How do you take your coffee or tea, if
+   at all?" - which is the wired food_drink question, "Coffee or tea, and
+   how do you take it?", reworded.
+
+   Instruction 5 has forbidden this since v3 ("the follow-up may not
+   repeat ... any earlier onboarding question ... Rephrasing counts").
+   Nothing enforced it. A follow-up is for a gap the WIRED questions do
+   not cover; one that restates a wired question either asks what she
+   just answered or asks early what the flow asks anyway.
+
+   This compares the model's sentence with Ally's own question strings.
+   It never reads her answer, so PM rule 2026-12-04 is untouched. */
+
+/** Content words, so wording differences do not hide a duplicate. */
+const STOPWORDS = new Set([
+  "a","about","all","and","any","are","as","at","be","can","do","does","for",
+  "from","how","if","in","is","it","like","me","much","of","on","or","our",
+  "please","so","tell","that","the","their","them","there","these","they",
+  "this","to","us","we","what","when","where","which","who","will","with",
+  "would","you","your","yours","i","my",
+]);
+
+function contentWords(s: string): Set<string> {
+  return new Set(
+    s.toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/)
+      .filter((w) => w.length > 1 && !STOPWORDS.has(w)),
+  );
+}
+
+/**
+ * True when `text` is substantially the same question as one of `questions`.
+ *
+ * Two ways to be the same question, both measured against the live model:
+ *
+ *   REWORDED - Jaccard over content words >= 0.6. "How do you take your
+ *   coffee or tea, if at all?" against "Coffee or tea, and how do you
+ *   take it?" scores 0.8.
+ *
+ *   SHORTENED - every content word of the follow-up is in the question.
+ *   "Which languages do you speak?" against "Which languages do you
+ *   speak? Pick all that fit." scores only 0.5 on Jaccard, because the
+ *   question carries "pick" and "fit" that the follow-up drops - but it
+ *   is word-for-word the same question with the instruction trimmed off.
+ *   Containment catches it; Jaccard never would.
+ *
+ * Both need two shared content words, which keeps a one-word accident
+ * from discarding a good question: "Whereabouts is that? An area name is
+ * plenty." shares only "name" with "What is your name?" and survives.
+ * Containment is checked one way round only - follow-up inside question.
+ * The reverse would make any long follow-up swallow a short question.
+ */
+export function duplicatesWiredQuestion(text: string, questions: readonly string[]): boolean {
+  const a = contentWords(text);
+  if (a.size < 2) return false;
+  for (const q of questions) {
+    const b = contentWords(q);
+    if (b.size === 0) continue;
+    let shared = 0;
+    for (const w of a) if (b.has(w)) shared++;
+    if (shared < 2) continue;
+    if (shared === a.size) return true;                              // shortened
+    if (shared / (a.size + b.size - shared) >= 0.6) return true;     // reworded
+  }
+  return false;
+}
+
 /** The one line under every follow-up. */
 export const FOLLOW_UP_HELP =
   "From what you wrote \u2014 one detail Ally couldn't quite make out.";
@@ -381,6 +453,24 @@ export const LIST_QUESTIONS: readonly string[] = [
   "food_veg", "looking_for", "languages", "meeting_people", "absolute_nos",
 ];
 
+/* The one documented case where the FIELD and the QUESTION have different
+   names: the occupation question stores its detail in `profession`. The
+   prompt's mapping table has said "profession -> occupation" since v19,
+   and the model still names the field about a third of the time on a
+   long answer - measured, not guessed:
+
+     "Hi, I am Meera. My husband was transferred here so we shifted from
+      Patna. I am a housewife, I enjoy cooking, and I love chhat and dosa."
+     -> skip_questions: [... "profession", "passion", ...]
+
+   `profession` is not a question key, so validSkips dropped it on the
+   floor and the occupation question was asked of a woman who had just
+   said she is a housewife (PM report 2026-12-07, the second time this
+   exact screen has been reported). Translating the alias is not a
+   deterministic reading of HER answer - it is reading the MODEL's output
+   against a mapping the prompt already publishes. */
+const SKIP_ALIASES: Readonly<Record<string, string>> = { profession: "occupation" };
+
 export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): string[] {
   if (!Array.isArray(requested)) return [];
   const skippable = new Set(
@@ -388,9 +478,10 @@ export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): st
       .filter((q) => !q.mandatory && !LIST_QUESTIONS.includes(q.key))
       .map((q) => q.key),
   );
-  return [...new Set(requested)].filter(
-    (k): k is string => typeof k === "string" && skippable.has(k)
-  );
+  const named = [...new Set(requested)]
+    .filter((k): k is string => typeof k === "string")
+    .map((k) => SKIP_ALIASES[k] ?? k);
+  return [...new Set(named)].filter((k) => skippable.has(k));
 }
 
 /* ------------------------------------------------------------ the notices --- */

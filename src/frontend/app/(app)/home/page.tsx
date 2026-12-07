@@ -177,7 +177,13 @@ export default async function HomePage({
               <Link href="/settings" style={{ fontSize: 12 }}>What Ally knows</Link>
             </div>
 
-            <PersonalisationLine />
+            {/* PM 2026-12-07: "Thos subtext and link needs to be remove -->
+                From your profile. Never people who use others. [Change any
+                of this]". It read badly - an absolute-no rendered as
+                "Never people who use others." - and it was redundant twice
+                over: this card is already headed "Based on what you told
+                us", and the "What Ally knows" link beside that heading
+                already goes to /settings. */}
 
             {picks.length === 0 ? (
               <Empty
@@ -357,46 +363,6 @@ export default async function HomePage({
         </aside>
       </div>
     </div>
-  );
-}
-
-/* One line naming what Ally is actually personalising on, drawn from the
-   person's own profile. Personalisation that cannot be seen is indistinguishable
-   from a popularity list. */
-/* The signals actually driving the list, named. Drawn from the same
-   tasteSignals() call the ranking uses, so the line cannot drift from the
-   behaviour it describes. */
-function PersonalisationLine() {
-  const p = profile();
-  const signals = tasteSignals({
-    personality: p.personality,
-    interests: currentUser().interests,
-    learnings: meView().learnings.map((l) => l.statement),
-    likedPlaces: likedPlaces(),
-  });
-  const nos = p.absoluteNos;
-
-  if (signals.because.length === 0 && nos.length === 0) {
-    return (
-      <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-        These come from your profile. The more you tell Ally, the better they get.
-      </span>
-    );
-  }
-
-  // Composed as one string: JSX text nodes would put a space before the stop.
-  const line =
-    (signals.because.length > 0
-      ? `Because ${signals.because.slice(0, 3).join(", and ").replace(/\.$/, "")}`
-      : "From your profile") +
-    (nos.length > 0 ? `. Never ${nos.join(" or ")}` : "") +
-    ".";
-
-  return (
-    <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-      {line}{" "}
-      <Link href="/settings" style={{ fontSize: 12 }}>Change any of this</Link>
-    </span>
   );
 }
 

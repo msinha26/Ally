@@ -2570,6 +2570,26 @@ export function applyOnboardingAnswers(
      they answered. Validated the same way the edit form validates: a
      value outside the lists is ignored, never coerced. */
   const u = currentUser();
+  /* The NAME, which is onboarding's first question and mandatory, and
+     which nothing had ever read (PM 2026-12-07: "Good afternoon shoukd
+     show the name oft he user he /she entererd in the onboarding
+     question" - the home screen said "Good afternoon, Meha a sinha").
+
+     That string was never a name. auth.ts builds a placeholder out of the
+     email handle at signup - meha.a.sinha@gmail.com becomes "meha a
+     sinha", capitalised - precisely so there is something to show BEFORE
+     onboarding. Onboarding then asks for the real name, stores it in
+     db().onboardingAnswers.name, and applyOnboardingAnswers filled ten
+     other fields from the same object while stepping straight over this
+     one, so the placeholder was never replaced.
+
+     Initials go with it: they are derived from displayName at signup and
+     would otherwise still spell the email's. */
+  const givenName = answers.name?.trim();
+  if (givenName) {
+    u.displayName = givenName;
+    u.initials = givenName.replace(/[^a-zA-Z]/g, "").slice(0, 2).toUpperCase() || u.initials;
+  }
   /* The destination city, asked now that the product is for any city (PM
      scope 2026-12-03). It comes FIRST so every name-validated lookup below
      (home area, office area) checks against the person's OWN city. An

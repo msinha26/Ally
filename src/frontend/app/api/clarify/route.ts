@@ -26,12 +26,13 @@
    --------------------------------------------------------------------------- */
 
 import {
-  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, type Answers,
+  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  groundFollowUp, knownAreaNames, sanitizeExtracted, validSkips, verdictOf,
+  duplicatesWiredQuestion, groundFollowUp, knownAreaNames,
+  sanitizeExtracted, validSkips, verdictOf,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -425,7 +426,13 @@ export async function POST(request: Request) {
       ? ((raw as Record<string, unknown>).follow_up_grounds as unknown[]).map((g) => String(g))
       : [];
     const said = [answer, ...Object.values(answers).filter((v): v is string => typeof v === "string" && v.length > 0)];
-    const followUp: FollowUp | null = groundFollowUp(followUpText, grounds, said);
+    /* And a follow-up may not be a wired question reworded (PM
+       2026-12-07: the food_drink question shown as "One more thing" to
+       someone who had just said she drinks fresh fruit juice). */
+    const wired = QUESTIONS.map((q) => q.prompt);
+    const followUp: FollowUp | null = duplicatesWiredQuestion(followUpText, wired)
+      ? null
+      : groundFollowUp(followUpText, grounds, said);
     if (followUpText && !followUp) {
       console.warn(`clarify: follow-up DISCARDED for question ${questionKey || "(none)"} - "${followUpText}" (grounds: ${JSON.stringify(grounds)}) refers to something the person never said; nothing was asked (PM 2026-12-07)`);
     }

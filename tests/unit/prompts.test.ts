@@ -189,7 +189,7 @@ describe("the versioned prompt file", () => {
     assert.ok(v18.includes("mashed keyboard"), "v18 carries the v17 nonsense case");
     assert.ok(v18.includes("PIN NOTHING"), "v18 carries the v17 pin-nothing rule");
     assert.ok(v18.includes("profession        ->  occupation"), "v18 adds the field->key mapping");
-    assert.match(template, /onboarding-clarifier\.v22/);
+    assert.match(template, /onboarding-clarifier\.v23/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -541,10 +541,10 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v22.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v23.md"), "utf8");
 
-  test("v22 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v22.md");
+  test("v23 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v23.md");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
     assert.doesNotMatch(v17, /THE ONE THAT DIFFERS/, "v17 must not have been edited");
     const prevV20 = readFileSync(join(ROOT18, "onboarding-clarifier.v20.md"), "utf8");
@@ -573,6 +573,16 @@ describe("the clarifier prompt, live version", () => {
 
   /* The mapping must stay complete: every field the route can extract has to
      appear in the prompt's table, or the next added field repeats this bug. */
+  test("v22 predates the v23 rules; v23 adds them (PRD 12.8)", () => {
+    const v22 = readFileSync(join(ROOT18, "onboarding-clarifier.v22.md"), "utf8");
+    assert.ok(!/NEVER TRANSLATE A FOOD TO THE REGION/.test(v22), "v22 is kept as it was");
+    assert.ok(live.includes("NEVER TRANSLATE A FOOD TO THE REGION IT COMES FROM"));
+    assert.ok(live.includes('food_veg ["Chhat", "dosa"]'), "the correct reading is shown");
+    assert.match(live, /NEVER write\s+"profession" there/,
+      "the field-vs-question-key trap is named at the table");
+    assert.match(live, /follow-up may NEVER be one of the wired questions reworded/);
+  });
+
   test("v21 predates the grounds rule; v22 adds it (PRD 12.8)", () => {
     const v21 = readFileSync(join(ROOT18, "onboarding-clarifier.v21.md"), "utf8");
     assert.ok(!/follow_up_grounds/.test(v21), "v21 is kept as it was");
@@ -621,7 +631,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v22.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v23.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));
