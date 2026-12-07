@@ -518,3 +518,55 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 /* On the bottom bar there is no room beside a 10px label, so it rides the
    icon's top-right corner instead. */
 .bottom-link .alert-dot { position: absolute; top: 8px; left: calc(50% + 7px); }
+
+/* ---- warmth (PM 2026-12-07) ------------------------------------------
+   "Use themes as the above with indian homes and Indian men/women/kids ...
+   in an aesthetic way" and "the image ... MUST look warm, signal that
+   people moved to another city."
+
+   The palette was already warm at the edges - a pink accent, an amber
+   lantern - but the page sat on a cool white-to-grey gradient that
+   flattened both. These add a low, wide wash of that same lantern amber
+   behind the first screen, so the warmth comes from the LIGHT in the room
+   rather than from a band of colour laid over it.
+
+   Tokens only: nothing here introduces a colour the design guidelines do
+   not already name, so a palette change still moves the whole app. */
+
+.warm-wash {
+  position: relative;
+  isolation: isolate;
+}
+.warm-wash::before {
+  content: "";
+  position: absolute;
+  inset: -10% -20% auto -20%;
+  height: 70%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 70% at 72% 18%, color-mix(in srgb, var(--lantern) 22%, transparent), transparent 70%),
+    radial-gradient(55% 60% at 12% 8%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
+}
+
+/* The illustration sits in light, not in a box: no border, no hard edge,
+   just a soft ground so it does not float off the card. */
+.arrival {
+  border-radius: var(--r-card);
+  overflow: hidden;
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--accent-deep) 12%, transparent);
+}
+
+/* A caption that names what the picture is doing, for anyone who cannot
+   see it and for anyone wondering why it is there. */
+.arrival-note {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrival { transition: transform 240ms ease, box-shadow 240ms ease; }
+  .arrival:hover { transform: translateY(-2px); }
+}

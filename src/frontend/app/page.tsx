@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { ArrivalScene } from "@/components/ArrivalScene";
 import { signupAction } from "@/lib/actions";
 import { googleOAuthConfigured } from "@/lib/google-oauth";
 
@@ -21,7 +22,7 @@ export default async function WelcomePage({
   return (
     <div className="app">
       <main className="main">
-        <div className="split">
+        <div className="split warm-wash">
           <div className="col" style={{ gap: 18 }}>
             <Logo width={84} />
 
@@ -58,6 +59,19 @@ export default async function WelcomePage({
               <span>✓ Company when you want it</span>
               <span>✓ Verified and safe</span>
             </div>
+
+            {/* The picture the first screen needed: someone arriving, boxes
+                still taped shut. Drawn rather than photographed - the PM has
+                no licence for stock, and next.config.ts ships no remote
+                images at all. See components/ArrivalScene.tsx. */}
+            <figure style={{ margin: "4px 0 0", maxWidth: 440 }}>
+              <div className="arrival">
+                <ArrivalScene />
+              </div>
+              <figcaption className="arrival-note">
+                The first hour in a new city. Ally picks up from here.
+              </figcaption>
+            </figure>
 
             <div
               id="safety"
