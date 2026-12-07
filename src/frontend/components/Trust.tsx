@@ -109,7 +109,11 @@ export function SourceLink({ source }: { source: Source }) {
             <span className="muted" style={{ fontSize: 12 }}>
               Google rating {source.googleAttribution.rating} from{" "}
               {source.googleAttribution.reviewCount.toLocaleString("en-IN")} reviews.{" "}
-              &ldquo;{source.googleAttribution.summary}&rdquo;{" "}
+              {/* Google writes a summary only where there is enough review
+                  text. No summary is no sentence - never empty quotes. */}
+              {source.googleAttribution.summary && (
+                <>&ldquo;{source.googleAttribution.summary}&rdquo;{" "}</>
+              )}
               <a href={source.googleAttribution.reviewsUrl} target="_blank" rel="noreferrer">
                 Reviews on Google
               </a>

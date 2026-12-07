@@ -271,7 +271,12 @@ export interface Source {
   confidence: Confidence;
   confidenceReason: string;
   openUrl: string;
-  googleAttribution?: { rating: number; reviewCount: number; summary: string; reviewsUrl: string };
+  /** The rating and the count are the FACTS and travel together. The
+      summary is Google's own prose about the reviews and is often absent -
+      it only writes one where there is enough review text - so it is
+      optional, and its absence must not take the rating with it
+      (PM 2026-12-07). */
+  googleAttribution?: { rating: number; reviewCount: number; summary?: string; reviewsUrl: string };
 }
 
 export interface SafetyFlagView {

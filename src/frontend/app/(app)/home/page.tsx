@@ -25,7 +25,7 @@ import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces,
-  meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
@@ -60,7 +60,8 @@ export default async function HomePage({
   const plan = planView();
 
   const requests = myRequests().filter(
-    (r) => !r.id.startsWith("r-foryou") && !r.id.startsWith("r-essentials"),
+    /* One definition of "this is Home's own list", in the store. */
+    (r) => !isHomeListRequest(r.id),
   );
   const latest = requests[0];
   const history = requests.slice(latest ? 1 : 0, 7);
@@ -294,24 +295,26 @@ export default async function HomePage({
                   and fetches nothing from these sites: the links are the
                   whole feature (see rules.HOUSING_SITES for why this does
                   not touch constitution rule 8). */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <span className="meta">Also try</span>
-                <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
-                  Credible housing websites, as a backup.
-                </span>
-                <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-                  {rules.HOUSING_SITES.map((site) => (
-                    <a
-                      key={site.url}
-                      href={site.url}
-                      target="_blank"
-                      rel="nofollow noreferrer"
-                      style={{ fontSize: 13 }}
-                    >
+              {/* PM 2026-12-07: "This should be in a single row - Also try
+                  housing websites - NoBroker / Housing.com". It was three
+                  stacked lines for two links, which read as a section of
+                  its own and competed with asking locals above it. One
+                  row, wrapping only when the column is too narrow. */}
+              <div
+                style={{
+                  display: "flex", alignItems: "baseline", gap: 8,
+                  flexWrap: "wrap", fontSize: 12.5,
+                }}
+              >
+                <span className="muted">Also try housing websites —</span>
+                {rules.HOUSING_SITES.map((site, i) => (
+                  <span key={site.url} style={{ display: "inline-flex", gap: 8 }}>
+                    {i > 0 && <span className="muted" aria-hidden="true">·</span>}
+                    <a href={site.url} target="_blank" rel="nofollow noreferrer" style={{ fontSize: 13 }}>
                       {site.name}
                     </a>
-                  ))}
-                </div>
+                  </span>
+                ))}
               </div>
               <span className="muted" style={{ fontSize: 12 }}>
                 Ally never shows listings itself, takes no commission, and is

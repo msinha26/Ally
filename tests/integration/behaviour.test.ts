@@ -1399,7 +1399,9 @@ describe("the rhythm graph shows what actually happened (item 41)", () => {
 describe("curation runs on location, personality and likes (item 43)", () => {
   test("the picks come from the places API, through the grounding ledger", async () => {
     const picks = await store.forYou();
-    const sources = store.sourcesFor("r-foryou");
+    /* The id carries the person and their area since 2026-12-07, so it
+       is asked for rather than typed. */
+    const sources = store.sourcesFor(store.homeListId("r-foryou"));
     assert.ok(picks.length > 0);
     assert.ok(sources.some((s) => s.kind === "google_places"), "the places fetch must be recorded");
     // Nothing may be cited that is not in the ledger (PRD 13.2).

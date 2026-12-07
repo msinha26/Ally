@@ -62,10 +62,21 @@ export default async function RhythmPage({
       )}
 
       {slots.length === 0 ? (
+        /* PM 2026-12-07: "Remove the button. Improve he heading since not
+           only places but also activities to do can we part of rythm."
+
+           The heading said "Places you like can become regular ones",
+           which was true before "Add anything to your rhythm" existed and
+           is half the story now - a call home on a Sunday is a slot too,
+           and it never involves a place.
+
+           The button is gone because it sent people AWAY from the screen
+           they had just opened, to find a place to like, when the thing
+           they wanted is right below: "Add anything to your rhythm" sits
+           a few lines down and needs no place at all. */
         <Empty
-          title="Places you like can become regular ones"
-          body="Like a place in For you to start. Ally will offer to make it a weekly slot, on a day and time you choose."
-          action={{ label: "See what's for you", href: "/home" }}
+          title="Your week, the parts you want to keep"
+          body="A rhythm is anything you do regularly — a café on Friday evenings, a class, a walk, a call home. Add one below, or make a place you liked a weekly slot."
         />
       ) : (
         slots.map((s) => (

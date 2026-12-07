@@ -814,12 +814,24 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       confidence: conf.level,
       confidenceReason: conf.reason,
       openUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.result.displayName)}`,
+      /* PM 2026-12-07: "why no googe rating and review is fetched for
+         Nili's Nail and Beauty Lounge ... WHILE IT IS FETCHED FOR
+         Subbayya Gari Hotel". It WAS fetched. It was then thrown away,
+         because this condition also demanded a reviewSummary - Google's
+         own prose about the reviews, which it only writes for places
+         with enough review text. A small salon with a rating and
+         hundreds of ratings but no summary lost all three.
+
+         The rating and the count are the facts and are what gate this
+         now; the summary rides along when it exists. Withholding a
+         fetched fact because a different field is missing also starved
+         computeConfidence, which counts reviews as evidence. */
       googleAttribution:
-        k.result.rating !== null && k.result.userRatingCount !== null && k.result.reviewSummary !== null
+        k.result.rating !== null && k.result.userRatingCount !== null
           ? {
               rating: k.result.rating,
               reviewCount: k.result.userRatingCount,
-              summary: k.result.reviewSummary,
+              ...(k.result.reviewSummary !== null ? { summary: k.result.reviewSummary } : {}),
               reviewsUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.result.displayName)}`,
             }
           : undefined,
@@ -998,18 +1010,50 @@ export function likedPlaces(): taste.LikedPlace[] {
   }));
 }
 
+/* Home's two lists are cached as REQUESTS, which is why they need an id.
+   The id used to be the constant "r-foryou", and db() is one in-memory
+   store shared by everyone in the process - so the first person to load
+   Home filled the cache and everybody after them read it.
+
+   PM 2026-12-07: a user in Visakhapatnam, area Akkayyapalem, was shown
+   Central Silk Board, Bommanahalli Metro Station and Silk Board Bus Stand
+   - Bengaluru, all three. The AREAS on the same screen were correct
+   because they come from the live areas list; only the PLACES were
+   someone else's, served from their cache entry.
+
+   The same constant also meant the list never followed the area: changing
+   the neighbourhood in the dropdown re-read a cache keyed on nothing.
+
+   Both go away by putting the person and the area INTO the key. */
+const HOME_LIST_IDS = ["r-foryou", "r-essentials"] as const;
+
+/** The id of one of Home's cached lists FOR THE PERSON READING NOW, in
+    their current area. Exported because the id is no longer a constant
+    anyone can type: a caller that wrote "r-foryou" by hand would look up
+    a row that cannot exist (the integration test did exactly that). */
+export function homeListId(kind: (typeof HOME_LIST_IDS)[number]): string {
+  return `${kind}:${actingUserId()}:${searchAreaId()}`;
+}
+
+/** True for Home's own cached lists, which nobody asked for and which must
+    never be read back as the person's questions. */
+export function isHomeListRequest(id: string): boolean {
+  return HOME_LIST_IDS.some((k) => id === k || id.startsWith(`${k}:`));
+}
+
 /** Drops the cached home lists so the next read re-runs the pipeline. Called
     after anything that changes what should be suggested. */
 export function refreshForYou(): void {
-  db().requests = db().requests.filter((r) => r.id !== "r-foryou" && r.id !== "r-essentials");
+  db().requests = db().requests.filter((r) => !isHomeListRequest(r.id));
 }
 
 export async function forYou(): Promise<Pick[]> {
-  const cached = db().requests.find((r) => r.id === "r-foryou");
+  const id = homeListId("r-foryou");
+  const cached = db().requests.find((r) => r.id === id);
   if (cached) return cached.picks;
 
   const req: AllyRequest = {
-    id: "r-foryou", userId: actingUserId(), kind: "places",
+    id, userId: actingUserId(), kind: "places",
     /* NEUTRAL ON PURPOSE. This used to read "quiet places near me to read,
        walk or work", which baked one person's taste into everybody's Home:
        an explicit ask outranks an inferred preference, so that wording
@@ -1028,11 +1072,12 @@ export async function forYou(): Promise<Pick[]> {
 }
 
 export async function essentials(): Promise<Pick[]> {
-  const cached = db().requests.find((r) => r.id === "r-essentials");
+  const id = homeListId("r-essentials");
+  const cached = db().requests.find((r) => r.id === id);
   if (cached) return cached.picks;
 
   const req: AllyRequest = {
-    id: "r-essentials", userId: actingUserId(), kind: "places",
+    id, userId: actingUserId(), kind: "places",
     questionText: "groceries, pharmacy, salon and transport near me",
     areaId: searchAreaId(), radiusKm: rules.NEARBY_RADIUS_KM,
     budgetMinor: null, audience: "anyone", audienceText: null,
@@ -1598,7 +1643,10 @@ export function myQuestions() {
   const me = actingUserId();
 
   return db().requests
-    .filter((r) => r.userId === me)
+    /* Home's own cached lists are requests too, and nobody asked them.
+       Without this they appeared in /chats as questions the person had
+       put to locals ("groceries, pharmacy, salon and transport near me"). */
+    .filter((r) => r.userId === me && !isHomeListRequest(r.id))
     .map((r) => {
       const threads = db().threads.filter((t) => t.requestId === r.id);
 

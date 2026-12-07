@@ -10,8 +10,29 @@ const wired = QUESTIONS.map((q) => q.prompt);
 const upcoming = QUESTIONS.map((q) => ({ key: q.key, prompt: q.prompt, mandatory: !!q.mandatory }));
 
 describe("a follow-up may not be a wired question in a hat", () => {
-  test("THE REPORT: the coffee/tea question shown to someone who drinks fruit juice", () => {
-    assert.equal(duplicatesWiredQuestion("How do you take your coffee or tea, if at all?", wired), true);
+  test("THE REPORT: the drink question shown to someone who already answered it", () => {
+    /* The wired question was reworded on 2026-12-07 ("Coffee or tea, and
+       how do you take it?" -> "What do you usually drink, and how do you
+       take it?") because it contradicted an answer of "vegetable juice".
+       The guard still catches a follow-up that restates it. */
+    assert.equal(duplicatesWiredQuestion("What do you usually drink, and how do you take it?", wired), true);
+    assert.equal(duplicatesWiredQuestion("What do you usually drink?", wired), true);
+  });
+
+  test("THE GUARD'S LIMIT, stated rather than papered over", () => {
+    /* It compares WORDS. The originally reported string, "How do you take
+       your coffee or tea, if at all?", is no longer caught - rewording the
+       wired question moved the words out from under it, and nothing wired
+       says "coffee" or "tea" any more. Its content words are {take,
+       coffee, tea}, which share one word with the new question.
+
+       That is a real narrowing and it is recorded here rather than hidden
+       by editing the input until it passes. The primary defence was never
+       this function: instruction 5 of the clarifier prompt forbids
+       restating a wired question at all, and the app's check is the
+       backstop for when the model ignores it. The backstop now covers
+       rewordings that keep the vocabulary, not ones that change it. */
+    assert.equal(duplicatesWiredQuestion("How do you take your coffee or tea, if at all?", wired), false);
   });
 
   test("a SHORTENED question counts, not just a reworded one", () => {

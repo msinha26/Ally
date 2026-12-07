@@ -562,6 +562,44 @@ export const RULE_CONFIDENCE_MIN_VERIFIED_FLAGS: number | null = null;
  */
 export const DEMO_MIN_VERIFIED_FLAGS = 3;
 
+/* What the level was actually computed FROM, named.
+ *
+ * PM 2026-12-07: "Always quote which data was used to determine
+ * low/medium or high confidence."
+ *
+ * Every input this function weighs gets a phrase, and only if it really
+ * has a value: a null review count says nothing rather than "0 reviews",
+ * because not knowing is not the same as none. The numbers come from the
+ * Places payload and from verified users' flags, so each one is a thing
+ * the person could go and check - which is the whole point of saying it
+ * (constitution rule 1).
+ *
+ * The fit score is deliberately NOT quoted as a number. "0.42" is not
+ * evidence to a person, and dressing a weighting up as a measurement
+ * would be the opposite of honest; what the fit actually matched on is
+ * already said in words by `because` and `against`. */
+function evidenceOf(i: {
+  sourceCount: number;
+  reviewCount: number | null;
+  verifiedFlagCount: number | null;
+}): string {
+  const parts: string[] = [];
+  if (i.sourceCount > 0) {
+    parts.push(i.sourceCount === 1 ? "1 source" : `${i.sourceCount} sources that agree`);
+  }
+  if (i.reviewCount !== null && i.reviewCount > 0) {
+    parts.push(`${i.reviewCount.toLocaleString("en-IN")} Google ${i.reviewCount === 1 ? "review" : "reviews"}`);
+  }
+  if (i.verifiedFlagCount !== null && i.verifiedFlagCount > 0) {
+    parts.push(`${i.verifiedFlagCount} ${i.verifiedFlagCount === 1 ? "flag" : "flags"} from verified members`);
+  }
+  if (parts.length === 0) return "";
+  const list = parts.length === 1
+    ? parts[0]
+    : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return ` Based on ${list}.`;
+}
+
 export function computeConfidence(i: {
   fitScore: number;
   sourceCount: number;
@@ -586,7 +624,13 @@ export function computeConfidence(i: {
       the PM is ruling out. No grounds, no claim. */
   against?: readonly string[];
 }): { level: Confidence; reason: string } {
+  /* Named on every branch (PM 2026-12-07: "Always quote which data was
+     used to determine low/medium or high confidence"). */
+  const from = evidenceOf(i);
+
   if (i.unbacked) {
+    /* No evidence is itself the evidence, so this branch says that
+       instead of appending a list it does not have. */
     return { level: "low", reason: "not backed by credible sources" };
   }
   if (i.fitScore < 0.4) {
@@ -594,7 +638,7 @@ export function computeConfidence(i: {
     const miss = i.against?.[0];
     return {
       level: "low",
-      reason: miss ?? "only a partial match for what you asked",
+      reason: `${miss ?? "only a partial match for what you asked"}.${from}`.replace("..", "."),
     };
   }
 
@@ -619,9 +663,7 @@ export function computeConfidence(i: {
   if (goodFit && strongData && thresholdsSet) {
     return {
       level: "high",
-      reason: hit
-        ? `it is ${hit}, and ${data}`
-        : `fits what you asked, and ${data}`,
+      reason: `${hit ? `it is ${hit}` : "fits what you asked"}.${from}`.replace("..", "."),
     };
   }
   if (goodFit) {
@@ -630,16 +672,18 @@ export function computeConfidence(i: {
       : "but there is not enough data yet to be sure";
     return {
       level: "medium",
-      reason: hit ? `it is ${hit}, ${shortOfData}` : `fits you well; ${shortOfData}`,
+      reason: `${hit ? `it is ${hit}, ${shortOfData}` : `fits you well, ${shortOfData}`}.${from}`.replace("..", "."),
     };
   }
   /* A partial fit: say what matched AND what did not, because that pair
      is the whole explanation. */
   const miss = i.against?.[0];
-  if (hit && miss) return { level: "medium", reason: `it is ${hit}, but ${miss}` };
-  if (miss) return { level: "medium", reason: miss };
-  if (hit) return { level: "medium", reason: `it is ${hit}, with reasonable data behind it` };
-  return { level: "medium", reason: "partly fits, with reasonable data behind it" };
+  const partial =
+    hit && miss ? `it is ${hit}, but ${miss}`
+    : miss ? miss
+    : hit ? `it is ${hit}`
+    : "it partly fits what you asked";
+  return { level: "medium", reason: `${partial}.${from}`.replace("..", ".") };
 }
 
 /* ------------------------------------------------------------ safety flag -- */

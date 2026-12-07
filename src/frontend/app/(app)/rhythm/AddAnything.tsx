@@ -14,6 +14,12 @@ import type { SlotWindow } from "@/lib/rules";
 
 export function AddAnything({ existing }: { existing: SlotWindow[] }) {
   const [open, setOpen] = useState(false);
+  /* PM 2026-12-07: "Text is bad. It cold be sophestocated as - add another
+     to rythm or something similar." "Add anything to your rhythm" was
+     written when this was the only way to add a slot that was not a place,
+     so it had to announce that; now it is the main way in and reads like a
+     disclaimer. It also cannot say "another" to someone with none. */
+  const label = existing.length === 0 ? "Add to your rhythm" : "Add another to your rhythm";
 
   if (!open) {
     return (
@@ -23,7 +29,7 @@ export function AddAnything({ existing }: { existing: SlotWindow[] }) {
         onClick={() => setOpen(true)}
         style={{ alignSelf: "flex-start", minHeight: 44 }}
       >
-        Add anything to your rhythm
+        {label}
       </button>
     );
   }
@@ -31,7 +37,7 @@ export function AddAnything({ existing }: { existing: SlotWindow[] }) {
   return (
     <form action={addSlotAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row">
-        <strong className="h2" style={{ fontSize: 15 }}>Add anything to your rhythm</strong>
+        <strong className="h2" style={{ fontSize: 15 }}>{label}</strong>
         <button
           type="button"
           onClick={() => setOpen(false)}

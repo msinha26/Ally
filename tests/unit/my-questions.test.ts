@@ -96,3 +96,47 @@ describe("getting there", () => {
     assert.ok(!/function relative\(iso: string\)/.test(HOME), "the local copy is gone");
   });
 });
+
+/* Home's cached lists are not questions, and are not everybody's.
+ *
+ * PM 2026-12-07: "troubleshoot why curation for bangalore is getting
+ * displayed and FIX IT" — a user in Visakhapatnam, area Akkayyapalem, was
+ * shown Central Silk Board, Bommanahalli Metro Station and Silk Board Bus
+ * Stand. All three are in Bengaluru.
+ */
+describe("the Home list cache", () => {
+  const STORE2 = F("lib", "store.ts");
+
+  test("THE BUG: the cache key was a constant, in a store shared by everyone", () => {
+    /* db() is one in-memory store per process. Keyed on "r-foryou" alone,
+       the first person to load Home filled it and everyone after them read
+       their picks — which is why the AREAS were right (live list) and only
+       the PLACES were someone else's. */
+    assert.match(STORE2, /function homeListId\(/);
+    assert.match(STORE2, /\$\{kind\}:\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
+      "the person AND the area must be in the key");
+    assert.ok(!/id: "r-foryou", userId/.test(STORE2), "the constant id is gone");
+    assert.ok(!/id: "r-essentials", userId/.test(STORE2));
+  });
+
+  test("the list follows the area, because the area is in the key", () => {
+    /* The same constant also meant changing the neighbourhood re-read a
+       cache keyed on nothing, so the picks never moved. */
+    assert.match(STORE2, /searchAreaId\(\)\}`;/);
+  });
+
+  test("one definition of 'this is Home's own list', used everywhere", () => {
+    assert.match(STORE2, /export function isHomeListRequest/);
+    /* The prefix form must still match, or refreshForYou stops clearing. */
+    assert.match(STORE2, /id === k \|\| id\.startsWith\(`\$\{k\}:`\)/);
+    for (const f of [HOME, STORE2]) assert.match(f, /isHomeListRequest\(/);
+  });
+
+  test("they never surface in /chats as questions the person asked", () => {
+    assert.match(STORE2, /r\.userId === me && !isHomeListRequest\(r\.id\)/);
+  });
+
+  test("refreshForYou still clears them", () => {
+    assert.match(STORE2, /db\(\)\.requests\.filter\(\(r\) => !isHomeListRequest\(r\.id\)\)/);
+  });
+});

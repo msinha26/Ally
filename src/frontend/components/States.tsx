@@ -32,7 +32,10 @@ export function Empty({
 }: {
   title: string;
   body?: string;
-  action: { label: string; href: string };
+  /** Optional: an empty state whose next step is already ON the screen
+      should not send the person away from it (PM 2026-12-07, on the
+      rhythm screen's "See what's for you"). */
+  action?: { label: string; href: string };
 }) {
   return (
     <div className="card flat state-card" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
@@ -43,7 +46,9 @@ export function Empty({
           {body && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">{body}</p>}
         </div>
       </div>
-      <Link href={action.href} className="btn2" style={{ alignSelf: "stretch" }}>{action.label}</Link>
+      {action && (
+        <Link href={action.href} className="btn2" style={{ alignSelf: "stretch" }}>{action.label}</Link>
+      )}
     </div>
   );
 }

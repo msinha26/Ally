@@ -184,21 +184,21 @@ describe("notedLines: what the review pinned, in the person's words", () => {
     assert.deepEqual(notedLines({ home_area: "Koramangala" }), ["You're staying in Koramangala."]);
     assert.deepEqual(
       notedLines({ home_area: joinedMulti(["Koramangala", "HSR Layout"]) }),
-      ["You're considering Koramangala, HSR Layout."],
+      ["You're considering Koramangala and HSR Layout."],
     );
   });
 
   test("a drink label never sits under what you eat (PM report 2026-12-04)", () => {
     assert.deepEqual(
       notedLines({ food_veg: joinedMulti(["Tea lover", "Veg only"]) }),
-      ["What you eat: Veg only."],
+      ["You eat Veg only."],
     );
     assert.deepEqual(notedLines({ food_veg: "Coffee lover" }), []);
   });
 
   test("the drink line reads the way the review screen does", () => {
-    assert.deepEqual(notedLines({ food_drink: "Filter coffee" }), ["To drink, filter coffee."]);
-    assert.deepEqual(notedLines({ food_drink: "None" }), ["To drink, you have no coffee or tea."]);
+    assert.deepEqual(notedLines({ food_drink: "Filter coffee" }), ["To drink, you have filter coffee."]);
+    assert.deepEqual(notedLines({ food_drink: "None" }), ["You don't drink coffee or tea."]);
   });
 
   test("the whole-person fields each get their plain line", () => {
@@ -208,7 +208,9 @@ describe("notedLines: what the review pinned, in the person's words", () => {
       native_place: "Lucknow, Uttar Pradesh",
     });
     assert.ok(lines.includes("You're married."));
-    assert.ok(lines.some((l) => l.startsWith("You work as")));
+    /* Free text is QUOTED, not re-personed: "I work as..." stays theirs
+       (PM 2026-12-07 - "housewife." used to print as a bare fragment). */
+    assert.ok(lines.some((l) => l.startsWith("On what you do, you said")), lines.join(" | "));
     assert.ok(lines.includes("Your native place is Lucknow, Uttar Pradesh."));
   });
 });

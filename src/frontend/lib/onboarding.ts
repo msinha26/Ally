@@ -1066,9 +1066,23 @@ export const QUESTIONS: Question[] = [
   },
 
   {
+    /* PM 2026-12-07: "This question tea or coffee how do you take it, is
+       incorrect if user specified neither tea nor coffee in the earlier
+       tell me about yourself question." She had said vegetable juice, and
+       the screen came back headed "Coffee or tea, and how do you take
+       it?" with "vegetable juice" sitting in the box under it - the
+       question arguing with the answer it was showing.
+
+       Reworded rather than made conditional. A conditional would have to
+       read her words and guess whether they name a hot drink, which is
+       both a deterministic read of free text (PM rule 2026-12-04) and
+       fragile - "kahwa", "sulaimani", "cold brew" would each need
+       knowing. A question that fits every answer cannot contradict one.
+       The two common cases keep their nudge in the help line, which
+       already named them and already said "or none of it". */
     key: "food_drink", group: "you",
-    prompt: "Coffee or tea, and how do you take it?", type: "text",
-    help: "For example: filter coffee, chai, green tea, black coffee, or none of it.",
+    prompt: "What do you usually drink, and how do you take it?", type: "text",
+    help: "For example: filter coffee, chai, green tea, fresh juice, or none of it.",
   },
 
 

@@ -493,50 +493,112 @@ export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): st
    they are what the person DRINKS, never eats. */
 const DRINK_LABELS = ["Green tea", "Black coffee", "Coffee lover", "Tea lover"];
 
+/** "a, b and c" — a list as a person would read it aloud. Joining a
+    MULTI_SEP list with ", " left the last item hanging; joining it with
+    nothing at all left the separator itself on screen ("hate rude people
+    | hate spicy food"). */
+function proseList(items: string[]): string {
+  const xs = items.map((x) => x.trim()).filter(Boolean);
+  if (xs.length <= 1) return xs[0] ?? "";
+  return `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+}
+
+/** The person's own words, quoted.
+ *
+ *  PM 2026-12-07: the notice read "You're moving my kids and inlaws along
+ *  with husband." and "What you're passionate about: I listen to music".
+ *  Both are the person's FIRST-PERSON words dropped into a SECOND-PERSON
+ *  sentence, so the pronouns fight. Ally may not rewrite what they said
+ *  (their words stand), and it may not pretend they said "your kids". The
+ *  way out is to quote: inside quotation marks "my kids" is correct, and
+ *  it is visibly theirs rather than Ally's. */
+function inTheirWords(s: string): string {
+  return `\u201c${correctSpelling(s).replace(/[.\s]+$/, "")}\u201d`;
+}
+
+/** Occupation chips that are not a noun you can put "a" in front of. */
+const NO_ARTICLE = new Set(["Currently not working", "Retired"]);
+
+/** The move reason is stored as a CODE, never as the chip's sentence
+    (the clarifier schema's four-value union). "Why you're here: transfer."
+    printed the code at the person (PM 2026-12-07). */
+const MOVED_REASON_LINE: Record<string, string> = {
+  job: "You moved here for work.",
+  transfer: "You moved here because of a transfer.",
+  study: "You moved here to study.",
+};
+
+/** The four things the move-with question offers. Anything else is the
+    person's own words and is quoted instead. */
+const MOVED_WITH_LINE: Record<string, string> = {
+  "On my own": "You're moving on your own.",
+  "With family": "You're moving with family.",
+  "With friends": "You're moving with friends.",
+  "Family joining later": "Your family is joining you later.",
+};
+
 /** What the review pinned, in the person's words, for the "Ally noted"
-    notice. "You're staying in Koramangala", one line. */
+    notice. "You're staying in Koramangala", one line.
+ *
+ *  PM 2026-12-07, on the live notice: every line is now a whole
+ *  second-person sentence. Before, the notice mixed three framings -
+ *  sentences ("You speak X"), bare labels ("What you eat: X") and, worst,
+ *  a fragment with no frame at all ("housewife."). A stored CODE reached
+ *  the screen ("Why you're here: transfer.") and so did a raw MULTI_SEP
+ *  ("hate rude people | hate spicy food"). */
 export function notedLines(extracted: Partial<Answers>): string[] {
   const lines: string[] = [];
+  const list = (v: string) => proseList(v.split(MULTI_SEP));
+
   if (extracted.home_area) {
-    const areas = extracted.home_area.split(MULTI_SEP);
+    const areas = extracted.home_area.split(MULTI_SEP).filter(Boolean);
     lines.push(areas.length > 1
-      ? `You're considering ${areas.join(", ")}.`
+      ? `You're considering ${proseList(areas)}.`
       : `You're staying in ${areas[0]}.`);
   }
   /* PM report 2026-12-04: a DRINK label never says what the person EATS,
-     so it is never listed under "What you eat"; when only drink labels
-     were pinned there is no eating line at all. */
+     so it is never listed as food; when only drink labels were pinned
+     there is no eating line at all. */
   if (extracted.food_veg) {
-    const eaten = extracted.food_veg.split(MULTI_SEP)
-      .filter((l) => !DRINK_LABELS.includes(l));
-    if (eaten.length > 0) lines.push(`What you eat: ${eaten.join(", ")}.`);
+    const eaten = extracted.food_veg.split(MULTI_SEP).filter((l) => !DRINK_LABELS.includes(l));
+    if (eaten.length > 0) lines.push(`You eat ${proseList(eaten)}.`);
   }
   if (extracted.food_drink) {
     lines.push(extracted.food_drink === "None"
-      ? "To drink, you have no coffee or tea."
-      : `To drink, ${extracted.food_drink.toLowerCase()}.`);
+      ? "You don't drink coffee or tea."
+      : `To drink, you have ${extracted.food_drink.toLowerCase().replace(/\.$/, "")}.`);
   }
-  if (extracted.languages)
-    lines.push(`You speak ${extracted.languages.split(MULTI_SEP).join(", ")}.`);
-  if (extracted.marital_status)
+  if (extracted.languages) lines.push(`You speak ${list(extracted.languages)}.`);
+  /* "Prefer not to say" is a choice, not a fact to read back. */
+  if (extracted.marital_status && extracted.marital_status !== "Prefer not to say")
     lines.push(`You're ${extracted.marital_status.toLowerCase()}.`);
-  if (extracted.occupation)
-    lines.push(`What you do: ${extracted.occupation.split(MULTI_SEP).join(", ")}.`);
-  if (extracted.gender)
+  if (extracted.occupation) {
+    const roles = extracted.occupation.split(MULTI_SEP).filter(Boolean)
+      .map((r) => (NO_ARTICLE.has(r) ? r.toLowerCase() : `a ${r.toLowerCase()}`));
+    if (roles.length > 0) lines.push(`You're ${proseList(roles)}.`);
+  }
+  if (extracted.gender === "Woman" || extracted.gender === "Man")
     lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"}.`);
   if (extracted.open_to_meet)
-    lines.push(`You're open to finding company for everyday things.`);
-  if (extracted.moved_reason)
-    lines.push(`Why you're here: ${extracted.moved_reason.toLowerCase()}.`);
-  if (extracted.moved_with)
-    lines.push(`You're moving ${extracted.moved_with === "On my own" ? "on your own" : extracted.moved_with.toLowerCase()}.`);
+    lines.push("You're open to finding company for everyday things.");
+  if (extracted.moved_reason) {
+    /* "other" says nothing worth reading back, so it says nothing. */
+    const line = MOVED_REASON_LINE[extracted.moved_reason];
+    if (line) lines.push(line);
+  }
+  if (extracted.moved_with) {
+    lines.push(MOVED_WITH_LINE[extracted.moved_with]
+      ?? `On who is coming with you, you said ${inTheirWords(extracted.moved_with)}.`);
+  }
   if (extracted.profession)
-    lines.push(`${correctSpelling(extracted.profession.replace(/^I work as/, "You work as"))}.`);
+    lines.push(`On what you do, you said ${inTheirWords(extracted.profession)}.`);
   if (extracted.native_place)
     lines.push(`Your native place is ${correctSpelling(extracted.native_place)}.`);
   if (extracted.passion)
-    lines.push(`What you're passionate about: ${correctSpelling(extracted.passion)}.`);
-  if (extracted.absolute_nos)
-    lines.push(`Ally will never suggest: ${correctSpelling(extracted.absolute_nos)}.`);
+    lines.push(`On what you're passionate about, you said ${inTheirWords(extracted.passion)}.`);
+  if (extracted.absolute_nos) {
+    const nos = extracted.absolute_nos.split(MULTI_SEP).filter(Boolean).map(inTheirWords);
+    if (nos.length > 0) lines.push(`Ally will keep away from ${proseList(nos)}.`);
+  }
   return lines;
 }
