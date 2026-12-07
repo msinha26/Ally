@@ -118,3 +118,50 @@ describe("a vague or silent answer holds the screen", () => {
     assert.match(PAGE, /\{isLast \? "Finish" : "Next"\}/);
   });
 });
+
+/* Brief is not vague, and a misjudgement cannot trap anyone.
+ *
+ * PM 2026-12-07, twice: "I usually sleep a lot" for "What does your typical
+ * weekday look like?", and "I like to just take a nap" for "How do you like
+ * to spend a weekend?" Both were told "That didn't answer the question yet."
+ * Both had answered.
+ */
+describe("a short answer is still an answer", () => {
+  const F3 = (...p: string[]) =>
+    readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...p), "utf8");
+  const LIVE = F3("lib", "prompts", "onboarding-clarifier.v25.md");
+  const ONB = F3("app", "onboarding", "page.tsx");
+
+  test("the prompt gives a TEST, not just more examples", () => {
+    /* Every example under VAGUE was contentless, and nothing separated
+       SAID LITTLE from SAID NOTHING, so the model read thin as vague. */
+    assert.match(LIVE, /BRIEF IS NOT VAGUE/);
+    assert.match(LIVE, /ONE FACT about the topic that you did not know/);
+  });
+
+  test("both reported answers are named in it", () => {
+    assert.match(LIVE, /"I usually sleep a lot"\s*->\s*a fact about her weekday/);
+    assert.match(LIVE, /it refuses to let her past a question she has already answered/);
+  });
+
+  test("v24 predates it, and is kept (PRD 12.8)", () => {
+    const v24 = F3("lib", "prompts", "onboarding-clarifier.v24.md");
+    assert.ok(!/BRIEF IS NOT VAGUE/.test(v24));
+  });
+
+  test("THE SAFETY NET: a question holds at most once", () => {
+    /* The prompt is the real fix, but a model will misjudge again and
+       the cost of THIS mistake is being unable to pass a question you
+       have answered. Answer again and the flow moves on. */
+    assert.match(ONB, /heldOnce/);
+    assert.equal((ONB.match(/&& !heldOnce\[/g) ?? []).length, 2,
+      "both gates - the question and the follow-up reply");
+    assert.match(ONB, /setHeldOnce\(\(h\) => \(\{ \.\.\.h, \[q\.key\]: true \}\)\)/);
+  });
+
+  test("the loop-breaker never reads her words", () => {
+    /* It counts attempts, which is why PM rule 2026-12-04 is untouched:
+       no deterministic rule looks at the answer. */
+    assert.match(ONB, /never reads her words/);
+  });
+});

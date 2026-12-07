@@ -140,3 +140,43 @@ describe("the Home list cache", () => {
     assert.match(STORE2, /db\(\)\.requests\.filter\(\(r\) => !isHomeListRequest\(r\.id\)\)/);
   });
 });
+
+/* One process, one registry: a city picked by one person is not everyone's.
+ *
+ * PM 2026-12-07: "Why is area not populated in the dropdown?" — the dropdown
+ * showed Barapeta, in Assam, to someone nowhere near it.
+ */
+describe("the area registry is borrowed, not taken", () => {
+  const AREAS = F("lib", "areas.ts");
+  const ROUTE = F("app", "api", "areas", "route.ts");
+
+  test("THE BUG: /api/areas switched the whole process from a query param", () => {
+    /* It is how the onboarding picker loads a city's areas, and it never
+       put the registry back - so one person choosing a city moved every
+       other person's area list to it. */
+    assert.match(ROUTE, /const borrowedFrom = areas\.activeCity\(\);/);
+    assert.match(ROUTE, /finally \{\s*\n\s*areas\.setActiveCity\(borrowedFrom\);/);
+  });
+
+  test("restored in a FINALLY, so a throw cannot leave it pointing away", () => {
+    const body = /try \{[\s\S]*?\n  \}/.exec(ROUTE)?.[0] ?? "";
+    assert.match(body, /return await serve\(city\)/);
+  });
+
+  test("the current city is readable, which is what makes restoring possible", () => {
+    assert.match(AREAS, /export function activeCity\(\): string/);
+  });
+});
+
+describe("Home does not offer the same thing three times", () => {
+  test("the bottom Ask-locals stands down when the sections already ask", () => {
+    /* PM 2026-12-07: "Ask locals at the bottom should not be shown because
+       we are already showing 2 ask locals, 1 per section above." An empty
+       rail's own empty state carries "Ask locals instead". */
+    assert.match(HOME, /\{\(basics\.length > 0 \|\| picks\.length > 0\) && \(/);
+  });
+
+  test("but it survives when there are picks, or Home cannot ask at all", () => {
+    assert.match(HOME, /this is then the only way to ask\s*\n\s*from Home/);
+  });
+});

@@ -235,10 +235,22 @@ export default async function HomePage({
               heading was a photograph of an area the person had since left.
               The area lives on the request (req.areaId) and every screen
               prints it live, so the question carries no copy to go stale. */}
-          <AskLocalsCta
-            question="I have questions about what Ally suggested near here"
-            note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
-          />
+          {/* PM 2026-12-07: "Ask locals at the bottom should not be shown
+              because we are already showing 2 ask locals, 1 per section
+              above." When a rail has nothing to show, its empty state
+              already offers "Ask locals instead" - so with both rails
+              empty the screen offered the same thing three times.
+
+              It is not removed outright: with picks on screen those empty
+              states are not there, and this is then the only way to ask
+              from Home. It appears when at least one rail has something,
+              and stands down when the sections are already asking. */}
+          {(basics.length > 0 || picks.length > 0) && (
+            <AskLocalsCta
+              question="I have questions about what Ally suggested near here"
+              note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
+            />
+          )}
 
         </section>
 

@@ -188,6 +188,20 @@ export default function OnboardingPage() {
      a vague or silent answer stays where it was typed, with the model's
      own rephrasing as the prompt. Null when the answer was fine. */
   const [retry, setRetry] = useState<string | null>(null);
+  /* Which questions have already been held once.
+   *
+   *  PM 2026-12-07 twice over: "I usually sleep a lot" and "I like to
+   *  just take a nap" were both called vague and both held the screen.
+   *  The prompt (v25) is the real fix - brief is not vague - but a
+   *  model will misjudge again, and the cost of THIS mistake is that a
+   *  person cannot get past a question they have answered.
+   *
+   *  So a question holds AT MOST ONCE. Answer again and the flow moves
+   *  on, whatever the second verdict is. That is a loop-breaker, not a
+   *  judgement: it never reads her words, so PM rule 2026-12-04 is
+   *  untouched. Ally gets one chance to say it did not come through,
+   *  and then believes her. */
+  const [heldOnce, setHeldOnce] = useState<Record<string, boolean>>({});
   const [followReply, setFollowReply] = useState("");
   /* While the clarify route reviews a free-text answer (the live model
      call), the flow waits and the buttons hold still, so an answer is
@@ -418,7 +432,8 @@ export default function OnboardingPage() {
          verdict, and the raw text is dropped too rather than landing
          on her profile. Skip still works - this holds a non-answer,
          it never traps a person. */
-      if (r.verdict === "vague" || r.verdict === "silent") {
+      if ((r.verdict === "vague" || r.verdict === "silent") && !heldOnce[q.key]) {
+        setHeldOnce((h) => ({ ...h, [q.key]: true }));
         setRetry(
           r.followUp?.prompt
             ?? "That didn't quite answer the question — could you say a bit more?",
@@ -531,7 +546,8 @@ export default function OnboardingPage() {
          being appended to her profile and the flow advanced. A follow-up
          cannot chain a second follow-up, so the model's rephrasing is
          shown on THIS card instead and nothing is stored. */
-      if (r.verdict === "vague" || r.verdict === "silent") {
+      if ((r.verdict === "vague" || r.verdict === "silent") && !heldOnce[entry.key]) {
+        setHeldOnce((h) => ({ ...h, [entry.key]: true }));
         setRetry(
           r.followUp?.prompt
             ?? "That didn't quite answer it — could you give it another go?",

@@ -29,6 +29,24 @@ export async function GET(request: Request) {
   const city = new URL(request.url).searchParams.get("city") ?? "";
   if (!city.trim()) return Response.json({ areas: [] });
 
+  /* This route SWITCHES the process-wide registry to the city it was
+     asked about, which is how the onboarding picker loads a city's
+     areas. It never put it back, so one person picking a city moved
+     every other person's area list to it (PM 2026-12-07: "Barapeta"
+     appeared in a dropdown for someone nowhere near Assam).
+
+     Borrowed and returned now, in a finally, so a throw cannot leave
+     the registry pointing somewhere nobody asked for. */
+  const borrowedFrom = areas.activeCity();
+  try {
+    return await serve(city);
+  } finally {
+    areas.setActiveCity(borrowedFrom);
+  }
+}
+
+async function serve(city: string) {
+
   const known = cities.cityByName(city);
   if (known) {
     areas.setActiveCity(known.id);

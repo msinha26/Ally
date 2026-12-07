@@ -77,6 +77,19 @@ export function setActiveCity(cityId: string): void {
   activeCityId = cityById(cityId) ? cityId : CITY_ID;
 }
 
+/** Which city the registry is serving right now.
+ *
+ *  Exported so a caller that must switch it TEMPORARILY can put it back.
+ *  PM 2026-12-07: a user in one city saw "Barapeta" (Assam) in their area
+ *  dropdown. /api/areas sets this from a QUERY PARAMETER - it is how the
+ *  onboarding city picker loads a city's areas - and it never put it
+ *  back, so one person choosing a city during onboarding moved the
+ *  registry for everyone else in the process until the next page render
+ *  reset it. */
+export function activeCity(): string {
+  return activeCityId;
+}
+
 /** The active city's bounding box, from the registry. */
 function cityBbox() {
   return cityById(activeCityId)!.bbox;
