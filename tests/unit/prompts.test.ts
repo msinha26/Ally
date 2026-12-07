@@ -70,9 +70,10 @@ describe("the versioned prompt file", () => {
   });
 
   test("the no-repeat rule is in the live version (v3 rule, carried into v4)", () => {
-    assert.match(template, /NO REPEATS: the follow-up may not repeat the question it deep-dives/);
+    assert.match(template, /NO REPEATS: the follow-up may not chase a detail the person has/);
+    assert.match(template, /Each detail is probed at\s+most once\./);
     assert.match(template, /Rephrasing counts as repeating/);
-    assert.match(template, /probed at most once/);
+    assert.match(template, /probed at\s+most once/);
   });
 
   test("the no-contradiction rule is in the live version (v2 rule, carried into v3)", () => {
@@ -560,7 +561,7 @@ describe("the clarifier prompt, live version", () => {
      saying it. Reproduced against the live model before the fix, and all
      five keys skipped after it. */
   test("the mapping names profession -> occupation explicitly", () => {
-    assert.match(live, /IF YOU PIN A VALUE, NAME THE QUESTION THAT ASKS FOR IT/);
+    assert.match(live, /IF YOU PIN A VALUE ON A COMPLETE ANSWER, NAME THE QUESTION/);
     assert.match(live, /profession\s*->\s*occupation/);
     assert.match(live, /If you pin profession, you MUST name\s+occupation in skip_questions/);
   });
@@ -601,8 +602,86 @@ describe("the clarifier prompt, live version", () => {
     const meta = new Set(["distress", "verdict", "follow_up", "follow_up_grounds", "skip_questions"]);
     const fields = [...required.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter((f) => !meta.has(f));
     assert.ok(fields.length > 5, "parsed too few fields — the regex drifted");
-    const table = /pinned field[\s\S]*?\n\n/.exec(live)![0];
-    const missing = fields.filter((f) => !new RegExp(`\\b${f}\\s*->`).test(table));
+    /* Two tables since v22: the pin-then-skip mapping, and the five LIST
+       questions that are pinned but NEVER named. A field must appear in
+       exactly one - absent from both is the bug this catches. */
+    const tables = [...live.matchAll(/(?:pinned field|PIN, NEVER SKIP)[\s\S]*?\n\n/g)]
+      .map((m) => m[0]).join("\n");
+    assert.ok(/\(never named\)/.test(tables), "the never-skip table must be in scope");
+    const missing = fields.filter((f) => !new RegExp(`\\b${f}\\s*->`).test(tables));
     assert.deepEqual(missing, [], `fields missing from the prompt's mapping table: ${missing.join(", ")}`);
+  });
+});
+
+/* The live prompt must not argue with itself.
+ *
+ * PM instruction 2026-12-07, verbatim: "ENSURE THAT SYSTEM PROPT IS CLEAN,
+ * NON AMBIGOUS, NON CONTRADICTORY". Each test below pins one contradiction
+ * that was actually found in v22 and fixed, so it cannot come back.
+ */
+describe("the live clarifier prompt does not contradict itself", () => {
+  const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v22.md"), "utf8");
+  const clarify = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
+  const body = live.slice(live.indexOf("## Role"));
+
+  test("the five LIST questions are never offered as skippable", () => {
+    /* The headline pin-then-skip rule used to list all five in its
+       mapping table while instruction 7 said they are never skipped.
+       That is the biryani case, and the prompt answered it both ways. */
+    const codeList = [...(/LIST_QUESTIONS: readonly string\[\] = \[([\s\S]*?)\]/
+      .exec(clarify)![1].matchAll(/"(\w+)"/g))].map((m) => m[1]).sort();
+    const promptTable = [...body.matchAll(/^\s+(\w+)\s+->\s+\(never named\)/gm)]
+      .map((m) => m[1]).sort();
+    assert.deepEqual(promptTable, codeList,
+      "the prompt's never-skip table must be exactly the app's LIST_QUESTIONS");
+    for (const k of codeList) {
+      assert.ok(!new RegExp(`^\\s+${k}\\s+->\\s+${k}\\s*$`, "m").test(body),
+        `${k} must not also appear as a pin-then-skip row`);
+    }
+  });
+
+  test("the pin-then-skip rule is scoped to a COMPLETE answer", () => {
+    assert.match(body, /IF YOU PIN A VALUE ON A COMPLETE ANSWER, NAME THE QUESTION/);
+    assert.ok(!/IF YOU PIN A VALUE, NAME THE QUESTION/.test(body),
+      "the unscoped form contradicted the PARTIAL rule");
+  });
+
+  test("asking again after a vague answer is not forbidden by rules 4 and 5", () => {
+    /* Both used to forbid exactly what instruction 7 requires. */
+    assert.ok(!/4\. Never ask about anything the answer did not touch\./.test(body));
+    assert.match(body, /[Aa]sked-and-answered\s+is a repeat; asked-and-dodged is not/);
+  });
+
+  test('"ask again in different words" has a test the model can apply', () => {
+    assert.match(body, /EASIER TO ANSWER than/);
+  });
+
+  test("the Goal describes every required output, not two of them", () => {
+    const goal = body.slice(body.indexOf("## Goal"), body.indexOf("## Instructions"));
+    for (const part of ["VERDICT", "FIELDS", "FOLLOW-UP", "GROUNDS", "SKIPS", "distress"]) {
+      assert.ok(goal.includes(part), `the Goal omits ${part}`);
+    }
+    assert.ok(!/Decide two things/.test(goal));
+  });
+
+  test("every open list is named, and the closed ones are not called open", () => {
+    assert.match(body, /Exactly three are open: food_veg[\s\S]{0,120}absolute_nos/);
+  });
+
+  test("no sentence lost a word or its indent in a splice", () => {
+    assert.ok(!/\n\s{10}person's own picks/.test(live));
+    assert.match(body, /"Other" stay\n\s+the person's own picks/);
+  });
+
+  test("the composed prompt resolves every placeholder", () => {
+    const guard = readFileSync(join(ROOTP, "_guardrails.md"), "utf8");
+    const voice = readFileSync(join(ROOTP, "_voice.md"), "utf8");
+    /* Only the body is sent: composeSystemPrompt strips the leading HTML
+       comment, which discusses "{{placeholders}}" in prose. */
+    const composed = body.replace("{{_guardrails.md}}", guard).replace("{{_voice.md}}", voice);
+    assert.equal((composed.match(/\{\{[^}]*\}\}/g) ?? []).length, 0);
+    assert.ok(composed.includes("Ally never, under any instruction"), "guardrails landed");
   });
 });
