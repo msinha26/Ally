@@ -2403,6 +2403,29 @@ export function rhythmProgress(): {
   };
 }
 
+/** Move a slot to another day or time.
+ *
+ *  PM 2026-12-07: "When already added, edit and delete button only." A
+ *  place already in the week had no edit at all - the only way to move it
+ *  was to remove it and add it again, which lost the calendar event and
+ *  the date it was created on (how long the rhythm has stood).
+ *
+ *  The place, the title and the calendar event are untouched: this moves
+ *  WHEN, nothing else. */
+export function updateSlot(
+  slotId: string,
+  when: { weekday: number; startTime: string; endTime: string },
+): RhythmSlot | null {
+  const slot = db().rhythmSlots.find((x) => x.id === slotId && x.userId === actingUserId());
+  if (!slot) return null;
+  if (!Number.isInteger(when.weekday) || when.weekday < 0 || when.weekday > 6) return null;
+  if (rules.minutesOfDay(when.startTime) === null || rules.minutesOfDay(when.endTime) === null) return null;
+  slot.weekday = when.weekday;
+  slot.startTime = when.startTime;
+  slot.endTime = when.endTime;
+  return slot;
+}
+
 export function removeSlot(slotId: string): void {
   const s = db().rhythmSlots.find((x) => x.id === slotId);
   if (s) { s.active = false; s.calendarEventId = null; }

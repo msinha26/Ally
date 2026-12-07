@@ -217,6 +217,9 @@ export function minutesOfDay(hhmm: string): number | null {
 export interface SlotWindow {
   id?: string;
   title?: string;
+  /** Which place this slot is for, so a screen can tell whether the place
+      it is offering is already in the week (PM 2026-12-07). */
+  placeId?: string | null;
   weekday: number;
   startTime: string;
   endTime: string;

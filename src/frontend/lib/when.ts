@@ -34,3 +34,10 @@ export function relative(iso: string): string {
   }
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
+
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** "Friday". One list, so a day is spelled the same on every screen. */
+export function weekdayNameOf(n: number): string {
+  return DAYS[n] ?? "";
+}

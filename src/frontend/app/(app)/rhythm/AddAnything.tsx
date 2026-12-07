@@ -58,7 +58,16 @@ export function AddAnything({ existing }: { existing: SlotWindow[] }) {
 
       <SlotFields existing={existing} weekday={0} startTime="19:00" endTime="19:30" />
 
-      <button type="submit" className="btn">Add it</button>
+      {/* PM 2026-12-07: "While adding to rythm - cancel and add". The only
+          way out of this form was the × in its corner; the other add form
+          on this screen has had Cancel beside Add all along, so the two
+          disagreed about how to leave. */}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        <button type="submit" className="btn" style={{ flex: 1.4 }}>Add</button>
+      </div>
 
       <span className="muted" style={{ fontSize: 12 }}>
         You get a reminder before it. Nothing is written to your calendar unless you ask, each time.

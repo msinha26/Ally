@@ -9,10 +9,8 @@
        does not imply it. */
 
 import { requireUser } from "@/lib/session";
-import { rhythm, rhythmDays, rhythmProgress, savedPicks, weekdayName } from "@/lib/store";
+import { rhythm, savedPicks, weekdayName } from "@/lib/store";
 import { Empty } from "@/components/States";
-import { RhythmCharts } from "@/components/RhythmCharts";
-import { RhythmProgress } from "@/components/RhythmProgress";
 import { connectCalendarAction, removeFromCalendarAction, removeSlotAction } from "@/lib/actions";
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
@@ -20,17 +18,14 @@ import { AddAnything } from "./AddAnything";
 export default async function RhythmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string; calendar?: string; add?: string; title?: string }>;
+  searchParams: Promise<{ calendar?: string; add?: string; title?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
 
-  const { week, calendar, add, title } = await searchParams;
-  /* 0 is today and the six days before it; each step back is another seven
-     (item 41). Clamped so a hand-typed value cannot ask for the future. */
-  const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
+  const { calendar, add, title } = await searchParams;
 
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   const saved = savedPicks();
@@ -171,9 +166,11 @@ export default async function RhythmPage({
         </span>
       </div>
 
-      <RhythmProgress days={rhythmDays(weeksBack)} weeksBack={weeksBack} basePath="/rhythm" />
-
-      <RhythmCharts {...rhythmProgress()} />
+      {/* PM 2026-12-07: "Remove your progress sections from rythm. they
+          will be added in reports." They were already on /reports, the
+          same two components with the same data, so this screen was the
+          second copy rather than the only one - nothing is lost. Rhythm
+          is now what your week IS; reports is how it has gone. */}
     </div>
   );
 }

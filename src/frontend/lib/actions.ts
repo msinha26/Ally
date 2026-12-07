@@ -488,6 +488,21 @@ export async function markRhythmAction(formData: FormData) {
   revalidatePath("/reports");
 }
 
+/** Move an existing slot. Its own id is passed to the clash check too, so
+    a slot never reports clashing with itself (PM 2026-12-07). */
+export async function updateSlotAction(formData: FormData) {
+  await requireUser();
+  const slotId = String(formData.get("slotId") ?? "");
+  if (!slotId) return;
+  store.updateSlot(slotId, {
+    weekday: Number(formData.get("weekday") ?? 0),
+    startTime: String(formData.get("startTime") ?? ""),
+    endTime: String(formData.get("endTime") ?? ""),
+  });
+  revalidatePath("/rhythm");
+  revalidatePath("/me/progress");
+}
+
 export async function removeSlotAction(formData: FormData) {
   await requireUser();
   const slotId = String(formData.get("slotId") ?? "");
