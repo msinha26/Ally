@@ -92,7 +92,10 @@ const ROUTE = readFileSync(
 
 describe("a vague or silent answer holds the screen", () => {
   test("the verdict actually reaches the client (it never used to)", () => {
-    assert.match(ROUTE, /verdict: verdictOf\(raw\)/,
+    /* Since 2026-12-07 the returned verdict can be OVERRIDDEN when the
+       model contradicts itself - it said vague and also wrote what it
+       learned. It must still return one. */
+    assert.match(ROUTE, /verdict: contradicted \? "partial" : verdictOf\(raw\)/,
       "the route must return the verdict, not just use it server-side");
   });
 
@@ -129,7 +132,7 @@ describe("a vague or silent answer holds the screen", () => {
 describe("a short answer is still an answer", () => {
   const F3 = (...p: string[]) =>
     readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...p), "utf8");
-  const LIVE = F3("lib", "prompts", "onboarding-clarifier.v25.md");
+  const LIVE = F3("lib", "prompts", "onboarding-clarifier.v26.md");
   const ONB = F3("app", "onboarding", "page.tsx");
 
   test("the prompt gives a TEST, not just more examples", () => {
@@ -147,6 +150,8 @@ describe("a short answer is still an answer", () => {
   test("v24 predates it, and is kept (PRD 12.8)", () => {
     const v24 = F3("lib", "prompts", "onboarding-clarifier.v24.md");
     assert.ok(!/BRIEF IS NOT VAGUE/.test(v24));
+    const v25 = F3("lib", "prompts", "onboarding-clarifier.v25.md");
+    assert.ok(!/RESTING IS AN ANSWER/.test(v25), "v25 is kept as it was");
   });
 
   test("THE SAFETY NET: a question holds at most once", () => {

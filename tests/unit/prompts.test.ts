@@ -189,7 +189,7 @@ describe("the versioned prompt file", () => {
     assert.ok(v18.includes("mashed keyboard"), "v18 carries the v17 nonsense case");
     assert.ok(v18.includes("PIN NOTHING"), "v18 carries the v17 pin-nothing rule");
     assert.ok(v18.includes("profession        ->  occupation"), "v18 adds the field->key mapping");
-    assert.match(template, /onboarding-clarifier\.v25/);
+    assert.match(template, /onboarding-clarifier\.v26/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -548,10 +548,10 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v25.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v26.md"), "utf8");
 
-  test("v25 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v25.md");
+  test("v26 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v26.md");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
     assert.doesNotMatch(v17, /THE ONE THAT DIFFERS/, "v17 must not have been edited");
     const prevV20 = readFileSync(join(ROOT18, "onboarding-clarifier.v20.md"), "utf8");
@@ -616,7 +616,9 @@ describe("the clarifier prompt, live version", () => {
     const required = /required: \[([\s\S]*?)\]/.exec(route)![1];
     /* follow_up_grounds is metadata about the QUESTION, like follow_up -
        not a profile field anyone pins, so it has no mapping-table row. */
-    const meta = new Set(["distress", "verdict", "follow_up", "follow_up_grounds", "skip_questions"]);
+    /* `learned` is the model's own summary of the answer - metadata used
+       to check its verdict, never a field anyone pins. */
+    const meta = new Set(["distress", "verdict", "learned", "follow_up", "follow_up_grounds", "skip_questions"]);
     const fields = [...required.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter((f) => !meta.has(f));
     assert.ok(fields.length > 5, "parsed too few fields — the regex drifted");
     /* Two tables since v22: the pin-then-skip mapping, and the five LIST
@@ -638,7 +640,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v25.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v26.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));

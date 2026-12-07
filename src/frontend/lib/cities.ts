@@ -206,11 +206,43 @@ export const registryCitiesInState = (state: string): string[] =>
 /** The state a stored city answer belongs to, for hydrating the cascade. */
 export const stateOfCity = (name: string): string | null => cityByName(name)?.state ?? null;
 
-/** Case- and space-tolerant, exactly like an area name is matched. */
+/** Case- and space-tolerant, exactly like an area name is matched - and
+ *  tolerant of the "City, State" form the app stores.
+ *
+ *  PM 2026-12-07: "is the area dropdown now getting populated correctly
+ *  with all the areas in the city?" It was not. A person in
+ *  Visakhapatnam was served 305 Bengaluru areas.
+ *
+ *  Onboarding writes the city answer as "Visakhapatnam, Andhra Pradesh" -
+ *  the city picker builds it that way, so the state is never ambiguous.
+ *  This function only ever matched a BARE name, so that string resolved
+ *  to nothing, applyOnboardingAnswers ignored it ("an unknown city name
+ *  is ignored, never coerced"), and the person kept the default city.
+ *
+ *  So NO ONE'S city was ever set from onboarding. It looked correct for
+ *  Bengaluru only because Bengaluru is the default - the one city whose
+ *  users could not see the bug.
+ *
+ *  The state, when given, must MATCH: there is a Hyderabad in Telangana
+ *  and the registry must not hand back the wrong one because the city
+ *  halves are spelled alike. */
 export const cityByName = (name: string) => {
-  const key = cityNameKey(name);
+  const raw = (name ?? "").trim();
+  if (!raw) return undefined;
+
+  const comma = raw.indexOf(",");
+  const cityPart = comma < 0 ? raw : raw.slice(0, comma);
+  const statePart = comma < 0 ? "" : raw.slice(comma + 1).trim();
+
+  const key = cityNameKey(cityPart);
   if (!key) return undefined;
-  return (
-    CITIES.find((c) => cityNameKey(c.name) === key) ?? liveMap().get(key)
-  );
+
+  const found =
+    CITIES.find((c) => cityNameKey(c.name) === key) ?? liveMap().get(key);
+  if (!found) return undefined;
+  /* A state was named and it is not this city's: not a match. */
+  if (statePart && cityNameKey(found.state ?? "") !== cityNameKey(statePart)) {
+    return undefined;
+  }
+  return found;
 };

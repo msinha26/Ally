@@ -224,6 +224,15 @@ function extractionSchema(areaNames: string[]) {
             "Never a question about health, religion or caste, and never about a field the " +
             "person has already answered (see 'What the person has already told Ally').",
         },
+        learned: {
+          type: ["string", "null"],
+          description:
+            "In your own words, the ONE thing this answer told you about its question - " +
+            "\"she naps on weekends\", \"she works from home\". Null ONLY when the answer told " +
+            "you nothing at all (\"its ok fine\", \"normal\", a mashed keyboard). If you can " +
+            "finish \"she told me that ...\" with anything, write it here; an answer you can " +
+            "summarise is not a vague one.",
+        },
         follow_up_grounds: {
           type: "array",
           items: { type: "string" },
@@ -249,7 +258,7 @@ function extractionSchema(areaNames: string[]) {
         "profession", "native_place", "passion", "weekends", "hopes",
         "marital_status", "gender",
         "weekdays", "free_time", "moved_reason", "moved_with", "absolute_nos", "looking_for", "meeting_people",
-        "distress", "verdict", "follow_up", "follow_up_grounds", "skip_questions",
+        "distress", "verdict", "learned", "follow_up", "follow_up_grounds", "skip_questions",
       ],
       additionalProperties: false,
     },
@@ -436,10 +445,40 @@ export async function POST(request: Request) {
     if (followUpText && !followUp) {
       console.warn(`clarify: follow-up DISCARDED for question ${questionKey || "(none)"} - "${followUpText}" (grounds: ${JSON.stringify(grounds)}) refers to something the person never said; nothing was asked (PM 2026-12-07)`);
     }
+    /* THE VERDICT, CHECKED AGAINST THE MODEL'S OWN WORDS.
+     *
+     * PM 2026-12-07, twice: "I usually sleep a lot" and "I like to just
+     * take a nap" were called vague, which holds the screen and refuses
+     * to let her past a question she has answered.
+     *
+     * Three prompt versions did not settle it. Measured over six live
+     * runs each, v26 still called them vague 2/6 and 3/6 of the time:
+     * mistral-small is simply not reliable on this judgement, and more
+     * prompt wording was not going to make it so.
+     *
+     * So the app checks the model against ITSELF. It is asked to write,
+     * in its own words, the one thing the answer told it. If it can -
+     * "she naps on weekends" - then the answer said something, and a
+     * "vague" verdict contradicts the model's own summary. The summary
+     * wins, because it is the harder thing to produce.
+     *
+     * This reads the MODEL'S output, never her words, so PM rule
+     * 2026-12-04 is untouched - the same justification as the follow-up
+     * grounds check. It can only ever downgrade a NON-answer to an
+     * answer; nothing here can turn a real answer into a vague one. */
+    const learned = typeof (raw as Record<string, unknown>).learned === "string"
+      ? String((raw as Record<string, unknown>).learned).trim()
+      : "";
+    const saidVague = verdictOf(raw) === "vague" || verdictOf(raw) === "silent";
+    const contradicted = saidVague && learned.length > 0;
+    if (contradicted) {
+      console.warn(`clarify: verdict "${verdictOf(raw)}" OVERRIDDEN for ${questionKey || "(none)"} - the model also wrote learned="${learned}", so the answer said something (PM 2026-12-07)`);
+    }
+
     const result: ClarifyResult = {
       extracted,
       followUp,
-      verdict: verdictOf(raw),
+      verdict: contradicted ? "partial" : verdictOf(raw),
       source: "mistral",
       skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? []),
     };

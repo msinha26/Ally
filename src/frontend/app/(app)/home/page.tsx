@@ -32,7 +32,6 @@ import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
 import { AreaSelect } from "@/components/AreaSelect";
-import { AskBar } from "./AskBar";
 import { AskLocalsCta } from "@/components/AskLocals";
 
 /* This route reads live application state, so it is rendered per request. */
@@ -124,7 +123,13 @@ export default async function HomePage({
         </div>
       )}
 
-      <AskBar />
+      {/* PM 2026-12-07: "remove this section. it is not required in the
+          curation screen." The ask bar - "Find a place, sort an errand,
+          or build your routine" - sat between the greeting and the
+          curated rails, so the first thing on the screen was a box
+          asking what you want, above the answers Ally had already
+          prepared. Asking still has its own screen, reached from the
+          nav and from the ask-locals offers in the rails themselves. */}
 
       <div className="cols">
         {/* ═══════════════ LEFT: curated for you ═══════════════ */}
