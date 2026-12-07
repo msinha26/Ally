@@ -21,7 +21,7 @@ export type Confidence = "high" | "medium" | "low";
 export type SourceKind =
   | "checked_content" | "google_places" | "web_search"
   | "ally_records" | "local_answer" | "profile";
-export type ContentGroup = "area" | "home" | "essentials" | "transport" | "formalities";
+export type ContentGroup = "area" | "home" | "essentials" | "everyday" | "leisure" | "transport" | "formalities";
 export type PlanStepStatus = "todo" | "done" | "skipped" | "not_relevant";
 export type ThreadKind = "locals" | "housing" | "company" | "group";
 /** A thread freezes once its outcome is answered, or after 7 days with no
@@ -377,6 +377,10 @@ export interface ContentItem {
   lastCheckedAt: string;
   reviewDueAt: string;
   hint: string | null;
+  /** Information, not a to-do (PM feedback 2026-12-07 on fares): shown on the
+   *  settle-in screen as something to read, never counted in progress and
+   *  never offered a Done or Skip. */
+  informational?: boolean;
 }
 
 /** Local alias so the name Pick is free for the product concept. */
@@ -390,6 +394,12 @@ export interface PlanStep {
   position: number;
   status: PlanStepStatus;
   reorderNote: string | null;
+  /** A step the person added (PM feedback 2026-12-07): their own item, in
+   *  their own place in the sequence. Empty for Ally's checked-content steps. */
+  customTitle?: string | null;
+  /** Fractional positions let a custom step sit exactly before the item the
+   *  person chose without renumbering anything. */
+  createdAt?: string;
 }
 
 export interface RhythmSlot {

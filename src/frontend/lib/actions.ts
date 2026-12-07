@@ -395,6 +395,18 @@ export async function planStepAction(formData: FormData) {
   revalidatePath("/home");
 }
 
+/* The person's own item (PM feedback 2026-12-07): a title and the step it
+   should sit before, or empty for the end of the plan. */
+export async function planAddCustomAction(formData: FormData) {
+  await requireUser();
+  const title = String(formData.get("title") ?? "");
+  const beforeStepId = String(formData.get("beforeStepId") ?? "") || null;
+  if (!title.trim()) return;
+  store.addCustomPlanStep(title, beforeStepId);
+  revalidatePath("/plan");
+  revalidatePath("/home");
+}
+
 /* ---------------------------------------------------------------- rhythm --- */
 
 export async function addSlotAction(formData: FormData) {

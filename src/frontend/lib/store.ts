@@ -2002,42 +2002,129 @@ export function planView() {
   const p = profile();
   const steps = db().planSteps.filter((s) => s.userId === actingUserId());
 
-  const items = steps
-    .map((s) => ({ step: s, item: seed.contentItems.find((c) => c.id === s.contentItemId)! }))
-    // Only steps whose content applies to this person.
-    .filter(({ item }) => appliesTo(item, p));
+  /* A custom step (the person's own item) has no content item behind it; it
+     is shown wherever the person placed it in the sequence. Ally's steps
+     are shown only when the content applies: the PM's rule 2026-12-07 is
+     that nothing which depends on WHERE the person lives appears before a
+     place is found, and informational items are never plan steps at all. */
+  const rows = steps
+    .map((s) => {
+      if (s.customTitle) return { step: s, item: null as ContentItem | null };
+      const item = seed.contentItems.find((c) => c.id === s.contentItemId);
+      return item ? { step: s, item } : null;
+    })
+    .filter((x): x is { step: PlanStep; item: ContentItem | null } => x !== null)
+    .filter(({ step, item }) =>
+      step.customTitle ? true : item !== null && !item.informational && appliesTo(item, p));
 
-  const order: ContentItem["group"][] = ["area", "home", "essentials", "transport", "formalities"];
+  /* The PM's sequence (2026-12-07): housing first, then the home, then the
+     essential stores and medical, then everyday and personal, then food and
+     free time, then getting around, then formalities. Inside a group the
+     step's position is the sequence; positions are fractional between
+     seeded steps, so a person's own item sits exactly where they put it. */
+  const order: ContentItem["group"][] = ["area", "home", "essentials", "everyday", "leisure", "transport", "formalities"];
   const groups = order
     .map((g) => ({
       group: g,
-      steps: items
-        .filter(({ item }) => item.group === g)
-        .sort((a, b) => b.item.urgency - a.item.urgency)
-        .map(({ step, item }) => ({
-          id: step.id,
-          title: item.title,
-          status: step.status,
-          hint: item.hint,
-          reorderNote: step.reorderNote,
-          bodyMd: item.bodyMd,
-          phoneNumbers: item.phoneNumbers,
-          officialLinks: item.officialLinks,
-          source: {
-            name: "Ally checked content, Bengaluru",
-            lastCheckedAt: item.lastCheckedAt,
-            stale: new Date(item.reviewDueAt) < new Date(),
-          },
-          ownerName: item.ownerName,
-        })),
+      steps: rows
+        .filter(({ step }) => step.group === g)
+        .sort((a, b) => a.step.position - b.step.position)
+        .map(viewStep),
     }))
     .filter((g) => g.steps.length > 0);
+
+  /* Information, not a to-do (PM, 2026-12-07, on fares): the getting-around
+     section is something to read. It is not a step, has no Done or Skip,
+     and never counts in progress. */
+  const info = seed.contentItems
+    .filter((c) => c.informational && appliesTo(c, p))
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      bodyMd: item.bodyMd,
+      source: {
+        name: "Ally checked content, Bengaluru",
+        lastCheckedAt: item.lastCheckedAt,
+        stale: new Date(item.reviewDueAt) < new Date(),
+      },
+      ownerName: item.ownerName,
+    }));
 
   const all = groups.flatMap((g) => g.steps);
   return {
     groups,
+    info,
+    hasPlace: p.hasPlace,
     progress: { done: all.filter((s) => s.status === "done").length, total: all.length },
   };
+}
+
+/** One row of the plan, from a checked-content step or the person's own. */
+function viewStep({ step, item }: { step: PlanStep; item: ContentItem | null }) {
+  if (item === null) {
+    return {
+      id: step.id,
+      title: step.customTitle!,
+      custom: true,
+      status: step.status,
+      hint: null,
+      reorderNote: step.reorderNote,
+      bodyMd: "Something you added to your own plan. Ally will not invent details for it - ask locals for the specifics.",
+      phoneNumbers: [] as string[],
+      officialLinks: [] as Array<{ label: string; url: string }>,
+      source: {
+        name: "You added this",
+        lastCheckedAt: (step.createdAt ?? nowIso()).slice(0, 10),
+        stale: false,
+      },
+      ownerName: "You",
+    };
+  }
+  return {
+    id: step.id,
+    title: item.title,
+    custom: false,
+    status: step.status,
+    hint: item.hint,
+    reorderNote: step.reorderNote,
+    bodyMd: item.bodyMd,
+    phoneNumbers: item.phoneNumbers,
+    officialLinks: item.officialLinks,
+    source: {
+      name: "Ally checked content, Bengaluru",
+      lastCheckedAt: item.lastCheckedAt,
+      stale: new Date(item.reviewDueAt) < new Date(),
+    },
+    ownerName: item.ownerName,
+  };
+}
+
+/** The person's own item, placed before the step they named (PM 2026-12-07,
+ *  verbatim: "the user can have an option to add any item ... the user can
+ *  have, should have the option to update it" - a dancer's dance class can
+ *  sit before any item in the sequence). A fractional position puts it
+ *  exactly there without renumbering anything. */
+export function addCustomPlanStep(title: string, beforeStepId: string | null): void {
+  const userId = actingUserId();
+  const clean = title.trim();
+  if (!clean) return;
+  const d = db();
+  const mine = d.planSteps.filter((s) => s.userId === userId);
+  let group: PlanStep["group"] = "leisure";
+  let position: number;
+  if (beforeStepId) {
+    const before = mine.find((s) => s.id === beforeStepId);
+    if (!before) return;
+    group = before.group;
+    position = before.position - 0.5;
+  } else {
+    position = mine.reduce((m, s) => Math.max(m, s.position), 0) + 1;
+  }
+  d.planSteps.push({
+    id: `ps-${userId}-x${mine.length + 1}-${Date.now() % 100000}`,
+    userId, contentItemId: "", customTitle: clean, group, position,
+    status: "todo", reorderNote: null, createdAt: nowIso(),
+  });
 }
 
 function appliesTo(item: ContentItem, p: Profile): boolean {

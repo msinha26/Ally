@@ -444,11 +444,34 @@ const reviewDue = new Date(Date.now() + 70 * 86_400_000).toISOString().slice(0, 
 const reviewOverdue = daysAgo(10).slice(0, 10);
 
 export const contentItems: ContentItem[] = [
+  /* PM feedback 2026-12-07, verbatim: "come up with a list of settle in
+     things to do in a city when you have moved in and show it in the
+     sequence of when those items have to be looked into. For example,
+     housing becomes the first thing. If housing becomes the first thing,
+     then obviously showing movie theater, where the theater for plays are,
+     is the secondary thing. Firstly, house. Now, after house, what? ...
+     stores nearby, essential stores, grocery stores, medical stores,
+     hospital. Then it could be salons, apparel, garment store, everyday
+     item store. Or it could also be certain malls. Then it could be
+     eateries and cafes and, you know, parks."
+
+     So the array below IS the sequence: housing, then home setup, then
+     essential stores and medical, then everyday and personal, then food
+     and free time, then getting around, then formalities. planView sorts
+     each group by the step's position, which is this array's order.
+
+     And every item that depends on WHERE the person lives (PM, verbatim:
+     "if the user has not found the place yet to stay, then in that case,
+     asking him to find pharmacy store, MetroCard is not required because
+     it depends upon where the user is choosing to live") carries
+     appliesWhen: { hasPlace: true }: it appears only once a place is
+     found. The one item that never depends on it - choosing the place -
+     shows while there is none. */
   {
     id: "ci-area", cityId: CITY_ID, group: "area", title: "Choose where to live",
     bodyMd: "Pick an area by travel time to your office rather than by distance. Bengaluru traffic makes 8 km feel like 40 minutes at peak. Ask locals what a lane is like after dark before you commit.",
     phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: false },
-    urgency: 95, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
+    urgency: 95, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewOverdue,
     hint: "Ideally in your first two weeks",
   },
   {
@@ -456,7 +479,7 @@ export const contentItems: ContentItem[] = [
     bodyMd: "Book a connection with an internet provider that serves your building. Installation usually needs your address proof and takes two to five days.",
     phoneNumbers: ["1800 102 5252 (ACT)", "198 (Airtel)"],
     officialLinks: [{ label: "ACT Fibernet", url: "https://www.actcorp.in" }, { label: "Airtel Broadband", url: "https://www.airtel.in/broadband" }],
-    appliesWhen: {}, urgency: 85, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
+    appliesWhen: { hasPlace: true }, urgency: 85, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
     hint: "Ideally within your first week",
   },
   {
@@ -464,41 +487,100 @@ export const contentItems: ContentItem[] = [
     bodyMd: "BESCOM supplies electricity in Bengaluru. If you are renting, the account usually stays in the owner's name and you pay through them. Ask who pays and how before you move in.",
     phoneNumbers: ["1912 (BESCOM helpline)"],
     officialLinks: [{ label: "BESCOM", url: "https://bescom.karnataka.gov.in" }],
-    appliesWhen: {}, urgency: 80, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+    appliesWhen: { hasPlace: true }, urgency: 80, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
+    hint: null,
   },
   {
     id: "ci-gas", cityId: CITY_ID, group: "home", title: "Get a gas connection",
     bodyMd: "A new domestic LPG connection needs address proof and an ID. A piped connection may already exist in newer buildings, so check before you book a cylinder.",
     phoneNumbers: ["1906 (LPG emergency)"],
     officialLinks: [{ label: "Indane", url: "https://cx.indianoil.in" }],
-    appliesWhen: {}, urgency: 70, ownerName: "Content team", lastCheckedAt: reviewOverdue, reviewDueAt: reviewOverdue,
-    hint: null,
+    appliesWhen: { hasPlace: true }, urgency: 70, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
   },
   {
-    id: "ci-sim", cityId: CITY_ID, group: "essentials", title: "Get a local SIM",
-    bodyMd: "Take your ID and a passport photo to any operator store. A prepaid SIM is usually active within a few hours. You will need a local address for the verification call.",
-    phoneNumbers: [], officialLinks: [], appliesWhen: {},
-    urgency: 90, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
-    hint: "Ideally in your first few days",
+    id: "ci-grocery", cityId: CITY_ID, group: "essentials", title: "Find a grocery store nearby",
+    bodyMd: "The first errand is a grocery run: find the store you will actually walk to, and the one that stays open late. Most neighbourhoods also have a vegetable vendor on the same street.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 88, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
+    hint: "Your first few days",
   },
   {
-    id: "ci-doctor", cityId: CITY_ID, group: "essentials", title: "Find a doctor and pharmacy nearby",
-    bodyMd: "Register with a clinic within walking distance before you need one. Most areas have a 24-hour pharmacy; find yours now rather than at 2 am.",
-    phoneNumbers: ["108 (ambulance)"], officialLinks: [], appliesWhen: {},
+    id: "ci-doctor", cityId: CITY_ID, group: "essentials", title: "Find a doctor and medical store nearby",
+    bodyMd: "Register with a clinic within walking distance before you need one. Most areas have a 24-hour medical store; find yours now rather than at 2 am.",
+    phoneNumbers: ["108 (ambulance)"], officialLinks: [], appliesWhen: { hasPlace: true },
     urgency: 75, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-hospital", cityId: CITY_ID, group: "essentials", title: "Know your nearest hospital",
+    bodyMd: "Find the closest hospital with an emergency room before you need it, and check how long it takes at the hour you would actually go. Save the address in your phone.",
+    phoneNumbers: ["108 (ambulance)"], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 74, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-household", cityId: CITY_ID, group: "everyday", title: "Find an everyday-items store",
+    bodyMd: "Cleaning supplies, utensils, a bucket, a doormat: the everyday things a new place never has. The neighbourhood general store usually carries most of it.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 65, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-salon", cityId: CITY_ID, group: "everyday", title: "Find a salon nearby",
+    bodyMd: "Find the salon you will actually go back to: the one close enough to walk to for a haircut without booking ahead.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 60, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-apparel", cityId: CITY_ID, group: "everyday", title: "Find apparel stores or a mall nearby",
+    bodyMd: "Garment stores for the everyday kind of shopping, and which mall is on your route when you need the bigger one. Malls also double as an escape from the heat.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 55, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-eateries", cityId: CITY_ID, group: "leisure", title: "Find eateries you like nearby",
+    bodyMd: "The quick-bite place, the tiffin option, the delivery apps that reach your street: the food you will actually eat on a Tuesday, not the special-occasion list.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 50, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-parks", cityId: CITY_ID, group: "leisure", title: "Find cafes and parks nearby",
+    bodyMd: "A cafe with a table you can sit at, and a park for the mornings you want open air. These are the places that turn a postcode into a neighbourhood.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 45, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  {
+    id: "ci-theatre", cityId: CITY_ID, group: "leisure", title: "Find movie theatres and play houses",
+    bodyMd: "The cinema on your side of the city, and where the plays are staged. Book apps show both; the theatre itself is the part worth knowing the way to.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: true },
+    urgency: 40, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+  },
+  /* PM feedback 2026-12-07 on fares, verbatim: "rather than telling the
+     user that you have to find the rates, that depends upon which area he
+     is staying ... it depends upon if he is taking Ola, Uber. Then in that
+     case, it will depend upon the peak hour ... Only if certain cabs ...
+     go by a meter, then in that case, we can say the meter reading is
+     this ... we can just mention in a section pertaining to travel that
+     the mode of transport ... which is available ... you have to find the
+     latest information. If Ola is used, If Uber is used, if Rapido is
+     used, if Namayat is used in that area ... you can say that in case
+     those taxis are used ... which go by a meter, then normally this is
+     the rate per kilometer ... this should be just an information in the
+     settle in. It's not a plan." So: information, never a task. */
+  {
+    id: "ci-getting-around", cityId: CITY_ID, group: "transport", title: "Getting around Bengaluru",
+    bodyMd: "App cabs and autos - Ola, Uber, Rapido and Namma Yatri - run across the city. Their fares are set by the app and change with demand: at peak hours you pay more, so the estimate you see on the app before you book is the latest information there is, and there is no fixed rate to look up. Autos and meter taxis run at a rate per kilometre fixed by the state transport authority (a minimum for the first stretch, then per km); ask the driver to run by meter, and the rate card the driver carries names it. This is information, not a to-do: nothing here to tick off.",
+    phoneNumbers: [], officialLinks: [], appliesWhen: {},
+    urgency: 0, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+    informational: true,
   },
   {
     id: "ci-metro", cityId: CITY_ID, group: "transport", title: "Get a metro card",
     bodyMd: "Namma Metro sells a stored-value card at any station counter. It is cheaper than tokens and saves queuing at peak.",
     phoneNumbers: [], officialLinks: [{ label: "BMRCL", url: "https://english.bmrc.co.in" }],
-    appliesWhen: {}, urgency: 60, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
+    appliesWhen: { hasPlace: true }, urgency: 60, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
   },
-  {
-    id: "ci-autos", cityId: CITY_ID, group: "transport", title: "Learn the usual auto fares",
-    bodyMd: "Autos should run by meter: a minimum for the first 2 km, then per kilometre after that. Many will quote a flat price instead. Knowing the usual fare for your regular trips is the fastest way to stop overpaying.",
-    phoneNumbers: [], officialLinks: [], appliesWhen: {},
-    urgency: 55, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
-  },
+  /* The SIM step is gone and must never come back (PM feedback 2026-12-07,
+     verbatim: "if the user is moving from one state to another, he will
+     never need a new SIM. That suggestion should never be given.") A
+     number works everywhere in India; a new one is never a settle-in step. */
   {
     id: "ci-frro", cityId: CITY_ID, group: "formalities", title: "Register with the FRRO",
     bodyMd: "If you hold a visa valid for more than 180 days you must register with the Foreigners Regional Registration Office, usually within 14 days of arrival. Book the appointment online before you go.",

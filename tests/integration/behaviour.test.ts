@@ -572,13 +572,19 @@ describe("the settle-in plan (R-20)", () => {
 
   test("marking a step done changes the progress count", async () => {
     asNewcomer();
-    const before = store.planView().progress.done;
-    /* Not the "choose where to live" step: marking that one also records
-       that a place was found, which re-ranks the plan (PRD 7.2 S13) and
-       legitimately moves the count. A plain step is the honest case. */
-    const todo = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo" && !/Choose where to live/.test(s.title))!;
+    /* PM feedback 2026-12-07: while there is no place, the only step is
+       choosing one; everything else depends on where the person will live.
+       Completing it records a place was found (PRD 7.2 S13 re-rank included)
+       and reveals the dependent steps; the completed housing step itself
+       leaves the plan, because its own rule is hasPlace: false. */
+    const housing = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
+    store.setPlanStep(housing.id, "done");
+    const after = store.planView();
+    assert.equal(after.progress.done, 0, "the completed housing step leaves the plan");
+    assert.ok(after.progress.total > 1, "finding a place reveals the steps that depend on it");
+    const todo = after.groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
     store.setPlanStep(todo.id, "done");
-    assert.equal(store.planView().progress.done, before + 1);
+    assert.equal(store.planView().progress.done, 1);
   });
 
   test("every step shows a named owner", async () => {
