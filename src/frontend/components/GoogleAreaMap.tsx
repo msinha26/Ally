@@ -104,6 +104,11 @@ export function GoogleAreaMap({
           Size: new (w: number, h: number) => unknown;
           Point: new (x: number, y: number) => unknown;
         };
+        /* Literal hex, and it has to be: these are serialised into an
+           SVG data: URI for a Google Maps marker, which is rendered
+           outside the document. A CSS custom property has no cascade to
+           resolve against there, so var(--x) would paint nothing. The one
+           place in the app where a token is the wrong answer. */
         const PIN_BLUE = "#1b3b6f";
         const PIN_RED = "#d0312d";
         const teardrop = (fill: string, width: number) => {

@@ -148,7 +148,7 @@ export function ChatPane({
           </div>
         )}
 
-        <div style={{ alignSelf: "center", fontSize: 12, padding: "6px 12px", borderRadius: 999, background: "#efeff2", color: "var(--ink-muted)", textAlign: "center" }}>
+        <div style={{ alignSelf: "center", fontSize: 12, padding: "6px 12px", borderRadius: 999, background: "var(--neutral-bg)", color: "var(--ink-muted)", textAlign: "center" }}>
           Numbers are hidden. Share yours only if you want to.
         </div>
 

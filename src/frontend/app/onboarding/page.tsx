@@ -587,7 +587,7 @@ export default function OnboardingPage() {
                   state={cityState}
                   onState={setCityState}
                 />
-                <hr style={{ margin: "4px 0 0", border: 0, borderTop: "1px solid var(--line, #e5e5e5)", width: "100%" }} />
+                <hr style={{ margin: "4px 0 0", border: 0, borderTop: "1px solid var(--border)", width: "100%" }} />
               </div>
             )}
 
@@ -699,26 +699,22 @@ export default function OnboardingPage() {
                     ? citiesInState(st).map((c) => <option key={c} value={c}>{c}</option>)
                     : null)(placeStateOf(current))}
                 </select>
-                {/* No list holds every town in India (PM request 2026-12-03:
-                    "all the cities are not listed" — Chhapra, Bihar was
-                    refused). Once the state is picked, the person can type
-                    their own city: the state is validated because it was
-                    picked, and the city is their words. */}
-                <input
-                  className="input"
-                  type="text"
-                  placeholder={placeStateOf(current) ? "City not listed? Type it here" : "Select a state first"}
-                  value={((st, ct) =>
-                    st && ct && !citiesInState(st).includes(ct) ? ct : ""
-                  )(placeStateOf(current), placeCityOf(current))}
-                  onChange={(e) =>
-                    setDraft(e.target.value.trim()
-                      ? `${e.target.value}, ${placeStateOf(current)}`
-                      : (placeStateOf(current) ?? ""))
-                  }
-                  disabled={!placeStateOf(current)}
-                  aria-label={`${prompt} — city if not listed`}
-                />
+                {/* The free-text "City not listed? Type it here" box that
+                    used to sit here is GONE (PM 2026-12-07: "pls remove this
+                    section. Select state first can be a subtext").
+
+                    It existed for PM rule 2026-12-03 - "all the cities are
+                    not listed", when Chhapra, Bihar was refused by a short
+                    dropdown. The LGD import closed that gap: the baseline now
+                    ships 5,129 cities, 267 of them in Bihar, and BOTH
+                    spellings of Chhapra are in it. A fallback for a list that
+                    no longer falls short is just a third box to read past.
+                    The hint below replaces it. */}
+                <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                  {placeStateOf(current)
+                    ? `Every city and town in ${placeStateOf(current)} is listed.`
+                    : "Select a state first, then pick your city."}
+                </span>
               </>
               ))}
 

@@ -89,6 +89,14 @@ def normalise(raw: str) -> str:
                "greater hyderabad": "Hyderabad", "greater visakhapatnam": "Visakhapatnam",
                "greater warangal": "Warangal", "greater bengaluru": "Bengaluru"}
     n = GREATER.get(n.lower(), n)
+    # The LGD carries a handful of rows shouted in caps ("AMDABAD") among
+    # title-cased neighbours. In a dropdown that reads as a mistake, so a
+    # word that is ALL CAPS and longer than three letters is title-cased.
+    # Three or fewer is left alone, because those are real initialisms.
+    n = " ".join(
+        w.title() if w.isupper() and len(w) > 3 and w.isalpha() else w
+        for w in n.split()
+    )
     return n
 
 
@@ -128,23 +136,39 @@ def main(src_dir: str) -> None:
     prev_path = os.path.join(os.path.dirname(__file__), "..", "lib", "stateCitiesBaseline.ts")
     try:
         prev = open(prev_path).read()
-        blob = prev[prev.index("BASELINE_STATE_CITIES"):]
-        # Tolerant on purpose: the file this replaces was hand-written TS,
-        # with unquoted keys ("Assam:") and trailing commas, so json.loads
-        # cannot read it. Walk the state headings and the tuples under each.
-        cur = None
-        for m in re.finditer(
-            r'^\s{2}"?([A-Za-z][A-Za-z .&\-]*?)"?:\s*\[|\["([^"]+)",\s*(-?[\d.]+),\s*(-?[\d.]+)\]',
-            blob, re.M,
-        ):
-            if m.group(1):
-                cur = m.group(1).strip()
-                prev_names.setdefault(cur, [])
-            elif cur:
-                known[(cur.lower(), m.group(2).lower())] = (float(m.group(3)), float(m.group(4)))
-                prev_names[cur].append(m.group(2))
+        blob = prev[prev.index("= {") + 2 : prev.rindex("};") + 1]
+        # TWO formats have to parse here, and missing either one silently
+        # DROPS data rather than failing: the first run read a hand-written
+        # TS file (unquoted keys, trailing commas) that json cannot take;
+        # every run after that reads this script's own JSON output, where a
+        # coordinate may be null. A regex written for `["Name", 12.3, 45.6]`
+        # matched nothing in the JSON-with-nulls form, and a re-run quietly
+        # lost 659 positions and 108 cities - Calangute among them - while
+        # reporting success. Try JSON first, fall back to the regex.
+        rows_by_state = {}
+        try:
+            rows_by_state = json.loads(blob)
+        except json.JSONDecodeError:
+            cur = None
+            for m in re.finditer(
+                r'^\s{2}"?([A-Za-z][A-Za-z .&\-]*?)"?:\s*\[|\["([^"]+)",\s*(-?[\d.]+),\s*(-?[\d.]+)\]',
+                blob, re.M,
+            ):
+                if m.group(1):
+                    cur = m.group(1).strip()
+                    rows_by_state.setdefault(cur, [])
+                elif cur:
+                    rows_by_state[cur].append([m.group(2), float(m.group(3)), float(m.group(4))])
+        for st, rows in rows_by_state.items():
+            prev_names.setdefault(st, [])
+            for row in rows:
+                if not row:
+                    continue
+                prev_names[st].append(row[0])
+                if len(row) == 3 and isinstance(row[1], (int, float)) and isinstance(row[2], (int, float)):
+                    known[(st.lower(), row[0].lower())] = (row[1], row[2])
     except Exception as e:                       # first run, or a reformat
-        print(f"  (no previous coordinates to keep: {type(e).__name__})")
+        print(f"  (no previous baseline to carry forward: {type(e).__name__})")
 
     # UNION, not replace. The hand-written baseline held places the LGD does
     # not: Calangute is a census town, not an urban local body, and so are

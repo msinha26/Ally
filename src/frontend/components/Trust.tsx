@@ -142,7 +142,7 @@ export function LikeButton({ pickId, liked, back }: { pickId: string; liked: boo
         style={{
           font: "inherit", fontSize: 12, minHeight: 24, padding: "4px 0", cursor: liked ? "default" : "pointer",
           border: "none", background: "none",
-          color: liked ? "var(--lantern-ink, var(--accent-deep))" : "var(--accent-deep)",
+          color: liked ? "var(--lantern-ink)" : "var(--accent-deep)",
         }}
       >
         {liked ? "♥ Liked" : "♡ Like"}

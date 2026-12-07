@@ -5120,7 +5120,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "DHARI",
+      "Dhari",
       null,
       null
     ],
@@ -5625,7 +5625,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "TANKARA",
+      "Tankara",
       null,
       null
     ],
@@ -9943,7 +9943,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "HIREBAGEWADI",
+      "Hirebagewadi",
       null,
       null
     ],
@@ -18332,7 +18332,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "AMDABAD",
+      "Amdabad",
       null,
       null
     ],
@@ -18447,7 +18447,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "BARARI",
+      "Barari",
       null,
       null
     ],
@@ -18762,7 +18762,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       85.0
     ],
     [
-      "GHANSHYAMPUR",
+      "Ghanshyampur",
       null,
       null
     ],
@@ -18842,7 +18842,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "HAYAGHAT",
+      "Hayaghat",
       null,
       null
     ],
@@ -18892,7 +18892,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       86.49
     ],
     [
-      "JAMHAUR",
+      "Jamhaur",
       null,
       null
     ],
@@ -18947,12 +18947,12 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "KAKO",
+      "Kako",
       null,
       null
     ],
     [
-      "KAMTAUL Ahiyari",
+      "Kamtaul Ahiyari",
       null,
       null
     ],
@@ -19062,7 +19062,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "KUSHESWAR ASTHAN EAST",
+      "Kusheswar Asthan East",
       null,
       null
     ],
@@ -19087,7 +19087,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "MADANPUR",
+      "Madanpur",
       null,
       null
     ],
@@ -19417,7 +19417,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "ROHTAS",
+      "Rohtas",
       null,
       null
     ],
@@ -19547,7 +19547,7 @@ export const BASELINE_STATE_CITIES: Readonly<Record<string, readonly BaselineRow
       null
     ],
     [
-      "SINGHWARA",
+      "Singhwara",
       null,
       null
     ],

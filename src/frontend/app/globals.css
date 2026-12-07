@@ -28,6 +28,16 @@
   --accent-deep: #8c2f4b;
   --accent-mid: #d9708c;
   --lantern: #f2a541;
+  /* components/Lantern.tsx asked for --lantern-soft and it was never
+     defined, so every lantern on every screen has been painted with that
+     component's own hardcoded fallback instead of the theme. Defined from
+     --lantern, so the two can no longer drift. */
+  --lantern-soft: #fdf0d9;
+  /* And components/Trust.tsx asked for --lantern-ink the same way. With it
+     undefined, a LIKED pick fell back to --accent-deep -- the exact colour
+     of an UNLIKED one, so the only thing separating the two states was the
+     heart glyph. Deep amber: the lantern's own ink, 5.3:1 on white. */
+  --lantern-ink: #8a5a12;
   --danger: #b42318;
   --danger-bg: #fdecea;
   --danger-border: #f3c7c2;

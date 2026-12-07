@@ -35,12 +35,12 @@ export function VerifyBadge({ verified }: { verified: boolean }) {
       <title>Not verified yet</title>
       {/* A soft backing disc first, so the outline reads as a shape on
           the page instead of a faint ring of dots. */}
-      <circle cx="8" cy="8" r="8" fill="#f1f3f5" />
+      <circle cx="8" cy="8" r="8" fill="var(--neutral-bg)" />
       <circle
         cx="8" cy="8" r="6.2" fill="#fff"
-        stroke="#6b7280" strokeWidth="1.8"
+        stroke="var(--ink-muted)" strokeWidth="1.8"
       />
-      <circle cx="8" cy="8" r="2.4" fill="none" stroke="#6b7280" strokeWidth="1.6" />
+      <circle cx="8" cy="8" r="2.4" fill="none" stroke="var(--ink-muted)" strokeWidth="1.6" />
     </svg>
   );
 }
