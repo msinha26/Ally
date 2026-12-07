@@ -26,7 +26,7 @@ const ROOT_FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
 
 import { joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import * as clarify from "../../src/frontend/lib/clarify.ts";
-import { notedLines, sanitizeExtracted, validSkips, verdictOf, type UpcomingQuestion } from "../../src/frontend/lib/clarify.ts";
+import { LIST_QUESTIONS, notedLines, sanitizeExtracted, validSkips, verdictOf, type UpcomingQuestion } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
 
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no
@@ -305,5 +305,49 @@ describe("v17: verdictOf reads only the four allowed verdicts", () => {
     assert.equal(verdictOf({}), null);
     assert.equal(verdictOf(null), null);
     assert.equal(verdictOf("vague"), null);
+  });
+});
+
+describe("a LIST question is never skipped, whatever the model says", () => {
+  /* The biryani rule, enforced in code. A question that holds a list is
+     never finished by naming one item: it must come back with what was
+     said already highlighted, so the person can add more.
+
+     This lives in validSkips, not only in the prompt, because three
+     successive prompt versions failed to hold it. Told "I love Punjabi
+     food", the live model kept naming food_veg in skip_questions - v21
+     said it in instruction 2, in the PARTIAL definition, and in a
+     dedicated note, and it was still skipped. It is a property of the
+     QUESTION, like the mandatory check beside it, so code is the right
+     place; no answer is read here. */
+  const up = (key: string, mandatory = false) => ({ key, prompt: key, mandatory });
+
+  test("every list question is refused, even when the model names it", () => {
+    for (const key of LIST_QUESTIONS) {
+      assert.deepEqual(validSkips([key], [up(key)]), [], `${key} must never be skipped`);
+    }
+  });
+
+  test("a non-list question is still skippable", () => {
+    assert.deepEqual(validSkips(["weekdays"], [up("weekdays")]), ["weekdays"]);
+    assert.deepEqual(validSkips(["occupation"], [up("occupation")]), ["occupation"]);
+  });
+
+  test("the list questions are dropped and the rest kept, in one call", () => {
+    const got = validSkips(
+      ["food_veg", "weekdays", "languages", "moved_reason"],
+      [up("food_veg"), up("weekdays"), up("languages"), up("moved_reason")],
+    );
+    assert.deepEqual(got, ["weekdays", "moved_reason"]);
+  });
+
+  test("a mandatory question is still refused too", () => {
+    assert.deepEqual(validSkips(["weekdays"], [up("weekdays", true)]), []);
+  });
+
+  /* The five are exactly the multi-valued ones the PARTIAL rule names. */
+  test("the list is the five multi-valued questions", () => {
+    assert.deepEqual([...LIST_QUESTIONS].sort(),
+      ["absolute_nos", "food_veg", "languages", "looking_for", "meeting_people"]);
   });
 });

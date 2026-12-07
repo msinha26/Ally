@@ -2684,7 +2684,17 @@ export function applyOnboardingAnswers(
     "I'm a homemaker, not working right now": "other",
   };
   if (answers.moved_reason && answers.moved_reason !== "Something else") {
-    p.movedReason = MOVED_REASON[answers.moved_reason.trim()] ?? "other";
+    const said = answers.moved_reason.trim();
+    /* Two shapes reach here. The CHIP sends its whole sentence ("I moved
+       for a job"); the AI review sends the CODE already ("job"), because
+       the clarify schema pins moved_reason as the same four-value enum the
+       column uses. Without this, a pinned code missed the lookup and
+       collapsed to "other" - the review would have recognised the reason
+       and then stored the wrong one. */
+    const CODES = ["job", "transfer", "study", "other"] as const;
+    p.movedReason = (CODES as readonly string[]).includes(said)
+      ? (said as (typeof CODES)[number])
+      : MOVED_REASON[said] ?? "other";
   }
   /* Openness: any "Yes, ..." opens; "Not right now" closes. */
   if (answers.open_to_meet) p.openToPeople = /^yes/i.test(answers.open_to_meet);

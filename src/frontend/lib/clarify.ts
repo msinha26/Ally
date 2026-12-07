@@ -223,6 +223,12 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     const v = clean(r.free_time, 240);
     if (v) out.free_time = v;
   }
+  if (!answers.moved_reason) {
+    /* A code, validated against the same four the union and the database
+       enum allow - never the chip's whole sentence. */
+    const v = typeof r.moved_reason === "string" ? r.moved_reason : "";
+    if (["job", "transfer", "study", "other"].includes(v)) out.moved_reason = v;
+  }
   if (!answers.moved_with) {
     const v = clean(r.moved_with, 120);
     if (v) out.moved_with = v;
@@ -250,9 +256,30 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     R-03 divergence is a PM decision, not the model's), never a
     duplicate. PM rule 2026-12-04: no deterministic coverage check
     grounds or vetoes a skip — the review's judgement is the judgement. */
+/** Questions that hold a LIST, so naming one item never finishes them.
+ *
+ *  A PARTIAL answer pins what was said and the question comes back with
+ *  those answers highlighted, so the person can add more - the PM's biryani
+ *  rule (2026-12-04: "it can happen that the user likes biryani also, and
+ *  chicken also, and Chinese also, and the user just typed one answer").
+ *
+ *  This is enforced in CODE because three successive prompt versions failed
+ *  to enforce it: told "I love Punjabi food", the model kept naming food_veg
+ *  in skip_questions, and the eating screen never came back. That is not a
+ *  deterministic reading of the person's words - no answer is inspected
+ *  here. It is a property of the QUESTION, exactly like the mandatory check
+ *  on the line above it, and it belongs in the same place. */
+export const LIST_QUESTIONS: readonly string[] = [
+  "food_veg", "looking_for", "languages", "meeting_people", "absolute_nos",
+];
+
 export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): string[] {
   if (!Array.isArray(requested)) return [];
-  const skippable = new Set(upcoming.filter((q) => !q.mandatory).map((q) => q.key));
+  const skippable = new Set(
+    upcoming
+      .filter((q) => !q.mandatory && !LIST_QUESTIONS.includes(q.key))
+      .map((q) => q.key),
+  );
   return [...new Set(requested)].filter(
     (k): k is string => typeof k === "string" && skippable.has(k)
   );

@@ -140,6 +140,21 @@ function extractionSchema(areaNames: string[]) {
           description:
             "What they do with a free EVENING, in their own words, only if the answer says. Null otherwise.",
         },
+        /* The reason for the move, as a CODE matching lib/types.ts's union
+           and the profiles.moved_reason enum. The prompt has told the
+           model to SKIP moved_reason since v9, but there was no field to
+           pin it into - so its own rule ("the field goes WITH the skip or
+           the answer is lost") was broken for this one key, and the
+           reason was lost every time it was recognised. */
+        moved_reason: {
+          type: ["string", "null"],
+          enum: ["job", "transfer", "study", "other", null],
+          description:
+            "WHY they are moving, as a code, only if the answer says: " +
+            "'job' their own job, 'transfer' their own posting moved, " +
+            "'study' studies, 'other' anything else including a spouse's or " +
+            "family's move. Null when the answer does not say.",
+        },
         moved_with: {
           type: ["string", "null"],
           description:
@@ -221,7 +236,7 @@ function extractionSchema(areaNames: string[]) {
         "home_area", "food_veg", "languages", "food_drink",
         "profession", "native_place", "passion", "weekends", "hopes",
         "marital_status", "gender",
-        "weekdays", "free_time", "moved_with", "absolute_nos", "looking_for", "meeting_people",
+        "weekdays", "free_time", "moved_reason", "moved_with", "absolute_nos", "looking_for", "meeting_people",
         "distress", "verdict", "follow_up", "skip_questions",
       ],
       additionalProperties: false,
