@@ -1167,6 +1167,23 @@ export const QUESTIONS: Question[] = [
   {
     key: "helper_role", group: "helping",
     prompt: "Would you be open to being reached by newcomers?",
+    /* PM instruction 2026-12-07, verbatim: "THIS QUESTION MUST BE
+       REPHRASED FOR NEW USERS TO SAY 'ARE YOU OPEN TO HELPING NEW
+       PEOPLE ONE YOU SETTLE IN THE CITY AND ARE COMFORTABLE?' NOT
+       APPEAR."
+       The 2026-12-04 complaint ("WHY SHOULD THIS QUESTION APPEAR FOR A
+       USER WHO HERSELF IS A NEWCOMER?") was read by clarifier v15 as
+       "do not ask a newcomer this", and the AI review skipped it. The
+       real objection was the WORDING: being "reached by newcomers"
+       reads as absurd to someone who arrived last week. Asked as a
+       thing for LATER, it is a fair question for a newcomer - and a
+       newcomer is exactly who becomes a local a year from now, so
+       removing it loses the people Ally most needs. v20 retires the
+       skip; this rewords instead. */
+    promptFor: (a) =>
+      a.is_new === IS_NEW_YES
+        ? "Once you've settled in and feel comfortable, would you be open to helping people who are new here?"
+        : "Would you be open to being reached by newcomers?",
     help: "You can answer for later, once you feel settled. Saying no means you're never surfaced to anyone.",
     type: "choice",
     options: ["Answer questions about my area", "Be company for someone", "Both", "Neither"],

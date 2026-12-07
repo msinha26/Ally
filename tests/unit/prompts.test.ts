@@ -188,7 +188,7 @@ describe("the versioned prompt file", () => {
     assert.ok(v18.includes("mashed keyboard"), "v18 carries the v17 nonsense case");
     assert.ok(v18.includes("PIN NOTHING"), "v18 carries the v17 pin-nothing rule");
     assert.ok(v18.includes("profession        ->  occupation"), "v18 adds the field->key mapping");
-    assert.match(template, /onboarding-clarifier\.v19/);
+    assert.match(template, /onboarding-clarifier\.v20/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -271,7 +271,7 @@ describe("the versioned prompt file", () => {
     assert.match(template, /The bar is SAID, not likely/);
   });
 
-  test("the newcomer-not-helper rule is in the live version (v15, PM report 2026-12-04)", () => {
+  test("the newcomer-not-helper rule is RETIRED in the live version (v20, PM 2026-12-07)", () => {
     /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 6.13.15
        PM", verbatim: 'WHY SHOULD THIS QUESTION APPEAR FOR A USER WHO
        HERSELF IS A NEWCOMER?' - she is a newcomer herself, and the
@@ -288,12 +288,33 @@ describe("the versioned prompt file", () => {
        never for any other question. No deterministic rule reads the
        free text (PM rule 2026-12-04); the recognition is the AI
        review's alone. */
-    assert.match(template, /A newcomer is the person the helpers help, not a helper yet/);
-    assert.match(template, /name helper_role in\s+skip_questions/);
-    assert.match(template, /NEVER\s+name it for someone whose words say they have lived here long/);
-    assert.match(template, /this irrelevance reason is\s+for helper_role alone/);
-    /* The rule keeps the v7 bar: SAID, not likely. */
+    /* REVERSED 2026-12-07. PM, verbatim: "THIS QUESTION MUST BE REPHRASED
+       FOR NEW USERS TO SAY 'ARE YOU OPEN TO HELPING NEW PEOPLE ONE YOU
+       SETTLE IN THE CITY AND ARE COMFORTABLE?' NOT APPEAR."
+       v15 read the 2026-12-04 complaint as "do not ask a newcomer this".
+       The real objection was the WORDING - being "reached by newcomers"
+       reads as absurd to someone who arrived last week. The question
+       itself is fair when asked as a thing for LATER, and a newcomer is
+       exactly who becomes a local, so skipping it loses the people Ally
+       most needs. The app rewords it (lib/onboarding.ts promptFor); the
+       review no longer removes it. */
+    assert.match(template, /RETIRED in v20/);
+    assert.match(template, /helper_role is NEVER named in skip_questions, for anyone/);
+    assert.doesNotMatch(template, /name helper_role in\s+skip_questions so/);
+    /* v15 is kept as a version, unedited, with its rule intact. */
+    const v15 = readFileSync(join(ROOT, "onboarding-clarifier.v15.md"), "utf8");
+    assert.match(v15, /name helper_role in\s+skip_questions/);
+    /* The v7 bar is untouched by the reversal. */
     assert.match(template, /The bar is SAID, not likely/);
+  });
+
+  test("the newcomer wording exists, so the question appears instead of vanishing", () => {
+    const ob = readFileSync(
+      join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "onboarding.ts"), "utf8");
+    const q = /key: "helper_role"[\s\S]*?\n  \},/.exec(ob)![0];
+    assert.match(q, /promptFor:/, "helper_role must reword itself for a newcomer");
+    assert.match(q, /Once you've settled in and feel comfortable/);
+    assert.match(q, /IS_NEW_YES/, "the wording must key off the newcomer answer");
   });
 
   test("the general four-way review is in the live version (v16, PM instruction 2026-12-04)", () => {
@@ -521,8 +542,8 @@ describe("the clarifier prompt, v19", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
   const v19 = readFileSync(join(ROOT18, "onboarding-clarifier.v19.md"), "utf8");
 
-  test("v19 is the live clarifier prompt; v17 and v18 are kept unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v19.md");
+  test("v20 is the live clarifier prompt; v17 and v18 are kept unedited", () => {
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v20.md");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
     assert.doesNotMatch(v17, /THE ONE THAT DIFFERS/, "v17 must not have been edited");
     const prevV18 = readFileSync(join(ROOT18, "onboarding-clarifier.v18.md"), "utf8");

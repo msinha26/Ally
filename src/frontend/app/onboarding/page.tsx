@@ -638,7 +638,7 @@ export default function OnboardingPage() {
                 draft holds it so the city list can follow; the validate
                 rule holds Next until a real "City, State" is in. */}
             {q.type === "place" && (
-              (pairKey || q.key === "moved_from") ? (
+              pairKey ? (
                 /* PM rule 2026-12-04, verbatim: "PLS ASK destination
                    state and city and only show areas on the selected
                    destination city. DO NOT ASSUME DESTINATION CITY TO BE
@@ -648,6 +648,21 @@ export default function OnboardingPage() {
                    (screenshot "Screenshot 2026-12-04 at 5.49.19 PM",
                    "Remove duplicate state entries") gave it: ONE typed
                    "City, State" box, never a state dropdown of its own.
+
+                   RETIRED for moved_from in 2026-12-07 (PM: "here too
+                   state and then city can be selected"). The duplicate
+                   this avoided was two state dropdowns on ONE card,
+                   because the destination city used to ride the
+                   move-from screen. It does not any more - it has its
+                   own screen, as the rule above says - so the cause is
+                   gone and the cascade is safe to use again. The typed
+                   box survives for a question that genuinely rides
+                   another card (pairKey), and the cascade keeps its own
+                   type-your-own-city input, so an unlisted town still
+                   passes (PM request 2026-12-03). The stored value is
+                   the same "City, State" either way, so isRealPlace and
+                   everything downstream are untouched.
+
                    The stored value keeps the one shape "City, State",
                    and isRealPlace validates it exactly as before - the
                    state must be real, the city is the person's own
