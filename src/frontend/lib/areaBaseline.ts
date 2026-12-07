@@ -12,10 +12,10 @@
  * refresh (it resumes, chasing only the cities still short), --all to refetch
  * everything, or after adding a city to lib/cities.ts.
  *
- * 43 cities, 42 with areas, 3179 areas.
+ * 43 cities, 43 with areas, 4306 areas.
  */
 
-export interface BaselineArea { osmId: number; name: string; lat: number; lng: number }
+export interface BaselineArea { osmId: number | null; name: string; lat: number; lng: number }
 
 export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   "city-blr": [
@@ -12674,10 +12674,316 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   ],
   "city-knp": [
     {
+      "osmId": null,
+      "name": "Afim Kothi",
+      "lat": 26.4560438,
+      "lng": 80.3349321
+    },
+    {
+      "osmId": null,
+      "name": "Anwarganj, Darshan Purwa",
+      "lat": 26.457217999999997,
+      "lng": 80.3289701
+    },
+    {
       "osmId": 4963731103,
       "name": "Armapur",
       "lat": 26.4724554,
       "lng": 80.2644825
+    },
+    {
+      "osmId": null,
+      "name": "Armapur Estate",
+      "lat": 26.4719016,
+      "lng": 80.2650487
+    },
+    {
+      "osmId": null,
+      "name": "Arya Nagar",
+      "lat": 26.483409899999998,
+      "lng": 80.3217023
+    },
+    {
+      "osmId": null,
+      "name": "Azad Nagar",
+      "lat": 26.454251400000004,
+      "lng": 80.2785557
+    },
+    {
+      "osmId": null,
+      "name": "Babu Purwa",
+      "lat": 26.4377157,
+      "lng": 80.3428946
+    },
+    {
+      "osmId": null,
+      "name": "Baradevi",
+      "lat": 26.4474305,
+      "lng": 80.33001449999999
+    },
+    {
+      "osmId": null,
+      "name": "Barra",
+      "lat": 26.4336442,
+      "lng": 80.3012699
+    },
+    {
+      "osmId": null,
+      "name": "Barra 2, Barra World Bank, Barra",
+      "lat": 26.434842,
+      "lng": 80.3016703
+    },
+    {
+      "osmId": null,
+      "name": "Barra 8, Barra",
+      "lat": 26.432465,
+      "lng": 80.2871828
+    },
+    {
+      "osmId": null,
+      "name": "Barra World Bank",
+      "lat": 26.4316256,
+      "lng": 80.2983339
+    },
+    {
+      "osmId": null,
+      "name": "Chakeri",
+      "lat": 26.4008292,
+      "lng": 80.413178
+    },
+    {
+      "osmId": null,
+      "name": "Chaman Ganj",
+      "lat": 26.4670421,
+      "lng": 80.33384389999999
+    },
+    {
+      "osmId": null,
+      "name": "Chunniganj Chauraha",
+      "lat": 26.4770181,
+      "lng": 80.3355845
+    },
+    {
+      "osmId": null,
+      "name": "Civil Lines",
+      "lat": 26.475034599999997,
+      "lng": 80.3532749
+    },
+    {
+      "osmId": null,
+      "name": "Cocacola Chauraha",
+      "lat": 26.4721168,
+      "lng": 80.314521
+    },
+    {
+      "osmId": null,
+      "name": "Dabauli",
+      "lat": 26.448451199999997,
+      "lng": 80.2753393
+    },
+    {
+      "osmId": null,
+      "name": "Dada Nagar",
+      "lat": 26.453386400000003,
+      "lng": 80.2941488
+    },
+    {
+      "osmId": null,
+      "name": "Damodar Nagar",
+      "lat": 26.4206352,
+      "lng": 80.308132
+    },
+    {
+      "osmId": null,
+      "name": "Darshan Purwa",
+      "lat": 26.4628986,
+      "lng": 80.3200473
+    },
+    {
+      "osmId": null,
+      "name": "Double Pulia",
+      "lat": 26.4716015,
+      "lng": 80.2882277
+    },
+    {
+      "osmId": null,
+      "name": "E Block, Barra 8, Barra",
+      "lat": 26.431981,
+      "lng": 80.2854412
+    },
+    {
+      "osmId": null,
+      "name": "Eldeco Colony",
+      "lat": 26.4584501,
+      "lng": 80.33366989999999
+    },
+    {
+      "osmId": null,
+      "name": "Elgin Mills",
+      "lat": 26.4887955,
+      "lng": 80.33697699999999
+    },
+    {
+      "osmId": null,
+      "name": "F M Colony",
+      "lat": 26.4819484,
+      "lng": 80.3409801
+    },
+    {
+      "osmId": null,
+      "name": "Faithfulganj",
+      "lat": 26.454137499999998,
+      "lng": 80.3589049
+    },
+    {
+      "osmId": null,
+      "name": "Fazalganj, Shastri Nagar",
+      "lat": 26.4591152,
+      "lng": 80.3032037
+    },
+    {
+      "osmId": null,
+      "name": "Feelkhana",
+      "lat": 26.4585525,
+      "lng": 80.34324269999999
+    },
+    {
+      "osmId": null,
+      "name": "Ghantaghar",
+      "lat": 26.4623302,
+      "lng": 80.3534181
+    },
+    {
+      "osmId": null,
+      "name": "Govind Nagar",
+      "lat": 26.4492218,
+      "lng": 80.3093914
+    },
+    {
+      "osmId": null,
+      "name": "Gujaini",
+      "lat": 26.4406,
+      "lng": 80.2728917
+    },
+    {
+      "osmId": null,
+      "name": "Gumti No.5, Darshan Purwa",
+      "lat": 26.4674953,
+      "lng": 80.3165479
+    },
+    {
+      "osmId": null,
+      "name": "Gurudev Palace",
+      "lat": 26.489493,
+      "lng": 80.2856154
+    },
+    {
+      "osmId": null,
+      "name": "Hallet Hospital Campus",
+      "lat": 26.4763317,
+      "lng": 80.3120836
+    },
+    {
+      "osmId": null,
+      "name": "Hanspuram",
+      "lat": 26.390142599999997,
+      "lng": 80.3199179
+    },
+    {
+      "osmId": null,
+      "name": "Harjinder Nagar",
+      "lat": 26.423482399999997,
+      "lng": 80.3916122
+    },
+    {
+      "osmId": null,
+      "name": "Harsh Nagar",
+      "lat": 26.4729485,
+      "lng": 80.3150465
+    },
+    {
+      "osmId": null,
+      "name": "Highway City",
+      "lat": 26.391743299999998,
+      "lng": 80.3867417
+    },
+    {
+      "osmId": null,
+      "name": "Idgah Chauraha",
+      "lat": 26.4754781,
+      "lng": 80.326359
+    },
+    {
+      "osmId": null,
+      "name": "Iftikharabad, Mulganj",
+      "lat": 26.4658077,
+      "lng": 80.3425465
+    },
+    {
+      "osmId": null,
+      "name": "IIT Gate",
+      "lat": 26.5104467,
+      "lng": 80.2478142
+    },
+    {
+      "osmId": null,
+      "name": "IIT, Kalyanpur",
+      "lat": 26.5144421,
+      "lng": 80.2236708
+    },
+    {
+      "osmId": null,
+      "name": "Indira Nagar",
+      "lat": 26.509015100000003,
+      "lng": 80.264191
+    },
+    {
+      "osmId": null,
+      "name": "Jajmau",
+      "lat": 26.428657599999998,
+      "lng": 80.38906829999999
+    },
+    {
+      "osmId": null,
+      "name": "Jarauli",
+      "lat": 26.415906099999997,
+      "lng": 80.2906659
+    },
+    {
+      "osmId": null,
+      "name": "Jareeb Chowki",
+      "lat": 26.461923,
+      "lng": 80.3248514
+    },
+    {
+      "osmId": null,
+      "name": "Jawahar Nagar",
+      "lat": 26.468427799999997,
+      "lng": 80.322007
+    },
+    {
+      "osmId": null,
+      "name": "Juhi Lal Colony",
+      "lat": 26.4403848,
+      "lng": 80.3160714
+    },
+    {
+      "osmId": null,
+      "name": "Kakadeo",
+      "lat": 26.4804247,
+      "lng": 80.29115589999999
+    },
+    {
+      "osmId": null,
+      "name": "Kalyanpur",
+      "lat": 26.510821999999997,
+      "lng": 80.24686609999999
+    },
+    {
+      "osmId": null,
+      "name": "Kalyanpur Crossing",
+      "lat": 26.5011452,
+      "lng": 80.2532154
     },
     {
       "osmId": 1615720898,
@@ -12686,10 +12992,88 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 80.3650651
     },
     {
+      "osmId": null,
+      "name": "Kanpur University",
+      "lat": 26.495779600000002,
+      "lng": 80.2627973
+    },
+    {
       "osmId": 4963731963,
       "name": "Kidwai Nagar",
       "lat": 26.4409888,
       "lng": 80.3419876
+    },
+    {
+      "osmId": null,
+      "name": "Koyla Nagar",
+      "lat": 26.401394699999997,
+      "lng": 80.3646682
+    },
+    {
+      "osmId": null,
+      "name": "Lajpat Nagar, Narainpurwa",
+      "lat": 26.4688449,
+      "lng": 80.3066861
+    },
+    {
+      "osmId": null,
+      "name": "Lakhanpur",
+      "lat": 26.4944595,
+      "lng": 80.27963369999999
+    },
+    {
+      "osmId": null,
+      "name": "Lal Bangla, J K Puri",
+      "lat": 26.426805899999998,
+      "lng": 80.3867417
+    },
+    {
+      "osmId": null,
+      "name": "Lal Imli Chauraha",
+      "lat": 26.4760504,
+      "lng": 80.3388045
+    },
+    {
+      "osmId": null,
+      "name": "Lok Nagar",
+      "lat": 26.5478821,
+      "lng": 80.47324859999999
+    },
+    {
+      "osmId": null,
+      "name": "Maniram Bagiya, General Ganj",
+      "lat": 26.4664364,
+      "lng": 80.349058
+    },
+    {
+      "osmId": null,
+      "name": "Maswanpur",
+      "lat": 26.4827344,
+      "lng": 80.264191
+    },
+    {
+      "osmId": null,
+      "name": "Moti Nagar",
+      "lat": 26.5516312,
+      "lng": 80.4945216
+    },
+    {
+      "osmId": null,
+      "name": "Mulganj",
+      "lat": 26.4684816,
+      "lng": 80.3442869
+    },
+    {
+      "osmId": null,
+      "name": "Mulganj Chauraha",
+      "lat": 26.4668687,
+      "lng": 80.3474196
+    },
+    {
+      "osmId": null,
+      "name": "Namak Factory Chauraha",
+      "lat": 26.477645,
+      "lng": 80.2831771
     },
     {
       "osmId": 1615721379,
@@ -12698,16 +13082,274 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 80.324038
     },
     {
+      "osmId": null,
+      "name": "Nawabganj",
+      "lat": 26.488344599999998,
+      "lng": 80.3065795
+    },
+    {
+      "osmId": null,
+      "name": "Naya Ganj",
+      "lat": 26.4624927,
+      "lng": 80.353449
+    },
+    {
+      "osmId": null,
+      "name": "Near Sagar Market",
+      "lat": 26.463180599999998,
+      "lng": 80.3589919
+    },
+    {
+      "osmId": null,
+      "name": "Officers Colony",
+      "lat": 26.4830605,
+      "lng": 80.23701080000001
+    },
+    {
+      "osmId": null,
+      "name": "Om Nagar, Darshan Purwa",
+      "lat": 26.4654219,
+      "lng": 80.31539149999999
+    },
+    {
+      "osmId": null,
+      "name": "Om Purwa",
+      "lat": 26.431589799999998,
+      "lng": 80.3818709
+    },
+    {
       "osmId": 4963731104,
       "name": "Panki",
       "lat": 26.4658862,
       "lng": 80.2455997
     },
     {
+      "osmId": null,
+      "name": "Panki Mandir",
+      "lat": 26.4715921,
+      "lng": 80.2427611
+    },
+    {
+      "osmId": null,
+      "name": "Parade Chauraha, P.P.N. Market",
+      "lat": 26.4746675,
+      "lng": 80.34263349999999
+    },
+    {
+      "osmId": null,
+      "name": "Permat",
+      "lat": 26.486369699999997,
+      "lng": 80.33909729999999
+    },
+    {
+      "osmId": null,
+      "name": "Phool Bagh, Civil Lines",
+      "lat": 26.466787999999998,
+      "lng": 80.362385
+    },
+    {
+      "osmId": null,
+      "name": "Qila Chhipyian Chauraha",
+      "lat": 26.5432889,
+      "lng": 80.4885278
+    },
+    {
+      "osmId": null,
+      "name": "Rama Devi Chauraha",
+      "lat": 26.4111249,
+      "lng": 80.3870896
+    },
+    {
+      "osmId": null,
+      "name": "Ramadevi",
+      "lat": 26.4115301,
+      "lng": 80.38644599999999
+    },
+    {
+      "osmId": null,
+      "name": "Ratan Lal Nagar",
+      "lat": 26.443370899999998,
+      "lng": 80.2864862
+    },
+    {
+      "osmId": null,
+      "name": "Ratanpur, Panki",
+      "lat": 26.4831678,
+      "lng": 80.2279488
+    },
+    {
+      "osmId": null,
+      "name": "Rawatpur",
+      "lat": 26.4852106,
+      "lng": 80.3004177
+    },
+    {
+      "osmId": null,
+      "name": "Saket Nagar",
+      "lat": 26.4329432,
+      "lng": 80.3125991
+    },
+    {
       "osmId": 14197250874,
       "name": "Shanti Nagar",
       "lat": 26.6178244,
       "lng": 80.1992136
+    },
+    {
+      "osmId": null,
+      "name": "Shastri Nagar",
+      "lat": 26.463889899999998,
+      "lng": 80.3005664
+    },
+    {
+      "osmId": null,
+      "name": "Shuklaganj",
+      "lat": 26.4747275,
+      "lng": 80.38161939999999
+    },
+    {
+      "osmId": null,
+      "name": "Shyam Nagar",
+      "lat": 26.407652199999998,
+      "lng": 80.36828000000001
+    },
+    {
+      "osmId": null,
+      "name": "Swaroop Nagar",
+      "lat": 26.4878169,
+      "lng": 80.3206131
+    },
+    {
+      "osmId": null,
+      "name": "Tat Mill",
+      "lat": 26.4484995,
+      "lng": 80.3430686
+    },
+    {
+      "osmId": null,
+      "name": "Tatya Tope Nagar",
+      "lat": 26.4342278,
+      "lng": 80.28091289999999
+    },
+    {
+      "osmId": null,
+      "name": "Tilak Nagar",
+      "lat": 26.4895806,
+      "lng": 80.32248419999999
+    },
+    {
+      "osmId": null,
+      "name": "Tiranga Chauraha",
+      "lat": 26.3992923,
+      "lng": 80.3768259
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar, Cooperganj",
+      "lat": 26.4456125,
+      "lng": 80.33574449999999
+    },
+    {
+      "osmId": null,
+      "name": "Udyog Nagar, Sanjay Nagar",
+      "lat": 26.454287299999997,
+      "lng": 80.283881
+    },
+    {
+      "osmId": null,
+      "name": "Ujiyari Purwa",
+      "lat": 26.507279999999998,
+      "lng": 80.2868345
+    },
+    {
+      "osmId": null,
+      "name": "Usmanpur",
+      "lat": 26.428615399999998,
+      "lng": 80.31643609999999
+    },
+    {
+      "osmId": null,
+      "name": "Uttaripura",
+      "lat": 26.4894255,
+      "lng": 80.28195790000001
+    },
+    {
+      "osmId": null,
+      "name": "Vasant Vihar",
+      "lat": 26.4197569,
+      "lng": 80.3150433
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Nagar, Shastri Nagar",
+      "lat": 26.4662443,
+      "lng": 80.2899693
+    },
+    {
+      "osmId": null,
+      "name": "Vikas Nagar",
+      "lat": 26.493266300000002,
+      "lng": 80.2847446
+    },
+    {
+      "osmId": null,
+      "name": "Vinayakpur",
+      "lat": 26.4897191,
+      "lng": 80.28091289999999
+    },
+    {
+      "osmId": null,
+      "name": "Vishnupuri",
+      "lat": 26.494333899999997,
+      "lng": 80.31643609999999
+    },
+    {
+      "osmId": null,
+      "name": "W Block, Juhi Kalan, Saket Nagar",
+      "lat": 26.424881799999998,
+      "lng": 80.31743639999999
+    },
+    {
+      "osmId": null,
+      "name": "War Memorial DGQA Colony",
+      "lat": 26.4358698,
+      "lng": 80.3619083
+    },
+    {
+      "osmId": null,
+      "name": "WBC \u092c\u0930\u094d\u0930\u093e",
+      "lat": 26.4238927,
+      "lng": 80.30337779999999
+    },
+    {
+      "osmId": null,
+      "name": "World Bank Colony",
+      "lat": 26.4252179,
+      "lng": 80.29737039999999
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Market",
+      "lat": 26.438269899999998,
+      "lng": 80.30128909999999
+    },
+    {
+      "osmId": null,
+      "name": "Yashoda Nagar",
+      "lat": 26.4033728,
+      "lng": 80.33675889999999
+    },
+    {
+      "osmId": null,
+      "name": "Yogendra Vihar",
+      "lat": 26.4071982,
+      "lng": 80.2942489
+    },
+    {
+      "osmId": null,
+      "name": "Zoo",
+      "lat": 26.5055122,
+      "lng": 80.29702209999999
     }
   ],
   "city-vns": [
@@ -13712,6 +14354,42 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   ],
   "city-jdh": [
     {
+      "osmId": null,
+      "name": "1st Puliya",
+      "lat": 26.2702405,
+      "lng": 72.9809342
+    },
+    {
+      "osmId": null,
+      "name": "Aarti Nagar",
+      "lat": 26.2031413,
+      "lng": 72.951612
+    },
+    {
+      "osmId": null,
+      "name": "Abhishek Nagar",
+      "lat": 26.2094898,
+      "lng": 72.9829639
+    },
+    {
+      "osmId": null,
+      "name": "Adarsh Nagar",
+      "lat": 26.2175336,
+      "lng": 73.0375761
+    },
+    {
+      "osmId": null,
+      "name": "Ajit Colony",
+      "lat": 26.284367699999997,
+      "lng": 73.0359833
+    },
+    {
+      "osmId": null,
+      "name": "Ashok Nagar",
+      "lat": 26.2629,
+      "lng": 72.9852983
+    },
+    {
       "osmId": 5942487469,
       "name": "Baldeo Nagar Colony",
       "lat": 26.2731849,
@@ -13724,10 +14402,322 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 73.0142342
     },
     {
+      "osmId": null,
+      "name": "Bhadu Market",
+      "lat": 26.2460246,
+      "lng": 72.9621131
+    },
+    {
+      "osmId": null,
+      "name": "Bhadwasiya",
+      "lat": 26.313016299999997,
+      "lng": 73.0462359
+    },
+    {
+      "osmId": null,
+      "name": "Bhagat Ki Kothi",
+      "lat": 26.2476019,
+      "lng": 73.0224539
+    },
+    {
+      "osmId": null,
+      "name": "BJS Colony",
+      "lat": 26.3033154,
+      "lng": 73.0615957
+    },
+    {
+      "osmId": null,
+      "name": "Cantt Area",
+      "lat": 26.2738749,
+      "lng": 73.0557721
+    },
+    {
+      "osmId": null,
+      "name": "Chanakya Nagar",
+      "lat": 26.241988199999998,
+      "lng": 72.98056
+    },
+    {
+      "osmId": null,
+      "name": "Chandna Bhakar",
+      "lat": 26.2804595,
+      "lng": 72.9870234
+    },
+    {
+      "osmId": null,
+      "name": "chandpole",
+      "lat": 26.2981511,
+      "lng": 73.0116177
+    },
+    {
+      "osmId": null,
+      "name": "Dalle Khan Ki Chakki",
+      "lat": 26.2694394,
+      "lng": 72.9949575
+    },
+    {
+      "osmId": null,
+      "name": "Dau ki Dhani",
+      "lat": 26.2893691,
+      "lng": 72.9889608
+    },
+    {
+      "osmId": null,
+      "name": "Dev Nagar",
+      "lat": 26.266866399999998,
+      "lng": 72.9870234
+    },
+    {
+      "osmId": null,
+      "name": "Dhapi Marble",
+      "lat": 26.3112696,
+      "lng": 73.1003827
+    },
+    {
+      "osmId": null,
+      "name": "Digari Kalan",
+      "lat": 26.2910476,
+      "lng": 73.0892245
+    },
+    {
+      "osmId": null,
+      "name": "E Sector 19",
+      "lat": 26.255659899999998,
+      "lng": 72.96986249999999
+    },
+    {
+      "osmId": null,
+      "name": "East Patel Nagar",
+      "lat": 26.2784518,
+      "lng": 73.038314
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Nagar",
+      "lat": 26.3096389,
+      "lng": 73.097523
+    },
+    {
+      "osmId": null,
+      "name": "ESI \u0921\u093f\u0938\u094d\u092a\u0947\u0902\u0938\u0930\u0940 No. 2",
+      "lat": 26.2715097,
+      "lng": 73.0098103
+    },
+    {
+      "osmId": null,
+      "name": "F \u0ab8\u0ac7\u0a95\u0acd\u0a9f\u0ab0",
+      "lat": 26.285882599999997,
+      "lng": 72.9926511
+    },
+    {
+      "osmId": null,
+      "name": "Fateh Baag",
+      "lat": 26.347448999999997,
+      "lng": 73.0438483
+    },
+    {
+      "osmId": null,
+      "name": "Freedom Fighter UIT Colony",
+      "lat": 26.2586294,
+      "lng": 72.9604511
+    },
+    {
+      "osmId": null,
+      "name": "Fruit Mandi",
+      "lat": 26.315120999999998,
+      "lng": 73.045693
+    },
+    {
+      "osmId": null,
+      "name": "Gandhi Maidan",
+      "lat": 26.2794135,
+      "lng": 73.0093491
+    },
+    {
+      "osmId": null,
+      "name": "Gayatri Nagar",
+      "lat": 26.2411064,
+      "lng": 72.9752139
+    },
+    {
+      "osmId": null,
+      "name": "Ghantaghar Market",
+      "lat": 26.2949538,
+      "lng": 73.0239242
+    },
+    {
+      "osmId": null,
+      "name": "Gulab Sagar",
+      "lat": 26.300364499999997,
+      "lng": 73.0242932
+    },
+    {
+      "osmId": null,
+      "name": "Guro Ka Talab",
+      "lat": 26.291277899999997,
+      "lng": 72.9818568
+    },
+    {
+      "osmId": null,
+      "name": "Hanwant Nagar",
+      "lat": 26.2786711,
+      "lng": 73.0383193
+    },
+    {
+      "osmId": null,
+      "name": "Hari Nagar",
+      "lat": 26.252280499999998,
+      "lng": 72.9611893
+    },
+    {
+      "osmId": null,
+      "name": "Hari-Om Nagar",
+      "lat": 26.2550088,
+      "lng": 72.9630347
+    },
+    {
+      "osmId": null,
+      "name": "Heavy Industrial Area Phase II, Basni",
+      "lat": 26.2475952,
+      "lng": 73.0021534
+    },
+    {
+      "osmId": null,
+      "name": "Hudco Chouraha",
+      "lat": 26.2848635,
+      "lng": 72.9864698
+    },
+    {
+      "osmId": null,
+      "name": "Indira Colony",
+      "lat": 26.2877506,
+      "lng": 72.99698719999999
+    },
+    {
+      "osmId": null,
+      "name": "Inside 3rd Pole, Mahamandir",
+      "lat": 26.3070831,
+      "lng": 73.0450474
+    },
+    {
+      "osmId": null,
+      "name": "Inside Medti Gate",
+      "lat": 26.294305599999998,
+      "lng": 73.0289054
+    },
+    {
+      "osmId": null,
+      "name": "Inside Nagori Gate, Vijay Chowk",
+      "lat": 26.300588299999998,
+      "lng": 73.0290899
+    },
+    {
+      "osmId": null,
+      "name": "Jaljog Circle",
+      "lat": 26.2727726,
+      "lng": 73.0062125
+    },
+    {
+      "osmId": null,
+      "name": "Jamna Nagar, Ramzan Ji Ka Hattha",
+      "lat": 26.3088579,
+      "lng": 73.094844
+    },
+    {
+      "osmId": null,
+      "name": "Janta Colony",
+      "lat": 26.212813399999998,
+      "lng": 73.0168143
+    },
+    {
+      "osmId": null,
+      "name": "Jhalamand",
+      "lat": 26.2284455,
+      "lng": 73.0449551
+    },
+    {
       "osmId": 1743279828,
       "name": "Jwala Vihar",
       "lat": 26.2710722,
       "lng": 72.9740219
+    },
+    {
+      "osmId": null,
+      "name": "K K Colony",
+      "lat": 26.2171795,
+      "lng": 73.0122148
+    },
+    {
+      "osmId": null,
+      "name": "Kailana Circle",
+      "lat": 26.297541199999998,
+      "lng": 72.99218979999999
+    },
+    {
+      "osmId": null,
+      "name": "Kamla Nehru Nagar, 1st Pulia",
+      "lat": 26.2855112,
+      "lng": 72.9844401
+    },
+    {
+      "osmId": null,
+      "name": "Khema-Ka-Kuwa",
+      "lat": 26.238371599999997,
+      "lng": 72.9799937
+    },
+    {
+      "osmId": null,
+      "name": "lal bagh",
+      "lat": 26.3418155,
+      "lng": 73.0445862
+    },
+    {
+      "osmId": null,
+      "name": "Lal Maidan",
+      "lat": 26.3021753,
+      "lng": 73.04366379999999
+    },
+    {
+      "osmId": null,
+      "name": "Lal Sagar",
+      "lat": 26.3358302,
+      "lng": 73.0540022
+    },
+    {
+      "osmId": null,
+      "name": "Laxman Nagar A",
+      "lat": 26.307435299999998,
+      "lng": 73.09439239999999
+    },
+    {
+      "osmId": null,
+      "name": "Laxmi Nagar",
+      "lat": 26.3026697,
+      "lng": 73.0480038
+    },
+    {
+      "osmId": null,
+      "name": "Madhuban",
+      "lat": 26.2308669,
+      "lng": 73.0235553
+    },
+    {
+      "osmId": null,
+      "name": "Mahamandir",
+      "lat": 26.3098445,
+      "lng": 73.0434794
+    },
+    {
+      "osmId": null,
+      "name": "Mandore",
+      "lat": 26.342703699999998,
+      "lng": 73.0443233
+    },
+    {
+      "osmId": null,
+      "name": "Mata Ka Than, Rawat Nagar",
+      "lat": 26.319141,
+      "lng": 73.0729934
     },
     {
       "osmId": 5810506450,
@@ -13736,10 +14726,88 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 72.9901278
     },
     {
+      "osmId": null,
+      "name": "Nandri",
+      "lat": 26.303025599999998,
+      "lng": 73.1054544
+    },
+    {
+      "osmId": null,
+      "name": "Nandri Phata",
+      "lat": 26.3162897,
+      "lng": 73.1012126
+    },
+    {
+      "osmId": null,
+      "name": "Navchowkiya",
+      "lat": 26.2943046,
+      "lng": 73.01414609999999
+    },
+    {
+      "osmId": null,
+      "name": "Nayapura",
+      "lat": 26.3357784,
+      "lng": 73.03314859999999
+    },
+    {
+      "osmId": null,
+      "name": "Near Nasrani Cinema",
+      "lat": 26.2824992,
+      "lng": 73.0111941
+    },
+    {
+      "osmId": null,
+      "name": "Om Nagar",
+      "lat": 26.310975199999998,
+      "lng": 73.055944
+    },
+    {
+      "osmId": null,
+      "name": "Opposite OS Motors, Bombay Motors",
+      "lat": 26.2786513,
+      "lng": 72.9971717
+    },
+    {
+      "osmId": null,
+      "name": "Opposite Ramdev Petrol Pump",
+      "lat": 26.3014214,
+      "lng": 72.9968949
+    },
+    {
+      "osmId": null,
+      "name": "Outside 3rd Pole",
+      "lat": 26.307183499999997,
+      "lng": 73.0466154
+    },
+    {
+      "osmId": null,
+      "name": "Outside Chandpol Gate, Police Station",
+      "lat": 26.298898599999998,
+      "lng": 73.0114708
+    },
+    {
+      "osmId": null,
+      "name": "Pal Balaji",
+      "lat": 26.2370368,
+      "lng": 72.9741067
+    },
+    {
+      "osmId": null,
+      "name": "Pal Gaon",
+      "lat": 26.213957999999998,
+      "lng": 72.9608202
+    },
+    {
       "osmId": 9146715508,
       "name": "Paota",
       "lat": 26.2976087,
       "lng": 73.0384826
+    },
+    {
+      "osmId": null,
+      "name": "Paota Circle",
+      "lat": 26.2944841,
+      "lng": 73.0392364
     },
     {
       "osmId": 14383691667,
@@ -13754,19 +14822,673 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 73.0407947
     },
     {
+      "osmId": null,
+      "name": "Rameshwar Nagar",
+      "lat": 26.2170071,
+      "lng": 73.0147863
+    },
+    {
+      "osmId": null,
+      "name": "Ramjan Ka Hattha",
+      "lat": 26.309050799999998,
+      "lng": 73.0949981
+    },
+    {
+      "osmId": null,
+      "name": "Ratanada",
+      "lat": 26.2738937,
+      "lng": 73.03074090000001
+    },
+    {
+      "osmId": null,
+      "name": "RTO Office",
+      "lat": 26.3004614,
+      "lng": 73.0627561
+    },
+    {
       "osmId": 12694695575,
       "name": "Saran Nagar",
       "lat": 26.305174,
       "lng": 73.0858071
     },
     {
+      "osmId": null,
+      "name": "Sardarpura",
+      "lat": 26.277295600000002,
+      "lng": 73.01202450000001
+    },
+    {
+      "osmId": null,
+      "name": "Sector 17 E",
+      "lat": 26.261091099999998,
+      "lng": 72.9659873
+    },
+    {
       "osmId": 14398885669,
       "name": "Shastri Nagar",
       "lat": 26.2669531,
       "lng": 73.0037722
+    },
+    {
+      "osmId": null,
+      "name": "Shikargarh",
+      "lat": 26.2755303,
+      "lng": 73.0822157
+    },
+    {
+      "osmId": null,
+      "name": "Soorsagar",
+      "lat": 26.309801699999998,
+      "lng": 73.0047858
+    },
+    {
+      "osmId": null,
+      "name": "Tanawada Phanta",
+      "lat": 26.1773745,
+      "lng": 72.9955111
+    },
+    {
+      "osmId": null,
+      "name": "Tilak Nagar",
+      "lat": 26.3115232,
+      "lng": 73.04748980000001
+    },
+    {
+      "osmId": null,
+      "name": "Tirupati Nagar",
+      "lat": 26.3170679,
+      "lng": 73.1091429
+    },
+    {
+      "osmId": null,
+      "name": "Tirupati Vihar",
+      "lat": 26.275982499999998,
+      "lng": 73.0742346
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar",
+      "lat": 26.2358509,
+      "lng": 73.0098699
+    },
+    {
+      "osmId": null,
+      "name": "U.I.T Colony",
+      "lat": 26.284530500000002,
+      "lng": 72.994035
+    },
+    {
+      "osmId": null,
+      "name": "Udai Mandir",
+      "lat": 26.294394999999998,
+      "lng": 73.0325951
+    },
+    {
+      "osmId": null,
+      "name": "Uday Mandir",
+      "lat": 26.294473200000002,
+      "lng": 73.0325029
+    },
+    {
+      "osmId": null,
+      "name": "UIT Staff Colony",
+      "lat": 26.236364299999998,
+      "lng": 72.9839585
+    },
+    {
+      "osmId": null,
+      "name": "Ummed Chowk",
+      "lat": 26.298296399999998,
+      "lng": 73.02420099999999
+    },
+    {
+      "osmId": null,
+      "name": "Vidhya Nagar",
+      "lat": 26.310789,
+      "lng": 73.0574738
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Nagar",
+      "lat": 26.256504999999997,
+      "lng": 72.95915939999999
+    },
+    {
+      "osmId": null,
+      "name": "Vinayak Nagar",
+      "lat": 26.2495752,
+      "lng": 72.9610048
+    },
+    {
+      "osmId": null,
+      "name": "Vinayak Vihar, Gopal Bari",
+      "lat": 26.249319699999997,
+      "lng": 72.9521303
+    },
+    {
+      "osmId": null,
+      "name": "Vivek Vihar Yojana",
+      "lat": 26.1989287,
+      "lng": 73.02576909999999
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 51",
+      "lat": 26.3021829,
+      "lng": 73.033543
+    },
+    {
+      "osmId": null,
+      "name": "West Patel Nagar",
+      "lat": 26.279397200000002,
+      "lng": 73.0385688
+    },
+    {
+      "osmId": null,
+      "name": "ZSA",
+      "lat": 26.3025067,
+      "lng": 73.0656152
+    },
+    {
+      "osmId": null,
+      "name": "ZSB",
+      "lat": 26.303332500000003,
+      "lng": 73.0655882
     }
   ],
   "city-udr": [
+    {
+      "osmId": null,
+      "name": "Adarsh Nagar",
+      "lat": 24.565281799999998,
+      "lng": 73.73233979999999
+    },
+    {
+      "osmId": null,
+      "name": "Akashvani Colony",
+      "lat": 24.5652246,
+      "lng": 73.7203868
+    },
+    {
+      "osmId": null,
+      "name": "Ambamata",
+      "lat": 24.5862412,
+      "lng": 73.6766173
+    },
+    {
+      "osmId": null,
+      "name": "Ashok Nagar",
+      "lat": 24.5886328,
+      "lng": 73.70218009999999
+    },
+    {
+      "osmId": null,
+      "name": "Ayad",
+      "lat": 24.5873751,
+      "lng": 73.7168927
+    },
+    {
+      "osmId": null,
+      "name": "Badgaon",
+      "lat": 24.63666,
+      "lng": 73.68010919999999
+    },
+    {
+      "osmId": null,
+      "name": "Bapu Bazar, Nada Khada",
+      "lat": 24.582212800000004,
+      "lng": 73.69629479999999
+    },
+    {
+      "osmId": null,
+      "name": "Bedla",
+      "lat": 24.6469436,
+      "lng": 73.69482339999999
+    },
+    {
+      "osmId": null,
+      "name": "Bhopalpura",
+      "lat": 24.5963206,
+      "lng": 73.69997310000001
+    },
+    {
+      "osmId": null,
+      "name": "Bhuwana",
+      "lat": 24.616723699999998,
+      "lng": 73.7056353
+    },
+    {
+      "osmId": null,
+      "name": "Chand Pole",
+      "lat": 24.5821553,
+      "lng": 73.68246189999999
+    },
+    {
+      "osmId": null,
+      "name": "Chetak Circle",
+      "lat": 24.5913368,
+      "lng": 73.69077709999999
+    },
+    {
+      "osmId": null,
+      "name": "Chitrakoot Nagar",
+      "lat": 24.6175213,
+      "lng": 73.728662
+    },
+    {
+      "osmId": null,
+      "name": "Chungi Naka",
+      "lat": 24.6158085,
+      "lng": 73.6887539
+    },
+    {
+      "osmId": null,
+      "name": "Court Choraha",
+      "lat": 24.5875018,
+      "lng": 73.69684649999999
+    },
+    {
+      "osmId": null,
+      "name": "Dewali",
+      "lat": 24.6087861,
+      "lng": 73.68231639999999
+    },
+    {
+      "osmId": null,
+      "name": "Dewali, Neemach Maata Scheme",
+      "lat": 24.6106858,
+      "lng": 73.680753
+    },
+    {
+      "osmId": null,
+      "name": "Dhanmandi",
+      "lat": 24.582689700000003,
+      "lng": 73.6940877
+    },
+    {
+      "osmId": null,
+      "name": "Digamber Jain Mandir",
+      "lat": 24.5861917,
+      "lng": 73.7037434
+    },
+    {
+      "osmId": null,
+      "name": "Dore Nagar, Hiran Magri",
+      "lat": 24.580336199999998,
+      "lng": 73.7249842
+    },
+    {
+      "osmId": null,
+      "name": "E \u0915\u094d\u0932\u093e\u0938",
+      "lat": 24.5909461,
+      "lng": 73.7476018
+    },
+    {
+      "osmId": null,
+      "name": "E \u092c\u094d\u0932\u0949\u0915",
+      "lat": 24.5437162,
+      "lng": 73.69799239999999
+    },
+    {
+      "osmId": null,
+      "name": "Eklavya Colony",
+      "lat": 24.5830895,
+      "lng": 73.65214929999999
+    },
+    {
+      "osmId": null,
+      "name": "Eklinggarh, Hiran Magri",
+      "lat": 24.5598654,
+      "lng": 73.69478219999999
+    },
+    {
+      "osmId": null,
+      "name": "F \u092c\u094d\u0932\u0949\u0915",
+      "lat": 24.589915899999998,
+      "lng": 73.74944339999999
+    },
+    {
+      "osmId": null,
+      "name": "Fateh Sagar Lake",
+      "lat": 24.6013999,
+      "lng": 73.6742232
+    },
+    {
+      "osmId": null,
+      "name": "Fatehpura",
+      "lat": 24.6155486,
+      "lng": 73.6859369
+    },
+    {
+      "osmId": null,
+      "name": "Fatehpura Chauraha",
+      "lat": 24.6092816,
+      "lng": 73.6900414
+    },
+    {
+      "osmId": null,
+      "name": "Gandhi Nagar",
+      "lat": 24.599888900000003,
+      "lng": 73.7257198
+    },
+    {
+      "osmId": null,
+      "name": "Ganesh Ghati",
+      "lat": 24.5777347,
+      "lng": 73.7014444
+    },
+    {
+      "osmId": null,
+      "name": "Glass Factory Chauraha",
+      "lat": 24.586203899999997,
+      "lng": 73.7373047
+    },
+    {
+      "osmId": null,
+      "name": "Gokul Village, Sector 9",
+      "lat": 24.5447536,
+      "lng": 73.7227774
+    },
+    {
+      "osmId": null,
+      "name": "Goverdhan Villas, Sector 14, Hiran Magri",
+      "lat": 24.539068999999998,
+      "lng": 73.6882723
+    },
+    {
+      "osmId": null,
+      "name": "Haridas Ji Ki Magri",
+      "lat": 24.581965399999998,
+      "lng": 73.6678338
+    },
+    {
+      "osmId": null,
+      "name": "Harsh Nagar",
+      "lat": 24.583407,
+      "lng": 73.6519682
+    },
+    {
+      "osmId": null,
+      "name": "Hathipole",
+      "lat": 24.5876439,
+      "lng": 73.6867307
+    },
+    {
+      "osmId": null,
+      "name": "Hiran Magri",
+      "lat": 24.546689999999998,
+      "lng": 73.6998048
+    },
+    {
+      "osmId": null,
+      "name": "Hotel Gangaur Palace",
+      "lat": 24.5804649,
+      "lng": 73.6821325
+    },
+    {
+      "osmId": null,
+      "name": "IIM Colony",
+      "lat": 24.5185024,
+      "lng": 73.69077709999999
+    },
+    {
+      "osmId": null,
+      "name": "Indira Puri Colony",
+      "lat": 24.6235064,
+      "lng": 73.7143181
+    },
+    {
+      "osmId": null,
+      "name": "Indra Colony",
+      "lat": 24.5690724,
+      "lng": 73.7089964
+    },
+    {
+      "osmId": null,
+      "name": "Indraprastha Complex B",
+      "lat": 24.5418371,
+      "lng": 73.7012605
+    },
+    {
+      "osmId": null,
+      "name": "Jagdish Chowk",
+      "lat": 24.5795869,
+      "lng": 73.6839718
+    },
+    {
+      "osmId": null,
+      "name": "Jai Shree Colony",
+      "lat": 24.586086299999998,
+      "lng": 73.72503739999999
+    },
+    {
+      "osmId": null,
+      "name": "Janakpuri, Central Area",
+      "lat": 24.566489999999998,
+      "lng": 73.7143103
+    },
+    {
+      "osmId": null,
+      "name": "Jawahar Nagar, Khanjipeer",
+      "lat": 24.5677906,
+      "lng": 73.69629479999999
+    },
+    {
+      "osmId": null,
+      "name": "Keshav Nagar",
+      "lat": 24.592751399999997,
+      "lng": 73.7149159
+    },
+    {
+      "osmId": null,
+      "name": "Khanjipeer",
+      "lat": 24.5674668,
+      "lng": 73.69280619999999
+    },
+    {
+      "osmId": null,
+      "name": "Khempura",
+      "lat": 24.583928399999998,
+      "lng": 73.74366669999999
+    },
+    {
+      "osmId": null,
+      "name": "Krishi Upaj Mandi",
+      "lat": 24.557705499999997,
+      "lng": 73.7029158
+    },
+    {
+      "osmId": null,
+      "name": "Kumharon Ka Bhatta, Central Area",
+      "lat": 24.578721299999998,
+      "lng": 73.7168927
+    },
+    {
+      "osmId": null,
+      "name": "L-Block",
+      "lat": 24.529993899999997,
+      "lng": 73.6880741
+    },
+    {
+      "osmId": null,
+      "name": "L/S Surajpole, Opposite Asthal Mandir",
+      "lat": 24.5793256,
+      "lng": 73.6946395
+    },
+    {
+      "osmId": null,
+      "name": "Loha Bazar, Chamanpura",
+      "lat": 24.5888477,
+      "lng": 73.68783429999999
+    },
+    {
+      "osmId": null,
+      "name": "Loha Bazar, Outside Hathipole",
+      "lat": 24.5874056,
+      "lng": 73.68783429999999
+    },
+    {
+      "osmId": null,
+      "name": "Lohar Colony",
+      "lat": 24.586415799999997,
+      "lng": 73.71412289999999
+    },
+    {
+      "osmId": null,
+      "name": "Madhuban",
+      "lat": 24.593424499999998,
+      "lng": 73.69335199999999
+    },
+    {
+      "osmId": null,
+      "name": "Madri Industrial Area",
+      "lat": 24.571068399999998,
+      "lng": 73.7447518
+    },
+    {
+      "osmId": null,
+      "name": "Mali Colony",
+      "lat": 24.573700799999997,
+      "lng": 73.7089848
+    },
+    {
+      "osmId": null,
+      "name": "Malla Talai",
+      "lat": 24.5885583,
+      "lng": 73.6624507
+    },
+    {
+      "osmId": null,
+      "name": "Meera Nagar",
+      "lat": 24.6162258,
+      "lng": 73.7144273
+    },
+    {
+      "osmId": null,
+      "name": "Nakoda Nagar",
+      "lat": 24.6053902,
+      "lng": 73.762495
+    },
+    {
+      "osmId": null,
+      "name": "Narayan Seva Sansthan",
+      "lat": 24.5660769,
+      "lng": 73.7239463
+    },
+    {
+      "osmId": null,
+      "name": "Navratna Complex",
+      "lat": 24.6144166,
+      "lng": 73.6940877
+    },
+    {
+      "osmId": null,
+      "name": "Nehru Bazar",
+      "lat": 24.583547499999998,
+      "lng": 73.695612
+    },
+    {
+      "osmId": null,
+      "name": "New Flora Complex Colony",
+      "lat": 24.6120967,
+      "lng": 73.6959269
+    },
+    {
+      "osmId": null,
+      "name": "Nimach Mata Scheme",
+      "lat": 24.611347199999997,
+      "lng": 73.6810289
+    },
+    {
+      "osmId": null,
+      "name": "Old City",
+      "lat": 24.581885099999997,
+      "lng": 73.68792479999999
+    },
+    {
+      "osmId": null,
+      "name": "Old Fatehpura",
+      "lat": 24.6121347,
+      "lng": 73.6878516
+    },
+    {
+      "osmId": null,
+      "name": "Opposite BSNL Office",
+      "lat": 24.572644399999998,
+      "lng": 73.7255359
+    },
+    {
+      "osmId": null,
+      "name": "Ostwal Nagar, Khempura",
+      "lat": 24.5844344,
+      "lng": 73.7327076
+    },
+    {
+      "osmId": null,
+      "name": "OTC Scheme",
+      "lat": 24.5859326,
+      "lng": 73.6689778
+    },
+    {
+      "osmId": null,
+      "name": "Pahada",
+      "lat": 24.5927558,
+      "lng": 73.7267287
+    },
+    {
+      "osmId": null,
+      "name": "Panchwati",
+      "lat": 24.6012254,
+      "lng": 73.6907891
+    },
+    {
+      "osmId": null,
+      "name": "Pratap Nagar",
+      "lat": 24.597627199999998,
+      "lng": 73.7454473
+    },
+    {
+      "osmId": null,
+      "name": "Pratap Nagar Circle",
+      "lat": 24.5902057,
+      "lng": 73.7482454
+    },
+    {
+      "osmId": null,
+      "name": "Purohito Ki Madri",
+      "lat": 24.569613699999998,
+      "lng": 73.74933159999999
+    },
+    {
+      "osmId": null,
+      "name": "Rakampura",
+      "lat": 24.602186500000002,
+      "lng": 73.761043
+    },
+    {
+      "osmId": null,
+      "name": "Rana Pratap Nagar",
+      "lat": 24.583708299999998,
+      "lng": 73.7293976
+    },
+    {
+      "osmId": null,
+      "name": "Roadways Bus Stand Udaipole",
+      "lat": 24.576411699999998,
+      "lng": 73.7008927
+    },
+    {
+      "osmId": null,
+      "name": "RTO Office",
+      "lat": 24.606411,
+      "lng": 73.7333512
+    },
+    {
+      "osmId": null,
+      "name": "Rupsagar",
+      "lat": 24.599782700000002,
+      "lng": 73.7069702
+    },
     {
       "osmId": 2703969369,
       "name": "Saveena Circle",
@@ -13774,10 +15496,148 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 73.70633
     },
     {
+      "osmId": null,
+      "name": "Savina",
+      "lat": 24.547619299999997,
+      "lng": 73.7095365
+    },
+    {
+      "osmId": null,
+      "name": "Sector 14, Hiran Magri",
+      "lat": 24.5398991,
+      "lng": 73.69188059999999
+    },
+    {
+      "osmId": null,
+      "name": "Sector 4, Hiran Magri",
+      "lat": 24.5667299,
+      "lng": 73.7286252
+    },
+    {
+      "osmId": null,
+      "name": "Shobhagpura",
+      "lat": 24.6039952,
+      "lng": 73.7090911
+    },
+    {
+      "osmId": null,
+      "name": "Surajpole, Nada Khada",
+      "lat": 24.579838199999998,
+      "lng": 73.695506
+    },
+    {
+      "osmId": null,
+      "name": "Tekri",
+      "lat": 24.5689919,
+      "lng": 73.7078255
+    },
+    {
+      "osmId": null,
+      "name": "Tiger Hills",
+      "lat": 24.6279807,
+      "lng": 73.6668655
+    },
+    {
+      "osmId": null,
+      "name": "Titardi, Sector 9",
+      "lat": 24.5373837,
+      "lng": 73.71779649999999
+    },
+    {
+      "osmId": null,
+      "name": "Town Hall",
+      "lat": 24.5840185,
+      "lng": 73.69794999999999
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar",
+      "lat": 24.5725601,
+      "lng": 73.7533466
+    },
+    {
+      "osmId": null,
+      "name": "Udaipole",
+      "lat": 24.5764496,
+      "lng": 73.6996053
+    },
+    {
+      "osmId": null,
+      "name": "Udaipur",
+      "lat": 24.573234,
+      "lng": 73.69335199999999
+    },
+    {
       "osmId": 245724328,
       "name": "Udaipur Police Lines",
       "lat": 24.5720843,
       "lng": 73.7016537
+    },
+    {
+      "osmId": null,
+      "name": "Udiyapole",
+      "lat": 24.575527899999997,
+      "lng": 73.69942139999999
+    },
+    {
+      "osmId": null,
+      "name": "UIT Colony",
+      "lat": 24.593197500000002,
+      "lng": 73.7533018
+    },
+    {
+      "osmId": null,
+      "name": "Umrada",
+      "lat": 24.540115399999998,
+      "lng": 73.76414969999999
+    },
+    {
+      "osmId": null,
+      "name": "Verma Colony",
+      "lat": 24.543774499999998,
+      "lng": 73.71064
+    },
+    {
+      "osmId": null,
+      "name": "Vidhya Nagar",
+      "lat": 24.569360099999997,
+      "lng": 73.7287228
+    },
+    {
+      "osmId": null,
+      "name": "Vinayak Nagar",
+      "lat": 24.5885178,
+      "lng": 73.7305009
+    },
+    {
+      "osmId": null,
+      "name": "vip Colony",
+      "lat": 24.553598599999997,
+      "lng": 73.7136356
+    },
+    {
+      "osmId": null,
+      "name": "Vivek Nagar",
+      "lat": 24.5742516,
+      "lng": 73.728662
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 10",
+      "lat": 24.576753,
+      "lng": 73.68697879999999
+    },
+    {
+      "osmId": null,
+      "name": "Wazirpur",
+      "lat": 24.581887200000004,
+      "lng": 73.69335199999999
+    },
+    {
+      "osmId": null,
+      "name": "Zinc Park",
+      "lat": 24.5953311,
+      "lng": 73.68452359999999
     }
   ],
   "city-koc": [
@@ -14916,10 +16776,334 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   ],
   "city-idr": [
     {
+      "osmId": null,
+      "name": "Anand Bazaar",
+      "lat": 22.727036599999998,
+      "lng": 75.894513
+    },
+    {
+      "osmId": null,
+      "name": "Annapurna Mandir",
+      "lat": 22.689982999999998,
+      "lng": 75.83778029999999
+    },
+    {
+      "osmId": null,
+      "name": "Apollo DB City, Nipania",
+      "lat": 22.759261300000002,
+      "lng": 75.9238235
+    },
+    {
+      "osmId": null,
+      "name": "Ashok Nagar",
+      "lat": 22.6969607,
+      "lng": 75.86683029999999
+    },
+    {
+      "osmId": null,
+      "name": "Azad Nagar",
+      "lat": 22.696264,
+      "lng": 75.8875248
+    },
+    {
+      "osmId": null,
+      "name": "Bada Ganpati, Malharganj",
+      "lat": 22.720542,
+      "lng": 75.8419112
+    },
+    {
+      "osmId": null,
+      "name": "Bhanwar Kuwa",
+      "lat": 22.6878208,
+      "lng": 75.8664672
+    },
+    {
+      "osmId": null,
+      "name": "Bhawarkua",
+      "lat": 22.6845065,
+      "lng": 75.8644601
+    },
+    {
+      "osmId": null,
+      "name": "Bicholi Mardana",
+      "lat": 22.7081414,
+      "lng": 75.9229596
+    },
+    {
+      "osmId": null,
+      "name": "Bijalpur",
+      "lat": 22.665395399999998,
+      "lng": 75.833891
+    },
+    {
+      "osmId": null,
+      "name": "Chandan Nagar",
+      "lat": 22.7129488,
+      "lng": 75.82355869999999
+    },
+    {
+      "osmId": null,
+      "name": "Chappan Dukan, New Palasia",
+      "lat": 22.724023199999998,
+      "lng": 75.8842574
+    },
+    {
+      "osmId": null,
+      "name": "Chhoti Gwaltoli",
+      "lat": 22.715209599999998,
+      "lng": 75.8700466
+    },
+    {
+      "osmId": null,
+      "name": "Choithram Mandi",
+      "lat": 22.6866582,
+      "lng": 75.8520705
+    },
+    {
+      "osmId": null,
+      "name": "Chota Bangarda",
+      "lat": 22.742593199999998,
+      "lng": 75.8152625
+    },
+    {
+      "osmId": null,
+      "name": "Dawa Bazar, M.Y.",
+      "lat": 22.713273,
+      "lng": 75.8760887
+    },
+    {
+      "osmId": null,
+      "name": "Devguradia",
+      "lat": 22.6723516,
+      "lng": 75.9216458
+    },
+    {
+      "osmId": null,
+      "name": "Dewas Naka, Lasudia Mori",
+      "lat": 22.7813964,
+      "lng": 75.9034525
+    },
+    {
+      "osmId": null,
+      "name": "Dudhiya",
+      "lat": 22.6780009,
+      "lng": 75.94414669999999
+    },
+    {
+      "osmId": null,
+      "name": "Dwarkapuri",
+      "lat": 22.690532299999997,
+      "lng": 75.81906200000002
+    },
+    {
+      "osmId": null,
+      "name": "E Sector",
+      "lat": 22.6843789,
+      "lng": 75.82352519999999
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Nagar",
+      "lat": 22.7533718,
+      "lng": 75.8297905
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Nagar, Musakhedi",
+      "lat": 22.6923398,
+      "lng": 75.8966003
+    },
+    {
+      "osmId": null,
+      "name": "Electronic Complex, Pardesipura",
+      "lat": 22.7544091,
+      "lng": 75.8667629
+    },
+    {
       "osmId": 13914270031,
       "name": "Emerald City",
       "lat": 22.8017293,
       "lng": 75.8503218
+    },
+    {
+      "osmId": null,
+      "name": "Empire Victory Colony",
+      "lat": 22.678249599999997,
+      "lng": 75.90212149999999
+    },
+    {
+      "osmId": null,
+      "name": "Film Colony",
+      "lat": 22.7186134,
+      "lng": 75.8706426
+    },
+    {
+      "osmId": null,
+      "name": "Firdosh Nagar, Musakhedi",
+      "lat": 22.69129,
+      "lng": 75.8909735
+    },
+    {
+      "osmId": null,
+      "name": "Forest Colony, Navratan Bagh",
+      "lat": 22.715439200000002,
+      "lng": 75.8880693
+    },
+    {
+      "osmId": null,
+      "name": "Futi Kothi Square",
+      "lat": 22.693787099999998,
+      "lng": 75.8284286
+    },
+    {
+      "osmId": null,
+      "name": "Gangwal Bus Stand, Vaishnav Stadium",
+      "lat": 22.713390699999998,
+      "lng": 75.84086719999999
+    },
+    {
+      "osmId": null,
+      "name": "Gangwall Bus Stand",
+      "lat": 22.7130591,
+      "lng": 75.8412303
+    },
+    {
+      "osmId": null,
+      "name": "Geeta Bhavan",
+      "lat": 22.718567099999998,
+      "lng": 75.88652789999999
+    },
+    {
+      "osmId": null,
+      "name": "Gopur Square",
+      "lat": 22.684266299999997,
+      "lng": 75.8288826
+    },
+    {
+      "osmId": null,
+      "name": "Hare Krishna Vihar, Nipania",
+      "lat": 22.751829900000004,
+      "lng": 75.9303563
+    },
+    {
+      "osmId": null,
+      "name": "Hasanji Nagar",
+      "lat": 22.6461695,
+      "lng": 75.8163521
+    },
+    {
+      "osmId": null,
+      "name": "Hathipala, Daulatganj",
+      "lat": 22.7140557,
+      "lng": 75.8624732
+    },
+    {
+      "osmId": null,
+      "name": "Heera Nagar, Sukhliya",
+      "lat": 22.758420899999997,
+      "lng": 75.86973499999999
+    },
+    {
+      "osmId": null,
+      "name": "Hukumchand Colony",
+      "lat": 22.717143999999998,
+      "lng": 75.8319696
+    },
+    {
+      "osmId": null,
+      "name": "Imli Bazar",
+      "lat": 22.7219238,
+      "lng": 75.8534523
+    },
+    {
+      "osmId": null,
+      "name": "Indrapuri Colony, Bhanwar Kuwa",
+      "lat": 22.6851667,
+      "lng": 75.86937189999999
+    },
+    {
+      "osmId": null,
+      "name": "Indus Satellite Greens",
+      "lat": 22.7961359,
+      "lng": 75.8962373
+    },
+    {
+      "osmId": null,
+      "name": "Iris Park, Talawali Chanda",
+      "lat": 22.798059,
+      "lng": 75.9232677
+    },
+    {
+      "osmId": null,
+      "name": "Itwaria Bazaar",
+      "lat": 22.716329299999998,
+      "lng": 75.84722219999999
+    },
+    {
+      "osmId": null,
+      "name": "Jagannath Puri",
+      "lat": 22.6796293,
+      "lng": 75.8654218
+    },
+    {
+      "osmId": null,
+      "name": "Jail Road",
+      "lat": 22.7217381,
+      "lng": 75.8628363
+    },
+    {
+      "osmId": null,
+      "name": "Janjeerwala Chouraha",
+      "lat": 22.7261472,
+      "lng": 75.8815346
+    },
+    {
+      "osmId": null,
+      "name": "Janki Nagar",
+      "lat": 22.6973642,
+      "lng": 75.8762522
+    },
+    {
+      "osmId": null,
+      "name": "Juni Indore",
+      "lat": 22.7115348,
+      "lng": 75.8601046
+    },
+    {
+      "osmId": null,
+      "name": "Kadar Colony",
+      "lat": 22.7325096,
+      "lng": 75.91801629999999
+    },
+    {
+      "osmId": null,
+      "name": "Kalani Nagar",
+      "lat": 22.7217907,
+      "lng": 75.82288989999999
+    },
+    {
+      "osmId": null,
+      "name": "Khajrana",
+      "lat": 22.735461299999997,
+      "lng": 75.90736000000001
+    },
+    {
+      "osmId": null,
+      "name": "Khajuri Bazar",
+      "lat": 22.7193684,
+      "lng": 75.8526692
+    },
+    {
+      "osmId": null,
+      "name": "Khandwa Naka",
+      "lat": 22.673731399999998,
+      "lng": 75.8800208
+    },
+    {
+      "osmId": null,
+      "name": "Krishna Bagh Colony",
+      "lat": 22.7379773,
+      "lng": 75.8976893
     },
     {
       "osmId": 5078239511,
@@ -14928,10 +17112,196 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 75.9080556
     },
     {
+      "osmId": null,
+      "name": "Laxmi Bai Nagar",
+      "lat": 22.7269846,
+      "lng": 75.84124840000001
+    },
+    {
+      "osmId": null,
+      "name": "LIG Square",
+      "lat": 22.7372765,
+      "lng": 75.8908828
+    },
+    {
+      "osmId": null,
+      "name": "Limbodi",
+      "lat": 22.667294599999998,
+      "lng": 75.888397
+    },
+    {
+      "osmId": null,
+      "name": "Loha Mandi",
+      "lat": 22.7059702,
+      "lng": 75.865741
+    },
+    {
+      "osmId": null,
+      "name": "Lokmanya Nagar",
+      "lat": 22.694076499999998,
+      "lng": 75.8468591
+    },
+    {
+      "osmId": null,
+      "name": "Mahalaxmi Nagar",
+      "lat": 22.759015599999998,
+      "lng": 75.9129349
+    },
+    {
+      "osmId": null,
+      "name": "Malwa Mill",
+      "lat": 22.7374822,
+      "lng": 75.8759072
+    },
+    {
+      "osmId": null,
+      "name": "Mangliya",
+      "lat": 22.8167246,
+      "lng": 75.9255585
+    },
+    {
+      "osmId": null,
+      "name": "Mari Mata Square",
+      "lat": 22.733912699999998,
+      "lng": 75.8498693
+    },
+    {
       "osmId": 1154416550,
       "name": "Martand Chowk",
       "lat": 22.7231693,
       "lng": 75.8561398
+    },
+    {
+      "osmId": null,
+      "name": "Musakhedi",
+      "lat": 22.6923209,
+      "lng": 75.90392369999999
+    },
+    {
+      "osmId": null,
+      "name": "Nanda Nagar",
+      "lat": 22.7446794,
+      "lng": 75.8782344
+    },
+    {
+      "osmId": null,
+      "name": "Nandbagh Colony",
+      "lat": 22.748845499999998,
+      "lng": 75.8328085
+    },
+    {
+      "osmId": null,
+      "name": "Navlakha",
+      "lat": 22.6986585,
+      "lng": 75.88171609999999
+    },
+    {
+      "osmId": null,
+      "name": "New Siyaganj",
+      "lat": 22.721998799999998,
+      "lng": 75.865741
+    },
+    {
+      "osmId": null,
+      "name": "Nipania",
+      "lat": 22.761737399999998,
+      "lng": 75.9273187
+    },
+    {
+      "osmId": null,
+      "name": "Officers Colony",
+      "lat": 22.7518423,
+      "lng": 75.894876
+    },
+    {
+      "osmId": null,
+      "name": "Old Agrawal Nagar",
+      "lat": 22.7010592,
+      "lng": 75.8719134
+    },
+    {
+      "osmId": null,
+      "name": "Old Palasia",
+      "lat": 22.725514399999998,
+      "lng": 75.8886062
+    },
+    {
+      "osmId": null,
+      "name": "Old Rajmohalla",
+      "lat": 22.7161336,
+      "lng": 75.8450434
+    },
+    {
+      "osmId": null,
+      "name": "Omaxe City 1, Mayakhedi",
+      "lat": 22.7746061,
+      "lng": 75.94327260000001
+    },
+    {
+      "osmId": null,
+      "name": "Palasia",
+      "lat": 22.724355,
+      "lng": 75.8838944
+    },
+    {
+      "osmId": null,
+      "name": "Palda",
+      "lat": 22.6880416,
+      "lng": 75.8963685
+    },
+    {
+      "osmId": null,
+      "name": "Pardesipura",
+      "lat": 22.746147999999998,
+      "lng": 75.86820349999999
+    },
+    {
+      "osmId": null,
+      "name": "Phooti Kothi",
+      "lat": 22.694894899999998,
+      "lng": 75.8296089
+    },
+    {
+      "osmId": null,
+      "name": "Pipliyahana",
+      "lat": 22.7093523,
+      "lng": 75.9014392
+    },
+    {
+      "osmId": null,
+      "name": "Pipliyahana Square",
+      "lat": 22.704443599999998,
+      "lng": 75.9066735
+    },
+    {
+      "osmId": null,
+      "name": "Rajendra Nagar",
+      "lat": 22.6709179,
+      "lng": 75.8275244
+    },
+    {
+      "osmId": null,
+      "name": "Rajwada",
+      "lat": 22.71771,
+      "lng": 75.8544848
+    },
+    {
+      "osmId": null,
+      "name": "Ralamandal",
+      "lat": 22.646425999999998,
+      "lng": 75.90059339999999
+    },
+    {
+      "osmId": null,
+      "name": "Ranipura",
+      "lat": 22.717864300000002,
+      "lng": 75.86229159999999
+    },
+    {
+      "osmId": null,
+      "name": "Rau",
+      "lat": 22.6399382,
+      "lng": 75.8033385
     },
     {
       "osmId": 13919645481,
@@ -14946,6 +17316,12 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 75.8459193
     },
     {
+      "osmId": null,
+      "name": "Sarafa Bazar",
+      "lat": 22.7175144,
+      "lng": 75.852306
+    },
+    {
       "osmId": 6819088469,
       "name": "Shalimar Palms",
       "lat": 22.6989161,
@@ -14958,16 +17334,184 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 75.8611288
     },
     {
+      "osmId": null,
+      "name": "Silicon City",
+      "lat": 22.6451559,
+      "lng": 75.8335843
+    },
+    {
       "osmId": 4151802595,
       "name": "Silver Oaks",
       "lat": 22.6815298,
       "lng": 75.8360605
     },
     {
+      "osmId": null,
+      "name": "Sindhi Colony",
+      "lat": 22.699679699999997,
+      "lng": 75.8646517
+    },
+    {
+      "osmId": null,
+      "name": "Siyaganj",
+      "lat": 22.7156149,
+      "lng": 75.8660962
+    },
+    {
+      "osmId": null,
+      "name": "Sudama Nagar",
+      "lat": 22.6917042,
+      "lng": 75.83139299999999
+    },
+    {
+      "osmId": null,
+      "name": "Talawali Chanda",
+      "lat": 22.7962817,
+      "lng": 75.90978520000002
+    },
+    {
+      "osmId": null,
+      "name": "Tejaji Nagar",
+      "lat": 22.641016699999998,
+      "lng": 75.8889769
+    },
+    {
+      "osmId": null,
+      "name": "Tilak Nagar",
+      "lat": 22.7189594,
+      "lng": 75.897201
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar",
+      "lat": 22.6955098,
+      "lng": 75.8628363
+    },
+    {
+      "osmId": null,
+      "name": "Tulsi Nagar, Nipania",
+      "lat": 22.759535399999997,
+      "lng": 75.9187422
+    },
+    {
+      "osmId": null,
+      "name": "Uday Nagar",
+      "lat": 22.716374,
+      "lng": 75.9113206
+    },
+    {
+      "osmId": null,
+      "name": "Udhyog Nagar, Palda",
+      "lat": 22.6837831,
+      "lng": 75.90277139999999
+    },
+    {
+      "osmId": null,
+      "name": "Usha Nagar",
+      "lat": 22.6989916,
+      "lng": 75.8366908
+    },
+    {
+      "osmId": null,
+      "name": "Ushaganj, Chhawni",
+      "lat": 22.708137000000004,
+      "lng": 75.87772249999999
+    },
+    {
+      "osmId": null,
+      "name": "Utkarsh Vihar Colony",
+      "lat": 22.7290319,
+      "lng": 75.8995044
+    },
+    {
       "osmId": 3945333969,
       "name": "Vaishali Nagar",
       "lat": 22.6807901,
       "lng": 75.833145
+    },
+    {
+      "osmId": null,
+      "name": "Vidur Nagar",
+      "lat": 22.6808551,
+      "lng": 75.8166456
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Nagar",
+      "lat": 22.69484,
+      "lng": 75.86755649999999
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Nagar, Scheme No 54",
+      "lat": 22.755209999999998,
+      "lng": 75.8968202
+    },
+    {
+      "osmId": null,
+      "name": "Vishnu Puri Colony",
+      "lat": 22.6908779,
+      "lng": 75.8599315
+    },
+    {
+      "osmId": null,
+      "name": "Ward 10",
+      "lat": 22.760123099999998,
+      "lng": 75.8902004
+    },
+    {
+      "osmId": null,
+      "name": "Ward 21",
+      "lat": 22.7192369,
+      "lng": 75.8352285
+    },
+    {
+      "osmId": null,
+      "name": "Ward 62",
+      "lat": 22.7174352,
+      "lng": 75.8950529
+    },
+    {
+      "osmId": null,
+      "name": "Ward 69",
+      "lat": 22.6872682,
+      "lng": 75.84037889999999
+    },
+    {
+      "osmId": null,
+      "name": "White Church Colony, Residency Area",
+      "lat": 22.7103781,
+      "lng": 75.88443889999999
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Colony",
+      "lat": 22.749235499999998,
+      "lng": 75.85752839999999
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Nagar, Musakhedi",
+      "lat": 22.693443499999997,
+      "lng": 75.8906105
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Nand Nagar",
+      "lat": 22.7451434,
+      "lng": 75.8435908
+    },
+    {
+      "osmId": null,
+      "name": "Yashwant Ganj",
+      "lat": 22.7183496,
+      "lng": 75.8484241
+    },
+    {
+      "osmId": null,
+      "name": "Yeshwant Colony",
+      "lat": 22.7231772,
+      "lng": 75.87481799999999
     }
   ],
   "city-bho": [
@@ -15268,10 +17812,118 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   ],
   "city-jbp": [
     {
+      "osmId": null,
+      "name": "Adarsh Nagar, Rampur",
+      "lat": 23.1321463,
+      "lng": 79.9290642
+    },
+    {
+      "osmId": null,
+      "name": "Adhartal",
+      "lat": 23.1990873,
+      "lng": 79.94743249999999
+    },
+    {
+      "osmId": null,
+      "name": "Amanpur",
+      "lat": 23.1600757,
+      "lng": 79.91823289999999
+    },
+    {
+      "osmId": null,
+      "name": "Anand Nagar, Adhartal",
+      "lat": 23.195758899999998,
+      "lng": 79.945152
+    },
+    {
+      "osmId": null,
+      "name": "Andherdeo",
+      "lat": 23.1740356,
+      "lng": 79.933611
+    },
+    {
+      "osmId": null,
+      "name": "Badi Omti",
+      "lat": 23.1719303,
+      "lng": 79.9409555
+    },
+    {
+      "osmId": null,
+      "name": "Bai Ka Bageecha, Ghamapur",
+      "lat": 23.1764955,
+      "lng": 79.9489986
+    },
+    {
+      "osmId": null,
+      "name": "Baldeobagh",
+      "lat": 23.1835331,
+      "lng": 79.9210192
+    },
+    {
+      "osmId": null,
+      "name": "Bargi Hills",
+      "lat": 23.1307956,
+      "lng": 79.880382
+    },
+    {
+      "osmId": null,
+      "name": "Bilhari",
+      "lat": 23.136395099999998,
+      "lng": 79.9724245
+    },
+    {
       "osmId": 5949482194,
       "name": "Cantonment",
       "lat": 23.1393932,
       "lng": 79.9355793
+    },
+    {
+      "osmId": null,
+      "name": "Cantt",
+      "lat": 23.1377298,
+      "lng": 79.9472502
+    },
+    {
+      "osmId": null,
+      "name": "Chandan Colony, Ganga Nagar",
+      "lat": 23.164362900000004,
+      "lng": 79.8919811
+    },
+    {
+      "osmId": null,
+      "name": "Chhota Fuhara, Suji Mohalla, Gohalpur",
+      "lat": 23.1835614,
+      "lng": 79.9329115
+    },
+    {
+      "osmId": null,
+      "name": "Choukital",
+      "lat": 23.1255061,
+      "lng": 79.8545323
+    },
+    {
+      "osmId": null,
+      "name": "Civil Lines",
+      "lat": 23.1649097,
+      "lng": 79.9560995
+    },
+    {
+      "osmId": null,
+      "name": "D.R.M Office",
+      "lat": 23.1660984,
+      "lng": 79.9475999
+    },
+    {
+      "osmId": null,
+      "name": "Damoh Naka",
+      "lat": 23.1928552,
+      "lng": 79.92574139999999
+    },
+    {
+      "osmId": null,
+      "name": "Dhanvantari Nagar",
+      "lat": 23.164103800000003,
+      "lng": 79.8743312
     },
     {
       "osmId": 11991569570,
@@ -15280,10 +17932,304 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 79.8853314
     },
     {
+      "osmId": null,
+      "name": "Front Colony",
+      "lat": 23.1978922,
+      "lng": 79.9435429
+    },
+    {
+      "osmId": null,
+      "name": "Ganjipura",
+      "lat": 23.1737348,
+      "lng": 79.93466029999999
+    },
+    {
+      "osmId": null,
+      "name": "Ghamapur",
+      "lat": 23.175592899999998,
+      "lng": 79.9521458
+    },
+    {
+      "osmId": null,
+      "name": "Gohalpur",
+      "lat": 23.186698200000002,
+      "lng": 79.9379139
+    },
+    {
+      "osmId": null,
+      "name": "Gorakhpur",
+      "lat": 23.1526176,
+      "lng": 79.9328256
+    },
+    {
       "osmId": 7111363793,
       "name": "Gwarighat",
       "lat": 23.1092091,
       "lng": 79.9252497
+    },
+    {
+      "osmId": null,
+      "name": "Hanumantal Ward",
+      "lat": 23.179713,
+      "lng": 79.93616589999999
+    },
+    {
+      "osmId": null,
+      "name": "Harshit Nagar",
+      "lat": 23.1736476,
+      "lng": 79.9161219
+    },
+    {
+      "osmId": null,
+      "name": "Hathital",
+      "lat": 23.152242599999997,
+      "lng": 79.92067159999999
+    },
+    {
+      "osmId": null,
+      "name": "Hathital Colony",
+      "lat": 23.1469755,
+      "lng": 79.9225943
+    },
+    {
+      "osmId": null,
+      "name": "Ibm Colony",
+      "lat": 23.170456599999998,
+      "lng": 79.9114151
+    },
+    {
+      "osmId": null,
+      "name": "Income Tax Colony",
+      "lat": 23.1676385,
+      "lng": 79.9028278
+    },
+    {
+      "osmId": null,
+      "name": "Indira Nagar",
+      "lat": 23.2189069,
+      "lng": 79.9961936
+    },
+    {
+      "osmId": null,
+      "name": "Indrapuri Colony, Rampur",
+      "lat": 23.129567299999998,
+      "lng": 79.9333247
+    },
+    {
+      "osmId": null,
+      "name": "Jai Prakash Nagar, Adhartal",
+      "lat": 23.203121,
+      "lng": 79.945152
+    },
+    {
+      "osmId": null,
+      "name": "Janki Nagar",
+      "lat": 23.1811299,
+      "lng": 79.9122738
+    },
+    {
+      "osmId": null,
+      "name": "Jasuja City",
+      "lat": 23.157118699999998,
+      "lng": 79.8709837
+    },
+    {
+      "osmId": null,
+      "name": "Jawahar Nagar, Adhartal",
+      "lat": 23.2033904,
+      "lng": 79.9493483
+    },
+    {
+      "osmId": null,
+      "name": "JDA Colony, Bargi Hills",
+      "lat": 23.138701599999997,
+      "lng": 79.88218289999999
+    },
+    {
+      "osmId": null,
+      "name": "Kachnar City, Vijay Nagar",
+      "lat": 23.1919285,
+      "lng": 79.9022742
+    },
+    {
+      "osmId": null,
+      "name": "Kanchanpur",
+      "lat": 23.2008303,
+      "lng": 79.9668308
+    },
+    {
+      "osmId": null,
+      "name": "KanchGhar",
+      "lat": 23.1762203,
+      "lng": 79.9619361
+    },
+    {
+      "osmId": null,
+      "name": "Karmeta",
+      "lat": 23.205001700000004,
+      "lng": 79.90392299999999
+    },
+    {
+      "osmId": null,
+      "name": "Katanga",
+      "lat": 23.147894299999997,
+      "lng": 79.9347477
+    },
+    {
+      "osmId": null,
+      "name": "Labour Chowk",
+      "lat": 23.1677058,
+      "lng": 79.9124487
+    },
+    {
+      "osmId": null,
+      "name": "Lalmati",
+      "lat": 23.180881199999998,
+      "lng": 79.9542438
+    },
+    {
+      "osmId": null,
+      "name": "Lamheta Ghat",
+      "lat": 23.1117692,
+      "lng": 79.8356268
+    },
+    {
+      "osmId": null,
+      "name": "Lekha Nagar",
+      "lat": 23.1540665,
+      "lng": 79.9724245
+    },
+    {
+      "osmId": null,
+      "name": "LordGanj",
+      "lat": 23.172684099999998,
+      "lng": 79.9297637
+    },
+    {
+      "osmId": null,
+      "name": "Madan Mahal",
+      "lat": 23.1485573,
+      "lng": 79.9094751
+    },
+    {
+      "osmId": null,
+      "name": "Madhya Pradesh State Electricity Board Colony, Rampur",
+      "lat": 23.1373176,
+      "lng": 79.9178709
+    },
+    {
+      "osmId": null,
+      "name": "Maharajpur",
+      "lat": 23.228924499999998,
+      "lng": 79.9632053
+    },
+    {
+      "osmId": null,
+      "name": "Medical College Colony",
+      "lat": 23.1524628,
+      "lng": 79.87868329999999
+    },
+    {
+      "osmId": null,
+      "name": "Mother Teresa Nagar, Karmeta",
+      "lat": 23.2068805,
+      "lng": 79.9063264
+    },
+    {
+      "osmId": null,
+      "name": "Napier Town",
+      "lat": 23.159921699999998,
+      "lng": 79.9300962
+    },
+    {
+      "osmId": null,
+      "name": "Narmada Nagar",
+      "lat": 23.1181441,
+      "lng": 79.923118
+    },
+    {
+      "osmId": null,
+      "name": "Naya Gaon, Rampur",
+      "lat": 23.1317305,
+      "lng": 79.8996789
+    },
+    {
+      "osmId": null,
+      "name": "Naya Mohalla",
+      "lat": 23.168024600000003,
+      "lng": 79.9374582
+    },
+    {
+      "osmId": null,
+      "name": "New Kanchanpur",
+      "lat": 23.2043626,
+      "lng": 79.97002169999999
+    },
+    {
+      "osmId": null,
+      "name": "Old Napier Town",
+      "lat": 23.1643884,
+      "lng": 79.93815769999999
+    },
+    {
+      "osmId": null,
+      "name": "Pachpedi",
+      "lat": 23.155807300000003,
+      "lng": 79.9766195
+    },
+    {
+      "osmId": null,
+      "name": "Patel Nagar",
+      "lat": 23.227318099999998,
+      "lng": 79.9575057
+    },
+    {
+      "osmId": null,
+      "name": "Polipathar",
+      "lat": 23.121748999999998,
+      "lng": 79.9276651
+    },
+    {
+      "osmId": null,
+      "name": "Prem Nagar",
+      "lat": 23.181124099999998,
+      "lng": 79.9465508
+    },
+    {
+      "osmId": null,
+      "name": "Priyadarshni Colony",
+      "lat": 23.1658929,
+      "lng": 79.9961936
+    },
+    {
+      "osmId": null,
+      "name": "Rameshwaram Colony",
+      "lat": 23.1807694,
+      "lng": 79.9066763
+    },
+    {
+      "osmId": null,
+      "name": "Rampur",
+      "lat": 23.1324506,
+      "lng": 79.9108744
+    },
+    {
+      "osmId": null,
+      "name": "Ratan Nagar, Madan Mahal",
+      "lat": 23.1485573,
+      "lng": 79.9094751
+    },
+    {
+      "osmId": null,
+      "name": "Richhai",
+      "lat": 23.2205997,
+      "lng": 79.9766195
+    },
+    {
+      "osmId": null,
+      "name": "Richhai Industrial Area, Ruchia",
+      "lat": 23.230996700000002,
+      "lng": 79.97801779999999
     },
     {
       "osmId": 7112578636,
@@ -15292,18 +18238,318 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 79.9461131
     },
     {
+      "osmId": null,
+      "name": "Sadar Bazar",
+      "lat": 23.153492399999998,
+      "lng": 79.9462011
+    },
+    {
+      "osmId": null,
+      "name": "Sanjeevani Nagar",
+      "lat": 23.1684497,
+      "lng": 79.8982793
+    },
+    {
+      "osmId": null,
+      "name": "Shakti Nagar",
+      "lat": 23.144624699999998,
+      "lng": 79.9048111
+    },
+    {
+      "osmId": null,
+      "name": "Shastri Nagar",
+      "lat": 23.1468402,
+      "lng": 79.8757763
+    },
+    {
+      "osmId": null,
+      "name": "Thakkar Gram",
+      "lat": 23.1893887,
+      "lng": 79.9434035
+    },
+    {
+      "osmId": null,
+      "name": "Tilak Bhumi Talaiya",
+      "lat": 23.176417,
+      "lng": 79.9334362
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar",
+      "lat": 23.1908644,
+      "lng": 79.926266
+    },
+    {
+      "osmId": null,
+      "name": "Trimurti Nagar",
+      "lat": 23.1944479,
+      "lng": 79.9239233
+    },
+    {
+      "osmId": null,
+      "name": "Tulsi Nagar",
+      "lat": 23.186399299999998,
+      "lng": 79.9199721
+    },
+    {
+      "osmId": null,
+      "name": "Uday Nagar",
+      "lat": 23.1973973,
+      "lng": 79.9822126
+    },
+    {
+      "osmId": null,
+      "name": "Uprainganj",
+      "lat": 23.1792651,
+      "lng": 79.9290642
+    },
+    {
+      "osmId": null,
+      "name": "Vidya Nagar",
+      "lat": 23.1724528,
+      "lng": 79.9836108
+    },
+    {
       "osmId": 5949482215,
       "name": "Vijay Nagar",
       "lat": 23.1883478,
       "lng": 79.9092722
+    },
+    {
+      "osmId": null,
+      "name": "Vikas Nagar",
+      "lat": 23.1879807,
+      "lng": 79.9157721
+    },
+    {
+      "osmId": null,
+      "name": "Vivek Colony, Adhartal",
+      "lat": 23.1996011,
+      "lng": 79.959139
+    },
+    {
+      "osmId": null,
+      "name": "Wright Town",
+      "lat": 23.1682882,
+      "lng": 79.9237253
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Colony",
+      "lat": 23.172475799999997,
+      "lng": 79.9150724
+    },
+    {
+      "osmId": null,
+      "name": "Yashwar Nagar",
+      "lat": 23.1877146,
+      "lng": 79.900198
     }
   ],
   "city-gwl": [
+    {
+      "osmId": null,
+      "name": "Aditya Puram",
+      "lat": 26.260797999999998,
+      "lng": 78.2223552
+    },
+    {
+      "osmId": null,
+      "name": "Alkapuri",
+      "lat": 26.197015500000003,
+      "lng": 78.19473769999999
+    },
+    {
+      "osmId": null,
+      "name": "Amkhoh",
+      "lat": 26.186612399999998,
+      "lng": 78.1635688
+    },
+    {
+      "osmId": null,
+      "name": "Anand Nagar",
+      "lat": 26.2380303,
+      "lng": 78.1521676
+    },
+    {
+      "osmId": null,
+      "name": "Ashok Colony",
+      "lat": 26.225781500000004,
+      "lng": 78.2191902
+    },
+    {
+      "osmId": null,
+      "name": "Bada",
+      "lat": 26.1996605,
+      "lng": 78.1477136
+    },
+    {
+      "osmId": null,
+      "name": "Badagaon",
+      "lat": 26.2258416,
+      "lng": 78.2597173
+    },
+    {
+      "osmId": null,
+      "name": "Bahodapur, Anand Nagar",
+      "lat": 26.2322126,
+      "lng": 78.1521676
+    },
+    {
+      "osmId": null,
+      "name": "Baradari Chauraha",
+      "lat": 26.2271955,
+      "lng": 78.2300168
+    },
+    {
+      "osmId": null,
+      "name": "Birla Nagar",
+      "lat": 26.235985099999997,
+      "lng": 78.1889814
+    },
+    {
+      "osmId": null,
+      "name": "Char Shahar Ka Naka",
+      "lat": 26.239887,
+      "lng": 78.17888719999999
+    },
+    {
+      "osmId": null,
+      "name": "Chauhan Pyaoo",
+      "lat": 26.2189348,
+      "lng": 78.21129789999999
+    },
+    {
+      "osmId": null,
+      "name": "Chetakpuri, Lashkar",
+      "lat": 26.2012009,
+      "lng": 78.1728313
+    },
+    {
+      "osmId": null,
+      "name": "City Center",
+      "lat": 26.203522699999997,
+      "lng": 78.1920664
+    },
+    {
+      "osmId": null,
+      "name": "CP Colony",
+      "lat": 26.235485900000004,
+      "lng": 78.2223367
+    },
+    {
+      "osmId": null,
+      "name": "Dal Bazaar, Lashkar",
+      "lat": 26.198681699999998,
+      "lng": 78.160006
+    },
+    {
+      "osmId": null,
+      "name": "Darpan Colony",
+      "lat": 26.2082855,
+      "lng": 78.20844699999999
+    },
+    {
+      "osmId": null,
+      "name": "Daulat Ganj",
+      "lat": 26.200999099999997,
+      "lng": 78.1528802
+    },
+    {
+      "osmId": null,
+      "name": "DB City",
+      "lat": 26.2028921,
+      "lng": 78.215215
+    },
+    {
+      "osmId": null,
+      "name": "DD Nagar",
+      "lat": 26.267369199999997,
+      "lng": 78.20773679999999
+    },
     {
       "osmId": 14211115340,
       "name": "Eidgha",
       "lat": 26.1919428,
       "lng": 78.1508696
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Nagar",
+      "lat": 26.1770454,
+      "lng": 78.1272232
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Nagar Colony",
+      "lat": 26.180654,
+      "lng": 78.13016329999999
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Vihar Colony",
+      "lat": 26.179,
+      "lng": 78.14744639999999
+    },
+    {
+      "osmId": null,
+      "name": "Ektapuri Colony",
+      "lat": 26.180159699999997,
+      "lng": 78.1471792
+    },
+    {
+      "osmId": null,
+      "name": "Falka Bazar, Pardhi Mohalla, Shekh Ki Bagiya",
+      "lat": 26.203142999999997,
+      "lng": 78.15679949999999
+    },
+    {
+      "osmId": null,
+      "name": "Fort View Colony",
+      "lat": 26.231156300000002,
+      "lng": 78.16570639999999
+    },
+    {
+      "osmId": null,
+      "name": "Gadaipura",
+      "lat": 26.2450454,
+      "lng": 78.18877060000001
+    },
+    {
+      "osmId": null,
+      "name": "Gandhi Nagar",
+      "lat": 26.2168888,
+      "lng": 78.1778185
+    },
+    {
+      "osmId": null,
+      "name": "Girwai",
+      "lat": 26.1828197,
+      "lng": 78.1179566
+    },
+    {
+      "osmId": null,
+      "name": "Gol Pahariya",
+      "lat": 26.201387099999998,
+      "lng": 78.1400524
+    },
+    {
+      "osmId": null,
+      "name": "Govindpuri",
+      "lat": 26.206707299999998,
+      "lng": 78.2041756
+    },
+    {
+      "osmId": null,
+      "name": "Harishankar Puram, Shiram Colony, Lashkar",
+      "lat": 26.198882299999998,
+      "lng": 78.1799558
+    },
+    {
+      "osmId": null,
+      "name": "Hazira, Gadhaipura",
+      "lat": 26.2414213,
+      "lng": 78.1842303
     },
     {
       "osmId": 14395887141,
@@ -15312,10 +18558,142 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 78.1809637
     },
     {
+      "osmId": null,
+      "name": "Hem Singh Ki Pared",
+      "lat": 26.1863665,
+      "lng": 78.1343507
+    },
+    {
+      "osmId": null,
+      "name": "Hurawali",
+      "lat": 26.2005305,
+      "lng": 78.22625339999999
+    },
+    {
+      "osmId": null,
+      "name": "Huzrat Pull, Lohiya Bazaar",
+      "lat": 26.197146800000002,
+      "lng": 78.15466169999999
+    },
+    {
+      "osmId": null,
+      "name": "Idgah, Lashkar",
+      "lat": 26.192427499999997,
+      "lng": 78.150386
+    },
+    {
+      "osmId": null,
+      "name": "IIITM Campus",
+      "lat": 26.248652099999997,
+      "lng": 78.1749687
+    },
+    {
+      "osmId": null,
+      "name": "Indar Ganj",
+      "lat": 26.1962683,
+      "lng": 78.1583137
+    },
+    {
+      "osmId": null,
+      "name": "Indramani Nagar, Thatipur",
+      "lat": 26.2244001,
+      "lng": 78.2070246
+    },
+    {
+      "osmId": null,
+      "name": "Industrial Area, New Colony, Birla Nagar",
+      "lat": 26.2255392,
+      "lng": 78.18565509999999
+    },
+    {
+      "osmId": null,
+      "name": "J. A. Hospital Campus, Lashkar",
+      "lat": 26.1921948,
+      "lng": 78.1607186
+    },
+    {
+      "osmId": null,
+      "name": "Janak Ganj, Jiyaji Chowk",
+      "lat": 26.2031974,
+      "lng": 78.1443285
+    },
+    {
+      "osmId": null,
+      "name": "Jawahar Colony, Lashkar",
+      "lat": 26.1885752,
+      "lng": 78.1521676
+    },
+    {
+      "osmId": null,
+      "name": "Jayendraganj, Shinde Ki Chhawani",
+      "lat": 26.2031641,
+      "lng": 78.1614311
+    },
+    {
+      "osmId": null,
+      "name": "Jiwaji Ganj",
+      "lat": 26.207009199999998,
+      "lng": 78.1492608
+    },
+    {
+      "osmId": null,
+      "name": "Kalpi Bridge Colony, Morar",
+      "lat": 26.2297069,
+      "lng": 78.21841979999999
+    },
+    {
       "osmId": 14211115338,
       "name": "Kampoo",
       "lat": 26.1934062,
       "lng": 78.1546006
+    },
+    {
+      "osmId": null,
+      "name": "Kila Gate",
+      "lat": 26.2339542,
+      "lng": 78.17202979999999
+    },
+    {
+      "osmId": null,
+      "name": "Koteshwar",
+      "lat": 26.232767199999998,
+      "lng": 78.1632125
+    },
+    {
+      "osmId": null,
+      "name": "Kushwah Market",
+      "lat": 26.2636939,
+      "lng": 78.211654
+    },
+    {
+      "osmId": null,
+      "name": "Lala Ka Bazaar",
+      "lat": 26.1913233,
+      "lng": 78.14147779999999
+    },
+    {
+      "osmId": null,
+      "name": "Lalitpur Colony, Lashkar",
+      "lat": 26.195473,
+      "lng": 78.16227119999999
+    },
+    {
+      "osmId": null,
+      "name": "Lashkar",
+      "lat": 26.1981479,
+      "lng": 78.17353659999999
+    },
+    {
+      "osmId": null,
+      "name": "Laxmi Ganj",
+      "lat": 26.214047299999997,
+      "lng": 78.1436159
+    },
+    {
+      "osmId": null,
+      "name": "Lohiya Bazaar",
+      "lat": 26.197303299999998,
+      "lng": 78.1521676
     },
     {
       "osmId": 14211115341,
@@ -15324,18 +18702,444 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 78.1449902
     },
     {
+      "osmId": null,
+      "name": "Maharaj Bada",
+      "lat": 26.1969425,
+      "lng": 78.14673379999999
+    },
+    {
+      "osmId": null,
+      "name": "Mela Ground, Thatipur",
+      "lat": 26.227742,
+      "lng": 78.2034633
+    },
+    {
+      "osmId": null,
+      "name": "Morar",
+      "lat": 26.2187301,
+      "lng": 78.2220755
+    },
+    {
       "osmId": 9476861201,
       "name": "Morar Cantonment",
       "lat": 26.2286817,
       "lng": 78.2376766
+    },
+    {
+      "osmId": null,
+      "name": "Moti Jheel",
+      "lat": 26.2531978,
+      "lng": 78.1421905
+    },
+    {
+      "osmId": null,
+      "name": "Murar",
+      "lat": 26.229835,
+      "lng": 78.2651453
+    },
+    {
+      "osmId": null,
+      "name": "Nagar Nigam Colony, Morar",
+      "lat": 26.2245943,
+      "lng": 78.22696549999999
+    },
+    {
+      "osmId": null,
+      "name": "Naka Chandrvadni",
+      "lat": 26.1891107,
+      "lng": 78.1717626
+    },
+    {
+      "osmId": null,
+      "name": "Narayan Vihar",
+      "lat": 26.246298,
+      "lng": 78.1991896
+    },
+    {
+      "osmId": null,
+      "name": "Naya Bazar, Ward No. 46",
+      "lat": 26.1953714,
+      "lng": 78.1569602
+    },
+    {
+      "osmId": null,
+      "name": "New Darpan Colony, Govindpuri, Thatipur",
+      "lat": 26.2049772,
+      "lng": 78.2052439
+    },
+    {
+      "osmId": null,
+      "name": "Ohadpur",
+      "lat": 26.1945777,
+      "lng": 78.1938472
+    },
+    {
+      "osmId": null,
+      "name": "Old Kherapati Colony",
+      "lat": 26.2178352,
+      "lng": 78.17081499999999
+    },
+    {
+      "osmId": null,
+      "name": "Padav",
+      "lat": 26.213408899999997,
+      "lng": 78.175325
+    },
+    {
+      "osmId": null,
+      "name": "Patel Nagar",
+      "lat": 26.210010099999998,
+      "lng": 78.1913541
+    },
+    {
+      "osmId": null,
+      "name": "Phool Bagh, Lashkar",
+      "lat": 26.2103607,
+      "lng": 78.16926889999999
+    },
+    {
+      "osmId": null,
+      "name": "Pinto Park",
+      "lat": 26.248184799999997,
+      "lng": 78.2219806
+    },
+    {
+      "osmId": null,
+      "name": "Purani Chhawani",
+      "lat": 26.263881299999998,
+      "lng": 78.130787
+    },
+    {
+      "osmId": null,
+      "name": "Q-\u092c\u094d\u0932\u0949\u0915",
+      "lat": 26.256040199999997,
+      "lng": 78.20555
+    },
+    {
+      "osmId": null,
+      "name": "R P Colony",
+      "lat": 26.2232991,
+      "lng": 78.1800765
+    },
+    {
+      "osmId": null,
+      "name": "R. J. Puram",
+      "lat": 26.2540032,
+      "lng": 78.2219806
+    },
+    {
+      "osmId": null,
+      "name": "Randhir Colony, Morar",
+      "lat": 26.245118899999998,
+      "lng": 78.21129789999999
+    },
+    {
+      "osmId": null,
+      "name": "Roshni Ghar Mohalla, Lashkar",
+      "lat": 26.200491399999997,
+      "lng": 78.1642813
+    },
+    {
+      "osmId": null,
+      "name": "Roxy Pul",
+      "lat": 26.195336899999997,
+      "lng": 78.150386
+    },
+    {
+      "osmId": null,
+      "name": "Samadhiya Colony, Kala Saiyad",
+      "lat": 26.1954501,
+      "lng": 78.138627
+    },
+    {
+      "osmId": null,
+      "name": "Sarafa Bazar, Daulat Ganj",
+      "lat": 26.2004874,
+      "lng": 78.1510986
+    },
+    {
+      "osmId": null,
+      "name": "Shinde Ki Chhawani",
+      "lat": 26.207528,
+      "lng": 78.1614311
+    },
+    {
+      "osmId": null,
+      "name": "Sikandar Kampoo",
+      "lat": 26.170321299999998,
+      "lng": 78.1250848
+    },
+    {
+      "osmId": null,
+      "name": "Suresh Nagar Colony, Thatipur",
+      "lat": 26.2188169,
+      "lng": 78.2098735
+    },
+    {
+      "osmId": null,
+      "name": "Tansen Nagar",
+      "lat": 26.2294302,
+      "lng": 78.1799558
+    },
+    {
+      "osmId": null,
+      "name": "Thatipur",
+      "lat": 26.2150072,
+      "lng": 78.20737079999999
+    },
+    {
+      "osmId": null,
+      "name": "Topi Bazar, Sarafa Bazar, Daulat Ganj",
+      "lat": 26.1989143,
+      "lng": 78.1496734
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar, Kishanbagh",
+      "lat": 26.2341725,
+      "lng": 78.1407651
+    },
+    {
+      "osmId": null,
+      "name": "Tyagi Nagar, Morar",
+      "lat": 26.215079199999998,
+      "lng": 78.22625339999999
+    },
+    {
+      "osmId": null,
+      "name": "Uadar Pura",
+      "lat": 26.2917418,
+      "lng": 78.15537429999999
+    },
+    {
+      "osmId": null,
+      "name": "Uda Ji Ki Paega",
+      "lat": 26.2044715,
+      "lng": 78.1476246
+    },
+    {
+      "osmId": null,
+      "name": "Ullash Nagar",
+      "lat": 26.230591099999998,
+      "lng": 78.1523457
+    },
+    {
+      "osmId": null,
+      "name": "Vakil Colony, Lashkar",
+      "lat": 26.182993,
+      "lng": 78.15501800000001
+    },
+    {
+      "osmId": null,
+      "name": "Vayu Nagar",
+      "lat": 26.255654699999997,
+      "lng": 78.2155711
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Nagar",
+      "lat": 26.190172399999998,
+      "lng": 78.17191919999999
+    },
+    {
+      "osmId": null,
+      "name": "Vinay Nagar",
+      "lat": 26.231350600000003,
+      "lng": 78.15929349999999
+    },
+    {
+      "osmId": null,
+      "name": "Vivek Nagar",
+      "lat": 26.2217634,
+      "lng": 78.2027494
+    },
+    {
+      "osmId": null,
+      "name": "Ward No. 46",
+      "lat": 26.195298899999997,
+      "lng": 78.1543054
+    },
+    {
+      "osmId": null,
+      "name": "Ward No. 65",
+      "lat": 26.178503,
+      "lng": 78.1290418
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 65",
+      "lat": 26.178476699999997,
+      "lng": 78.1290144
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Colony, Lashkar",
+      "lat": 26.193336199999997,
+      "lng": 78.16570639999999
+    },
+    {
+      "osmId": null,
+      "name": "Yamuna Nagar, Darpan Colony",
+      "lat": 26.2052129,
+      "lng": 78.2080929
     }
   ],
   "city-lud": [
+    {
+      "osmId": null,
+      "name": "Abdullapur Basti",
+      "lat": 30.892827599999993,
+      "lng": 75.8512167
+    },
+    {
+      "osmId": null,
+      "name": "AC Market, Chhawani Mohalla",
+      "lat": 30.9190439,
+      "lng": 75.8468591
+    },
     {
       "osmId": 9385384570,
       "name": "Ahluwalia Colony",
       "lat": 30.9038651,
       "lng": 75.9072091
+    },
+    {
+      "osmId": null,
+      "name": "Atam Nagar, Model Town",
+      "lat": 30.8863596,
+      "lng": 75.8508998
+    },
+    {
+      "osmId": null,
+      "name": "Azad Nagar",
+      "lat": 30.897596900000003,
+      "lng": 75.8530323
+    },
+    {
+      "osmId": null,
+      "name": "Basant Avenue",
+      "lat": 30.8709753,
+      "lng": 75.8324461
+    },
+    {
+      "osmId": null,
+      "name": "Basti Jodhewal, Bal Singh Nagar",
+      "lat": 30.931254799999994,
+      "lng": 75.8664076
+    },
+    {
+      "osmId": null,
+      "name": "BRS Nagar",
+      "lat": 30.887776899999995,
+      "lng": 75.8047176
+    },
+    {
+      "osmId": null,
+      "name": "Bulara",
+      "lat": 30.8447527,
+      "lng": 75.8793994
+    },
+    {
+      "osmId": null,
+      "name": "Canal View Enclave, Bulara",
+      "lat": 30.8404391,
+      "lng": 75.8795378
+    },
+    {
+      "osmId": null,
+      "name": "Chander Nagar, Civil Lines",
+      "lat": 30.9213928,
+      "lng": 75.829612
+    },
+    {
+      "osmId": null,
+      "name": "Chaura Bazar, Old Ludhiana",
+      "lat": 30.915934,
+      "lng": 75.8568942
+    },
+    {
+      "osmId": null,
+      "name": "Cheema Chowk",
+      "lat": 30.896973000000003,
+      "lng": 75.8759072
+    },
+    {
+      "osmId": null,
+      "name": "Civil Lines",
+      "lat": 30.914962099999997,
+      "lng": 75.830984
+    },
+    {
+      "osmId": null,
+      "name": "Dal Bazar",
+      "lat": 30.920956999999998,
+      "lng": 75.8577528
+    },
+    {
+      "osmId": null,
+      "name": "Dhandari Kalan",
+      "lat": 30.8636071,
+      "lng": 75.9194278
+    },
+    {
+      "osmId": null,
+      "name": "Dhandra",
+      "lat": 30.8352841,
+      "lng": 75.8330591
+    },
+    {
+      "osmId": null,
+      "name": "Dholewal Chowk",
+      "lat": 30.8837889,
+      "lng": 75.88166980000001
+    },
+    {
+      "osmId": null,
+      "name": "Dugri",
+      "lat": 30.859069400000003,
+      "lng": 75.8446802
+    },
+    {
+      "osmId": null,
+      "name": "E Block, E Block SBS Nagar",
+      "lat": 30.881438099999997,
+      "lng": 75.8119935
+    },
+    {
+      "osmId": null,
+      "name": "E-Block",
+      "lat": 30.8851007,
+      "lng": 75.81017729999999
+    },
+    {
+      "osmId": null,
+      "name": "E-Block, Sarabha Nagar",
+      "lat": 30.894009200000003,
+      "lng": 75.82234509999999
+    },
+    {
+      "osmId": null,
+      "name": "Ekjot Colony",
+      "lat": 30.862174399999994,
+      "lng": 76.0065494
+    },
+    {
+      "osmId": null,
+      "name": "EWS Colony, Guru Arjan Dev Nagar",
+      "lat": 30.9156086,
+      "lng": 75.89188109999999
+    },
+    {
+      "osmId": null,
+      "name": "Feroz Gandhi Market, Jila Kacheri Area, Model Gram",
+      "lat": 30.9010386,
+      "lng": 75.8334223
+    },
+    {
+      "osmId": null,
+      "name": "Field Gunj",
+      "lat": 30.9086209,
+      "lng": 75.8573897
     },
     {
       "osmId": 9971413394,
@@ -15344,10 +19148,226 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 75.9153986
     },
     {
+      "osmId": null,
+      "name": "Fountain Chowk",
+      "lat": 30.913514199999995,
+      "lng": 75.8397777
+    },
+    {
+      "osmId": null,
+      "name": "Friends Colony, Ramgarh",
+      "lat": 30.874424,
+      "lng": 75.9721252
+    },
+    {
+      "osmId": null,
+      "name": "Gandhi Market, Backside Chand Cinema",
+      "lat": 30.9246532,
+      "lng": 75.8491287
+    },
+    {
+      "osmId": null,
+      "name": "Gandhi Nagar, Civil Lines",
+      "lat": 30.910612799999996,
+      "lng": 75.8468591
+    },
+    {
+      "osmId": null,
+      "name": "Ghumar Mandi",
+      "lat": 30.902823299999998,
+      "lng": 75.83051689999999
+    },
+    {
+      "osmId": null,
+      "name": "Giaspura",
+      "lat": 30.866048599999996,
+      "lng": 75.89272
+    },
+    {
+      "osmId": null,
+      "name": "Gur Mandi",
+      "lat": 30.9167297,
+      "lng": 75.8544848
+    },
+    {
       "osmId": 4535533227,
       "name": "Gurudev Nagar",
       "lat": 30.893342,
       "lng": 75.8280849
+    },
+    {
+      "osmId": null,
+      "name": "Haibowal",
+      "lat": 30.9207254,
+      "lng": 75.88099
+    },
+    {
+      "osmId": null,
+      "name": "Haibowal Kalan",
+      "lat": 30.9328933,
+      "lng": 75.81660889999999
+    },
+    {
+      "osmId": null,
+      "name": "Harcharan Nagar",
+      "lat": 30.914460000000002,
+      "lng": 75.875181
+    },
+    {
+      "osmId": null,
+      "name": "Hargobind Nagar",
+      "lat": 30.907733300000004,
+      "lng": 75.8715503
+    },
+    {
+      "osmId": null,
+      "name": "Income Tax Quarters, Rishi Nagar",
+      "lat": 30.907315299999997,
+      "lng": 75.8014595
+    },
+    {
+      "osmId": null,
+      "name": "Industrial Area- A",
+      "lat": 30.8960287,
+      "lng": 75.8737288
+    },
+    {
+      "osmId": null,
+      "name": "Ishar Nagar",
+      "lat": 30.8585246,
+      "lng": 75.8705258
+    },
+    {
+      "osmId": null,
+      "name": "Islam Ganj",
+      "lat": 30.9060457,
+      "lng": 75.8557541
+    },
+    {
+      "osmId": null,
+      "name": "Ittan Wala Chowk",
+      "lat": 30.874758599999996,
+      "lng": 75.8670504
+    },
+    {
+      "osmId": null,
+      "name": "Janakpuri",
+      "lat": 30.9021039,
+      "lng": 75.8716644
+    },
+    {
+      "osmId": null,
+      "name": "Janta Nagar",
+      "lat": 30.8794397,
+      "lng": 75.8635625
+    },
+    {
+      "osmId": null,
+      "name": "Jassian, Haibowal Kalan",
+      "lat": 30.947015699999998,
+      "lng": 75.8141728
+    },
+    {
+      "osmId": null,
+      "name": "Jodhewal Basti, Jodhewal",
+      "lat": 30.931783399999997,
+      "lng": 75.87300259999999
+    },
+    {
+      "osmId": null,
+      "name": "Kailash Nagar, Shimla Colony, New Gagandeep Colony",
+      "lat": 30.941583799999997,
+      "lng": 75.8704159
+    },
+    {
+      "osmId": null,
+      "name": "Kanganwal",
+      "lat": 30.842893699999994,
+      "lng": 75.9355145
+    },
+    {
+      "osmId": null,
+      "name": "Kidwai Nagar",
+      "lat": 30.903033699999998,
+      "lng": 75.86719339999999
+    },
+    {
+      "osmId": null,
+      "name": "Kipps Market",
+      "lat": 30.893154199999998,
+      "lng": 75.8233439
+    },
+    {
+      "osmId": null,
+      "name": "Kitchlu Nagar",
+      "lat": 30.913622499999995,
+      "lng": 75.8170786
+    },
+    {
+      "osmId": null,
+      "name": "Lajpat Nagar",
+      "lat": 30.9385699,
+      "lng": 75.8596843
+    },
+    {
+      "osmId": null,
+      "name": "Lakkar Bazar, Old Ludhiana",
+      "lat": 30.9137579,
+      "lng": 75.8530323
+    },
+    {
+      "osmId": null,
+      "name": "Lohara",
+      "lat": 30.845461399999998,
+      "lng": 75.8867987
+    },
+    {
+      "osmId": null,
+      "name": "Luxmi Nagar",
+      "lat": 30.9264358,
+      "lng": 75.82016589999999
+    },
+    {
+      "osmId": null,
+      "name": "Manakwal",
+      "lat": 30.842198699999997,
+      "lng": 75.8446802
+    },
+    {
+      "osmId": null,
+      "name": "Mata Rani Chowk",
+      "lat": 30.918387699999997,
+      "lng": 75.8488563
+    },
+    {
+      "osmId": null,
+      "name": "Model Town",
+      "lat": 30.888303399999998,
+      "lng": 75.84017759999999
+    },
+    {
+      "osmId": null,
+      "name": "Moti Nagar",
+      "lat": 30.896393500000002,
+      "lng": 75.88970290000002
+    },
+    {
+      "osmId": null,
+      "name": "Mundian Kalan",
+      "lat": 30.895266900000003,
+      "lng": 75.9303563
+    },
+    {
+      "osmId": null,
+      "name": "Near Basti Chowk",
+      "lat": 30.931679799999998,
+      "lng": 75.87127799999999
+    },
+    {
+      "osmId": null,
+      "name": "Near Gill Chowk",
+      "lat": 30.8881272,
+      "lng": 75.85793439999999
     },
     {
       "osmId": 14315963379,
@@ -15356,10 +19376,118 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 75.8335709
     },
     {
+      "osmId": null,
+      "name": "New Janta Nagar",
+      "lat": 30.871649800000004,
+      "lng": 75.86937189999999
+    },
+    {
+      "osmId": null,
+      "name": "New Madhopuri, Sunder Nagar",
+      "lat": 30.9214879,
+      "lng": 75.8700061
+    },
+    {
+      "osmId": null,
+      "name": "New Subhash Nagar",
+      "lat": 30.928512299999998,
+      "lng": 75.875181
+    },
+    {
+      "osmId": null,
+      "name": "Old Ludhiana",
+      "lat": 30.914690800000002,
+      "lng": 75.8519429
+    },
+    {
+      "osmId": null,
+      "name": "Old Madhopuri",
+      "lat": 30.919858899999994,
+      "lng": 75.8632732
+    },
+    {
+      "osmId": null,
+      "name": "Old Sabzi Mandi",
+      "lat": 30.9204954,
+      "lng": 75.8488563
+    },
+    {
+      "osmId": null,
+      "name": "Opp. Janta Nagar Chowk",
+      "lat": 30.8807306,
+      "lng": 75.8585698
+    },
+    {
+      "osmId": null,
+      "name": "Opp. PAU Gate No. 1",
+      "lat": 30.8950252,
+      "lng": 75.8125383
+    },
+    {
+      "osmId": null,
+      "name": "Pakhowal road",
+      "lat": 30.8757232,
+      "lng": 75.8085413
+    },
+    {
+      "osmId": null,
+      "name": "Palam Vihar",
+      "lat": 30.855192700000003,
+      "lng": 75.8098141
+    },
+    {
+      "osmId": null,
+      "name": "Partap Chowk",
+      "lat": 30.890292799999997,
+      "lng": 75.8631994
+    },
+    {
+      "osmId": null,
+      "name": "PAU Gate No. 3",
+      "lat": 30.900901599999997,
+      "lng": 75.8179866
+    },
+    {
+      "osmId": null,
+      "name": "Phullanwal",
+      "lat": 30.8630296,
+      "lng": 75.8170786
+    },
+    {
       "osmId": 1985366815,
       "name": "Punjab Mata Nagar",
       "lat": 30.8815112,
       "lng": 75.8212908
+    },
+    {
+      "osmId": null,
+      "name": "Qila Mohalla",
+      "lat": 30.922338500000002,
+      "lng": 75.8512167
+    },
+    {
+      "osmId": null,
+      "name": "Rakh Bagh, Koh - E - Fiza",
+      "lat": 30.9137222,
+      "lng": 75.84322759999999
+    },
+    {
+      "osmId": null,
+      "name": "Ramgarh",
+      "lat": 30.878179099999997,
+      "lng": 75.9666439
+    },
+    {
+      "osmId": null,
+      "name": "Rishi Nagar",
+      "lat": 30.912327200000004,
+      "lng": 75.8054552
+    },
+    {
+      "osmId": null,
+      "name": "Rose garden, Civil Lines",
+      "lat": 30.908189200000002,
+      "lng": 75.8250691
     },
     {
       "osmId": 14315934668,
@@ -15368,10 +19496,166 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 75.8319289
     },
     {
+      "osmId": null,
+      "name": "Sarabha Nagar",
+      "lat": 30.891434,
+      "lng": 75.81808199999999
+    },
+    {
       "osmId": 14316028710,
       "name": "Sector 32A",
       "lat": 30.9107403,
       "lng": 75.8961722
+    },
+    {
+      "osmId": null,
+      "name": "Shimlapuri",
+      "lat": 30.865862800000002,
+      "lng": 75.8803421
+    },
+    {
+      "osmId": null,
+      "name": "Shivpuri Chowk",
+      "lat": 30.936021199999995,
+      "lng": 75.8573897
+    },
+    {
+      "osmId": null,
+      "name": "Sunder Nagar",
+      "lat": 30.9235264,
+      "lng": 75.86890799999999
+    },
+    {
+      "osmId": null,
+      "name": "Tagore Nagar",
+      "lat": 30.9142697,
+      "lng": 75.82288989999999
+    },
+    {
+      "osmId": null,
+      "name": "Thakkarwal",
+      "lat": 30.843946600000002,
+      "lng": 75.8098141
+    },
+    {
+      "osmId": null,
+      "name": "Thapar Nagar",
+      "lat": 30.943958100000003,
+      "lng": 75.8403203
+    },
+    {
+      "osmId": null,
+      "name": "Tilak Nagar, Subhash Nagar",
+      "lat": 30.933510799999997,
+      "lng": 75.8759072
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar, Industrial Area- A",
+      "lat": 30.8975695,
+      "lng": 75.8786841
+    },
+    {
+      "osmId": null,
+      "name": "Udham Singh Nagar, Tagore Nagar",
+      "lat": 30.912081099999998,
+      "lng": 75.8221635
+    },
+    {
+      "osmId": null,
+      "name": "Upkar Nagar, Civil Lines",
+      "lat": 30.921805199999998,
+      "lng": 75.83378549999999
+    },
+    {
+      "osmId": null,
+      "name": "Urban Estate Dugri",
+      "lat": 30.874926900000002,
+      "lng": 75.8325754
+    },
+    {
+      "osmId": null,
+      "name": "Urban Estate Phase 1, Jamalpur",
+      "lat": 30.892558800000003,
+      "lng": 75.9122089
+    },
+    {
+      "osmId": null,
+      "name": "Urban Estate Phase II, Jamalpur",
+      "lat": 30.8961532,
+      "lng": 75.9129349
+    },
+    {
+      "osmId": null,
+      "name": "Vikas Nagar, Shaheed Bhagat Singh Nagar",
+      "lat": 30.8836524,
+      "lng": 75.8192578
+    },
+    {
+      "osmId": null,
+      "name": "Vishal Nagar Chowk",
+      "lat": 30.878375699999996,
+      "lng": 75.8176234
+    },
+    {
+      "osmId": null,
+      "name": "Vishal Nagar, Jawaddi Taksal",
+      "lat": 30.880648299999997,
+      "lng": 75.8235023
+    },
+    {
+      "osmId": null,
+      "name": "Vishwakarma Chowk",
+      "lat": 30.900269500000004,
+      "lng": 75.8581159
+    },
+    {
+      "osmId": null,
+      "name": "Vivek Nagar, Haibowal Kalan",
+      "lat": 30.9183083,
+      "lng": 75.82205569999999
+    },
+    {
+      "osmId": null,
+      "name": "Wait Ganj",
+      "lat": 30.9186189,
+      "lng": 75.85884209999999
+    },
+    {
+      "osmId": null,
+      "name": "Wait Ganj, Near Chitta Gurudwara",
+      "lat": 30.9192063,
+      "lng": 75.8593868
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 64",
+      "lat": 30.8572949,
+      "lng": 75.8865264
+    },
+    {
+      "osmId": null,
+      "name": "Wariyam Nagar",
+      "lat": 30.943418,
+      "lng": 75.8198067
+    },
+    {
+      "osmId": null,
+      "name": "Y-Block Rishi Nagar, Rishi Nagar",
+      "lat": 30.914961899999998,
+      "lng": 75.800733
+    },
+    {
+      "osmId": null,
+      "name": "Z-Block",
+      "lat": 30.9083459,
+      "lng": 75.8062606
+    },
+    {
+      "osmId": null,
+      "name": "Zenith Nagar",
+      "lat": 30.925886600000002,
+      "lng": 75.8253215
     }
   ],
   "city-asr": [
@@ -16172,6 +20456,30 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   ],
   "city-ddn": [
     {
+      "osmId": null,
+      "name": "Aamwala",
+      "lat": 30.328845299999998,
+      "lng": 78.0673135
+    },
+    {
+      "osmId": null,
+      "name": "Ajabpur Kalan",
+      "lat": 30.295225,
+      "lng": 78.04601819999999
+    },
+    {
+      "osmId": null,
+      "name": "Aman Vihar",
+      "lat": 30.355276699999997,
+      "lng": 78.07802989999999
+    },
+    {
+      "osmId": null,
+      "name": "Anarwala",
+      "lat": 30.3656744,
+      "lng": 78.0445084
+    },
+    {
       "osmId": 13971460361,
       "name": "Arhat Bazar",
       "lat": 30.3169358,
@@ -16184,10 +20492,292 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 78.0076705
     },
     {
+      "osmId": null,
+      "name": "Ashtley Hall",
+      "lat": 30.327694,
+      "lng": 78.04647
+    },
+    {
+      "osmId": null,
+      "name": "Balawala",
+      "lat": 30.2661801,
+      "lng": 78.1062092
+    },
+    {
+      "osmId": null,
+      "name": "Balliwala Chowk",
+      "lat": 30.323914499999997,
+      "lng": 78.0113332
+    },
+    {
+      "osmId": null,
+      "name": "Ballupur",
+      "lat": 30.3335862,
+      "lng": 78.0115041
+    },
+    {
+      "osmId": null,
+      "name": "Ballupur Chowk",
+      "lat": 30.333144699999995,
+      "lng": 78.0113332
+    },
+    {
+      "osmId": null,
+      "name": "Banjarawala",
+      "lat": 30.278175700000002,
+      "lng": 78.02788
+    },
+    {
+      "osmId": null,
+      "name": "Chaman Vihar",
+      "lat": 30.302207199999998,
+      "lng": 78.00312699999999
+    },
+    {
+      "osmId": null,
+      "name": "Chandrabani",
+      "lat": 30.2830292,
+      "lng": 77.97243739999999
+    },
+    {
+      "osmId": null,
+      "name": "Chukkuwala",
+      "lat": 30.332533899999998,
+      "lng": 78.0414648
+    },
+    {
+      "osmId": null,
+      "name": "Clement Town",
+      "lat": 30.2685607,
+      "lng": 78.00710389999999
+    },
+    {
       "osmId": 13973775975,
       "name": "Dakra Bazar",
       "lat": 30.3540208,
       "lng": 78.030699
+    },
+    {
+      "osmId": null,
+      "name": "Dalanwala",
+      "lat": 30.311730800000003,
+      "lng": 78.05773339999999
+    },
+    {
+      "osmId": null,
+      "name": "Darshan Lal Chowk",
+      "lat": 30.322943199999994,
+      "lng": 78.0430817
+    },
+    {
+      "osmId": null,
+      "name": "Defence Colony",
+      "lat": 30.279316599999998,
+      "lng": 78.0552079
+    },
+    {
+      "osmId": null,
+      "name": "Dharampur",
+      "lat": 30.2990951,
+      "lng": 78.05705379999999
+    },
+    {
+      "osmId": null,
+      "name": "Dharampur Chowk",
+      "lat": 30.3020331,
+      "lng": 78.0473617
+    },
+    {
+      "osmId": null,
+      "name": "E. C Road",
+      "lat": 30.3294812,
+      "lng": 78.0533355
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Colony",
+      "lat": 30.2937008,
+      "lng": 78.0455784
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Enclave",
+      "lat": 30.294152300000004,
+      "lng": 77.9915642
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Vihar",
+      "lat": 30.337710599999998,
+      "lng": 78.07232479999999
+    },
+    {
+      "osmId": null,
+      "name": "Engineers Enclave, Kanwali",
+      "lat": 30.311769,
+      "lng": 78.006695
+    },
+    {
+      "osmId": null,
+      "name": "Faridabad",
+      "lat": 30.3743503,
+      "lng": 78.0868801
+    },
+    {
+      "osmId": null,
+      "name": "Forest Research Institute",
+      "lat": 30.3437685,
+      "lng": 77.9995589
+    },
+    {
+      "osmId": null,
+      "name": "FRI \u0938\u094d\u091f\u093e\u092b \u0930\u0947\u0938\u093f\u0921\u0947\u0902\u0936\u093f\u092f\u0932 \u0915\u0949\u0932\u094b\u0928\u0940",
+      "lat": 30.3317949,
+      "lng": 78.014009
+    },
+    {
+      "osmId": null,
+      "name": "Friends Colony",
+      "lat": 30.334538300000002,
+      "lng": 78.0146678
+    },
+    {
+      "osmId": null,
+      "name": "Friends Enclave",
+      "lat": 30.2854531,
+      "lng": 78.0562777
+    },
+    {
+      "osmId": null,
+      "name": "Gandhi Park",
+      "lat": 30.326365499999994,
+      "lng": 78.0436167
+    },
+    {
+      "osmId": null,
+      "name": "Garhi Cantt",
+      "lat": 30.3579473,
+      "lng": 78.042782
+    },
+    {
+      "osmId": null,
+      "name": "Ghanta Ghar",
+      "lat": 30.3244257,
+      "lng": 78.0418333
+    },
+    {
+      "osmId": null,
+      "name": "Govind Garh, Khurbura Mohalla",
+      "lat": 30.323674499999996,
+      "lng": 78.0202522
+    },
+    {
+      "osmId": null,
+      "name": "Gularghati, Balawala",
+      "lat": 30.244782699999995,
+      "lng": 78.1279359
+    },
+    {
+      "osmId": null,
+      "name": "Hanuman Chowk",
+      "lat": 30.3189245,
+      "lng": 78.03416450000002
+    },
+    {
+      "osmId": null,
+      "name": "Haripur, Nawada",
+      "lat": 30.269502600000003,
+      "lng": 78.0566344
+    },
+    {
+      "osmId": null,
+      "name": "Harrawala",
+      "lat": 30.322357699999994,
+      "lng": 78.040585
+    },
+    {
+      "osmId": null,
+      "name": "Hathibarkala",
+      "lat": 30.347986499999998,
+      "lng": 78.05225399999999
+    },
+    {
+      "osmId": null,
+      "name": "Hathibarkala Salwala",
+      "lat": 30.3415881,
+      "lng": 78.0563775
+    },
+    {
+      "osmId": null,
+      "name": "I.M.A.",
+      "lat": 30.3382031,
+      "lng": 77.99218390000001
+    },
+    {
+      "osmId": null,
+      "name": "IAS Officers Colony, Rajpur",
+      "lat": 30.384723899999997,
+      "lng": 78.089439
+    },
+    {
+      "osmId": null,
+      "name": "IIP, Mohkampur",
+      "lat": 30.2700501,
+      "lng": 78.07802989999999
+    },
+    {
+      "osmId": null,
+      "name": "Indra Nagar Colony",
+      "lat": 30.315368799999998,
+      "lng": 77.9995589
+    },
+    {
+      "osmId": null,
+      "name": "ISBT",
+      "lat": 30.289188699999997,
+      "lng": 77.9986668
+    },
+    {
+      "osmId": null,
+      "name": "Jagriti Vihar",
+      "lat": 30.293028,
+      "lng": 78.0691156
+    },
+    {
+      "osmId": null,
+      "name": "Jakhan",
+      "lat": 30.3634028,
+      "lng": 78.06634509999999
+    },
+    {
+      "osmId": null,
+      "name": "Jhanda Bazar, Jhanda Mohalla",
+      "lat": 30.3190489,
+      "lng": 78.03166759999999
+    },
+    {
+      "osmId": null,
+      "name": "Jogiwala",
+      "lat": 30.2857815,
+      "lng": 78.0684311
+    },
+    {
+      "osmId": null,
+      "name": "Kandoli",
+      "lat": 30.3416491,
+      "lng": 78.06914600000002
+    },
+    {
+      "osmId": null,
+      "name": "Karanpur",
+      "lat": 30.329356200000003,
+      "lng": 78.0539496
+    },
+    {
+      "osmId": null,
+      "name": "Kargi Chowk",
+      "lat": 30.2908871,
+      "lng": 78.0247115
     },
     {
       "osmId": 5127709169,
@@ -16202,10 +20792,160 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 78.0711343
     },
     {
+      "osmId": null,
+      "name": "kuanwala",
+      "lat": 30.2395901,
+      "lng": 78.1022729
+    },
+    {
+      "osmId": null,
+      "name": "Ladpur",
+      "lat": 30.315511199999996,
+      "lng": 78.07802989999999
+    },
+    {
+      "osmId": null,
+      "name": "Lakkhi Bagh",
+      "lat": 30.3138804,
+      "lng": 78.0295273
+    },
+    {
+      "osmId": null,
+      "name": "Laxman Chowk",
+      "lat": 30.31877,
+      "lng": 78.02096569999999
+    },
+    {
+      "osmId": null,
+      "name": "Lohar Wala",
+      "lat": 30.341184499999997,
+      "lng": 78.0291706
+    },
+    {
+      "osmId": null,
+      "name": "Lovely Market",
+      "lat": 30.32709,
+      "lng": 77.99483090000001
+    },
+    {
+      "osmId": null,
+      "name": "Malsi",
+      "lat": 30.3763334,
+      "lng": 78.0665671
+    },
+    {
+      "osmId": null,
+      "name": "Mehuwala",
+      "lat": 30.298254900000003,
+      "lng": 77.9681544
+    },
+    {
+      "osmId": null,
+      "name": "Mohabbewala",
+      "lat": 30.2724598,
+      "lng": 77.9810028
+    },
+    {
+      "osmId": null,
+      "name": "Mohkampur",
+      "lat": 30.2788086,
+      "lng": 78.0786543
+    },
+    {
+      "osmId": null,
+      "name": "Mothrowala",
+      "lat": 30.2617154,
+      "lng": 78.03380779999999
+    },
+    {
+      "osmId": null,
+      "name": "Nanda Ki Chowki",
+      "lat": 30.344562099999997,
+      "lng": 77.9545906
+    },
+    {
+      "osmId": null,
+      "name": "Nathuawala",
+      "lat": 30.275591799999997,
+      "lng": 78.1083216
+    },
+    {
+      "osmId": null,
+      "name": "Nehru Colony, Dharampur",
+      "lat": 30.2994681,
+      "lng": 78.0580609
+    },
+    {
+      "osmId": null,
+      "name": "Nehrugram",
+      "lat": 30.288390799999995,
+      "lng": 78.0902682
+    },
+    {
+      "osmId": null,
+      "name": "Niranjanpur",
+      "lat": 30.296650600000003,
+      "lng": 78.0140583
+    },
+    {
+      "osmId": null,
+      "name": "Oghal Bhatta",
+      "lat": 30.2743832,
+      "lng": 77.9999512
+    },
+    {
+      "osmId": null,
+      "name": "Old Nehru Colony, Dharampur",
+      "lat": 30.303716599999998,
+      "lng": 78.0502149
+    },
+    {
+      "osmId": null,
+      "name": "Om City",
+      "lat": 30.2992653,
+      "lng": 78.0316084
+    },
+    {
+      "osmId": null,
+      "name": "ONGC",
+      "lat": 30.3466422,
+      "lng": 78.01525769999999
+    },
+    {
+      "osmId": null,
+      "name": "ONGC Colony North",
+      "lat": 30.3443306,
+      "lng": 78.02096569999999
+    },
+    {
+      "osmId": null,
+      "name": "Paltan Bazaar",
+      "lat": 30.3200884,
+      "lng": 78.0352346
+    },
+    {
       "osmId": 2379693687,
       "name": "Panditwadi",
       "lat": 30.331562,
       "lng": 77.991607
+    },
+    {
+      "osmId": null,
+      "name": "Panditwari",
+      "lat": 30.330090599999995,
+      "lng": 77.9881334
+    },
+    {
+      "osmId": null,
+      "name": "Patel Nagar",
+      "lat": 30.310248599999998,
+      "lng": 78.02096569999999
+    },
+    {
+      "osmId": null,
+      "name": "Prem Nagar",
+      "lat": 30.334042,
+      "lng": 77.9601775
     },
     {
       "osmId": 2379693708,
@@ -16214,10 +20954,202 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 77.964001
     },
     {
+      "osmId": null,
+      "name": "Prince Chowk",
+      "lat": 30.315315199999997,
+      "lng": 78.0373748
+    },
+    {
+      "osmId": null,
+      "name": "Race Course",
+      "lat": 30.313619199999998,
+      "lng": 78.0461199
+    },
+    {
+      "osmId": null,
+      "name": "Raipur",
+      "lat": 30.308999000000004,
+      "lng": 78.0948064
+    },
+    {
+      "osmId": null,
+      "name": "Rajendra Nagar",
+      "lat": 30.339558900000004,
+      "lng": 78.0231062
+    },
+    {
+      "osmId": null,
+      "name": "Rajpur",
+      "lat": 30.384723899999997,
+      "lng": 78.089439
+    },
+    {
       "osmId": 342115711,
-      "name": "Rājpur",
+      "name": "R\u0101jpur",
       "lat": 30.3819398,
       "lng": 78.0887349
+    },
+    {
+      "osmId": null,
+      "name": "Rispana Pull",
+      "lat": 30.2939471,
+      "lng": 78.0578826
+    },
+    {
+      "osmId": null,
+      "name": "Saharanpur Chowk",
+      "lat": 30.3174931,
+      "lng": 78.0282788
+    },
+    {
+      "osmId": null,
+      "name": "Sahastradhara",
+      "lat": 30.3871786,
+      "lng": 78.1311611
+    },
+    {
+      "osmId": null,
+      "name": "Seema Dwar",
+      "lat": 30.305030900000002,
+      "lng": 77.995277
+    },
+    {
+      "osmId": null,
+      "name": "Subhash Nagar",
+      "lat": 30.2777596,
+      "lng": 77.9927285
+    },
+    {
+      "osmId": null,
+      "name": "Survey Chowk",
+      "lat": 30.325606800000003,
+      "lng": 78.05271139999999
+    },
+    {
+      "osmId": null,
+      "name": "Tehsil Chowk",
+      "lat": 30.3210033,
+      "lng": 78.0412983
+    },
+    {
+      "osmId": null,
+      "name": "Telpur, Mehuwala",
+      "lat": 30.3114524,
+      "lng": 77.980289
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar",
+      "lat": 30.281132299999996,
+      "lng": 77.9902812
+    },
+    {
+      "osmId": null,
+      "name": "Tunwala, Nehrugram",
+      "lat": 30.2783338,
+      "lng": 78.0908651
+    },
+    {
+      "osmId": null,
+      "name": "Unnati Vihar",
+      "lat": 30.2810289,
+      "lng": 78.0776733
+    },
+    {
+      "osmId": null,
+      "name": "Upper Badrish Colony, Dharampur",
+      "lat": 30.302452700000003,
+      "lng": 78.0673327
+    },
+    {
+      "osmId": null,
+      "name": "Upper Nakronda",
+      "lat": 30.2476111,
+      "lng": 78.1122537
+    },
+    {
+      "osmId": null,
+      "name": "Upper Nathanpur",
+      "lat": 30.300781399999998,
+      "lng": 78.07232479999999
+    },
+    {
+      "osmId": null,
+      "name": "Upper Rajiv Nagar, Upper Badrish Colony, Dharampur",
+      "lat": 30.3027229,
+      "lng": 78.06334989999999
+    },
+    {
+      "osmId": null,
+      "name": "Vasant Vihar",
+      "lat": 30.3226277,
+      "lng": 78.0036994
+    },
+    {
+      "osmId": null,
+      "name": "Vidya Vihar",
+      "lat": 30.297473099999998,
+      "lng": 78.02488989999999
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Colony, Shakti Colony",
+      "lat": 30.343600499999997,
+      "lng": 78.043795
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Park",
+      "lat": 30.328958899999996,
+      "lng": 78.0159712
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Park Extension",
+      "lat": 30.3261187,
+      "lng": 78.0159712
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 2",
+      "lat": 30.298223499999995,
+      "lng": 78.0045291
+    },
+    {
+      "osmId": null,
+      "name": "West Patel Nagar",
+      "lat": 30.3103767,
+      "lng": 78.0204306
+    },
+    {
+      "osmId": null,
+      "name": "Wild Life Colony",
+      "lat": 30.2789182,
+      "lng": 77.9817166
+    },
+    {
+      "osmId": null,
+      "name": "Wing Number 6",
+      "lat": 30.332713700000003,
+      "lng": 77.9645852
+    },
+    {
+      "osmId": null,
+      "name": "Yamuna Colony, Chukkuwala",
+      "lat": 30.330263799999994,
+      "lng": 78.0396933
+    },
+    {
+      "osmId": null,
+      "name": "Yamuna Colony, Govind Garh, Khurbura Mohalla",
+      "lat": 30.3249744,
+      "lng": 78.0247115
+    },
+    {
+      "osmId": null,
+      "name": "Yamuna Colony, Khurbura Mohalla",
+      "lat": 30.328462499999997,
+      "lng": 78.02596009999999
     }
   ],
   "city-shl": [
@@ -16848,10 +21780,214 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
   ],
   "city-pat": [
     {
+      "osmId": null,
+      "name": "AG Colony",
+      "lat": 25.6175923,
+      "lng": 85.0895694
+    },
+    {
+      "osmId": null,
+      "name": "Agam Kuan",
+      "lat": 25.5981255,
+      "lng": 85.1983096
+    },
+    {
+      "osmId": null,
+      "name": "Aitwarpur",
+      "lat": 25.572966599999997,
+      "lng": 85.1197751
+    },
+    {
+      "osmId": null,
+      "name": "Anand Bazar, Danapur Nizamat",
+      "lat": 25.6309184,
+      "lng": 85.03601239999999
+    },
+    {
+      "osmId": null,
+      "name": "Anisabad",
+      "lat": 25.5775117,
+      "lng": 85.0929732
+    },
+    {
+      "osmId": null,
+      "name": "Ashiana More",
+      "lat": 25.6052882,
+      "lng": 85.08032229999999
+    },
+    {
+      "osmId": null,
+      "name": "Bakarganj",
+      "lat": 25.6164068,
+      "lng": 85.1532512
+    },
+    {
+      "osmId": null,
+      "name": "Bazar Samiti, Bahadurpur",
+      "lat": 25.608623299999998,
+      "lng": 85.1751534
+    },
+    {
+      "osmId": null,
+      "name": "Bhagwat Nagar, Kumhrar",
+      "lat": 25.595729199999997,
+      "lng": 85.1797988
+    },
+    {
+      "osmId": null,
+      "name": "Bhikhana Pahari",
+      "lat": 25.6133849,
+      "lng": 85.16284259999999
+    },
+    {
+      "osmId": null,
+      "name": "Buddha Colony",
+      "lat": 25.622779899999998,
+      "lng": 85.1285437
+    },
+    {
+      "osmId": null,
+      "name": "Chajju Bagh",
+      "lat": 25.616196499999997,
+      "lng": 85.1362679
+    },
+    {
+      "osmId": null,
+      "name": "Chandni Chowk",
+      "lat": 25.6054355,
+      "lng": 85.13728069999999
+    },
+    {
+      "osmId": null,
+      "name": "Chiraiyatand",
+      "lat": 25.591216199999998,
+      "lng": 85.14463529999999
+    },
+    {
+      "osmId": null,
+      "name": "Chitkohra",
+      "lat": 25.5836158,
+      "lng": 85.1018687
+    },
+    {
+      "osmId": null,
+      "name": "Churi Market",
+      "lat": 25.6126841,
+      "lng": 85.1527976
+    },
+    {
+      "osmId": null,
+      "name": "Dak Bunglow",
+      "lat": 25.6093741,
+      "lng": 85.13642999999999
+    },
+    {
+      "osmId": null,
+      "name": "Danapur Cantt",
+      "lat": 25.635164399999997,
+      "lng": 85.0415328
+    },
+    {
       "osmId": 869968221,
       "name": "Digha",
       "lat": 25.6442176,
       "lng": 85.0907338
+    },
+    {
+      "osmId": null,
+      "name": "Digha Ghat",
+      "lat": 25.6383439,
+      "lng": 85.1005249
+    },
+    {
+      "osmId": null,
+      "name": "East Indira Nagar, Kankarbagh",
+      "lat": 25.5865534,
+      "lng": 85.15506599999999
+    },
+    {
+      "osmId": null,
+      "name": "East Lakshmi Nagar, Ramkrishan Nagar",
+      "lat": 25.577854799999997,
+      "lng": 85.15837619999999
+    },
+    {
+      "osmId": null,
+      "name": "East Lohanipur, Lohanipur",
+      "lat": 25.6057465,
+      "lng": 85.15506599999999
+    },
+    {
+      "osmId": null,
+      "name": "East Ram Krishna Nagar",
+      "lat": 25.5794423,
+      "lng": 85.143892
+    },
+    {
+      "osmId": null,
+      "name": "Fair Field Colony",
+      "lat": 25.644529799999997,
+      "lng": 85.09567849999999
+    },
+    {
+      "osmId": null,
+      "name": "Federal Colony",
+      "lat": 25.580485499999998,
+      "lng": 85.0821844
+    },
+    {
+      "osmId": null,
+      "name": "Fiya Colony",
+      "lat": 25.579010699999998,
+      "lng": 85.0616613
+    },
+    {
+      "osmId": null,
+      "name": "Fraser Road Area",
+      "lat": 25.607338799999997,
+      "lng": 85.1362679
+    },
+    {
+      "osmId": null,
+      "name": "Friends Colony",
+      "lat": 25.6199908,
+      "lng": 85.08405379999999
+    },
+    {
+      "osmId": null,
+      "name": "Gaighat",
+      "lat": 25.611150199999997,
+      "lng": 85.20154749999999
+    },
+    {
+      "osmId": null,
+      "name": "Gardanibagh",
+      "lat": 25.595011399999997,
+      "lng": 85.1196772
+    },
+    {
+      "osmId": null,
+      "name": "Golamber",
+      "lat": 25.584750699999997,
+      "lng": 85.09524669999999
+    },
+    {
+      "osmId": null,
+      "name": "Gosain Tola",
+      "lat": 25.6306269,
+      "lng": 85.1151936
+    },
+    {
+      "osmId": null,
+      "name": "Gulzarbagh",
+      "lat": 25.609632899999998,
+      "lng": 85.20351869999999
+    },
+    {
+      "osmId": null,
+      "name": "Hajiganj",
+      "lat": 25.5959987,
+      "lng": 85.2321319
     },
     {
       "osmId": 3009556474,
@@ -16860,10 +21996,250 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 85.2082906
     },
     {
+      "osmId": null,
+      "name": "Hanuman Nagar",
+      "lat": 25.5875912,
+      "lng": 85.16278319999999
+    },
+    {
+      "osmId": null,
+      "name": "Haroon Nagar, Haroon Colony Sector -II, Phulwari Sharif",
+      "lat": 25.5818139,
+      "lng": 85.0791866
+    },
+    {
+      "osmId": null,
+      "name": "Hathwa Market",
+      "lat": 25.6153519,
+      "lng": 85.1525545
+    },
+    {
+      "osmId": null,
+      "name": "IAS Colony, Danapur Nizamat",
+      "lat": 25.6069723,
+      "lng": 85.05906449999999
+    },
+    {
+      "osmId": null,
+      "name": "Imlital",
+      "lat": 25.6403236,
+      "lng": 85.0522472
+    },
+    {
+      "osmId": null,
+      "name": "Indrapuri",
+      "lat": 25.6234862,
+      "lng": 85.10027459999999
+    },
+    {
+      "osmId": null,
+      "name": "Isapur",
+      "lat": 25.5713372,
+      "lng": 85.06764079999999
+    },
+    {
+      "osmId": null,
+      "name": "Jadhua",
+      "lat": 25.673291900000002,
+      "lng": 85.23407739999999
+    },
+    {
+      "osmId": null,
+      "name": "Jaganpura",
+      "lat": 25.581564699999998,
+      "lng": 85.1512692
+    },
+    {
+      "osmId": null,
+      "name": "Jagdeo Path",
+      "lat": 25.6045004,
+      "lng": 85.0733454
+    },
+    {
+      "osmId": null,
+      "name": "Jai Prakash Nagar",
+      "lat": 25.5892783,
+      "lng": 85.1258939
+    },
+    {
+      "osmId": null,
+      "name": "Jakariyapur",
+      "lat": 25.5840528,
+      "lng": 85.186484
+    },
+    {
+      "osmId": null,
+      "name": "Kankarbagh",
+      "lat": 25.5937003,
+      "lng": 85.1546589
+    },
+    {
+      "osmId": null,
+      "name": "Karbigahiya",
+      "lat": 25.601182599999998,
+      "lng": 85.13983360000002
+    },
+    {
+      "osmId": null,
+      "name": "Khemnichak",
+      "lat": 25.576346299999997,
+      "lng": 85.1589544
+    },
+    {
+      "osmId": null,
+      "name": "Kumhrar",
+      "lat": 25.593192,
+      "lng": 85.1851427
+    },
+    {
+      "osmId": null,
+      "name": "Kurji",
+      "lat": 25.6331345,
+      "lng": 85.1129236
+    },
+    {
+      "osmId": null,
+      "name": "L.C.T. Ghat",
+      "lat": 25.6295954,
+      "lng": 85.1174635
+    },
+    {
+      "osmId": null,
+      "name": "Lekha Nagar",
+      "lat": 25.589713999999997,
+      "lng": 85.04447700000001
+    },
+    {
+      "osmId": null,
+      "name": "Lodipur",
+      "lat": 25.615604100000002,
+      "lng": 85.13756350000001
+    },
+    {
+      "osmId": null,
+      "name": "Lohanipur",
+      "lat": 25.6064223,
+      "lng": 85.1549466
+    },
+    {
+      "osmId": null,
+      "name": "Lohia Nagar",
+      "lat": 25.5900517,
+      "lng": 85.1492328
+    },
+    {
+      "osmId": null,
+      "name": "Machhua Toli",
+      "lat": 25.613170999999998,
+      "lng": 85.1563621
+    },
+    {
+      "osmId": null,
+      "name": "Malahi Pakri",
+      "lat": 25.589296299999997,
+      "lng": 85.1570912
+    },
+    {
+      "osmId": null,
+      "name": "Marufganj",
+      "lat": 25.587171599999998,
+      "lng": 85.23378690000001
+    },
+    {
       "osmId": 3009554265,
       "name": "Mehdiganj",
       "lat": 25.5902676,
       "lng": 85.2081159
+    },
+    {
+      "osmId": null,
+      "name": "Mithapur",
+      "lat": 25.5955281,
+      "lng": 85.1368911
+    },
+    {
+      "osmId": null,
+      "name": "Musallahpur Hat",
+      "lat": 25.6122928,
+      "lng": 85.1745055
+    },
+    {
+      "osmId": null,
+      "name": "Nasriganj",
+      "lat": 25.642573799999997,
+      "lng": 85.064258
+    },
+    {
+      "osmId": null,
+      "name": "Naya Tola",
+      "lat": 25.615997399999998,
+      "lng": 85.1651524
+    },
+    {
+      "osmId": null,
+      "name": "Nehru Nagar",
+      "lat": 25.6245735,
+      "lng": 85.11650039999999
+    },
+    {
+      "osmId": null,
+      "name": "New Azimabad Colony",
+      "lat": 25.609301100000003,
+      "lng": 85.18454659999999
+    },
+    {
+      "osmId": null,
+      "name": "New Etwarpur",
+      "lat": 25.5798323,
+      "lng": 85.1304328
+    },
+    {
+      "osmId": null,
+      "name": "Officers Colony",
+      "lat": 25.6922769,
+      "lng": 85.17159
+    },
+    {
+      "osmId": null,
+      "name": "Old Azimabad Colony",
+      "lat": 25.6143087,
+      "lng": 85.1801876
+    },
+    {
+      "osmId": null,
+      "name": "Old Jakkanpur",
+      "lat": 25.592317200000004,
+      "lng": 85.1284876
+    },
+    {
+      "osmId": null,
+      "name": "Parsa Bazar",
+      "lat": 25.5515385,
+      "lng": 85.1212736
+    },
+    {
+      "osmId": null,
+      "name": "Patna City",
+      "lat": 25.6006531,
+      "lng": 85.2220225
+    },
+    {
+      "osmId": null,
+      "name": "Patna Junction",
+      "lat": 25.6039168,
+      "lng": 85.1360248
+    },
+    {
+      "osmId": null,
+      "name": "Patna Sahib",
+      "lat": 25.5960176,
+      "lng": 85.2298706
+    },
+    {
+      "osmId": null,
+      "name": "Phulwari Sharif",
+      "lat": 25.573158,
+      "lng": 85.0693039
     },
     {
       "osmId": 7211213640,
@@ -16872,10 +22248,40 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 85.0537287
     },
     {
+      "osmId": null,
+      "name": "Quaseem Colony",
+      "lat": 25.6115213,
+      "lng": 85.1789587
+    },
+    {
+      "osmId": null,
+      "name": "Quazi Nagar",
+      "lat": 25.579718,
+      "lng": 85.07172279999999
+    },
+    {
+      "osmId": null,
+      "name": "Raja Bazar, Indrapuri",
+      "lat": 25.6085612,
+      "lng": 85.08437819999999
+    },
+    {
       "osmId": 1739922370,
       "name": "Rajendra Nagar",
       "lat": 25.6005216,
       "lng": 85.1640085
+    },
+    {
+      "osmId": null,
+      "name": "Rajiv Nagar",
+      "lat": 25.6325212,
+      "lng": 85.090671
+    },
+    {
+      "osmId": null,
+      "name": "Ramkrishan Nagar",
+      "lat": 25.582731,
+      "lng": 85.1586885
     },
     {
       "osmId": 3009579361,
@@ -16888,30 +22294,192 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "name": "RBI staff quarter",
       "lat": 25.5898404,
       "lng": 85.1708345
+    },
+    {
+      "osmId": null,
+      "name": "RPS More",
+      "lat": 25.6166189,
+      "lng": 85.04965
+    },
+    {
+      "osmId": null,
+      "name": "Sabjibagh, Bakarganj",
+      "lat": 25.6176855,
+      "lng": 85.1589544
+    },
+    {
+      "osmId": null,
+      "name": "Saguna More",
+      "lat": 25.6224743,
+      "lng": 85.0402694
+    },
+    {
+      "osmId": null,
+      "name": "Sandalpur",
+      "lat": 25.605926099999998,
+      "lng": 85.1829272
+    },
+    {
+      "osmId": null,
+      "name": "Shastri Nagar",
+      "lat": 25.6120348,
+      "lng": 85.0999502
+    },
+    {
+      "osmId": null,
+      "name": "Sipara",
+      "lat": 25.5804802,
+      "lng": 85.1278391
+    },
+    {
+      "osmId": null,
+      "name": "Takiyapar",
+      "lat": 25.638942399999998,
+      "lng": 85.0605252
+    },
+    {
+      "osmId": null,
+      "name": "Tarachak",
+      "lat": 25.6269802,
+      "lng": 85.03958449999999
+    },
+    {
+      "osmId": null,
+      "name": "Tej Pratap Nagar",
+      "lat": 25.581337299999998,
+      "lng": 85.10540639999999
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar, Kankarbagh, Kumhrar",
+      "lat": 25.587197099999997,
+      "lng": 85.1858421
+    },
+    {
+      "osmId": null,
+      "name": "Tripolia",
+      "lat": 25.615955399999997,
+      "lng": 85.1831335
+    },
+    {
+      "osmId": null,
+      "name": "Udaini",
+      "lat": 25.550399499999997,
+      "lng": 85.15571410000001
+    },
+    {
+      "osmId": null,
+      "name": "Urja Nagar",
+      "lat": 25.608864999999998,
+      "lng": 85.0386103
+    },
+    {
+      "osmId": null,
+      "name": "Veerchand Patel Road Area",
+      "lat": 25.607865399999998,
+      "lng": 85.1293363
+    },
+    {
+      "osmId": null,
+      "name": "Vijay Nagar",
+      "lat": 25.5884911,
+      "lng": 85.16803689999999
+    },
+    {
+      "osmId": null,
+      "name": "Vikash Vihar Colony",
+      "lat": 25.5904962,
+      "lng": 85.0684635
+    },
+    {
+      "osmId": null,
+      "name": "Vivek Vihar Colony, Danapur Nizamat",
+      "lat": 25.624057399999998,
+      "lng": 85.06231050000001
+    },
+    {
+      "osmId": null,
+      "name": "Weaker Section",
+      "lat": 25.594649399999998,
+      "lng": 85.1487466
+    },
+    {
+      "osmId": null,
+      "name": "West Anandpuri",
+      "lat": 25.621263499999998,
+      "lng": 85.1168509
+    },
+    {
+      "osmId": null,
+      "name": "West Lohanipur, Lohanipur",
+      "lat": 25.605618000000003,
+      "lng": 85.15117719999999
+    },
+    {
+      "osmId": null,
+      "name": "West Patel Nagar, Adarsh Colony, North Shastri Nagar",
+      "lat": 25.617939699999997,
+      "lng": 85.0999502
+    },
+    {
+      "osmId": null,
+      "name": "West Ramkrishna Nagar",
+      "lat": 25.583064399999998,
+      "lng": 85.1388066
+    },
+    {
+      "osmId": null,
+      "name": "yadav chowk",
+      "lat": 25.6960639,
+      "lng": 85.2138496
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Colony, Digha Ghat",
+      "lat": 25.6424687,
+      "lng": 85.08308040000001
+    },
+    {
+      "osmId": null,
+      "name": "Yadavchak",
+      "lat": 25.567503799999997,
+      "lng": 85.127957
+    },
+    {
+      "osmId": null,
+      "name": "Yarpur, Sadhnapuri",
+      "lat": 25.588389199999998,
+      "lng": 85.12135459999999
+    },
+    {
+      "osmId": null,
+      "name": "Yogipur, Kankarbagh, Bankman Colony",
+      "lat": 25.593727100000002,
+      "lng": 85.16251659999999
     }
   ],
   "city-ran": [
     {
       "osmId": 9287892050,
-      "name": "Ahīrtoli",
+      "name": "Ah\u012brtoli",
       "lat": 23.3831301,
       "lng": 85.3342102
     },
     {
       "osmId": 9287892022,
-      "name": "Ambātoli",
+      "name": "Amb\u0101toli",
       "lat": 23.3930574,
       "lng": 85.2889346
     },
     {
       "osmId": 9289797399,
-      "name": "Ārā",
+      "name": "\u0100r\u0101",
       "lat": 23.3504897,
       "lng": 85.4001738
     },
     {
       "osmId": 9287737257,
-      "name": "Argorā",
+      "name": "Argor\u0101",
       "lat": 23.3504514,
       "lng": 85.2926682
     },
@@ -16923,85 +22491,85 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287892042,
-      "name": "Bābutoli",
+      "name": "B\u0101butoli",
       "lat": 23.3970318,
       "lng": 85.3350243
     },
     {
       "osmId": 9288777087,
-      "name": "Bagaichātoli",
+      "name": "Bagaich\u0101toli",
       "lat": 23.3787897,
       "lng": 85.3791511
     },
     {
       "osmId": 9287763465,
-      "name": "Bajrā",
+      "name": "Bajr\u0101",
       "lat": 23.3707719,
       "lng": 85.2811964
     },
     {
       "osmId": 9291539039,
-      "name": "Bālālong",
+      "name": "B\u0101l\u0101long",
       "lat": 23.3043842,
       "lng": 85.235792
     },
     {
       "osmId": 9293772533,
-      "name": "Bāndhtoli",
+      "name": "B\u0101ndhtoli",
       "lat": 23.3153188,
       "lng": 85.2624223
     },
     {
       "osmId": 9287763470,
-      "name": "Banhaurā",
+      "name": "Banhaur\u0101",
       "lat": 23.3823225,
       "lng": 85.2704126
     },
     {
       "osmId": 9287892041,
-      "name": "Baniātoli",
+      "name": "Bani\u0101toli",
       "lat": 23.4022037,
       "lng": 85.3410029
     },
     {
       "osmId": 9287892032,
-      "name": "Bānpur",
+      "name": "B\u0101npur",
       "lat": 23.4100066,
       "lng": 85.303157
     },
     {
       "osmId": 9288959791,
-      "name": "Bara Ghāghrā",
+      "name": "Bara Gh\u0101ghr\u0101",
       "lat": 23.3317706,
       "lng": 85.3431782
     },
     {
       "osmId": 9288690114,
-      "name": "Barāgāin",
+      "name": "Bar\u0101g\u0101in",
       "lat": 23.4128668,
       "lng": 85.3696838
     },
     {
       "osmId": 9289797398,
-      "name": "Barām",
+      "name": "Bar\u0101m",
       "lat": 23.3425129,
       "lng": 85.3953193
     },
     {
       "osmId": 9291514315,
-      "name": "Bargāwān",
+      "name": "Barg\u0101w\u0101n",
       "lat": 23.3194223,
       "lng": 85.3901491
     },
     {
       "osmId": 9287763467,
-      "name": "Bariātu",
+      "name": "Bari\u0101tu",
       "lat": 23.3750646,
       "lng": 85.2762115
     },
     {
       "osmId": 9291539038,
-      "name": "Baridīh",
+      "name": "Barid\u012bh",
       "lat": 23.2951585,
       "lng": 85.2289671
     },
@@ -17013,31 +22581,31 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289805958,
-      "name": "Barkumbātoli",
+      "name": "Barkumb\u0101toli",
       "lat": 23.345722,
       "lng": 85.4349312
     },
     {
       "osmId": 9287892040,
-      "name": "Bharamdīh",
+      "name": "Bharamd\u012bh",
       "lat": 23.4060092,
       "lng": 85.3497201
     },
     {
       "osmId": 9288959795,
-      "name": "Bhātitoli",
+      "name": "Bh\u0101titoli",
       "lat": 23.3121585,
       "lng": 85.2992839
     },
     {
       "osmId": 9287892037,
-      "name": "Bhithā",
+      "name": "Bhith\u0101",
       "lat": 23.4135609,
       "lng": 85.3199369
     },
     {
       "osmId": 9287892038,
-      "name": "Bhithāetlātu",
+      "name": "Bhith\u0101etl\u0101tu",
       "lat": 23.4115105,
       "lng": 85.3301883
     },
@@ -17055,7 +22623,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288713238,
-      "name": "Boreā",
+      "name": "Bore\u0101",
       "lat": 23.427471,
       "lng": 85.3528722
     },
@@ -17079,7 +22647,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287763478,
-      "name": "Chāputoli",
+      "name": "Ch\u0101putoli",
       "lat": 23.3539137,
       "lng": 85.2837807
     },
@@ -17091,13 +22659,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289797392,
-      "name": "Chatrā",
+      "name": "Chatr\u0101",
       "lat": 23.3730598,
       "lng": 85.4454596
     },
     {
       "osmId": 9288959773,
-      "name": "Chhotkātoli",
+      "name": "Chhotk\u0101toli",
       "lat": 23.3763325,
       "lng": 85.3579625
     },
@@ -17127,19 +22695,19 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288777081,
-      "name": "Chutiā",
+      "name": "Chuti\u0101",
       "lat": 23.348602,
       "lng": 85.3448921
     },
     {
       "osmId": 9291539040,
-      "name": "Dāhutoli",
+      "name": "D\u0101hutoli",
       "lat": 23.3030885,
       "lng": 85.2554458
     },
     {
       "osmId": 9291469558,
-      "name": "Dalādeli",
+      "name": "Dal\u0101deli",
       "lat": 23.3671758,
       "lng": 85.2229589
     },
@@ -17151,25 +22719,25 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287737258,
-      "name": "Delābaritoli",
+      "name": "Del\u0101baritoli",
       "lat": 23.3543975,
       "lng": 85.3121062
     },
     {
       "osmId": 9287763482,
-      "name": "Delātoli",
+      "name": "Del\u0101toli",
       "lat": 23.3708396,
       "lng": 85.3005002
     },
     {
       "osmId": 9287892028,
-      "name": "Dhanāisoso",
+      "name": "Dhan\u0101isoso",
       "lat": 23.4092534,
       "lng": 85.2816778
     },
     {
       "osmId": 9288777089,
-      "name": "Dhipātoli",
+      "name": "Dhip\u0101toli",
       "lat": 23.3988017,
       "lng": 85.3945962
     },
@@ -17181,37 +22749,37 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287763477,
-      "name": "Dugdugiātoli",
+      "name": "Dugdugi\u0101toli",
       "lat": 23.3551794,
       "lng": 85.2758454
     },
     {
       "osmId": 9288777088,
-      "name": "Dumardagā",
+      "name": "Dumardag\u0101",
       "lat": 23.3979943,
       "lng": 85.4059017
     },
     {
       "osmId": 9287892045,
-      "name": "Dusādhtoli",
+      "name": "Dus\u0101dhtoli",
       "lat": 23.3889025,
       "lng": 85.3505711
     },
     {
       "osmId": 9291539041,
-      "name": "Fateātoli",
+      "name": "Fate\u0101toli",
       "lat": 23.3043695,
       "lng": 85.2451569
     },
     {
       "osmId": 9288959768,
-      "name": "Gānru",
+      "name": "G\u0101nru",
       "lat": 23.4308237,
       "lng": 85.2898478
     },
     {
       "osmId": 9289797394,
-      "name": "Garhātoli",
+      "name": "Garh\u0101toli",
       "lat": 23.3840853,
       "lng": 85.4312968
     },
@@ -17223,7 +22791,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288713321,
-      "name": "Gāri",
+      "name": "G\u0101ri",
       "lat": 23.3871109,
       "lng": 85.3690642
     },
@@ -17241,13 +22809,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9291453905,
-      "name": "Gutuwā",
+      "name": "Gutuw\u0101",
       "lat": 23.3580382,
       "lng": 85.2400593
     },
     {
       "osmId": 9289797390,
-      "name": "Harātu",
+      "name": "Har\u0101tu",
       "lat": 23.3672942,
       "lng": 85.4359607
     },
@@ -17271,13 +22839,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287917343,
-      "name": "Hatiā",
+      "name": "Hati\u0101",
       "lat": 23.287371,
       "lng": 85.3068987
     },
     {
       "osmId": 9287710407,
-      "name": "Hatmā",
+      "name": "Hatm\u0101",
       "lat": 23.3875996,
       "lng": 85.3334123
     },
@@ -17295,7 +22863,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287917342,
-      "name": "Hesāg",
+      "name": "Hes\u0101g",
       "lat": 23.2967598,
       "lng": 85.3177509
     },
@@ -17325,13 +22893,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288777086,
-      "name": "Hotwār",
+      "name": "Hotw\u0101r",
       "lat": 23.3782824,
       "lng": 85.3812933
     },
     {
       "osmId": 9293772530,
-      "name": "Hotwāsi",
+      "name": "Hotw\u0101si",
       "lat": 23.3166218,
       "lng": 85.2511087
     },
@@ -17343,7 +22911,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288959799,
-      "name": "Jagarnāthpur",
+      "name": "Jagarn\u0101thpur",
       "lat": 23.3162794,
       "lng": 85.2861035
     },
@@ -17367,7 +22935,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289897914,
-      "name": "Kāditoli",
+      "name": "K\u0101ditoli",
       "lat": 23.4046751,
       "lng": 85.4297036
     },
@@ -17379,7 +22947,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287917341,
-      "name": "Kalyānpur",
+      "name": "Kaly\u0101npur",
       "lat": 23.3045813,
       "lng": 85.3115415
     },
@@ -17391,7 +22959,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287892029,
-      "name": "Kāmtā",
+      "name": "K\u0101mt\u0101",
       "lat": 23.4129603,
       "lng": 85.2895367
     },
@@ -17403,7 +22971,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287710410,
-      "name": "Kathar Gondā",
+      "name": "Kathar Gond\u0101",
       "lat": 23.3903224,
       "lng": 85.3066573
     },
@@ -17415,19 +22983,19 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287763463,
-      "name": "Khāksitoli",
+      "name": "Kh\u0101ksitoli",
       "lat": 23.3725089,
       "lng": 85.2726442
     },
     {
       "osmId": 9288959752,
-      "name": "Khatangā",
+      "name": "Khatang\u0101",
       "lat": 23.378344,
       "lng": 85.4034099
     },
     {
       "osmId": 9288713318,
-      "name": "Khejuriātoli",
+      "name": "Khejuri\u0101toli",
       "lat": 23.4097211,
       "lng": 85.3827649
     },
@@ -17445,7 +23013,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289897913,
-      "name": "Khirātoli",
+      "name": "Khir\u0101toli",
       "lat": 23.3921293,
       "lng": 85.464461
     },
@@ -17463,7 +23031,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9291539017,
-      "name": "Kojātoli",
+      "name": "Koj\u0101toli",
       "lat": 23.3163705,
       "lng": 85.3591695
     },
@@ -17481,25 +23049,25 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287909122,
-      "name": "Konkā",
+      "name": "Konk\u0101",
       "lat": 23.3658192,
       "lng": 85.3364888
     },
     {
       "osmId": 9291539052,
-      "name": "Kumbātoli",
+      "name": "Kumb\u0101toli",
       "lat": 23.2687281,
       "lng": 85.2990974
     },
     {
       "osmId": 9289797396,
-      "name": "Kumhārtoli",
+      "name": "Kumh\u0101rtoli",
       "lat": 23.3354636,
       "lng": 85.3868741
     },
     {
       "osmId": 9287572888,
-      "name": "Kusāi",
+      "name": "Kus\u0101i",
       "lat": 23.3357645,
       "lng": 85.3350922
     },
@@ -17511,13 +23079,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288959750,
-      "name": "Lālganj",
+      "name": "L\u0101lganj",
       "lat": 23.3855329,
       "lng": 85.4132134
     },
     {
       "osmId": 9287892048,
-      "name": "Lālpur",
+      "name": "L\u0101lpur",
       "lat": 23.375328,
       "lng": 85.3384361
     },
@@ -17529,13 +23097,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288777083,
-      "name": "Lowādīh",
+      "name": "Low\u0101d\u012bh",
       "lat": 23.3604489,
       "lng": 85.3608406
     },
     {
       "osmId": 9291539032,
-      "name": "Lowātutoli",
+      "name": "Low\u0101tutoli",
       "lat": 23.3405233,
       "lng": 85.2761243
     },
@@ -17547,19 +23115,19 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288959753,
-      "name": "Mahātātoli",
+      "name": "Mah\u0101t\u0101toli",
       "lat": 23.3877092,
       "lng": 85.4094636
     },
     {
       "osmId": 9289797403,
-      "name": "Māhilōng",
+      "name": "M\u0101hil\u014dng",
       "lat": 23.3569905,
       "lng": 85.4248233
     },
     {
       "osmId": 9287763475,
-      "name": "Mahuātoli",
+      "name": "Mahu\u0101toli",
       "lat": 23.3790728,
       "lng": 85.3054905
     },
@@ -17583,19 +23151,19 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289805962,
-      "name": "Mānsu",
+      "name": "M\u0101nsu",
       "lat": 23.3936915,
       "lng": 85.4523192
     },
     {
       "osmId": 9291514309,
-      "name": "Mariātu",
+      "name": "Mari\u0101tu",
       "lat": 23.2872528,
       "lng": 85.3546903
     },
     {
       "osmId": 9287710408,
-      "name": "Morhābādi",
+      "name": "Morh\u0101b\u0101di",
       "lat": 23.3895715,
       "lng": 85.3327484
     },
@@ -17607,7 +23175,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289805952,
-      "name": "Nāmkom",
+      "name": "N\u0101mkom",
       "lat": 23.3401379,
       "lng": 85.3647056
     },
@@ -17619,19 +23187,19 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287892027,
-      "name": "Nauāsoso",
+      "name": "Nau\u0101soso",
       "lat": 23.4043821,
       "lng": 85.2972212
     },
     {
       "osmId": 9291539029,
-      "name": "Nawāsarai",
+      "name": "Naw\u0101sarai",
       "lat": 23.3465113,
       "lng": 85.2320409
     },
     {
       "osmId": 9287763466,
-      "name": "Nawātoli",
+      "name": "Naw\u0101toli",
       "lat": 23.3728708,
       "lng": 85.2803931
     },
@@ -17643,49 +23211,49 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9289797397,
-      "name": "Pahāntoli",
+      "name": "Pah\u0101ntoli",
       "lat": 23.33938,
       "lng": 85.3830239
     },
     {
       "osmId": 9287892035,
-      "name": "Pahār Gondā",
+      "name": "Pah\u0101r Gond\u0101",
       "lat": 23.401721,
       "lng": 85.3174339
     },
     {
       "osmId": 9287763481,
-      "name": "Pahārtoli",
+      "name": "Pah\u0101rtoli",
       "lat": 23.3718675,
       "lng": 85.2902408
     },
     {
       "osmId": 9287892023,
-      "name": "Pandrā",
+      "name": "Pandr\u0101",
       "lat": 23.3911655,
       "lng": 85.2822787
     },
     {
       "osmId": 9287906553,
-      "name": "Pārastoli",
+      "name": "P\u0101rastoli",
       "lat": 23.3358478,
       "lng": 85.3168523
     },
     {
       "osmId": 9288959792,
-      "name": "Parsātoli",
+      "name": "Pars\u0101toli",
       "lat": 23.341352,
       "lng": 85.3564391
     },
     {
       "osmId": 9287892025,
-      "name": "Patrā Gondātoli",
+      "name": "Patr\u0101 Gond\u0101toli",
       "lat": 23.405704,
       "lng": 85.3039885
     },
     {
       "osmId": 9289805956,
-      "name": "Patrātoli",
+      "name": "Patr\u0101toli",
       "lat": 23.3284838,
       "lng": 85.3837097
     },
@@ -17721,49 +23289,49 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9291539031,
-      "name": "Pundāg",
+      "name": "Pund\u0101g",
       "lat": 23.343891,
       "lng": 85.272278
     },
     {
       "osmId": 9289805966,
-      "name": "Purnāchatrā",
+      "name": "Purn\u0101chatr\u0101",
       "lat": 23.3632345,
       "lng": 85.4538013
     },
     {
       "osmId": 9293772535,
-      "name": "Purnādīh",
+      "name": "Purn\u0101d\u012bh",
       "lat": 23.3256686,
       "lng": 85.2662256
     },
     {
       "osmId": 9289797402,
-      "name": "Purnātoli",
+      "name": "Purn\u0101toli",
       "lat": 23.3559289,
       "lng": 85.4205328
     },
     {
       "osmId": 9291514313,
-      "name": "Ragrātoli",
+      "name": "Ragr\u0101toli",
       "lat": 23.3019307,
       "lng": 85.3966963
     },
     {
       "osmId": 9287763471,
-      "name": "Sāmsinghtoli",
+      "name": "S\u0101msinghtoli",
       "lat": 23.3869103,
       "lng": 85.3052866
     },
     {
       "osmId": 9291539028,
-      "name": "Sapārum",
+      "name": "Sap\u0101rum",
       "lat": 23.3441373,
       "lng": 85.2281409
     },
     {
       "osmId": 9289797404,
-      "name": "Sarāitoli",
+      "name": "Sar\u0101itoli",
       "lat": 23.3632359,
       "lng": 85.42932
     },
@@ -17775,7 +23343,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9288959793,
-      "name": "Shāmlong",
+      "name": "Sh\u0101mlong",
       "lat": 23.3562037,
       "lng": 85.3538695
     },
@@ -17787,13 +23355,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9291469553,
-      "name": "Simaliā",
+      "name": "Simali\u0101",
       "lat": 23.3883517,
       "lng": 85.2297395
     },
     {
       "osmId": 9289805964,
-      "name": "Sisipidīh",
+      "name": "Sisipid\u012bh",
       "lat": 23.3698895,
       "lng": 85.4777976
     },
@@ -17817,13 +23385,13 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287763464,
-      "name": "Tangrātoli",
+      "name": "Tangr\u0101toli",
       "lat": 23.3682814,
       "lng": 85.2759916
     },
     {
       "osmId": 9289797391,
-      "name": "Tāti",
+      "name": "T\u0101ti",
       "lat": 23.3771878,
       "lng": 85.4379112
     },
@@ -17865,7 +23433,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9291539018,
-      "name": "Tumbāgutu",
+      "name": "Tumb\u0101gutu",
       "lat": 23.3000523,
       "lng": 85.3648243
     },
@@ -17877,23 +23445,131 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9287917345,
-      "name": "Tupudānā",
+      "name": "Tupud\u0101n\u0101",
       "lat": 23.2672312,
       "lng": 85.3081941
     },
     {
       "osmId": 9289805963,
-      "name": "Ulātutoli",
+      "name": "Ul\u0101tutoli",
       "lat": 23.3763928,
       "lng": 85.4749639
     }
   ],
   "city-jsr": [
     {
+      "osmId": null,
+      "name": "Adityapur",
+      "lat": 22.7866185,
+      "lng": 86.16596899999999
+    },
+    {
+      "osmId": null,
+      "name": "Adityapur 2",
+      "lat": 22.7779809,
+      "lng": 86.1611868
+    },
+    {
+      "osmId": null,
+      "name": "Agrico Area",
+      "lat": 22.8010114,
+      "lng": 86.2228372
+    },
+    {
+      "osmId": null,
+      "name": "Ashiana Gardens, Sonari",
+      "lat": 22.826665,
+      "lng": 86.1758117
+    },
+    {
+      "osmId": null,
+      "name": "Azad Nagar, Mango",
+      "lat": 22.8296371,
+      "lng": 86.2069551
+    },
+    {
+      "osmId": null,
+      "name": "Baridih",
+      "lat": 22.8053475,
+      "lng": 86.25163169999999
+    },
+    {
+      "osmId": null,
+      "name": "Bhalubasa",
+      "lat": 22.805370099999998,
+      "lng": 86.221586
+    },
+    {
       "osmId": 9548224398,
       "name": "Bhetia",
       "lat": 22.7936699,
       "lng": 86.1438417
+    },
+    {
+      "osmId": null,
+      "name": "Birsanagar",
+      "lat": 22.787493899999998,
+      "lng": 86.24887319999999
+    },
+    {
+      "osmId": null,
+      "name": "Bistupur",
+      "lat": 22.792679099999997,
+      "lng": 86.176548
+    },
+    {
+      "osmId": null,
+      "name": "Burma Mines",
+      "lat": 22.7724451,
+      "lng": 86.20906049999999
+    },
+    {
+      "osmId": null,
+      "name": "Cable Town, Namda Basti",
+      "lat": 22.7875659,
+      "lng": 86.2202964
+    },
+    {
+      "osmId": null,
+      "name": "Chepapul, Mango",
+      "lat": 22.844327999999997,
+      "lng": 86.1993299
+    },
+    {
+      "osmId": null,
+      "name": "Chowk Bazar, Jugsalai",
+      "lat": 22.7748547,
+      "lng": 86.185983
+    },
+    {
+      "osmId": null,
+      "name": "Circuit House Area, Bistupur",
+      "lat": 22.8143422,
+      "lng": 86.1891612
+    },
+    {
+      "osmId": null,
+      "name": "Contractors Area, Bistupur",
+      "lat": 22.798559899999997,
+      "lng": 86.18216900000002
+    },
+    {
+      "osmId": null,
+      "name": "Dahighutu, Mango",
+      "lat": 22.8236882,
+      "lng": 86.2069551
+    },
+    {
+      "osmId": null,
+      "name": "Dhatkidih",
+      "lat": 22.8022021,
+      "lng": 86.1789905
+    },
+    {
+      "osmId": null,
+      "name": "Dhirajganj, Gamharia",
+      "lat": 22.8199115,
+      "lng": 86.1115583
     },
     {
       "osmId": 9548206807,
@@ -17902,19 +23578,1106 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
       "lng": 86.2243295
     },
     {
+      "osmId": null,
+      "name": "Dimna, Mango",
+      "lat": 22.838921199999998,
+      "lng": 86.222202
+    },
+    {
+      "osmId": null,
+      "name": "Dindli Basti, Adityapur",
+      "lat": 22.790061299999998,
+      "lng": 86.16881769999999
+    },
+    {
+      "osmId": null,
+      "name": "East Plant Basti, Namda Basti",
+      "lat": 22.7814968,
+      "lng": 86.2152144
+    },
+    {
+      "osmId": null,
+      "name": "ECC Flats, Uliyan",
+      "lat": 22.8052653,
+      "lng": 86.15164659999999
+    },
+    {
+      "osmId": null,
+      "name": "Fouza Bagan",
+      "lat": 22.7938534,
+      "lng": 86.2388306
+    },
+    {
+      "osmId": null,
+      "name": "Friends Colony",
+      "lat": 22.8028949,
+      "lng": 86.2555388
+    },
+    {
+      "osmId": null,
+      "name": "Gamharia",
+      "lat": 22.8150931,
+      "lng": 86.1028767
+    },
+    {
+      "osmId": null,
+      "name": "Ghorabandha",
+      "lat": 22.7761873,
+      "lng": 86.2742614
+    },
+    {
+      "osmId": null,
+      "name": "Golmuri",
+      "lat": 22.795842999999998,
+      "lng": 86.2173699
+    },
+    {
+      "osmId": null,
+      "name": "Golpahari, Parsudih",
+      "lat": 22.7581882,
+      "lng": 86.2044135
+    },
+    {
+      "osmId": null,
+      "name": "Govindpur",
+      "lat": 22.7520345,
+      "lng": 86.25903
+    },
+    {
+      "osmId": null,
+      "name": "Haludbani, Parsudih",
+      "lat": 22.7509618,
+      "lng": 86.2133085
+    },
+    {
+      "osmId": null,
+      "name": "Harharguttu, Jugsalai",
+      "lat": 22.760072599999997,
+      "lng": 86.1897968
+    },
+    {
+      "osmId": null,
+      "name": "Hari Om Nagar, Dindli Basti, Adityapur",
+      "lat": 22.7921399,
+      "lng": 86.1644201
+    },
+    {
+      "osmId": null,
+      "name": "Hatiyadih",
+      "lat": 22.8087536,
+      "lng": 86.1421046
+    },
+    {
+      "osmId": null,
+      "name": "Hill View Colony, Mango",
+      "lat": 22.8450499,
+      "lng": 86.22982379999999
+    },
+    {
+      "osmId": null,
+      "name": "Ichhapur, Adityapur",
+      "lat": 22.7799218,
+      "lng": 86.1491022
+    },
+    {
+      "osmId": null,
+      "name": "Indira Nagar",
+      "lat": 22.804335299999998,
+      "lng": 86.2218844
+    },
+    {
+      "osmId": null,
+      "name": "Indra Nagar, Telco Colony",
+      "lat": 22.7753571,
+      "lng": 86.2387144
+    },
+    {
+      "osmId": null,
+      "name": "Industrial Area, Gamharia",
+      "lat": 22.8021896,
+      "lng": 86.1166506
+    },
+    {
+      "osmId": null,
+      "name": "Iqra Colony, Mango",
+      "lat": 22.8444488,
+      "lng": 86.2044135
+    },
+    {
+      "osmId": null,
+      "name": "Jawahar Nagar, Mango",
+      "lat": 22.8327921,
+      "lng": 86.2145791
+    },
+    {
+      "osmId": null,
+      "name": "Jemco Azad Basti",
+      "lat": 22.7643828,
+      "lng": 86.22267839999999
+    },
+    {
+      "osmId": null,
+      "name": "Jubilee Park, Sakchi",
+      "lat": 22.811549199999998,
+      "lng": 86.19678789999999
+    },
+    {
+      "osmId": null,
+      "name": "Jugsalai",
+      "lat": 22.759344,
+      "lng": 86.19043239999999
+    },
+    {
+      "osmId": null,
+      "name": "Jugsalai Fatak",
+      "lat": 22.7772753,
+      "lng": 86.18614199999999
+    },
+    {
+      "osmId": null,
+      "name": "Kadma",
+      "lat": 22.8042417,
+      "lng": 86.16720819999999
+    },
+    {
+      "osmId": null,
+      "name": "Kagal Nagar, Sonari",
+      "lat": 22.8221122,
+      "lng": 86.1719969
+    },
+    {
       "osmId": 9548206808,
-      "name": "Kapāli",
+      "name": "Kap\u0101li",
       "lat": 22.8348695,
       "lng": 86.1900508
     },
     {
+      "osmId": null,
+      "name": "Karandih, Jugsalai",
+      "lat": 22.7550329,
+      "lng": 86.19678789999999
+    },
+    {
+      "osmId": null,
+      "name": "Kasidih",
+      "lat": 22.802927099999998,
+      "lng": 86.2094965
+    },
+    {
+      "osmId": null,
+      "name": "Lakshimi Nagar, Burma Mines",
+      "lat": 22.768051,
+      "lng": 86.2126732
+    },
+    {
+      "osmId": null,
+      "name": "Lanka Tola",
+      "lat": 22.7769898,
+      "lng": 86.16838159999999
+    },
+    {
+      "osmId": null,
+      "name": "LIC Colony, Adityapur",
+      "lat": 22.7957055,
+      "lng": 86.15609889999999
+    },
+    {
+      "osmId": null,
+      "name": "LIG",
+      "lat": 22.777406499999998,
+      "lng": 86.1598218
+    },
+    {
+      "osmId": null,
+      "name": "Luabasa",
+      "lat": 22.772336,
+      "lng": 86.2685501
+    },
+    {
+      "osmId": null,
+      "name": "Majhitola, Adityapur",
+      "lat": 22.7921247,
+      "lng": 86.1618228
+    },
+    {
+      "osmId": null,
+      "name": "Makhdumpur, Parsudih",
+      "lat": 22.757699799999997,
+      "lng": 86.2152144
+    },
+    {
+      "osmId": null,
+      "name": "Mango",
+      "lat": 22.8384197,
+      "lng": 86.22920359999999
+    },
+    {
+      "osmId": null,
+      "name": "Manifit, Namda Basti",
+      "lat": 22.773541299999998,
+      "lng": 86.2247428
+    },
+    {
+      "osmId": null,
+      "name": "Matladih, Jugsalai",
+      "lat": 22.75461,
+      "lng": 86.1789905
+    },
+    {
+      "osmId": null,
+      "name": "Namda Basti",
+      "lat": 22.7801524,
+      "lng": 86.2252421
+    },
+    {
+      "osmId": null,
+      "name": "New Bardwari, Baradwari",
+      "lat": 22.8081776,
+      "lng": 86.2114026
+    },
+    {
+      "osmId": null,
+      "name": "New Baridih, Baridih",
+      "lat": 22.7909293,
+      "lng": 86.2368094
+    },
+    {
+      "osmId": null,
+      "name": "New Rani Kudar, Bistupur",
+      "lat": 22.796860199999998,
+      "lng": 86.17326849999999
+    },
+    {
+      "osmId": null,
+      "name": "Nildih",
+      "lat": 22.780488200000004,
+      "lng": 86.2355394
+    },
+    {
+      "osmId": null,
+      "name": "O - Type Quarters",
+      "lat": 22.777747599999998,
+      "lng": 86.14759149999999
+    },
+    {
+      "osmId": null,
+      "name": "Old Farm, Kadma",
+      "lat": 22.8040223,
+      "lng": 86.1618228
+    },
+    {
+      "osmId": null,
+      "name": "Old Kamar Gora",
+      "lat": 22.8381677,
+      "lng": 86.174858
+    },
+    {
+      "osmId": null,
+      "name": "Old Sonari Basti",
+      "lat": 22.826087800000003,
+      "lng": 86.16722800000001
+    },
+    {
+      "osmId": null,
+      "name": "Panchwati Nagar",
+      "lat": 22.8293356,
+      "lng": 86.17088419999999
+    },
+    {
       "osmId": 9548206805,
-      "name": "Pārdih",
+      "name": "P\u0101rdih",
       "lat": 22.8510848,
       "lng": 86.2045133
+    },
+    {
+      "osmId": null,
+      "name": "Parvati Ghat, Bistupur",
+      "lat": 22.7835359,
+      "lng": 86.1758117
+    },
+    {
+      "osmId": null,
+      "name": "Prakash Nagar, Ghorabandha",
+      "lat": 22.7822547,
+      "lng": 86.2793375
+    },
+    {
+      "osmId": null,
+      "name": "Punjabi Refugee Colony, Golmuri",
+      "lat": 22.7988957,
+      "lng": 86.2158122
+    },
+    {
+      "osmId": null,
+      "name": "Rajendra Nagar, Sakchi",
+      "lat": 22.808117499999998,
+      "lng": 86.2088612
+    },
+    {
+      "osmId": null,
+      "name": "Ram Das Bhatta, Bistupur",
+      "lat": 22.7969513,
+      "lng": 86.1770832
+    },
+    {
+      "osmId": null,
+      "name": "Ramnagar, Uliyan",
+      "lat": 22.816526099999997,
+      "lng": 86.15609889999999
+    },
+    {
+      "osmId": null,
+      "name": "S Type",
+      "lat": 22.7888767,
+      "lng": 86.1581659
+    },
+    {
+      "osmId": null,
+      "name": "SAHARA CITY, Mango",
+      "lat": 22.844092099999997,
+      "lng": 86.2125267
+    },
+    {
+      "osmId": null,
+      "name": "Sakchi",
+      "lat": 22.8047623,
+      "lng": 86.2028402
+    },
+    {
+      "osmId": null,
+      "name": "Sidhgora",
+      "lat": 22.8034668,
+      "lng": 86.2323641
+    },
+    {
+      "osmId": null,
+      "name": "Sonari",
+      "lat": 22.821509799999998,
+      "lng": 86.1748624
+    },
+    {
+      "osmId": null,
+      "name": "Tata Motors, Telco Colony",
+      "lat": 22.763458399999998,
+      "lng": 86.2387144
+    },
+    {
+      "osmId": null,
+      "name": "Tata Nagar",
+      "lat": 22.7623082,
+      "lng": 86.2024656
+    },
+    {
+      "osmId": null,
+      "name": "Tata Steel Plant Area",
+      "lat": 22.7862962,
+      "lng": 86.19805889999999
+    },
+    {
+      "osmId": null,
+      "name": "Telco Colony",
+      "lat": 22.771185799999998,
+      "lng": 86.2439004
+    },
+    {
+      "osmId": null,
+      "name": "Tuiladungri, Golmuri",
+      "lat": 22.793572800000003,
+      "lng": 86.2163626
+    },
+    {
+      "osmId": null,
+      "name": "Ulidih, Mango",
+      "lat": 22.8231702,
+      "lng": 86.21648499999999
+    },
+    {
+      "osmId": null,
+      "name": "Uliyan",
+      "lat": 22.8128398,
+      "lng": 86.1586306
+    },
+    {
+      "osmId": null,
+      "name": "Vaatika Green City, Mango",
+      "lat": 22.835687399999998,
+      "lng": 86.2269658
+    },
+    {
+      "osmId": null,
+      "name": "Vastu Vihar",
+      "lat": 22.801997,
+      "lng": 86.2606663
+    },
+    {
+      "osmId": null,
+      "name": "Vidyapati Nagar, Baridih",
+      "lat": 22.798425400000003,
+      "lng": 86.2393494
+    },
+    {
+      "osmId": null,
+      "name": "Vijaya Gardens, Baridih",
+      "lat": 22.798113,
+      "lng": 86.25776049999999
+    },
+    {
+      "osmId": null,
+      "name": "Vijaya Heritage, Uliyan",
+      "lat": 22.8134294,
+      "lng": 86.1510105
+    },
+    {
+      "osmId": null,
+      "name": "Waris Colony",
+      "lat": 22.8396828,
+      "lng": 86.2016938
+    },
+    {
+      "osmId": null,
+      "name": "West Layout, Sonari",
+      "lat": 22.822657799999998,
+      "lng": 86.1637306
+    },
+    {
+      "osmId": null,
+      "name": "West Sonari, West Layout, Sonari",
+      "lat": 22.8221302,
+      "lng": 86.1641053
+    },
+    {
+      "osmId": null,
+      "name": "Zakir Nagar, Mango",
+      "lat": 22.8295165,
+      "lng": 86.2018717
+    },
+    {
+      "osmId": null,
+      "name": "Zone 1B",
+      "lat": 22.7812296,
+      "lng": 86.2685523
+    },
+    {
+      "osmId": null,
+      "name": "Zone No -3",
+      "lat": 22.7947852,
+      "lng": 86.25163099999999
+    },
+    {
+      "osmId": null,
+      "name": "Zone No 4",
+      "lat": 22.784107100000003,
+      "lng": 86.250676
+    },
+    {
+      "osmId": null,
+      "name": "Zone Number 5",
+      "lat": 22.7818643,
+      "lng": 86.2466512
     }
   ],
-  "city-rpr": [],
+  "city-rpr": [
+    {
+      "osmId": null,
+      "name": "Amanaka",
+      "lat": 21.2406155,
+      "lng": 81.601402
+    },
+    {
+      "osmId": null,
+      "name": "Amapara",
+      "lat": 21.2446907,
+      "lng": 81.6251887
+    },
+    {
+      "osmId": null,
+      "name": "Amlidih, Mahaveer Nagar",
+      "lat": 21.221019599999998,
+      "lng": 81.6749
+    },
+    {
+      "osmId": null,
+      "name": "Ashwani Nagar, Lakhe Nagar",
+      "lat": 21.2346132,
+      "lng": 81.6165232
+    },
+    {
+      "osmId": null,
+      "name": "Avanti Vihar",
+      "lat": 21.2437501,
+      "lng": 81.67145
+    },
+    {
+      "osmId": null,
+      "name": "Badhai Para, Jawahar Nagar",
+      "lat": 21.2444208,
+      "lng": 81.6301861
+    },
+    {
+      "osmId": null,
+      "name": "Baijnathpara",
+      "lat": 21.2383068,
+      "lng": 81.6403378
+    },
+    {
+      "osmId": null,
+      "name": "Bhanpuri",
+      "lat": 21.295747100000003,
+      "lng": 81.63637520000002
+    },
+    {
+      "osmId": null,
+      "name": "Bhatagaon",
+      "lat": 21.2126911,
+      "lng": 81.6215428
+    },
+    {
+      "osmId": null,
+      "name": "Birgaon",
+      "lat": 21.3104288,
+      "lng": 81.6096511
+    },
+    {
+      "osmId": null,
+      "name": "Changorabhata",
+      "lat": 21.2246322,
+      "lng": 81.594554
+    },
+    {
+      "osmId": null,
+      "name": "Charoda, Bhilai Marshalling Yard",
+      "lat": 21.2318315,
+      "lng": 81.4581101
+    },
+    {
+      "osmId": null,
+      "name": "Chaurasiya Colony",
+      "lat": 21.2094359,
+      "lng": 81.6380991
+    },
+    {
+      "osmId": null,
+      "name": "Choubey Colony",
+      "lat": 21.2468829,
+      "lng": 81.61466349999999
+    },
+    {
+      "osmId": null,
+      "name": "Civil Lines",
+      "lat": 21.237222499999998,
+      "lng": 81.6541913
+    },
+    {
+      "osmId": null,
+      "name": "Daganiya, Amanaka",
+      "lat": 21.2347727,
+      "lng": 81.6048765
+    },
+    {
+      "osmId": null,
+      "name": "DDU Nagar, Amanaka",
+      "lat": 21.237183599999998,
+      "lng": 81.5939132
+    },
+    {
+      "osmId": null,
+      "name": "Devendra Nagar",
+      "lat": 21.2581472,
+      "lng": 81.6467162
+    },
+    {
+      "osmId": null,
+      "name": "Dhamtari",
+      "lat": 21.203350699999998,
+      "lng": 81.67985209999999
+    },
+    {
+      "osmId": null,
+      "name": "Dubey Colony, Mowa",
+      "lat": 21.272119,
+      "lng": 81.6719914
+    },
+    {
+      "osmId": null,
+      "name": "Ekta Nagar",
+      "lat": 21.2674596,
+      "lng": 81.6184959
+    },
+    {
+      "osmId": null,
+      "name": "Fafadih",
+      "lat": 21.2662568,
+      "lng": 81.6432353
+    },
+    {
+      "osmId": null,
+      "name": "FCI Colony",
+      "lat": 21.226867199999997,
+      "lng": 81.6001541
+    },
+    {
+      "osmId": null,
+      "name": "Forest Colony",
+      "lat": 21.2524048,
+      "lng": 81.6509389
+    },
+    {
+      "osmId": null,
+      "name": "Forest Officers Colony",
+      "lat": 21.253863799999998,
+      "lng": 81.6374998
+    },
+    {
+      "osmId": null,
+      "name": "Gogaon",
+      "lat": 21.2705363,
+      "lng": 81.61035749999999
+    },
+    {
+      "osmId": null,
+      "name": "Gokul Nagar, Kota",
+      "lat": 21.2524268,
+      "lng": 81.61789329999999
+    },
+    {
+      "osmId": null,
+      "name": "Gol Bazar",
+      "lat": 21.241617599999998,
+      "lng": 81.63565799999999
+    },
+    {
+      "osmId": null,
+      "name": "Gondwara",
+      "lat": 21.2865979,
+      "lng": 81.6062468
+    },
+    {
+      "osmId": null,
+      "name": "Green Orchid",
+      "lat": 21.2766953,
+      "lng": 81.6632032
+    },
+    {
+      "osmId": null,
+      "name": "Gurunanak Chowk, Jawahar Nagar",
+      "lat": 21.2505775,
+      "lng": 81.6290243
+    },
+    {
+      "osmId": null,
+      "name": "Hanuman Nagar",
+      "lat": 21.233305599999998,
+      "lng": 81.6410087
+    },
+    {
+      "osmId": null,
+      "name": "Harshit Nagar",
+      "lat": 21.2626061,
+      "lng": 81.5922001
+    },
+    {
+      "osmId": null,
+      "name": "Hirapur",
+      "lat": 21.263189,
+      "lng": 81.5834034
+    },
+    {
+      "osmId": null,
+      "name": "IGVP",
+      "lat": 21.254873999999997,
+      "lng": 81.6485423
+    },
+    {
+      "osmId": null,
+      "name": "Indraprath",
+      "lat": 21.2301291,
+      "lng": 81.5784934
+    },
+    {
+      "osmId": null,
+      "name": "Indravati Colony",
+      "lat": 21.245973499999998,
+      "lng": 81.6571637
+    },
+    {
+      "osmId": null,
+      "name": "Industrial Area, Bhanpuri",
+      "lat": 21.3121705,
+      "lng": 81.64460489999999
+    },
+    {
+      "osmId": null,
+      "name": "Irrigation Colony",
+      "lat": 21.2441349,
+      "lng": 81.6521134
+    },
+    {
+      "osmId": null,
+      "name": "Janta Colony",
+      "lat": 21.231866200000002,
+      "lng": 81.6440744
+    },
+    {
+      "osmId": null,
+      "name": "Jawahar Nagar",
+      "lat": 21.2455779,
+      "lng": 81.62885299999999
+    },
+    {
+      "osmId": null,
+      "name": "Jivan Vihar",
+      "lat": 21.241162499999998,
+      "lng": 81.67889679999999
+    },
+    {
+      "osmId": null,
+      "name": "Jorapara, Jawahar Nagar",
+      "lat": 21.243143099999998,
+      "lng": 81.6319352
+    },
+    {
+      "osmId": null,
+      "name": "Kabir Nagar",
+      "lat": 21.266758199999998,
+      "lng": 81.5939132
+    },
+    {
+      "osmId": null,
+      "name": "Kamal Vihar",
+      "lat": 21.2019256,
+      "lng": 81.6663111
+    },
+    {
+      "osmId": null,
+      "name": "Katora Talab, Civil Lines",
+      "lat": 21.2349703,
+      "lng": 81.6535066
+    },
+    {
+      "osmId": null,
+      "name": "Khamtarai",
+      "lat": 21.277207699999998,
+      "lng": 81.6455842
+    },
+    {
+      "osmId": null,
+      "name": "Kota",
+      "lat": 21.2584037,
+      "lng": 81.6033846
+    },
+    {
+      "osmId": null,
+      "name": "Lakhe Nagar",
+      "lat": 21.2323609,
+      "lng": 81.6158382
+    },
+    {
+      "osmId": null,
+      "name": "Lalpur",
+      "lat": 21.2103034,
+      "lng": 81.6630919
+    },
+    {
+      "osmId": null,
+      "name": "LIC Colony, Mowa",
+      "lat": 21.264927399999998,
+      "lng": 81.6760985
+    },
+    {
+      "osmId": null,
+      "name": "Lodhi Para Kapa",
+      "lat": 21.2618618,
+      "lng": 81.65898399999999
+    },
+    {
+      "osmId": null,
+      "name": "Loha Bazar, Hirapur Colony",
+      "lat": 21.2753566,
+      "lng": 81.588431
+    },
+    {
+      "osmId": null,
+      "name": "Mahaveer Nagar",
+      "lat": 21.2240085,
+      "lng": 81.6714891
+    },
+    {
+      "osmId": null,
+      "name": "Mana Camp",
+      "lat": 21.193134200000003,
+      "lng": 81.7198935
+    },
+    {
+      "osmId": null,
+      "name": "Mohba Bazar",
+      "lat": 21.2604324,
+      "lng": 81.5856897
+    },
+    {
+      "osmId": null,
+      "name": "Moudhapara",
+      "lat": 21.2510601,
+      "lng": 81.6350172
+    },
+    {
+      "osmId": null,
+      "name": "Mowa",
+      "lat": 21.2766435,
+      "lng": 81.6677299
+    },
+    {
+      "osmId": null,
+      "name": "Nahar Para, Station Road, Moudhapara",
+      "lat": 21.2546551,
+      "lng": 81.63296249999999
+    },
+    {
+      "osmId": null,
+      "name": "Nakati",
+      "lat": 21.2102757,
+      "lng": 81.7376778
+    },
+    {
+      "osmId": null,
+      "name": "Nayapara",
+      "lat": 21.241413599999998,
+      "lng": 81.6343323
+    },
+    {
+      "osmId": null,
+      "name": "New Shanti Nagar",
+      "lat": 21.249406399999998,
+      "lng": 81.6538489
+    },
+    {
+      "osmId": null,
+      "name": "Old Rajendra Nagar, Civil Lines",
+      "lat": 21.2291903,
+      "lng": 81.6562454
+    },
+    {
+      "osmId": null,
+      "name": "Om Nagar",
+      "lat": 21.2779734,
+      "lng": 81.6311162
+    },
+    {
+      "osmId": null,
+      "name": "Pachpedi Naka",
+      "lat": 21.213467599999998,
+      "lng": 81.6537833
+    },
+    {
+      "osmId": null,
+      "name": "Pandri",
+      "lat": 21.252790899999997,
+      "lng": 81.6488864
+    },
+    {
+      "osmId": null,
+      "name": "Priyadarshini Nagar",
+      "lat": 21.2199593,
+      "lng": 81.6560089
+    },
+    {
+      "osmId": null,
+      "name": "Professor Colony",
+      "lat": 21.2240431,
+      "lng": 81.6212438
+    },
+    {
+      "osmId": null,
+      "name": "Purani Basti",
+      "lat": 21.232132399999998,
+      "lng": 81.6261133
+    },
+    {
+      "osmId": null,
+      "name": "Rajdhani Vihar",
+      "lat": 21.266069500000004,
+      "lng": 81.6945988
+    },
+    {
+      "osmId": null,
+      "name": "Rajendra Nagar",
+      "lat": 21.221391399999998,
+      "lng": 81.66237280000001
+    },
+    {
+      "osmId": null,
+      "name": "Ramnagar, Kota",
+      "lat": 21.2542465,
+      "lng": 81.62474329999999
+    },
+    {
+      "osmId": null,
+      "name": "Ramsagar Para, Jawahar Nagar",
+      "lat": 21.248385,
+      "lng": 81.6288663
+    },
+    {
+      "osmId": null,
+      "name": "Rawabhata",
+      "lat": 21.3133087,
+      "lng": 81.6377566
+    },
+    {
+      "osmId": null,
+      "name": "Samta Colony",
+      "lat": 21.2464384,
+      "lng": 81.61898719999999
+    },
+    {
+      "osmId": null,
+      "name": "Santoshi Nagar",
+      "lat": 21.2110174,
+      "lng": 81.6455037
+    },
+    {
+      "osmId": null,
+      "name": "Shankar Nagar",
+      "lat": 21.2510977,
+      "lng": 81.6675975
+    },
+    {
+      "osmId": null,
+      "name": "Shyam Nagar",
+      "lat": 21.233830299999997,
+      "lng": 81.6603533
+    },
+    {
+      "osmId": null,
+      "name": "Sunder Nagar",
+      "lat": 21.2326747,
+      "lng": 81.6097709
+    },
+    {
+      "osmId": null,
+      "name": "Tagore Nagar",
+      "lat": 21.2244146,
+      "lng": 81.6493982
+    },
+    {
+      "osmId": null,
+      "name": "Tatibandh",
+      "lat": 21.2614068,
+      "lng": 81.5759054
+    },
+    {
+      "osmId": null,
+      "name": "Telibandha",
+      "lat": 21.2377647,
+      "lng": 81.6651457
+    },
+    {
+      "osmId": null,
+      "name": "Tikrapara",
+      "lat": 21.2217551,
+      "lng": 81.640496
+    },
+    {
+      "osmId": null,
+      "name": "Transport Nagar, Birgoan",
+      "lat": 21.3234562,
+      "lng": 81.63364740000002
+    },
+    {
+      "osmId": null,
+      "name": "Uppadhyay Nagar",
+      "lat": 21.2447445,
+      "lng": 81.5750664
+    },
+    {
+      "osmId": null,
+      "name": "Urla Basti, Birgoan",
+      "lat": 21.316173799999998,
+      "lng": 81.6062468
+    },
+    {
+      "osmId": null,
+      "name": "Urla Industrial Complex, Birgoan",
+      "lat": 21.3048905,
+      "lng": 81.61720830000002
+    },
+    {
+      "osmId": null,
+      "name": "Vallabh Nagar",
+      "lat": 21.2277114,
+      "lng": 81.6562454
+    },
+    {
+      "osmId": null,
+      "name": "Vikash Nagar",
+      "lat": 21.2633142,
+      "lng": 81.61533089999999
+    },
+    {
+      "osmId": null,
+      "name": "VIP Colony",
+      "lat": 21.259282199999998,
+      "lng": 81.6815743
+    },
+    {
+      "osmId": null,
+      "name": "Vishal Nagar",
+      "lat": 21.2347525,
+      "lng": 81.6790907
+    },
+    {
+      "osmId": null,
+      "name": "Vivekanand Nagar",
+      "lat": 21.2274951,
+      "lng": 81.6483932
+    },
+    {
+      "osmId": null,
+      "name": "Ward No.9",
+      "lat": 21.273933300000003,
+      "lng": 81.6719672
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 15",
+      "lat": 21.2505105,
+      "lng": 81.5205551
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 16",
+      "lat": 21.236898999999998,
+      "lng": 81.6408585
+    },
+    {
+      "osmId": null,
+      "name": "Ward Number 70",
+      "lat": 21.2528765,
+      "lng": 81.5484008
+    },
+    {
+      "osmId": null,
+      "name": "WRS Colony, Khamtarai",
+      "lat": 21.276677,
+      "lng": 81.64460489999999
+    },
+    {
+      "osmId": null,
+      "name": "Yadav Mohalla",
+      "lat": 21.224998400000004,
+      "lng": 81.63719909999999
+    },
+    {
+      "osmId": null,
+      "name": "Zone 1",
+      "lat": 21.219409100000004,
+      "lng": 81.45364769999999
+    },
+    {
+      "osmId": null,
+      "name": "Zone-2, Bhilai Marshalling Yard",
+      "lat": 21.2311181,
+      "lng": 81.4732114
+    }
+  ],
   "city-ghy": [
     {
       "osmId": 6168646060,
@@ -18458,43 +25221,43 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 6163776904,
-      "name": "খানাপাৰা",
+      "name": "\u0996\u09be\u09a8\u09be\u09aa\u09be\u09f0\u09be",
       "lat": 26.125094,
       "lng": 91.810908
     },
     {
       "osmId": 6160885941,
-      "name": "গণেশগুৰি",
+      "name": "\u0997\u09a3\u09c7\u09b6\u0997\u09c1\u09f0\u09bf",
       "lat": 26.149571,
       "lng": 91.7850121
     },
     {
       "osmId": 6160817648,
-      "name": "চান্দমাৰী",
+      "name": "\u099a\u09be\u09a8\u09cd\u09a6\u09ae\u09be\u09f0\u09c0",
       "lat": 26.1841165,
       "lng": 91.7740906
     },
     {
       "osmId": 6160896263,
-      "name": "নাৰেঙ্গী",
+      "name": "\u09a8\u09be\u09f0\u09c7\u0999\u09cd\u0997\u09c0",
       "lat": 26.1762413,
       "lng": 91.8292896
     },
     {
       "osmId": 6163737300,
-      "name": "পল্টন বজাৰ",
+      "name": "\u09aa\u09b2\u09cd\u099f\u09a8 \u09ac\u099c\u09be\u09f0",
       "lat": 26.1794742,
       "lng": 91.7525068
     },
     {
       "osmId": 6160810152,
-      "name": "বেলতলা",
+      "name": "\u09ac\u09c7\u09b2\u09a4\u09b2\u09be",
       "lat": 26.1237215,
       "lng": 91.7990993
     },
     {
       "osmId": 6160886152,
-      "name": "ভাঙাগড়",
+      "name": "\u09ad\u09be\u0999\u09be\u0997\u09a1\u09bc",
       "lat": 26.165473,
       "lng": 91.7695629
     }
@@ -18646,7 +25409,7 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = {
     },
     {
       "osmId": 9417116299,
-      "name": "Penha de França",
+      "name": "Penha de Fran\u00e7a",
       "lat": 15.5177842,
       "lng": 73.8452053
     },

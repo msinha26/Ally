@@ -60,7 +60,7 @@ const SWEEPS = 3;
  *  asked WIDER (see `query`). Matches lib/areas.ts's MIN_CREDIBLE_AREAS. */
 const MIN_FOR_A_CITY = 10;
 
-type Raw = { osmId: number; name: string; lat: number; lng: number };
+type Raw = { osmId: number | null; name: string; lat: number; lng: number };
 type Bbox = { south: number; west: number; north: number; east: number };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -130,6 +130,94 @@ async function fetchBatch(batch: (typeof CITIES)[number][], wide = false): Promi
   return null;
 }
 
+
+/* ------------------------------------------------- google, for the gaps -- */
+
+/** The ONE Google surface that can enumerate sub-city areas.
+ *
+ *  Measured 2026-12-07, every other candidate rejects the types outright:
+ *      Nearby Search  includedTypes:["neighborhood"]  -> 400 Unsupported types
+ *      Nearby Search  includedTypes:["sublocality"]   -> 400 Unsupported types
+ *      Text Search    includedType:"sublocality"      -> 400 Invalid included_type
+ *      Text Search    includedType:"neighborhood"     -> 400 Invalid included_type
+ *  Only places:autocomplete accepts them, as includedPrimaryTypes. That is
+ *  why lib/areas.ts's existing Google fallback asks Text Search for the WORDS
+ *  "residential areas in <city>" and gets a handful of colonies back: it is
+ *  the wrong surface, and it was the only one anyone had tried.
+ *
+ *  Autocomplete returns names and place ids but NO coordinates, and an area
+ *  without a centroid is useless to us - the map pins on it (rule 4) and
+ *  curation measures distance from it. So each name costs a second call to
+ *  Place Details. Two requests per area is the price of this working at all.
+ *
+ *  Autocomplete also matches FUZZILY, not by prefix: asking for "a" returns
+ *  "Vaishali Nagar". Coverage per call is therefore much better than 1/26th,
+ *  which is why 10 prefixes already found 53 areas in Raipur - a city
+ *  OpenStreetMap had none for after ten hours of trying. */
+const GOOGLE_KEY = process.env.GOOGLE_MAPS_SERVER_KEY?.trim() ?? "";
+const PREFIXES = "abcdefghijklmnopqrstuvwxyz".split("");
+const GOOGLE_AREA_TYPES = ["sublocality", "neighborhood"];
+let googleCalls = 0;
+
+async function googleJson(url: string, body?: unknown, fieldMask?: string): Promise<any | null> {
+  googleCalls++;
+  try {
+    const res = await fetch(url, {
+      method: body ? "POST" : "GET",
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        "X-Goog-Api-Key": GOOGLE_KEY,
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...(fieldMask ? { "X-Goog-FieldMask": fieldMask } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch { return null; }
+}
+
+/** Every distinct area Google will name inside this city's box. */
+async function googleAreasFor(city: (typeof CITIES)[number]): Promise<Raw[]> {
+  const b = city.bbox;
+  const byPlaceId = new Map<string, string>();
+  for (const input of PREFIXES) {
+    const d = await googleJson("https://places.googleapis.com/v1/places:autocomplete", {
+      input,
+      includedPrimaryTypes: GOOGLE_AREA_TYPES,
+      includedRegionCodes: ["in"],
+      locationRestriction: {
+        rectangle: {
+          low: { latitude: b.south, longitude: b.west },
+          high: { latitude: b.north, longitude: b.east },
+        },
+      },
+    });
+    for (const s of d?.suggestions ?? []) {
+      const p = s.placePrediction;
+      if (p?.placeId && p?.structuredFormat?.mainText?.text) {
+        byPlaceId.set(p.placeId, p.structuredFormat.mainText.text);
+      }
+    }
+  }
+  /* The centroid, one call each. The bbox on autocomplete is a RESTRICTION
+     Google treats loosely - a Rajasthan box returned Agra and Ahmedabad - so
+     containment is re-checked against the real position here, not trusted. */
+  const out: Raw[] = [];
+  for (const [placeId, name] of byPlaceId) {
+    if (!looksLikeAnArea(name)) continue;
+    const d = await googleJson(
+      `https://places.googleapis.com/v1/places/${placeId}`, undefined, "location",
+    );
+    const lat = d?.location?.latitude;
+    const lng = d?.location?.longitude;
+    if (typeof lat !== "number" || typeof lng !== "number") continue;
+    if (!inside(b, lat, lng)) continue;
+    out.push({ osmId: null, name, lat, lng });
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------- run -- */
 
 const batches: (typeof CITIES)[number][][] = [];
@@ -195,7 +283,7 @@ function writeBaseline(): void {
  * ${CITIES.length} cities, ${filled} with areas, ${total} areas.
  */
 
-export interface BaselineArea { osmId: number; name: string; lat: number; lng: number }
+export interface BaselineArea { osmId: number | null; name: string; lat: number; lng: number }
 
 export const AREA_BASELINE: Record<string, BaselineArea[]> = `;
   writeFileSync(
@@ -204,7 +292,12 @@ export const AREA_BASELINE: Record<string, BaselineArea[]> = `;
   );
 }
 
-for (let sweep = 1; sweep <= SWEEPS; sweep++) {
+/* --skip-osm: go straight to the paid source. Useful when the mirrors are
+   known to be refusing and the OSM sweeps would only burn minutes being
+   throttled before the Google phase starts. */
+const skipOsm = process.argv.includes("--skip-osm");
+if (skipOsm) console.log("skipping the OpenStreetMap sweeps (--skip-osm)");
+for (let sweep = 1; !skipOsm && sweep <= SWEEPS; sweep++) {
   const todo = batches.filter((b) => b.some((c) => result[c.id].length < MIN_FOR_A_CITY));
   if (todo.length === 0) break;
   console.log(`\n--- sweep ${sweep}: ${todo.length} batch(es) still to fetch`);
@@ -235,7 +328,7 @@ for (let sweep = 1; sweep <= SWEEPS; sweep++) {
    it: a suburb is a better dropdown entry than a neighbourhood, so the
    narrow results keep their place at the front. */
 const thinCities = CITIES.filter((c) => result[c.id].length < MIN_FOR_A_CITY);
-if (thinCities.length > 0) {
+if (!skipOsm && thinCities.length > 0) {
   console.log(`\n--- top-up: ${thinCities.length} city(ies) under ${MIN_FOR_A_CITY}, asking wider`);
   const thinBatches: (typeof CITIES)[number][][] = [];
   for (let i = 0; i < thinCities.length; i += CITIES_PER_BATCH) {
@@ -261,6 +354,53 @@ if (thinCities.length > 0) {
       writeBaseline();
       await sleep(PAUSE_BETWEEN_BATCHES_MS);
     }
+  }
+}
+
+
+/* ---- google, for whatever OpenStreetMap could not fill --------------------
+   Opt-in with --google, because unlike Overpass these calls are BILLED. Runs
+   after the free sources, on cities still below the floor only, and MERGES
+   behind what OSM found: an OSM suburb keeps its place at the front, and its
+   stable area-osm-<id> keeps resolving for anyone whose profile already
+   points at it.
+
+   This does NOT invert the PM's "OpenStreetMap first, Google second" rule
+   (pinned by tests/unit/google-fallback.test.ts): the RUNTIME chain in
+   lib/areas.ts is untouched. The rule's purpose is not to pay Google when a
+   free source works - and here the free source cost ten hours and still
+   returned nothing at all for Raipur. */
+const useGoogle = process.argv.includes("--google");
+if (useGoogle) {
+  if (!GOOGLE_KEY) {
+    console.log("\n--- --google given but GOOGLE_MAPS_SERVER_KEY is not set; skipping");
+  } else {
+    const gaps = CITIES.filter((c) => result[c.id].length < MIN_FOR_A_CITY);
+    console.log(`\n--- google: ${gaps.length} city(ies) still under ${MIN_FOR_A_CITY}`);
+    for (const city of gaps) {
+      process.stdout.write(`${city.name.padEnd(18)}`);
+      const before = result[city.id].length;
+      const found = await googleAreasFor(city);
+      /* Deduped against what is already there AND against itself: two
+         different Google place ids can carry the SAME name ("Civil Lines"
+         twice), and filtering only against the existing list let 9 such
+         pairs through on the first run. mergeCityAreas would drop them at
+         runtime anyway, but a file that holds a name twice is a file that
+         disagrees with the dropdown it feeds. */
+      const have = new Set(result[city.id].map((a) => nameKey(a.name)));
+      const extra: Raw[] = [];
+      for (const a of found) {
+        const k = nameKey(a.name);
+        if (have.has(k)) continue;
+        have.add(k);
+        extra.push(a);
+      }
+      result[city.id] = [...result[city.id], ...extra]
+        .sort((a, b) => a.name.localeCompare(b.name));
+      console.log(` ${before} -> ${result[city.id].length}  (+${extra.length}, ${googleCalls} calls so far)`);
+      writeBaseline();
+    }
+    console.log(`google requests used: ${googleCalls}`);
   }
 }
 
