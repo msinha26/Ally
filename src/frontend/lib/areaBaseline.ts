@@ -9,9 +9,10 @@
  *
  * A live fetch still runs and still wins: lib/areas.ts serves this instantly,
  * then merges whatever OpenStreetMap returns on top. Re-run the script to
- * refresh, or after adding a city to lib/cities.ts.
+ * refresh (it resumes, chasing only the cities still short), --all to refetch
+ * everything, or after adding a city to lib/cities.ts.
  *
- * 43 cities, 3179 areas.
+ * 43 cities, 42 with areas, 3179 areas.
  */
 
 export interface BaselineArea { osmId: number; name: string; lat: number; lng: number }
