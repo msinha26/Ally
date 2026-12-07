@@ -586,22 +586,6 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   .arrival:hover { transform: translateY(-2px); }
 }
 
-/* An empty state reads as a quiet aside, not a failure: the spot and the
-   words on one line, on the same warm ground the landing page uses, with
-   no hard border to make it look like an error box. */
-.empty-state {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 18px;
-  border-radius: var(--r-card);
-  background:
-    radial-gradient(90% 140% at 8% 0%, color-mix(in srgb, var(--lantern) 10%, transparent), transparent 70%),
-    var(--surface);
-  border: 1px solid var(--border);
-}
-@media (max-width: 520px) {
-  .empty-state { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
 
 /* The shared states (components/States.tsx) lead with a small drawn spot.
@@ -619,9 +603,6 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
     radial-gradient(85% 130% at 6% 0%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 68%),
     var(--surface);
 }
-.card.flat.state-card { background:
-    radial-gradient(85% 130% at 6% 0%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 68%),
-    var(--surface); }
 @media (max-width: 520px) {
   .state-head { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
