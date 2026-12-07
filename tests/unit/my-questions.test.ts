@@ -1,0 +1,92 @@
+/* Questions, not threads.
+ *
+ * PM 2026-12-07, verbatim: "previous questions posted to all locals in an
+ * area or selected locals should be listed in the order of date at which
+ * update was obtained for the question. Update date is updated once any
+ * local or selected local responds ... when question is posted to all locals
+ * in the area, the response can comprise of response from different locals
+ * in the area. Different response must be clearly distinguished."
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const F = (...p: string[]) => readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...p), "utf8");
+const STORE = F("lib", "store.ts");
+const CHATS = F("app", "(app)", "chats", "page.tsx");
+const HOME = F("app", "(app)", "home", "page.tsx");
+const ACTIONS = F("lib", "actions.ts");
+
+describe("myQuestions", () => {
+  test("updatedAt is DERIVED, never a stored column", () => {
+    /* A stored column has to be written everywhere a reply can arrive and
+       is wrong the first time one of those paths forgets. */
+    assert.ok(!/updatedAt[?]?:\s*string/.test(F("lib", "types.ts")),
+      "AllyRequest must not grow an updatedAt field");
+    assert.match(STORE, /const updatedAt = responses\.length/);
+  });
+
+  test("only a reply FROM SOMEONE ELSE counts as an update", () => {
+    assert.match(STORE, /m\.senderId !== me/,
+      "otherwise the asker's own follow-up bumps their own question");
+  });
+
+  test("a notified local who never replied is not shown as a response", () => {
+    assert.match(STORE, /g\.messages\.length > 0/);
+  });
+
+  test("sorted by update date, falling back to the posted date", () => {
+    assert.match(STORE, /\(b\.updatedAt \?\? b\.postedAt\)\.localeCompare\(a\.updatedAt \?\? a\.postedAt\)/);
+  });
+
+  test("blocked messages never surface as a reply", () => {
+    assert.match(STORE, /m\.status !== "blocked" && m\.senderId !== me/);
+  });
+});
+
+describe("the chat screen", () => {
+  test("it is question-centric now, not thread-centric", () => {
+    assert.match(CHATS, /myQuestions\(\)/);
+    assert.ok(!/myThreads\(\)/.test(CHATS),
+      "one question answered by three locals must be ONE card, not three rows");
+  });
+
+  test("both dates are shown and labelled", () => {
+    assert.match(CHATS, /Asked \{stamp\(q\.postedAt\)\}/);
+    assert.match(CHATS, /Updated \{stamp\(q\.updatedAt\)\}/);
+    assert.match(CHATS, /Not updated yet/);
+  });
+
+  test("who it went to is named either way", () => {
+    assert.match(STORE, /Locals of \$\{area\.name\}/);
+    assert.match(STORE, /single\s*\?\s*single\.displayName/);
+  });
+
+  test("each local's replies are visibly separated", () => {
+    assert.match(CHATS, /borderLeft: "3px solid var\(--accent-mid\)"/);
+    assert.match(CHATS, /g\.person!\.displayName/);
+  });
+});
+
+describe("getting there", () => {
+  test("Ask lands on the chat screen ONLY when the question went to locals", () => {
+    assert.match(ACTIONS, /const toLocals = request\.status === "notifying" \|\| request\.needsLocalJudgement/);
+    assert.match(ACTIONS, /toLocals \? `\/chats#q-\$\{request\.id\}` : `\/ask\/\$\{request\.id\}`/,
+      "a question Ally answered itself must still show that answer");
+  });
+
+  test("Home's history links at the question, not at one of its threads", () => {
+    assert.match(HOME, /href=\{`\/chats#q-\$\{r\.id\}`\}/);
+  });
+
+  test("Home's history shows both dates", () => {
+    assert.match(HOME, /Asked \{stamp\(r\.createdAt\)\}/);
+    assert.match(HOME, /Updated \$\{stamp\(q\)\}/);
+  });
+
+  test("one formatter, so Home and the chat screen cannot disagree", () => {
+    for (const f of [HOME, CHATS]) assert.match(f, /from "@\/lib\/when"/);
+    assert.ok(!/function relative\(iso: string\)/.test(HOME), "the local copy is gone");
+  });
+});

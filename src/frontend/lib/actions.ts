@@ -108,7 +108,22 @@ export async function askAction(formData: FormData) {
   });
 
   revalidatePath("/home");
-  redirect(`/ask/${request.id}`);
+  revalidatePath("/chats");
+
+  /* PM 2026-12-07: "Once the user presses 'Ask' after posting his
+     requirement, user should be navigated to the chat screen where
+     previous questions posted to all locals in an area or selected locals
+     should be listed."
+
+     Only for a question that actually went to locals. A question Ally
+     answered itself - a fact, a set of picks - has its answer on
+     /ask/{id}, and sending the person to a list of questions-for-locals
+     instead would throw away the very thing they asked for. The two are
+     distinguished by the request's own status, not by the form's mode:
+     the router decides whether something needs local judgement, so that
+     is what decides where the person lands. */
+  const toLocals = request.status === "notifying" || request.needsLocalJudgement;
+  redirect(toLocals ? `/chats#q-${request.id}` : `/ask/${request.id}`);
 }
 
 export async function setModeAction(requestId: string, mode: RequestKind) {

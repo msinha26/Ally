@@ -1494,6 +1494,93 @@ export function myThreads() {
     });
 }
 
+/* Every question this person has put to locals, newest ACTIVITY first.
+ *
+ * PM 2026-12-07, verbatim: "previous questions posted to all locals in an
+ * area or selected locals should be listed in the order of date at which
+ * update was obtained for the question. Update date is updated once any
+ * local or selected local responds to the question. We should show the
+ * question, date posted, date updated, posted to {Locals of {area}} or
+ * posted to {name of the local}, Response. when question is posted to all
+ * locals in the area, the response can comprise of response from different
+ * locals in the area. Different response must be clearly distinguished and
+ * made visible."
+ *
+ * Question-centric, which is the whole point: myThreads() is
+ * THREAD-centric, so three locals answering one question produced three
+ * unrelated rows and the question appeared three times. Here one question
+ * is one row and the replies sit under it, grouped by who wrote them.
+ *
+ * updatedAt is DERIVED, never stored. A stored column would have to be
+ * written at every point a reply can arrive and would be wrong the first
+ * time one of those paths forgot. It is the newest reply across every
+ * thread on the request, and null while nobody has answered - a question
+ * with no answer has not been updated, so it sorts on its posted date.
+ * Only replies FROM OTHERS count: the asker's own follow-up message is not
+ * an update, or every question would bump itself.
+ */
+export function myQuestions() {
+  freezeStaleThreads();
+  const me = actingUserId();
+
+  return db().requests
+    .filter((r) => r.userId === me)
+    .map((r) => {
+      const threads = db().threads.filter((t) => t.requestId === r.id);
+
+      /* One group per local who actually said something. A notified local
+         who never replied is not a response and is not shown as one. */
+      const responses = threads
+        .map((t) => {
+          const otherId = t.participantIds.find((pid) => pid !== me);
+          const msgs = db().messages
+            .filter((m) => m.threadId === t.id && m.status !== "blocked" && m.senderId !== me)
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+          return { threadId: t.id, person: otherId ? publicPerson(otherId) : null, messages: msgs };
+        })
+        .filter((g) => g.person !== null && g.messages.length > 0)
+        .sort((a, b) =>
+          b.messages[b.messages.length - 1].createdAt
+            .localeCompare(a.messages[a.messages.length - 1].createdAt));
+
+      const updatedAt = responses.length
+        ? responses[0].messages[responses[0].messages.length - 1].createdAt
+        : null;
+
+      /* Who it went to, from the record rather than a guess. A question put
+         to one named local reads as that person; anything wider reads as
+         the area, because naming every local would be a roll call the
+         person never asked for. */
+      const notified = db().notifications.filter((n) => n.requestId === r.id);
+      const area = r.areaId ? areas.areaById(r.areaId) : undefined;
+      const single =
+        notified.length === 1 ? publicPerson(notified[0].helperId)
+        : notified.length === 0 && responses.length === 1 ? responses[0].person
+        : null;
+
+      const postedTo = single
+        ? single.displayName
+        : area
+          ? `Locals of ${area.name}`
+          : "Locals in your city";
+
+      return {
+        request: r,
+        questionText: r.questionText,
+        postedAt: r.createdAt,
+        updatedAt,
+        postedTo,
+        postedToKind: (single ? "person" : "area") as "person" | "area",
+        responses,
+        replyCount: responses.reduce((n, g) => n + g.messages.length, 0),
+        localCount: responses.length,
+      };
+    })
+    /* Newest activity first: the reply date when there is one, else the
+       date it was posted (PM 2026-12-07). */
+    .sort((a, b) => (b.updatedAt ?? b.postedAt).localeCompare(a.updatedAt ?? a.postedAt));
+}
+
 export function threadById(tid: string): Thread | undefined {
   freezeStaleThreads();
   return db().threads.find((t) => t.id === tid);

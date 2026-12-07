@@ -1,113 +1,128 @@
-/* S11 — Chats (Journeys 3, 9, 14, 16)
-
-   Every row shows THE REQUEST it came from, because a conversation with a
-   stranger is only legible with the question that produced it (PRD 7.2 S12).
-
-   Every row is COLLAPSED and carries exactly one status: Helped, Didn't help,
-   or Awaiting your answer (item 12). Expanding offers "Did this help you?",
-   the only thing that awards a Lantern (R-19). Answering freezes the thread
-   (item 13); so does a week of silence (item 14). */
+/* S11 — Chats, question by question (Journeys 3, 9, 14, 16)
+ *
+ * PM 2026-12-07, verbatim: "previous questions posted to all locals in an
+ * area or selected locals should be listed in the order of date at which
+ * update was obtained for the question. Update date is updated once any
+ * local or selected local responds to the question. We should show the
+ * question, date posted, date updated, posted to {Locals of {area}} or
+ * posted to {name of the local}, Response. when question is posted to all
+ * locals in the area, the response can comprise of response from different
+ * locals in the area. Different response must be clearly distinguished and
+ * made visible."
+ *
+ * This screen used to be THREAD-centric: one row per conversation. Three
+ * locals answering one question produced three unrelated rows and the
+ * question itself appeared three times, with nothing tying them together.
+ * It is now QUESTION-centric - one card per question, every reply grouped
+ * under it by the person who wrote it.
+ *
+ * The question a conversation came from stays on screen either way, which
+ * is the original requirement (PRD 7.2 S12): a conversation with a
+ * stranger is only legible with the question that produced it.
+ */
 
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
-import { myThreads } from "@/lib/store";
+import { myQuestions } from "@/lib/store";
 import { Empty } from "@/components/States";
-import { ChatRow } from "./ChatRow";
+import { VerifyBadge } from "@/components/VerifyBadge";
+import { stamp, relative } from "@/lib/when";
 
-export default async function ChatsPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ filter?: string }>;
-}) {
-  /* Identity is established HERE, not only in the layout: a layout and
-     its page render concurrently, so the page must not read the store before
-     it has said who it is reading for. */
+export default async function ChatsPage() {
   await requireUser();
-
-  const { filter = "all" } = await searchParams;
-  const all = myThreads();
-
-  const threads = all.filter((t) => {
-    if (filter === "asked_by_me") return t.thread.kind !== "group";
-    if (filter === "for_me") return false; // the demo account is not a helper in this seed
-    return true;
-  });
-
-  /* No Groups tab. Group threads are not something this build creates, so the
-     tab was a filter with nothing behind it. */
-  const FILTERS = [
-    { id: "all", label: "All" },
-    { id: "asked_by_me", label: "Asked by me" },
-    { id: "for_me", label: "Questions for me" },
-  ];
+  const questions = myQuestions();
+  const answered = questions.filter((q) => q.updatedAt !== null).length;
 
   return (
     <div className="wrap mid">
       <div className="page-head">
         <div>
-          <h1 className="h1">Chats</h1>
+          <h1 className="h1">Your questions</h1>
           <p className="meta" style={{ margin: 0 }}>
-            {threads.length === 0
-              ? "Conversations with locals appear here"
-              : `${threads.length} ${threads.length === 1 ? "conversation" : "conversations"}`}
+            {questions.length === 0
+              ? "Questions you put to locals appear here, with their replies"
+              : `${questions.length} asked · ${answered} with replies`}
           </p>
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        {FILTERS.map((f) => (
-          <Link
-            key={f.id}
-            href={`/chats?filter=${f.id}`}
-            className={filter === f.id ? "chip chip-on" : "chip"}
-          >
-            {f.label}
-          </Link>
-        ))}
-      </div>
-
-      {threads.length === 0 ? (
+      {questions.length === 0 ? (
         <Empty
-          title="Your conversations with locals appear here"
-          body={
-            filter === "for_me"
-              ? "When you offer to help, questions near you will show up here."
-              : "Ask something, and the people Ally notifies will show up here."
-          }
-          action={{ label: "Ask Ally", href: "/home" }}
+          title="You haven't asked anything yet"
+          body="When you ask locals something, the question and every reply to it live here."
+          action={{ label: "Ask locals", href: "/ask?mode=ask_locals" }}
         />
       ) : (
-        threads.map(({ thread, person, requestSummary, lastMessage, status, frozen }) => (
-          <ChatRow
-            key={thread.id}
-            threadId={thread.id}
-            name={person.displayName}
-            initials={person.initials}
-            verified={person.verified}
-            labels={person.labels}
-            requestSummary={requestSummary}
-            lastMessage={lastMessage}
-            status={status}
-            frozen={frozen}
-            closed={thread.state === "closed"}
-            startedAgo={short(thread.startedAt)}
-            lastUsedAgo={short(thread.lastUsedAt ?? thread.startedAt)}
-          />
-        ))
-      )}
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {questions.map((q) => (
+            /* id so Home's history can link straight at one question. */
+            <div
+              key={q.request.id}
+              id={`q-${q.request.id}`}
+              className="card"
+              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+            >
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <strong className="h2" style={{ fontSize: 15 }}>{q.questionText}</strong>
 
-      <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-        Say whether a conversation helped and it finishes: a yes gives that person a Lantern, and
-        either answer closes the thread. One that goes seven days without an answer closes itself.
-        Asking again always starts a fresh conversation.
-      </p>
+                {/* Both dates, always, and labelled. Six questions asked in
+                    one sitting all read "just now" otherwise. */}
+                <span className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
+                  Asked {stamp(q.postedAt)}
+                  {q.updatedAt
+                    ? <> · Updated {stamp(q.updatedAt)} <span>({relative(q.updatedAt)})</span></>
+                    : <> · Not updated yet</>}
+                </span>
+
+                <span className="muted" style={{ fontSize: 12 }}>
+                  Posted to {q.postedToKind === "person" ? q.postedTo : q.postedTo.toLowerCase()}
+                </span>
+              </div>
+
+              {q.responses.length === 0 ? (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  No replies yet. Ally will tell you the moment someone answers.
+                </span>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <span className="meta">
+                    {q.replyCount} {q.replyCount === 1 ? "reply" : "replies"}
+                    {q.localCount > 1 && ` from ${q.localCount} locals`}
+                  </span>
+
+                  {/* One block per local, visibly separated: a question put
+                      to a whole area comes back in several voices and the
+                      person must be able to tell whose is whose. */}
+                  {q.responses.map((g) => (
+                    <div
+                      key={g.threadId}
+                      style={{
+                        borderLeft: "3px solid var(--accent-mid)",
+                        paddingLeft: 12,
+                        display: "flex", flexDirection: "column", gap: 6,
+                      }}
+                    >
+                      <div className="row" style={{ gap: 6, alignItems: "center" }}>
+                        <strong style={{ fontSize: 13.5 }}>{g.person!.displayName}</strong>
+                        <VerifyBadge verified={g.person!.verified} />
+                        <Link href={`/chats/${g.threadId}`} style={{ fontSize: 12, marginLeft: "auto" }}>
+                          Open chat
+                        </Link>
+                      </div>
+                      {g.messages.map((m) => (
+                        <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>{m.body}</span>
+                          <span className="muted" style={{ fontSize: 11.5 }}>{stamp(m.createdAt)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
-}
-
-function short(iso: string): string {
-  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (d <= 0) return "today";
-  if (d === 1) return "yesterday";
-  return `${d} days ago`;
 }

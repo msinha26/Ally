@@ -20,11 +20,12 @@
 import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import * as rules from "@/lib/rules";
+import { stamp, relative } from "@/lib/when";
 import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces,
-  meView, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId,
+  meView, myQuestions, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -68,6 +69,13 @@ export default async function HomePage({
      destination is that conversation, not the list of who was notified.
      The map is the deciding structure — a requestId with a thread in it
      goes to the chat, everything else behaves as before. */
+  /* When each question last had a reply, derived in the store so this
+     screen and /chats can never disagree about it. */
+  const updatedByRequest = new Map<string, string>();
+  for (const q of myQuestions()) {
+    if (q.updatedAt) updatedByRequest.set(q.request.id, q.updatedAt);
+  }
+
   const chatByRequest = new Map<string, string>();
   for (const t of myThreads()) {
     if (t.thread.requestId) chatByRequest.set(t.thread.requestId, t.thread.id);
@@ -361,30 +369,43 @@ export default async function HomePage({
 
             {history.length === 0 ? (
               <span className="muted" style={{ fontSize: 13 }}>
-                Everything you ask is kept here for 90 days, with the answer you got.
+                Everything you ask is kept here for 90 days, with the replies you got.
               </span>
             ) : (
-              history.map((r) => (
-                <Link
-                  key={r.id}
-                  href={destinationFor(r, chatByRequest)}
-                  style={{
-                    textDecoration: "none", color: "var(--ink)", fontSize: 14,
-                    display: "flex", flexDirection: "column", gap: 2,
-                    paddingBottom: 8, borderBottom: "1px solid var(--border)",
-                  }}
-                >
-                  <span>{r.questionText}</span>
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    {outcomeOf(r)} · {relative(r.createdAt)}
-                  </span>
-                </Link>
-              ))
+              history.map((r) => {
+                const q = updatedByRequest.get(r.id) ?? null;
+                return (
+                  /* PM 2026-12-07: "Clicking the link of any of the previous
+                     questions should navigate user to the chat screen."
+                     Straight at that question's card, not at a thread - a
+                     question answered by three locals has three threads and
+                     picking one of them for the person is a guess. */
+                  <Link
+                    key={r.id}
+                    href={`/chats#q-${r.id}`}
+                    style={{
+                      textDecoration: "none", color: "var(--ink)", fontSize: 14,
+                      display: "flex", flexDirection: "column", gap: 2,
+                      paddingBottom: 8, borderBottom: "1px solid var(--border)",
+                    }}
+                  >
+                    <span>{r.questionText}</span>
+                    {/* Both dates (PM 2026-12-07). Six questions asked in one
+                        sitting every one of which read "just now" is what
+                        prompted this. */}
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      Asked {stamp(r.createdAt)}
+                      {q ? ` · Updated ${stamp(q)}` : " · Not updated yet"}
+                    </span>
+                    <span className="muted" style={{ fontSize: 12 }}>{outcomeOf(r)}</span>
+                  </Link>
+                );
+              })
             )}
 
             {history.length > 0 && (
               <span className="muted" style={{ fontSize: 12 }}>
-                Tap any question to see what Ally answered, and where it came from.
+                Tap any question to see its replies.
               </span>
             )}
           </div>
@@ -417,11 +438,4 @@ function outcomeOf(r: {
   return "Asked";
 }
 
-function relative(iso: string): string {
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
-  if (days <= 0) {
-    const hrs = Math.floor((Date.now() - new Date(iso).getTime()) / 3_600_000);
-    return hrs <= 1 ? "just now" : `${hrs} hours ago`;
-  }
-  return days === 1 ? "yesterday" : `${days} days ago`;
-}
+
