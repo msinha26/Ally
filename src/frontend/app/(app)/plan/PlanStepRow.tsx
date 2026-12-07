@@ -1,12 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { planStepAction } from "@/lib/actions";
+import { planStepAction, planTargetDateAction } from "@/lib/actions";
+import { stamp } from "@/lib/when";
 
 interface Step {
   id: string;
   title: string;
   status: "todo" | "done" | "skipped" | "not_relevant";
+  /** The person's own "done by" date, or null. Never Ally's. */
+  targetDate: string | null;
   hint: string | null;
   reorderNote: string | null;
   bodyMd: string;
@@ -24,6 +27,12 @@ const STATUS_TEXT: Record<Step["status"], string> = {
   skipped: "Skipped",
   not_relevant: "Skipped",
 };
+
+/** "14 Dec" — short, because it sits beside the status on one line. */
+function dayMonth(iso: string): string {
+  const d = stamp(`${iso}T09:00:00+05:30`);
+  return d.split(",")[0] ?? iso;
+}
 
 export function PlanStepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
@@ -65,8 +74,16 @@ export function PlanStepRow({ step }: { step: Step }) {
             </span>
           )}
         </span>
-        <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)", whiteSpace: "nowrap" }}>
-          {STATUS_TEXT[step.status]}
+        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, whiteSpace: "nowrap" }}>
+          <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)" }}>
+            {STATUS_TEXT[step.status]}
+          </span>
+          {/* A date the person set, shown plainly and never as a warning:
+              a passed date is not "overdue" (PM 2026-12-07 - the plan's
+              own copy says timings are suggestions, not deadlines). */}
+          {step.targetDate && !isDone && (
+            <span className="muted" style={{ fontSize: 11 }}>by {dayMonth(step.targetDate)}</span>
+          )}
         </span>
       </button>
 
@@ -106,6 +123,23 @@ export function PlanStepRow({ step }: { step: Step }) {
               {step.ownerName}.
             </span>
           )}
+
+          {/* Set or change the date YOU want this done by (PM
+              2026-12-07). Optional, and clearing it is submitting an
+              empty box. */}
+          <form action={planTargetDateAction} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+            <input type="hidden" name="stepId" value={step.id} />
+            <label style={{ fontSize: 12, color: "var(--ink-muted)", flex: 1, minWidth: 150 }}>
+              Done by (optional)
+              <input
+                name="targetDate" type="date" defaultValue={step.targetDate ?? ""}
+                style={{ display: "block", width: "100%", marginTop: 4, fontSize: 13, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
+              />
+            </label>
+            <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 12.5 }}>
+              {step.targetDate ? "Change" : "Set"}
+            </button>
+          </form>
 
           {/* Two CTAs, not three (item 16). "Not for me" and "Skip" were the
               same decision wearing two labels. */}

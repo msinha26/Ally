@@ -433,6 +433,17 @@ export interface PlanStep {
   /** Fractional positions let a custom step sit exactly before the item the
    *  person chose without renumbering anything. */
   createdAt?: string;
+  /** The date the person wants this done by, YYYY-MM-DD, or null.
+   *
+   *  PM 2026-12-07: "user can also specify any time duration. Say for
+   *  example, find a house. User can use a calendar next to it and say,
+   *  okay, I want to specify that by this date I should be done."
+   *
+   *  THEIRS, not Ally's. Ally never sets one, never nags about one and
+   *  never calls a passed date "overdue" - it is a note to self, and the
+   *  plan's own copy already says timings are suggestions, not
+   *  deadlines. */
+  targetDate?: string | null;
 }
 
 export interface RhythmSlot {

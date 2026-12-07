@@ -403,12 +403,25 @@ export async function planStepAction(formData: FormData) {
 
 /* The person's own item (PM feedback 2026-12-07): a title and the step it
    should sit before, or empty for the end of the plan. */
+/** The person's own target date for a step (PM 2026-12-07). */
+export async function planTargetDateAction(formData: FormData) {
+  await requireUser();
+  const stepId = String(formData.get("stepId") ?? "");
+  if (!stepId) return;
+  store.setPlanTargetDate(stepId, String(formData.get("targetDate") ?? "") || null);
+  revalidatePath("/plan");
+}
+
 export async function planAddCustomAction(formData: FormData) {
   await requireUser();
   const title = String(formData.get("title") ?? "");
   const beforeStepId = String(formData.get("beforeStepId") ?? "") || null;
   if (!title.trim()) return;
-  store.addCustomPlanStep(title, beforeStepId);
+  const step = store.addCustomPlanStep(title, beforeStepId);
+  /* The date rides in with the item, so adding one is a single submit
+     rather than add-then-edit (PM 2026-12-07). Validated in the store. */
+  const target = String(formData.get("targetDate") ?? "");
+  if (step && target) store.setPlanTargetDate(step.id, target);
   revalidatePath("/plan");
   revalidatePath("/home");
 }

@@ -8,6 +8,8 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, planView, seed } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
+import { MilestoneBar } from "./MilestoneBar";
+import { AddPlanItem } from "./AddPlanItem";
 import { planAddCustomAction } from "@/lib/actions";
 
 /* The PM's sequence (feedback 2026-12-07): housing first, then the home,
@@ -44,29 +46,31 @@ export default async function PlanPage() {
         <div>
           <h1 className="h1">Your settle-in plan</h1>
           <p className="meta" style={{ margin: 0 }}>
-            {progress.done} of {progress.total} done · most urgent first
+            {progress.done} of {progress.total} done
           </p>
         </div>
         <span className="pill pill-accent" style={{ fontSize: 13, padding: "6px 12px" }}>{pct}%</span>
       </div>
-      <span className="bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
+      {/* PM 2026-12-07: "We don't need to write at the top that the urgent
+          thing first or not first. It should be intuitive enough." One
+          bar divided into the plan's own sections, in the plan's own
+          order, each turning green as its steps are done - so the
+          sequence is visible instead of captioned. */}
+      <MilestoneBar
+        sections={groups.map((g) => ({
+          key: g.group,
+          label: GROUP_LABEL[g.group] ?? g.group,
+          done: g.steps.filter((x) => x.status === "done").length,
+          total: g.steps.length,
+        }))}
+      />
 
-      {/* While there is no place, the steps that depend on where the person
-          lives are not theirs to do yet (PM feedback 2026-12-07, verbatim:
-          "if the user has not found the place yet to stay, then in that
-          case, asking him to find pharmacy store, MetroCard is not required
-          because it depends upon where the user is choosing to live"), so
-          the plan says why the list is short rather than leaving a gap. */}
-      {!hasPlace && (
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <strong className="h2">First, where you will live</strong>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
-            Steps that depend on where you live - the stores nearby, a doctor, a metro card -
-            appear here as soon as you have found your place. Choosing where to live is the
-            first thing, everything else follows from it.
-          </p>
-        </div>
-      )}
+      {/* PM 2026-12-07: "this educational text is not required because
+          everyone knows housing is primary". The card explained that
+          housing comes first and that place-dependent steps appear once
+          there is a place. The first half is not news to anyone moving
+          house; the second is now visible in the milestone bar, where
+          those sections simply are not there yet. */}
 
       {groups.map((g) => (
         <div key={g.group} className="section">
@@ -94,27 +98,7 @@ export default async function PlanPage() {
           you know, a dance class, either online or nearby. So the user
           should have an option to enter in the sequence in which she wants,
           like, she wants this learn dance class to be before this item"). */}
-      <form action={planAddCustomAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <strong className="h2">Add your own item</strong>
-        <input
-          name="title" placeholder="e.g. Find a dance class nearby"
-          required maxLength={80}
-          style={{ fontSize: 14, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--border)" }}
-        />
-        <label style={{ fontSize: 13, color: "var(--ink-muted)" }}>
-          Show it before
-          <select
-            name="beforeStepId"
-            style={{ display: "block", width: "100%", marginTop: 6, fontSize: 14, padding: "10px 12px", borderRadius: 8, border: "1px solid var(--border)" }}
-          >
-            <option value="">The end of the plan</option>
-            {everyStep.map((s) => (
-              <option key={s.id} value={s.id}>{s.title}</option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="btn" style={{ minHeight: 40, fontSize: 13 }}>Add to my plan</button>
-      </form>
+      <AddPlanItem steps={everyStep.map((x) => ({ id: x.id, title: x.title }))} />
 
       {allBasicsDone && (
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>

@@ -39,6 +39,11 @@
      heart glyph. Deep amber: the lantern's own ink, 5.3:1 on white. */
   --lantern-ink: #8a5a12;
   --danger: #b42318;
+  /* A finished milestone section. Green is the one place in Ally's palette
+     that means "complete" (PM 2026-12-07, on the settle-in plan). */
+  --done: #2e7d52;
+  --done-line: #1f5c3b;
+  --done-ink: #1f5c3b;
   --danger-bg: #fdecea;
   --danger-border: #f3c7c2;
   --danger-ink: #7a1d14;
@@ -103,6 +108,44 @@ a:hover { color: var(--accent-ink); }
   background-attachment: fixed;
   font-family: inherit;
   color: var(--ink);
+  /* PM 2026-12-07: "the vertical container line like the landing page
+     should be visible in all the screens."
+
+     Two hairlines marking where the page's content column begins and
+     ends. They sit on .app, the one shell every screen renders inside -
+     the same reason the warm gradient lives here rather than on 29 pages
+     that would drift apart.
+
+     A rule, not a box: no top or bottom edge, so a long list runs past
+     them rather than appearing to sit in a container that ends. Drawn
+     with the same --border token as a card, so it reads as part of the
+     same surface and never competes with the text. */
+  position: relative;
+  isolation: isolate;
+}
+
+.app::before,
+.app::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+  z-index: 0;
+  pointer-events: none;
+}
+.app::before { left: 18px; }
+.app::after { right: 18px; }
+
+/* The lines are page furniture and the content sits above them. */
+.app > * { position: relative; z-index: 1; }
+
+/* On a phone the column IS the screen, so a line at each edge would be
+   a frame around the whole device rather than a container marker. */
+@media (max-width: 720px) {
+  .app::before,
+  .app::after { display: none; }
 }
 
 .main {

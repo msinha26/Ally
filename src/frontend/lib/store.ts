@@ -2140,6 +2140,20 @@ export function decideCase(cid: string, action: string, rationale: string): void
 
 /* -------------------------------------------------------------------- plan -- */
 
+/** Set or clear the date the person wants a step done by.
+ *
+ *  Validated rather than trusted: a YYYY-MM-DD that is a real date, or
+ *  null. Ally never sets one itself (PM 2026-12-07). */
+export function setPlanTargetDate(stepId: string, date: string | null): void {
+  const step = db().planSteps.find((s) => s.id === stepId && s.userId === actingUserId());
+  if (!step) return;
+  if (date === null || date === "") { step.targetDate = null; return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+  const d = new Date(`${date}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) return;
+  step.targetDate = date;
+}
+
 export function planView() {
   const p = profile();
   const steps = db().planSteps.filter((s) => s.userId === actingUserId());
@@ -2209,6 +2223,7 @@ function viewStep({ step, item }: { step: PlanStep; item: ContentItem | null }) 
       title: step.customTitle!,
       custom: true,
       status: step.status,
+      targetDate: step.targetDate ?? null,
       hint: null,
       reorderNote: step.reorderNote,
       bodyMd: "Something you added to your own plan. Ally will not invent details for it - ask locals for the specifics.",
@@ -2227,6 +2242,7 @@ function viewStep({ step, item }: { step: PlanStep; item: ContentItem | null }) 
     title: item.title,
     custom: false,
     status: step.status,
+    targetDate: step.targetDate ?? null,
     hint: item.hint,
     reorderNote: step.reorderNote,
     bodyMd: item.bodyMd,
@@ -2246,27 +2262,31 @@ function viewStep({ step, item }: { step: PlanStep; item: ContentItem | null }) 
  *  have, should have the option to update it" - a dancer's dance class can
  *  sit before any item in the sequence). A fractional position puts it
  *  exactly there without renumbering anything. */
-export function addCustomPlanStep(title: string, beforeStepId: string | null): void {
+export function addCustomPlanStep(title: string, beforeStepId: string | null): PlanStep | null {
   const userId = actingUserId();
   const clean = title.trim();
-  if (!clean) return;
+  if (!clean) return null;
   const d = db();
   const mine = d.planSteps.filter((s) => s.userId === userId);
   let group: PlanStep["group"] = "leisure";
   let position: number;
   if (beforeStepId) {
     const before = mine.find((s) => s.id === beforeStepId);
-    if (!before) return;
+    if (!before) return null;
     group = before.group;
     position = before.position - 0.5;
   } else {
     position = mine.reduce((m, s) => Math.max(m, s.position), 0) + 1;
   }
-  d.planSteps.push({
+  /* Returned so the caller can set a target date on it in the same
+     submit (PM 2026-12-07), rather than add-then-edit. */
+  const step: PlanStep = {
     id: `ps-${userId}-x${mine.length + 1}-${Date.now() % 100000}`,
     userId, contentItemId: "", customTitle: clean, group, position,
-    status: "todo", reorderNote: null, createdAt: nowIso(),
-  });
+    status: "todo", reorderNote: null, createdAt: nowIso(), targetDate: null,
+  };
+  d.planSteps.push(step);
+  return step;
 }
 
 function appliesTo(item: ContentItem, p: Profile): boolean {
