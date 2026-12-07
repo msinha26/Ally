@@ -225,8 +225,15 @@ export default async function HomePage({
           </div>
 
           {/* ONE for the section, not one per pane (item 32). */}
+          {/* PM 2026-12-07: the people screen showed "...near Arabinda
+              Nagar" as its heading while the line under it read "Near Ashok
+              Nagar". The area was BAKED INTO the question text here, at
+              creation, so moving the pin could never change it - the
+              heading was a photograph of an area the person had since left.
+              The area lives on the request (req.areaId) and every screen
+              prints it live, so the question carries no copy to go stale. */}
           <AskLocalsCta
-            question={`I have questions about what Ally suggested near ${areaName}`}
+            question="I have questions about what Ally suggested near here"
             note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
           />
 
@@ -395,10 +402,12 @@ export default async function HomePage({
                         sitting every one of which read "just now" is what
                         prompted this. */}
                     <span className="muted" style={{ fontSize: 12 }}>
-                      Asked {stamp(r.createdAt)}
+                      Posted {stamp(r.createdAt)}
                       {q ? ` · Updated ${stamp(q)}` : " · Not updated yet"}
                     </span>
-                    <span className="muted" style={{ fontSize: 12 }}>{outcomeOf(r)}</span>
+                    {outcomeOf(r) && (
+                      <span className="muted" style={{ fontSize: 12 }}>{outcomeOf(r)}</span>
+                    )}
                   </Link>
                 );
               })
@@ -436,7 +445,10 @@ function outcomeOf(r: {
   if (r.status === "not_sure") return "Ally wasn't sure, and said so";
   if (r.picks.length > 0) return `${r.picks.length} picks near ${area}`;
   if (r.answer) return "Answered, with its source";
-  return "Asked";
+  /* Nothing has happened to it yet, and the dates above already say when
+     it was posted. Returning "Asked" here printed the word twice, one
+     line under the other (PM 2026-12-07: "remove use of 'Asked'"). */
+  return "";
 }
 
 

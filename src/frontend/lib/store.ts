@@ -1321,6 +1321,52 @@ export async function eventsNear(areaId: string): Promise<
 
 /* -------------------------------------------------------------- matching --- */
 
+/* Everyone who could answer this question, with how far away they are.
+ *
+ * PM 2026-12-07: when nobody has joined the chosen area, the screen offered
+ * a "Try a wider area" button. The PM asked for a SLIDER instead - "the
+ * radius from the point which is marked on the map ... the moment he
+ * slides, we can show on the map the circumference ... in case there is
+ * any user which is residing in that area, now that user pin in red colour
+ * along with the name of the user and corresponding details can appear".
+ *
+ * This is matchHelpers' OWN result, with a distance attached. It is not a
+ * second matcher and must never become one: every fixed rule - active
+ * account, opted in to help, not blocked, the city rule, the 20 km
+ * ceiling, who she asked to hear from, brokers only on an opt-in - is
+ * applied there, once (constitution rule 6). Widening a radius widens
+ * DISTANCE and nothing else; it can never reveal somebody the rules
+ * excluded for another reason.
+ *
+ * So the slider's ceiling is the 20 km rule, not a UI choice: nobody
+ * beyond it is in this list to be revealed, however far the handle is
+ * dragged.
+ *
+ * What travels to the browser is exactly what a revealed pin shows - a
+ * display name, their AREA's name and centroid, and the distance. Never a
+ * home, never a coordinate of their own (constitution rule 4), and never
+ * gender or age, which do not leave private_attributes at all (rule 3).
+ */
+export function nearbyLocals(req: AllyRequest): Array<{
+  person: PublicPerson;
+  areaName: string;
+  centroid: { lat: number; lng: number };
+  plot: { x: number; y: number };
+  distanceKm: number;
+}> {
+  const from = areas.areaById(req.areaId ?? "");
+  if (!from) return [];
+  return matchHelpers(req)
+    .notified.map((n) => ({
+      person: n.person,
+      areaName: n.area.name,
+      centroid: n.area.centroid,
+      plot: n.area.plot,
+      distanceKm: rules.metresBetween(from.centroid, n.area.centroid) / 1000,
+    }))
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+}
+
 export interface MatchOutcome {
   notified: Array<{ person: PublicPerson; area: Area; replied: boolean }>;
   filteredOut: Array<{ name: string; reason: string }>;

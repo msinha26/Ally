@@ -16,7 +16,7 @@
 
    The map then shows that pin, whether or not anyone has joined yet. */
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { setAskingFromAction, shareNearestAreaAction } from "@/lib/actions";
 
 export function LocationPicker({
@@ -29,6 +29,11 @@ export function LocationPicker({
 }) {
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  /* The chosen area, held here so a half-made choice survives a re-render,
+     and pulled back in step whenever the server says the pin moved -
+     including when "Use my current location" moves it (PM 2026-12-07). */
+  const [chosen, setChosen] = useState(areaId);
+  useEffect(() => { setChosen(areaId); }, [areaId]);
 
   function useMyLocation() {
     setProblem(null);
@@ -81,7 +86,20 @@ export function LocationPicker({
 
         <label className="field">
           Area
-          <select name="areaId" className="select" defaultValue={areaId}>
+          {/* CONTROLLED, and resynced when the server's value changes.
+              PM 2026-12-07: "When another area is selected from dropdown,
+              the dropdown selection must stay and not default to previous
+              selection." defaultValue only applies when the element
+              MOUNTS, so after the server action revalidated this screen
+              React reconciled the same <select> and the new areaId was
+              never applied - the old area came back under the person's
+              choice. */}
+          <select
+            name="areaId"
+            className="select"
+            value={chosen}
+            onChange={(e) => setChosen(e.target.value)}
+          >
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>

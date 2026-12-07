@@ -50,7 +50,7 @@ function loadMapsScript(key: string): Promise<void> {
 }
 
 export function GoogleAreaMap({
-  apiKey, pins, centre, selectedId, onSelect, onUnavailable,
+  apiKey, pins, centre, selectedId, onSelect, onUnavailable, radiusKm,
 }: {
   apiKey: string;
   pins: MapPin[];
@@ -59,10 +59,20 @@ export function GoogleAreaMap({
   onSelect?: (id: string) => void;
   /** Called when the API cannot load, so the caller can fall back. */
   onUnavailable?: () => void;
+  /** Draw a circle of this many km around `centre`.
+   *
+   *  PM 2026-12-07: "we can show on the map the circumference ... we can
+   *  mention that this is the radius from your pinned location on the map,
+   *  and the moment he drags it, he keeps increasing, we can show the
+   *  circumference map." The circle is around the pinned AREA's centroid,
+   *  which is what `centre` already is - never a person's own position
+   *  (constitution rule 4). Omitted means no circle. */
+  radiusKm?: number;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<unknown>(null);
   const markersRef = useRef<unknown[]>([]);
+  const circleRef = useRef<unknown>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -85,6 +95,34 @@ export function GoogleAreaMap({
               clickableIcons: false,
             },
           );
+        }
+
+        /* The radius circle, drawn BEFORE the pins so a pin is never
+           hidden under it. One Circle object, moved and resized as the
+           slider moves, rather than one per drag. */
+        if (radiusKm && radiusKm > 0) {
+          const C = (g.maps as unknown as {
+            Circle: new (o: unknown) => {
+              setMap: (v: unknown) => void; setRadius: (m: number) => void;
+              setCenter: (c: unknown) => void;
+            };
+          }).Circle;
+          if (!circleRef.current) {
+            circleRef.current = new C({
+              strokeColor: "#8c2f4b", strokeOpacity: 0.85, strokeWeight: 2,
+              fillColor: "#8c2f4b", fillOpacity: 0.08,
+              clickable: false,
+            });
+          }
+          const circle = circleRef.current as {
+            setMap: (v: unknown) => void; setRadius: (m: number) => void;
+            setCenter: (c: unknown) => void;
+          };
+          circle.setCenter(centre);
+          circle.setRadius(radiusKm * 1000);
+          circle.setMap(mapRef.current);
+        } else if (circleRef.current) {
+          (circleRef.current as { setMap: (v: null) => void }).setMap(null);
         }
 
         /* Redraw the pins. Several people in one area share a position, which
@@ -165,7 +203,7 @@ export function GoogleAreaMap({
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiKey, pins, centre.lat, centre.lng, selectedId]);
+  }, [apiKey, pins, centre.lat, centre.lng, selectedId, radiusKm]);
 
   if (failed) return null;
 

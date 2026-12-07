@@ -53,7 +53,7 @@ describe("the chat screen", () => {
   });
 
   test("both dates are shown and labelled", () => {
-    assert.match(CHATS, /Asked \{stamp\(q\.postedAt\)\}/);
+    assert.match(CHATS, /Posted \{stamp\(q\.postedAt\)\}/);
     assert.match(CHATS, /Updated \{stamp\(q\.updatedAt\)\}/);
     assert.match(CHATS, /Not updated yet/);
   });
@@ -81,7 +81,10 @@ describe("getting there", () => {
   });
 
   test("Home's history shows both dates", () => {
-    assert.match(HOME, /Asked \{stamp\(r\.createdAt\)\}/);
+    assert.match(HOME, /Posted \{stamp\(r\.createdAt\)\}/);
+    /* PM 2026-12-07 "remove use of 'Asked'": the word printed twice,
+       once here and once as outcomeOf's bare fallback. */
+    assert.ok(!/return "Asked";/.test(HOME));
     assert.match(HOME, /Updated \$\{stamp\(q\)\}/);
   });
 

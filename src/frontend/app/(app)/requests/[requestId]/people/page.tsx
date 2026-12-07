@@ -11,13 +11,15 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  askingFromView, currentUser, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
+  askingFromView, currentUser, myThreads, nearbyLocals, notifiedFor, publicPerson, requestById,
+  seed, userById,
 } from "@/lib/store";
+import { PEOPLE_RADIUS_KM } from "@/lib/rules";
 import * as areasModule from "@/lib/areas";
 import { cityById } from "@/lib/cities";
 import { backFromPeopleMap } from "@/lib/map";
 import { PeopleBoard } from "./PeopleBoard";
-import { YourPinMap } from "./YourPinMap";
+import { RadiusFinder } from "./RadiusFinder";
 import { LocationPicker } from "./LocationPicker";
 
 export default async function PeoplePage({
@@ -113,11 +115,17 @@ export default async function PeoplePage({
 
         <div className="cols">
           <div className="col">
-            <YourPinMap
+            {/* PM 2026-12-07: a slider, not a button. The radius runs from
+                the person's own pin, the circle follows the handle, and
+                anyone inside it appears as a red pin with their name. */}
+            <RadiusFinder
+              requestId={req.id}
               areaName={from.areaName}
               landmarkName={from.landmarkName}
               plot={from.plot}
               areaCentroid={areasModule.areaById(from.areaId)?.centroid ?? cityCentre}
+              candidates={nearbyLocals(req)}
+              maxKm={PEOPLE_RADIUS_KM}
             />
             <p className="muted" style={{ margin: 0, fontSize: 11 }}>
               Pins show neighbourhoods and public landmarks only, never an exact location.
@@ -131,10 +139,12 @@ export default async function PeoplePage({
                 Ally is new in this area. Your question is saved, and the moment someone nearby joins
                 and chooses to answer questions, Ally can ask them.
               </p>
-              {/* No "see what Ally found" here: this screen is reached FROM
-                  that screen, so it would send the person back where they
-                  just came from. The back link above already does it. */}
-              <Link href={`/ask?area=${req.areaId}`} className="btn2">Try a wider area</Link>
+              {/* The "Try a wider area" button that stood here is gone (PM
+                  2026-12-07). It threw the person back to the ask form to
+                  guess a different area, with no way to see whether that
+                  one had anybody in it either. The slider beside the map
+                  answers the actual question - how far out is the nearest
+                  person - while you drag it. */}
             </div>
 
             {location === "outside" && (

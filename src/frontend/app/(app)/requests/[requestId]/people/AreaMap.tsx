@@ -17,7 +17,7 @@ import { mapsMode } from "@/lib/map";
 import { GoogleAreaMap } from "@/components/GoogleAreaMap";
 
 export function AreaMap({
-  pins, centre, selectedId, onSelect, schematic,
+  pins, centre, selectedId, onSelect, schematic, radiusKm,
 }: {
   pins: MapPin[];
   centre: { lat: number; lng: number };
@@ -25,6 +25,9 @@ export function AreaMap({
   onSelect?: (id: string) => void;
   /** The hand-drawn fallback, rendered when Google is unavailable. */
   schematic: React.ReactNode;
+  /** Draw a circle of this many km around `centre` (PM 2026-12-07). The
+      schematic draws its own; this is passed through to Google. */
+  radiusKm?: number;
 }) {
   const key = process.env.NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY;
   const [unavailable, setUnavailable] = useState(false);
@@ -38,6 +41,7 @@ export function AreaMap({
       centre={centre}
       selectedId={selectedId}
       onSelect={onSelect}
+      radiusKm={radiusKm}
       onUnavailable={() => setUnavailable(true)}
     />
   );

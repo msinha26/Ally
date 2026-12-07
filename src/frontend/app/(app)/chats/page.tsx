@@ -41,7 +41,7 @@ export default async function ChatsPage() {
           <p className="meta" style={{ margin: 0 }}>
             {questions.length === 0
               ? "Questions you put to locals appear here, with their replies"
-              : `${questions.length} asked · ${answered} with replies`}
+              : `${questions.length} posted · ${answered} with replies`}
           </p>
         </div>
       </div>
@@ -68,7 +68,7 @@ export default async function ChatsPage() {
                 {/* Both dates, always, and labelled. Six questions asked in
                     one sitting all read "just now" otherwise. */}
                 <span className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-                  Asked {stamp(q.postedAt)}
+                  Posted {stamp(q.postedAt)}
                   {q.updatedAt
                     ? <> · Updated {stamp(q.updatedAt)} <span>({relative(q.updatedAt)})</span></>
                     : <> · Not updated yet</>}
