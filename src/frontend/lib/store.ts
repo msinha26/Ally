@@ -842,7 +842,20 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
       startsAt: null,
       categories: k.result.categories,
-      whyItFits: k.because.length > 0 ? k.because : [usefulFor(k.result.categories, k.result.reviewSummary)],
+      /* PM rule 2026-12-07, verbatim: "Still, what I see is that in the
+         pop-up, railway station is shown, but on the curation screen,
+         metro station is shown. Ensure that there's no discrepancy and
+         everything is getting fetched from the API."
+
+         The line WAS baked here at request-build time, while the detail
+         pop-up recomputed it live from the same API on every view. After
+         any wording or data change, the two screens answered differently
+         for every pick built before it. The pick now carries the raw
+         facts (categories + review summary) and the line is computed at
+         render time (pickWhyItFits) - one source of truth, shared with
+         the pop-up: format.ts usefulFor. */
+      reviewSummary: k.result.reviewSummary,
+      whyItFits: k.because,
     };
   });
 
@@ -885,6 +898,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       unbacked: false,
       saved: false,
       categories: ["event"],
+      reviewSummary: null,
       whyItFits: [`happening near ${area.name} this week`],
     });
   }
@@ -957,6 +971,20 @@ export function setSearchArea(areaId: string | null): void {
 
 export function isLiked(pickId: string): boolean {
   return db().likedPickIds.includes(pickId);
+}
+
+/** The lines a pick card shows under its name. The taste signals first;
+    when there are none, the "what this place is" line - computed HERE, at
+    render time, from the pick's own API-sourced categories, never from a
+    string baked when the request was built. The detail page draws the
+    same line from the same function (format.ts usefulFor), so the card
+    and the pop-up can never disagree about what a place is (PM rule
+    2026-12-07: "in the pop-up, railway station is shown, but on the
+    curation screen, metro station is shown. Ensure that there's no
+    discrepancy"). */
+export function pickWhyItFits(pk: Pick): string[] {
+  if (pk.whyItFits.length > 0) return pk.whyItFits;
+  return [usefulFor(pk.categories, pk.reviewSummary)];
 }
 
 /** The places behind the likes, for the taste signals. */

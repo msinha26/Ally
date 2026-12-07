@@ -25,7 +25,8 @@ import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isLiked, likedPlaces,
-  meView, myQuestions, myRequests, myThreads, notifiedFor, planView, profile, searchAreaId,
+  meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  searchAreaId,
 } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -162,7 +163,7 @@ export default async function HomePage({
                   key={pk.id}
                   pickId={pk.id}
                   liked={isLiked(pk.id)}
-                  whyItFits={pk.whyItFits}
+                  whyItFits={pickWhyItFits(pk)}
                   travelTimeEstimated={pk.travelTimeEstimated}
                   travelMode={pk.travelMode}
                   startsAt={pk.startsAt}
@@ -206,7 +207,7 @@ export default async function HomePage({
                   key={pk.id}
                   pickId={pk.id}
                   liked={isLiked(pk.id)}
-                  whyItFits={pk.whyItFits}
+                  whyItFits={pickWhyItFits(pk)}
                   travelTimeEstimated={pk.travelTimeEstimated}
                   travelMode={pk.travelMode}
                   startsAt={pk.startsAt}

@@ -301,8 +301,17 @@ export interface Pick {
   saved: boolean;
   categories: string[];
   /** Why this is in the list at all: one line per signal that lifted it.
-      Personalisation that cannot be seen is a popularity list (PRD 4.7). */
+      Personalisation that cannot be seen is a popularity list (PRD 4.7).
+      PM rule 2026-12-07: this is ONLY the taste signals. The "what this
+      place is" line is NOT baked here - it is computed when the card is
+      rendered (store.pickWhyItFits), so the card and the detail page can
+      never disagree about what a place is. */
   whyItFits: string[];
+  /** The API's own review summary, carried so the rendered line can be
+      computed live. The single source of truth for the card's description
+      is format.ts usefulFor over `categories`, exactly as the detail
+      page does. */
+  reviewSummary: string | null;
   /** True when the travel time came from straight-line distance rather than
       the Routes API, so the Source popover can say it is an estimate. */
   travelTimeEstimated: boolean;

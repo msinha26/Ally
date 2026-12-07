@@ -1443,7 +1443,10 @@ describe("curation runs on location, personality and likes (item 43)", () => {
     asSomebody();
     for (const p of await store.forYou()) {
       assert.ok(p.reason.trim().length > 0);
-      assert.ok(p.whyItFits.length > 0, `${p.name} has no stated reason to be here`);
+      /* The line the card shows. Since 2026-12-07 it is computed at render
+         time (pickWhyItFits), not baked into the pick - the card and the
+         detail pop-up share one source of truth. */
+      assert.ok(store.pickWhyItFits(p).length > 0, `${p.name} has no stated reason to be here`);
     }
   });
 

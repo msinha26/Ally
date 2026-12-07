@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { isLiked, notifiedFor, requestById, sourcesFor } from "@/lib/store";
+import { isLiked, notifiedFor, pickWhyItFits, requestById, sourcesFor } from "@/lib/store";
 import { PickCard, SourceLink } from "@/components/Trust";
 import { NoLocals, NotSure } from "@/components/States";
 import { ModeChips, AskLocalsForm } from "./Controls";
@@ -119,7 +119,7 @@ export default async function AskResultPage({
                   key={pk.id}
                   pickId={pk.id}
                   liked={isLiked(pk.id)}
-                  whyItFits={pk.whyItFits}
+                  whyItFits={pickWhyItFits(pk)}
                   travelTimeEstimated={pk.travelTimeEstimated}
                   travelMode={pk.travelMode}
                   startsAt={pk.startsAt}
