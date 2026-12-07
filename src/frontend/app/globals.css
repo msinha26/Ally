@@ -586,8 +586,6 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   .arrival:hover { transform: translateY(-2px); }
 }
 
-}
-
 /* The shared states (components/States.tsx) lead with a small drawn spot.
    The spot and the words sit on one line; the action stays full-width
    beneath them, so the way out of an empty state is still the biggest
