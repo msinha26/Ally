@@ -19,6 +19,7 @@
 
 import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
+import * as rules from "@/lib/rules";
 import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
@@ -268,8 +269,35 @@ export default async function HomePage({
                   </>
                 );
               })()}
+              {/* PM 2026-12-07: "Also try Credible housing websites, as a
+                  backup." Below asking locals, never instead of it - a
+                  local knows whether the lane floods; a portal does not.
+                  Ally renders no listing, no price and no availability,
+                  and fetches nothing from these sites: the links are the
+                  whole feature (see rules.HOUSING_SITES for why this does
+                  not touch constitution rule 8). */}
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                <span className="meta">Also try</span>
+                <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                  Credible housing websites, as a backup.
+                </span>
+                <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
+                  {rules.HOUSING_SITES.map((site) => (
+                    <a
+                      key={site.url}
+                      href={site.url}
+                      target="_blank"
+                      rel="nofollow noreferrer"
+                      style={{ fontSize: 13 }}
+                    >
+                      {site.name}
+                    </a>
+                  ))}
+                </div>
+              </div>
               <span className="muted" style={{ fontSize: 12 }}>
-                Ally never shows listings itself, and takes no commission.
+                Ally never shows listings itself, takes no commission, and is
+                not affiliated with these sites.
               </span>
             </div>
           )}

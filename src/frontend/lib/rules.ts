@@ -182,6 +182,41 @@ function toMinutes(hhmm: string): number {
 
 /* ----------------------------------------------------------------- labels -- */
 
+/* ------------------------------------------------------- housing backup -- */
+
+/* Housing sites Ally will point at when someone is still looking for a
+   place, as a BACKUP to asking locals.
+
+   PM 2026-12-07, verbatim: "houssing websites can also be shown in the
+   curtion page where at he right side we are showing - looking for house
+   -- connect with locals -->> Also try Credible housing websites, as a
+   backup. NoBroker / Housing.com".
+
+   Why this is not a listings feature, and does not touch constitution
+   rule 8 ("No listings, no scraping, no commission, no ads, no paid
+   placement"): Ally renders no property, no price and no availability,
+   fetches nothing from these sites and scrapes nothing. It is a pointer
+   to the open web, which is what the PRD Role already promises -
+   "reliable websites to find a house for someone whose first job is
+   logistics". Asking locals stays the primary action, above this, which
+   is the PM's own framing: "as a backup".
+
+   Why a hardcoded list is allowed here when PM rule 2026-12-06 says to
+   remove hardcoded data: that rule is about DATA presented as though it
+   were fetched - seeded places, invented areas. These two are neither
+   fetched nor claimed to be. They are a fixed rule, named by the PM, and
+   constitution rule 6 says fixed rules live in code.
+
+   The order is the PM's and carries no ranking. There is no commercial
+   relationship with either site, no referral code, and nothing is earned
+   if someone clicks - which is why the links are rel="nofollow": Ally
+   passes them no SEO value either. A site is added or removed here only
+   on the PM's say-so, never by a model and never by popularity. */
+export const HOUSING_SITES: ReadonlyArray<{ name: string; url: string }> = [
+  { name: "NoBroker", url: "https://www.nobroker.in/" },
+  { name: "Housing.com", url: "https://housing.com/" },
+];
+
 export interface Label { code: "broker" | "business"; text: string }
 
 export function labelsFor(u: Pick<User, "accountFlags">): Label[] {
