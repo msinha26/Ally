@@ -13,7 +13,6 @@ import { notFound } from "next/navigation";
 import {
   askingFromView, currentUser, myThreads, notifiedFor, publicPerson, requestById, seed, userById,
 } from "@/lib/store";
-import { AskLocalsCta } from "@/components/AskLocals";
 import * as areasModule from "@/lib/areas";
 import { cityById } from "@/lib/cities";
 import { backFromPeopleMap } from "@/lib/map";
@@ -184,11 +183,13 @@ export default async function PeoplePage({
           rejection with its reason, which the behaviour tests assert — but
           they are NEVER shown to the person: naming who else exists and why
           they were excluded explains the rules at the cost of the people
-          named. The map shows who IS here. */}
-      <AskLocalsCta
-        question={req.questionText}
-        note="Asks the same question again, to whoever has joined since."
-      />
+          named. The map shows who IS here.
+
+          PM feedback 2026-12-07, verbatim: "there shouldn't be any Ask
+          Local button in the satellite screen." This screen IS the answer
+          to an ask-locals - the people near you were asked, and the map
+          shows who is here - so asking again from here said the same thing
+          twice. The CTA is gone; the ask screens own asking. */}
     </div>
   );
 }
