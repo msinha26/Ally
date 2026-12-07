@@ -73,9 +73,34 @@ describe("sanitizeExtracted: storage hygiene, never a second reading", () => {
     assert.ok(!String(out.home_area ?? "").includes("Narnia"), "an invented area is dropped, never coerced");
   });
 
-  test("an eating label outside the stored list is dropped", () => {
-    const out = sanitizeExtracted({ food_veg: ["Veg only", "I eat everything"] }, {});
+  /* CHANGED 2026-12-07. This asserted that an off-list eating label is
+     DROPPED, and that is exactly what the PM reported as a bug: "Previously
+     mentioned eating habits - 'punjabi' is not preselected here". food_veg
+     is an allowCustom question - its chips are starting points, and commit
+     13bf0de already ruled that "anything typed joins the selection
+     verbatim". Dropping the custom value left the screen with NOTHING
+     preselected, so the person had to say it again.
+     The closed lists (languages, the personality picks, the areas) still
+     drop an off-list value - see the language case below - because the app
+     depends on those. */
+  test("an eating label outside the stored list is KEPT: the chips are starting points", () => {
+    const out = sanitizeExtracted({ food_veg: ["Veg only", "Punjabi"] }, {});
+    assert.equal(out.food_veg, joinedMulti(["Veg only", "Punjabi"]));
+  });
+
+  test("list members keep the list's order, and come before the custom ones", () => {
+    const out = sanitizeExtracted({ food_veg: ["Punjabi", "Jain food", "Veg only"] }, {});
+    assert.equal(out.food_veg, joinedMulti(["Veg only", "Jain food", "Punjabi"]));
+  });
+
+  test("a custom value is never duplicated against a list member it repeats", () => {
+    const out = sanitizeExtracted({ food_veg: ["Veg only", "veg only"] }, {});
     assert.equal(out.food_veg, "Veg only");
+  });
+
+  test("markup characters are stripped from a custom value", () => {
+    const out = sanitizeExtracted({ food_veg: ["Pun*jabi"] }, {});
+    assert.equal(out.food_veg, "Punjabi");
   });
 
   test("a language outside the list is dropped; the kept ones join in order", () => {

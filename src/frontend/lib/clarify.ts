@@ -38,7 +38,7 @@
    earlier the same day.
    =========================================================================== */
 
-import { LANGUAGES, MULTI_SEP, joinedMulti, type Answers } from "./onboarding.ts";
+import { LANGUAGES, MULTI_SEP, PERSONALITY_TYPES, joinedMulti, type Answers } from "./onboarding.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
@@ -144,6 +144,28 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (!Array.isArray(v)) return [];
     return allowed.filter((a) => v.includes(a));
   };
+  /* A question whose chips are STARTING POINTS, not a contract, keeps what
+     the person typed even when it is not on the list (PM rule, commit
+     13bf0de: "anything typed joins the selection verbatim"). `pick` alone
+     dropped it: asked to read "I love Punjabi food" it returned nothing,
+     because "Punjabi" is not one of the fifteen chips - so the eating
+     screen came back with NOTHING preselected and the person had to say it
+     again (PM report 2026-12-07). List members first, in the list's own
+     order, then anything else the model returned, cleaned. */
+  const pickOpen = (key: string, allowed: string[], cap = 40): string[] => {
+    const v = r[key];
+    if (!Array.isArray(v)) return [];
+    const onList = allowed.filter((a) => v.includes(a));
+    const seen = new Set(onList.map((a) => a.toLowerCase()));
+    const custom: string[] = [];
+    for (const raw of v) {
+      const t = clean(raw, cap);
+      if (!t || seen.has(t.toLowerCase())) continue;
+      seen.add(t.toLowerCase());
+      custom.push(t);
+    }
+    return [...onList, ...custom].slice(0, 12);
+  };
   const clean = (v: unknown, cap: number): string => {
     if (typeof v !== "string") return "";
     return v.replace(/[<>`*_]/g, "").replace(/\s+/g, " ").trim().slice(0, cap);
@@ -154,7 +176,8 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (picked.length > 0) out.home_area = joinedMulti(picked);
   }
   if (!answers.food_veg) {
-    const eating = pick("food_veg", EATING_ALLOWED);
+    /* allowCustom: the chips are starting points, so "Punjabi" is kept. */
+    const eating = pickOpen("food_veg", EATING_ALLOWED);
     if (eating.length > 0) out.food_veg = joinedMulti(eating);
   }
   if (!answers.languages) {
@@ -182,6 +205,39 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
   }
   if (!answers.gender && typeof r.gender === "string") {
     if (GENDER_ALLOWED.includes(r.gender)) out.gender = r.gender;
+  }
+
+
+  /* The fields added 2026-12-07, so an answer already given is never asked
+     for again (PM: "Other details that user provided must be captured...
+     weekend, weekday, evening, why am i shifting, who am in moving in with,
+     food I like, what I strictly dislike, with people I am, open to meeting
+     people"). NO consent is among them - open_to_meet, checkin_ok and
+     helper_role stay user-answered, because rule 5 wants an explicit yes
+     and no reading of free text can supply one. */
+  if (!answers.weekdays) {
+    const v = clean(r.weekdays, 240);
+    if (v) out.weekdays = v;
+  }
+  if (!answers.free_time) {
+    const v = clean(r.free_time, 240);
+    if (v) out.free_time = v;
+  }
+  if (!answers.moved_with) {
+    const v = clean(r.moved_with, 120);
+    if (v) out.moved_with = v;
+  }
+  if (!answers.absolute_nos) {
+    const nos = pickOpen("absolute_nos", [], 60);
+    if (nos.length > 0) out.absolute_nos = joinedMulti(nos);
+  }
+  if (!answers.looking_for) {
+    const want = pickOpen("looking_for", []);
+    if (want.length > 0) out.looking_for = joinedMulti(want);
+  }
+  if (!answers.meeting_people) {
+    const who = pick("meeting_people", PERSONALITY_TYPES);
+    if (who.length > 0) out.meeting_people = joinedMulti(who);
   }
 
   return out;

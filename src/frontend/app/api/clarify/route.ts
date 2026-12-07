@@ -26,7 +26,7 @@
    --------------------------------------------------------------------------- */
 
 import {
-  EATING_PREFERENCES, LANGUAGES, type Answers,
+  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
@@ -122,6 +122,47 @@ function extractionSchema(areaNames: string[]) {
           enum: ["Woman", "Man", "Prefer not to say", null],
           description: "How they'd like to be addressed, only if the answer states it. Null otherwise.",
         },
+        /* The questions the model could NOT pin until 2026-12-07, so the
+           person was asked again for something they had already written
+           (PM reports: "User had informed earlier about weekday. It should
+           appear here already written in textbox"; "Other details that user
+           provided must be captured"). Each is free text or a closed list
+           the UI already shows - no consent among them: open_to_meet,
+           checkin_ok and helper_role stay user-answered, because rule 5
+           needs an explicit yes and no free-text reading can give one. */
+        weekdays: {
+          type: ["string", "null"],
+          description:
+            "How they spend a typical WEEKDAY, in their own words, only if the answer says. Null otherwise.",
+        },
+        free_time: {
+          type: ["string", "null"],
+          description:
+            "What they do with a free EVENING, in their own words, only if the answer says. Null otherwise.",
+        },
+        moved_with: {
+          type: ["string", "null"],
+          description:
+            "WHO is moving with them, in their own words (\"my husband and kids\"), only if the answer says. Null otherwise.",
+        },
+        absolute_nos: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "Things they said they DISLIKE and never want suggested, each a short phrase in their own words. Empty if none stated.",
+        },
+        looking_for: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "What they are looking for here. Empty if none stated.",
+        },
+        meeting_people: {
+          type: "array",
+          items: { type: "string", enum: PERSONALITY_TYPES },
+          description:
+            "Personality descriptions from the list that the answer states about them. Empty if none.",
+        },
         distress: {
           type: "boolean",
           description:
@@ -180,6 +221,7 @@ function extractionSchema(areaNames: string[]) {
         "home_area", "food_veg", "languages", "food_drink",
         "profession", "native_place", "passion", "weekends", "hopes",
         "marital_status", "gender",
+        "weekdays", "free_time", "moved_with", "absolute_nos", "looking_for", "meeting_people",
         "distress", "verdict", "follow_up", "skip_questions",
       ],
       additionalProperties: false,
