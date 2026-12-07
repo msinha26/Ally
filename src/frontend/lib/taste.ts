@@ -141,6 +141,23 @@ export interface FitOutput {
   score: number;
   /** Why this place scored what it did, for the Source popover. */
   because: string[];
+  /** What it scored DOWN on: something Ally KNOWS about this person set
+      against something the API SAID about this place. Both halves are
+      sourced, so these are safe to show as the reason for a low
+      confidence (constitution rule 1).
+
+      PM 2026-12-07, verbatim: "Pls provide valid reason behind
+      low/medium high confidence --> 'low confidence - only a partial
+      match for what you asked'. It could be something like 'You may
+      prefer quiet places but this place is generally crowded.' etc. DO
+      NOT MAKE ANY REASON. REASON MUST BE BASED ON THE INFO WE HAVE
+      ABOUT HE USER."
+
+      fitFor recorded only its HITS. The misses moved the score and were
+      then discarded, so computeConfidence got a bare number and could
+      only answer with a constant. Nothing here is new knowledge - it is
+      the half of a comparison Ally already makes. */
+  against: string[];
 }
 
 /**
@@ -165,6 +182,7 @@ export function fitFor(
   const q = question.toLowerCase();
   const has = (re: RegExp) => place.qualities.some((x) => re.test(x));
   const because: string[] = [];
+  const against: string[] = [];
   let score = 0.3;
 
   /* ---- 1. what they asked for, this time ---- */
@@ -177,6 +195,16 @@ export function fitFor(
   ];
   for (const [inQuestion, inPlace, line] of asked) {
     if (inQuestion.test(q) && has(inPlace)) { score += 0.3; because.push(line); }
+  }
+  /* The asked-for thing the place does NOT have. Only said when the API
+     actually returned qualities for the place - absent data is not a
+     mismatch, and claiming it would be the guess rule 1 forbids. */
+  if (place.qualities.length > 0) {
+    for (const [inQuestion, inPlace, line] of asked) {
+      if (inQuestion.test(q) && !has(inPlace)) {
+        against.push(`you asked for somewhere ${line.split(",")[0]}, and this one is not described that way`);
+      }
+    }
   }
 
   /* ---- 2. what they have liked before ---- */
@@ -208,6 +236,16 @@ export function fitFor(
      Half the weight of an explicit ask, deliberately. */
   if (signals.prefersQuiet && has(/quiet|calm/)) { score += 0.12; because.push("quiet, which suits you"); }
   if (signals.prefersLively && has(/lively|busy/)) { score += 0.12; because.push("lively, which suits you"); }
+  /* The PM's own example: "You may prefer quiet places but this place is
+     generally crowded." Both halves are facts Ally holds - the
+     preference from her profile or a learning she can delete, the
+     busyness from the place payload. */
+  if (signals.prefersQuiet && has(/lively|busy|crowded/)) {
+    against.push("you tend to prefer quiet places, and this one is described as busy");
+  }
+  if (signals.prefersLively && has(/quiet|calm/)) {
+    against.push("you tend to prefer livelier places, and this one is described as quiet");
+  }
   if (signals.prefersWellKnown && (place.reviewCount ?? 0) >= 500) {
     score += 0.08;
     because.push("somewhere plenty of people already go");
@@ -242,11 +280,20 @@ export function fitFor(
   if (budgetMinor !== null && place.priceMinor !== null && place.priceMinor <= budgetMinor) {
     score += 0.08;
   }
+  if (budgetMinor !== null && place.priceMinor !== null && place.priceMinor > budgetMinor) {
+    against.push("it costs more than the most you said you'd usually spend");
+  }
   if ((place.rating ?? 0) >= 4.3) score += 0.06;
 
   /* A signal reorders; it never removes. The floor keeps a place that fits
      nothing about this person in the list, lower down (R-13). */
-  return { score: Math.max(0.05, Math.min(1, score)), because };
+  /* Distance is a miss only when she has SAID distance matters - the
+     learning "too far away", which she can read and delete on Settings.
+     Everyone else gets the distance on the card and judges it. */
+  if (signals.prefersClose && place.distanceM > 3000) {
+    against.push("you have told Ally earlier suggestions were too far, and this one is further out");
+  }
+  return { score: Math.max(0.05, Math.min(1, score)), because, against };
 }
 
 /**

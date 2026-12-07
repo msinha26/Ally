@@ -113,15 +113,55 @@ export function SourceLink({ source }: { source: Source }) {
               <a href={source.googleAttribution.reviewsUrl} target="_blank" rel="noreferrer">
                 Reviews on Google
               </a>
+              <MapLink href={source.openUrl} />
             </span>
           )}
 
-          <a href={source.openUrl} target="_blank" rel="noreferrer" className="btn2" style={{ minHeight: 40, fontSize: 14 }}>
-            Open the source
-          </a>
+          {/* PM 2026-12-07: "Remove open the source button. Add a small
+              google map icon next to reviews link so that the map opens."
+              The button was a full-width control for the same Google Maps
+              URL the reviews line already sits on, so it doubled the
+              popover's height to repeat a destination. The pin carries it
+              now. When there is no Google attribution there is no reviews
+              line to sit beside, and the pin stands alone rather than
+              vanish: the source must stay reachable (constitution rule
+              1 - a claim the person cannot go and check is not sourced). */}
+          {!source.googleAttribution && (
+            <span className="muted" style={{ fontSize: 12 }}>
+              <MapLink href={source.openUrl} standalone />
+            </span>
+          )}
         </span>
       )}
     </span>
+  );
+}
+
+/** The Google Maps pin, drawn here: no licence to hold and no network
+    request, the same reasons as components/Spot.tsx. 14px, so it sits on
+    the reviews line without becoming the loudest thing in the popover. */
+function MapLink({ href, standalone }: { href: string; standalone?: boolean }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      aria-label="Open in Google Maps"
+      title="Open in Google Maps"
+      style={{
+        display: "inline-flex", alignItems: "center", gap: 4,
+        marginLeft: 6, verticalAlign: "-2px",
+      }}
+    >
+      <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path
+          d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7z"
+          fill="currentColor"
+        />
+        <circle cx="12" cy="9" r="2.6" fill="#fff" />
+      </svg>
+      {standalone && "Open in Google Maps"}
+    </a>
   );
 }
 

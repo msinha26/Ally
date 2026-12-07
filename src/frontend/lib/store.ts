@@ -757,7 +757,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       },
       { question: req.questionText, signals, budgetMinor: req.budgetMinor },
     );
-    return { ...k, fit: fit.score, because: fit.because };
+    return { ...k, fit: fit.score, because: fit.because, against: fit.against };
   });
 
   /* Ranked by fit, then by how long it actually takes to get there.
@@ -796,6 +796,12 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       reviewCount: k.result.userRatingCount,
       verifiedFlagCount,
       unbacked: false,
+      /* The grounded halves of the fit, so the confidence can say WHY
+         rather than "only a partial match for what you asked"
+         (PM 2026-12-07). Both come from taste.fitFor, which pairs an
+         attribute Ally stores with one the Places payload returned. */
+      because: k.because,
+      against: k.against,
     });
 
     const reason = writeReason({ name: k.result.displayName, qualities: k.qualities }, wantsQuiet);

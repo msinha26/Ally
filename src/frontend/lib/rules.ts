@@ -427,12 +427,34 @@ export function computeConfidence(i: {
   reviewCount: number | null;
   verifiedFlagCount: number | null;
   unbacked: boolean;
+  /** What the fit scored UP on, from taste.fitFor. */
+  because?: readonly string[];
+  /** What it scored DOWN on, from taste.fitFor: a thing Ally knows about
+      the person against a thing the API said about the place.
+
+      PM 2026-12-07, verbatim: "Pls provide valid reason behind
+      low/medium high confidence ... It could be something like 'You may
+      prefer quiet places but this place is generally crowded.' etc. DO
+      NOT MAKE ANY REASON. REASON MUST BE BASED ON THE INFO WE HAVE
+      ABOUT HE USER."
+
+      Both optional, and when they are absent the wording falls back to
+      the old constants. That is not laziness: this function also runs
+      where no fit was computed (store.ts:617 passes a flat 0.8), and a
+      specific reason invented there would be exactly the made-up reason
+      the PM is ruling out. No grounds, no claim. */
+  against?: readonly string[];
 }): { level: Confidence; reason: string } {
   if (i.unbacked) {
     return { level: "low", reason: "not backed by credible sources" };
   }
   if (i.fitScore < 0.4) {
-    return { level: "low", reason: "only a partial match for what you asked" };
+    /* Say WHICH thing did not match, in the person's own terms. */
+    const miss = i.against?.[0];
+    return {
+      level: "low",
+      reason: miss ?? "only a partial match for what you asked",
+    };
   }
 
   const thresholdsSet =
@@ -448,20 +470,34 @@ export function computeConfidence(i: {
   const strongData = i.sourceCount >= 2 || plenty;
   const goodFit = i.fitScore >= 0.7;
 
+  /* The strongest sourced match, named. "fits you well" says nothing a
+     person can check; "it is quiet, which suits you" does. */
+  const hit = i.because?.[0];
+  const data = i.sourceCount >= 2 ? "two sources agree" : "there is plenty of data behind it";
+
   if (goodFit && strongData && thresholdsSet) {
     return {
       level: "high",
-      reason: `fits what you asked, and ${i.sourceCount >= 2 ? "two sources agree" : "there is plenty of data behind it"}`,
+      reason: hit
+        ? `it is ${hit}, and ${data}`
+        : `fits what you asked, and ${data}`,
     };
   }
   if (goodFit) {
+    const shortOfData = thresholdsSet
+      ? "but there is little data behind it"
+      : "but there is not enough data yet to be sure";
     return {
       level: "medium",
-      reason: thresholdsSet
-        ? "fits you well, but there is little data behind it"
-        : "fits you well; not enough data yet to be sure",
+      reason: hit ? `it is ${hit}, ${shortOfData}` : `fits you well; ${shortOfData}`,
     };
   }
+  /* A partial fit: say what matched AND what did not, because that pair
+     is the whole explanation. */
+  const miss = i.against?.[0];
+  if (hit && miss) return { level: "medium", reason: `it is ${hit}, but ${miss}` };
+  if (miss) return { level: "medium", reason: miss };
+  if (hit) return { level: "medium", reason: `it is ${hit}, with reasonable data behind it` };
   return { level: "medium", reason: "partly fits, with reasonable data behind it" };
 }
 
