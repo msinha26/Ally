@@ -2,13 +2,22 @@
 
 import { useState } from "react";
 import { addSlotAction } from "@/lib/actions";
-
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+import { SlotFields } from "./SlotFields";
+import type { SlotWindow } from "@/lib/rules";
 
 /** A slot is created only on the person's yes, with the day and time they
     choose. Ally never sets one on its own (R-25). */
-export function AddSlot({ placeId, title }: { placeId: string; title: string }) {
-  const [open, setOpen] = useState(false);
+export function AddSlot({
+  placeId, title, existing, startOpen = false,
+}: {
+  placeId: string;
+  title: string;
+  existing: SlotWindow[];
+  /** Opened already, when the person arrived here by pressing
+      "+ Add to rhythm" on a pick card. */
+  startOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(startOpen);
 
   if (!open) {
     return (
@@ -25,23 +34,7 @@ export function AddSlot({ placeId, title }: { placeId: string; title: string }) 
       <input type="hidden" name="title" value={title} />
       <strong style={{ fontSize: 14, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{title}</strong>
 
-      <label className="field">
-        Which day?
-        <select name="weekday" className="select" defaultValue="5">
-          {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
-        </select>
-      </label>
-
-      <div style={{ display: "flex", gap: 8 }}>
-        <label className="field" style={{ flex: 1 }}>
-          From
-          <input name="startTime" type="time" className="input" defaultValue="16:00" />
-        </label>
-        <label className="field" style={{ flex: 1 }}>
-          To
-          <input name="endTime" type="time" className="input" defaultValue="18:00" />
-        </label>
-      </div>
+      <SlotFields existing={existing} />
 
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>Cancel</button>

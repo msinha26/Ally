@@ -20,14 +20,14 @@ import { AddAnything } from "./AddAnything";
 export default async function RhythmPage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string; calendar?: string }>;
+  searchParams: Promise<{ week?: string; calendar?: string; add?: string; title?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
 
-  const { week, calendar } = await searchParams;
+  const { week, calendar, add, title } = await searchParams;
   /* 0 is today and the six days before it; each step back is another seven
      (item 41). Clamped so a hand-typed value cannot ask for the future. */
   const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
@@ -131,13 +131,22 @@ export default async function RhythmPage({
       )}
 
       {/* A rhythm is not only places: "Call mom" is a slot (item 18). */}
-      <AddAnything />
+      {/* Arrived from a pick card's "+ Add to rhythm" (PM 2026-12-07).
+          The place is already chosen; what is missing is the day and the
+          time, which is exactly what this screen can show against the rest
+          of the week. Opened, not folded away, because the person pressed
+          a button expecting to land on something. */}
+      {add && title && (
+        <AddSlot placeId={add} title={title} existing={slots} startOpen />
+      )}
+
+      <AddAnything existing={slots} />
 
       {saved.length > 0 && (
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <strong className="h2">Make one of your saved places regular</strong>
           {saved.map((pk) => (
-            <AddSlot key={pk.id} placeId={pk.placeId ?? ""} title={pk.name} />
+            <AddSlot key={pk.id} placeId={pk.placeId ?? ""} title={pk.name} existing={slots} />
           ))}
         </div>
       )}

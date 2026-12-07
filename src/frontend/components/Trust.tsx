@@ -222,6 +222,9 @@ export interface PickCardProps {
   travelMode?: "walk" | "twoWheeler" | "car" | null;
   /** Optional ONLY because absence is meaningful: no flag is not a bad sign. */
   safetyFlag?: SafetyFlagView | null;
+  /** The place behind the pick. With it, the card can offer "Add to
+      rhythm"; without it there is nothing to make regular. */
+  placeId?: string | null;
   unbacked?: boolean;
   saved?: boolean;
   primary?: boolean;
@@ -240,7 +243,7 @@ export interface PickCardProps {
 export function PickCard(props: PickCardProps) {
   const {
     href, pickId, name, distanceM, reason, source, travelTimeS, travelMode, safetyFlag,
-    unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated, startsAt,
+    unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated, startsAt, placeId,
   } = props;
 
   if (!reason.trim()) {
@@ -284,10 +287,45 @@ export function PickCard(props: PickCardProps) {
         <span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
           <SourceLink source={source} />
           <LikeButton pickId={pickId} liked={Boolean(liked)} back={back} />
+          {placeId && <AddToRhythm placeId={placeId} name={name} />}
         </span>
         {saved && <span className="pill pill-accent">Saved</span>}
       </span>
     </div>
+  );
+}
+
+/** Make this a weekly thing.
+ *
+ * PM 2026-12-07: "if the user likes any item or maybe if he does not even
+ * like, there should be an option for him to ... mark that, okay, I want to
+ * add this item in my routine. Because, say, for example, he liked a cafe,
+ * he can set up a routine that every Friday, I want this."
+ *
+ * Note "or maybe if he does not even like": this is NOT behind a like, and
+ * it is not the same signal as one. A like feeds taste; a rhythm slot is a
+ * commitment the person made. Conflating them would make every like feel
+ * like an appointment, and would make liking a place you cannot visit
+ * weekly feel wrong.
+ *
+ * A visible pill, not the swipe the PM wondered about. On the laptop this
+ * is built and tested for, a drag has no affordance and no discoverability;
+ * a gesture can be added later ON TOP of a control that already works,
+ * never instead of one.
+ *
+ * It links rather than submits: the slot needs a day and a time, and asking
+ * for those inside a result card would bury a form in a list. /rhythm opens
+ * with this place already filled in, where the week is visible and a clash
+ * can be seen.
+ */
+function AddToRhythm({ placeId, name }: { placeId: string; name: string }) {
+  return (
+    <Link
+      href={`/rhythm?add=${encodeURIComponent(placeId)}&title=${encodeURIComponent(name)}`}
+      style={{ fontSize: 12, color: "var(--accent-deep)", whiteSpace: "nowrap" }}
+    >
+      + Add to rhythm
+    </Link>
   );
 }
 

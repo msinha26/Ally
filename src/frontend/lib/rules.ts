@@ -182,6 +182,112 @@ function toMinutes(hhmm: string): number {
 
 /* ----------------------------------------------------------------- labels -- */
 
+/* ------------------------------------------------------ rhythm clashes -- */
+
+/* Does a new slot land on top of one the person already keeps?
+ *
+ * PM 2026-12-07: "on the rhythm screen, the user can select, okay, this
+ * item on this date, and the system should validate, saying that, okay,
+ * you already have some item added in your calendar. Maybe you need to, at
+ * this time, maybe you need to add this item to some other slot."
+ *
+ * This checks ALLY'S OWN slots, and needs no new permission to do it. The
+ * PM also asked for the Google calendar to be read; that is a separate
+ * decision, because rhythm-and-calendar.md 3.1 and PRD 10.3 say in so many
+ * words that Ally "Reads: Nothing" from the calendar, and quietly turning
+ * that into a read is not mine to do. Everything here works with the grant
+ * the person has already given - which is none.
+ *
+ * A clash is a WARNING, never a wall. It is their week, and two things at
+ * once is sometimes exactly what they mean (a class that ends as the walk
+ * begins). Ally says what it sees and lets them decide (R-25: Ally never
+ * sets a slot on its own, and by the same reasoning never refuses one).
+ */
+
+/** Minutes past midnight, or null when the text is not a HH:MM time. */
+export function minutesOfDay(hhmm: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2]);
+  if (h > 23 || min > 59) return null;
+  return h * 60 + min;
+}
+
+export interface SlotWindow {
+  id?: string;
+  title?: string;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  active?: boolean;
+}
+
+/** Half-open overlap: something ending at 18:00 does not clash with
+    something starting at 18:00. Back-to-back is not a conflict. */
+export function slotsOverlap(a: SlotWindow, b: SlotWindow): boolean {
+  if (a.weekday !== b.weekday) return false;
+  const as = minutesOfDay(a.startTime), ae = minutesOfDay(a.endTime);
+  const bs = minutesOfDay(b.startTime), be = minutesOfDay(b.endTime);
+  if (as === null || ae === null || bs === null || be === null) return false;
+  /* A slot that ends before it starts is not a window Ally can reason
+     about, so it clashes with nothing rather than with everything. */
+  if (ae <= as || be <= bs) return false;
+  return as < be && bs < ae;
+}
+
+/** Every active slot the candidate would sit on top of. Its own id never
+    clashes with itself, so an edit does not report the thing being edited. */
+export function slotClashes(candidate: SlotWindow, existing: readonly SlotWindow[]): SlotWindow[] {
+  return existing.filter(
+    (e) => e.active !== false && e.id !== candidate.id && slotsOverlap(candidate, e),
+  );
+}
+
+/**
+ * Two free windows of the same length on the same day, one before the
+ * clash and one after, for "maybe you need to add this item to some other
+ * slot". Empty when the day has no room, which is itself worth saying.
+ *
+ * Only ever suggests, never moves anything: the person picks.
+ */
+export function freeSlotsNear(
+  candidate: SlotWindow,
+  existing: readonly SlotWindow[],
+  opts: { dayStart?: string; dayEnd?: string } = {},
+): Array<{ startTime: string; endTime: string }> {
+  const cs = minutesOfDay(candidate.startTime);
+  const ce = minutesOfDay(candidate.endTime);
+  const from = minutesOfDay(opts.dayStart ?? "06:00") ?? 360;
+  const to = minutesOfDay(opts.dayEnd ?? "23:00") ?? 1380;
+  if (cs === null || ce === null || ce <= cs) return [];
+  const length = ce - cs;
+
+  const busy = existing
+    .filter((e) => e.active !== false && e.id !== candidate.id && e.weekday === candidate.weekday)
+    .map((e) => [minutesOfDay(e.startTime), minutesOfDay(e.endTime)] as const)
+    .filter((w): w is readonly [number, number] => w[0] !== null && w[1] !== null && w[1] > w[0])
+    .sort((a, b) => a[0] - b[0]);
+
+  const fits = (start: number) =>
+    start >= from && start + length <= to &&
+    !busy.some(([bs, be]) => start < be && bs < start + length);
+
+  const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+  /* The nearest fit before the clash, and the nearest after. Searched in
+     15-minute steps: finer is false precision for a weekly routine. */
+  let before: number | null = null;
+  for (let t = cs - 15; t >= from; t -= 15) if (fits(t)) { before = t; break; }
+  let after: number | null = null;
+  for (let t = cs + 15; t + length <= to; t += 15) if (fits(t)) { after = t; break; }
+
+  const out: Array<{ startTime: string; endTime: string }> = [];
+  if (before !== null) out.push({ startTime: hhmm(before), endTime: hhmm(before + length) });
+  if (after !== null) out.push({ startTime: hhmm(after), endTime: hhmm(after + length) });
+  return out;
+}
+
 /* ------------------------------------------------------- housing backup -- */
 
 /* Housing sites Ally will point at when someone is still looking for a

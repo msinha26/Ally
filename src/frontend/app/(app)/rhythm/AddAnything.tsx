@@ -9,10 +9,10 @@
 
 import { useState } from "react";
 import { addSlotAction } from "@/lib/actions";
+import { SlotFields } from "./SlotFields";
+import type { SlotWindow } from "@/lib/rules";
 
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-export function AddAnything() {
+export function AddAnything({ existing }: { existing: SlotWindow[] }) {
   const [open, setOpen] = useState(false);
 
   if (!open) {
@@ -50,25 +50,7 @@ export function AddAnything() {
         </span>
       </label>
 
-      <label className="field">
-        Which day?
-        <select name="weekday" className="select" defaultValue="0">
-          {DAYS.map((d, i) => (
-            <option key={d} value={i}>{d}</option>
-          ))}
-        </select>
-      </label>
-
-      <div style={{ display: "flex", gap: 10 }}>
-        <label className="field" style={{ flex: 1 }}>
-          From
-          <input name="startTime" type="time" className="input" defaultValue="19:00" required />
-        </label>
-        <label className="field" style={{ flex: 1 }}>
-          To
-          <input name="endTime" type="time" className="input" defaultValue="19:30" required />
-        </label>
-      </div>
+      <SlotFields existing={existing} weekday={0} startTime="19:00" endTime="19:30" />
 
       <button type="submit" className="btn">Add it</button>
 

@@ -118,6 +118,7 @@ export default async function AskResultPage({
                 <PickCard
                   key={pk.id}
                   pickId={pk.id}
+                  placeId={pk.placeId}
                   liked={isLiked(pk.id)}
                   whyItFits={pickWhyItFits(pk)}
                   travelTimeEstimated={pk.travelTimeEstimated}
