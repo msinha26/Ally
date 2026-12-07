@@ -75,7 +75,7 @@ export default async function ChatsPage() {
                 </span>
 
                 <span className="muted" style={{ fontSize: 12 }}>
-                  Posted to {q.postedToKind === "person" ? q.postedTo : q.postedTo.toLowerCase()}
+                  Posted to {q.postedTo}
                 </span>
               </div>
 

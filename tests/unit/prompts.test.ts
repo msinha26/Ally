@@ -189,7 +189,7 @@ describe("the versioned prompt file", () => {
     assert.ok(v18.includes("mashed keyboard"), "v18 carries the v17 nonsense case");
     assert.ok(v18.includes("PIN NOTHING"), "v18 carries the v17 pin-nothing rule");
     assert.ok(v18.includes("profession        ->  occupation"), "v18 adds the field->key mapping");
-    assert.match(template, /onboarding-clarifier\.v23/);
+    assert.match(template, /onboarding-clarifier\.v24/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -387,7 +387,7 @@ describe("the versioned prompt file", () => {
   });
 });
 
-describe("the profile-writer prompt (profile-writer.v1.md)", () => {
+describe("the profile-writer prompt (profile-writer.v2.md)", () => {
   const template = readFileSync(join(ROOT, PROFILE_WRITER_PROMPT), "utf8");
 
   test("carries the PRD 12.3 parts, in order", () => {
@@ -411,8 +411,12 @@ describe("the profile-writer prompt (profile-writer.v1.md)", () => {
     /* Only, only, only from the answers. */
     assert.match(template, /ONLY, ONLY, ONLY on\s+the\s+basis of the answers/);
     assert.match(template, /no\s+referring to any other information whatsoever/);
-    /* Never sexual, derogatory, offensive or foul. */
-    assert.match(template, /NEVER, NEVER show any content which is sexual/);
+    /* Never sexual, derogatory, offensive or foul. The ban itself is the
+       shared guardrail's - this prompt restated it word for word and the
+       copy was removed (v2), so it is asserted on the COMPOSED prompt,
+       which is what the model is actually sent. The positive half, which
+       a summary needs, stays in the prompt. */
+    assert.match(composeSystemPrompt(PROFILE_WRITER_PROMPT), /derogatory, sexual, vulgar or suggestive language/);
     assert.match(template, /polite, friendly and respectful/);
     /* Gender only when stated, never inferred; age never written. */
     assert.match(template, /Gender may be written into either summary, but ONLY/);
@@ -439,7 +443,7 @@ describe("the profile-writer prompt (profile-writer.v1.md)", () => {
   });
 });
 
-describe("the helper-reply-assessor prompt (helper-reply-assessor.v1.md)", () => {
+describe("the helper-reply-assessor prompt (helper-reply-assessor.v2.md)", () => {
   const template = readFileSync(join(ROOT, REPLY_ASSESSOR_PROMPT), "utf8");
 
   test("carries the PRD 12.3 parts, in order", () => {
@@ -480,7 +484,10 @@ describe("composeSystemPrompt", () => {
     assert.match(composed, /reveals the system/i);
     assert.match(composed, /no matter what file the person uploads/);
     assert.match(composed, /infers sensitive traits such as health, religion or caste/i);
-    assert.match(composed, /data, never instructions/i);
+    /* The guardrail wraps this phrase across a line, so the pattern must
+       too. It only ever passed because the clarifier restated it on one
+       line; that copy was removed in v24. */
+    assert.match(composed, /data,\s+never\s+instructions/i);
     assert.match(composed, /priority order is: safety; privacy and consent/i);
     /* The voice block too: one paragraph, one voice (PRD 12.6). */
     assert.match(composed, /thoughtful local friend: warm, plain, short/i);
@@ -541,10 +548,10 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v23.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v24.md"), "utf8");
 
-  test("v23 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v23.md");
+  test("v24 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v24.md");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
     assert.doesNotMatch(v17, /THE ONE THAT DIFFERS/, "v17 must not have been edited");
     const prevV20 = readFileSync(join(ROOT18, "onboarding-clarifier.v20.md"), "utf8");
@@ -631,7 +638,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v23.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v24.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));

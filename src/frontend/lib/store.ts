@@ -1632,11 +1632,16 @@ export function myQuestions() {
         : notified.length === 0 && responses.length === 1 ? responses[0].person
         : null;
 
+      /* Already in the case it is read in - "Posted to locals of
+         Koramangala". The screen used to lowercase this whole string to
+         make it follow "Posted to", which also lowercased the area:
+         "locals of koramangala". A place name is a proper noun wherever
+         it appears. */
       const postedTo = single
         ? single.displayName
         : area
-          ? `Locals of ${area.name}`
-          : "Locals in your city";
+          ? `locals of ${area.name}`
+          : "locals in your city";
 
       return {
         request: r,

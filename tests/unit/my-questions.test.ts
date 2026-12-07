@@ -59,7 +59,10 @@ describe("the chat screen", () => {
   });
 
   test("who it went to is named either way", () => {
-    assert.match(STORE, /Locals of \$\{area\.name\}/);
+    assert.match(STORE, /locals of \$\{area\.name\}/);
+    /* lower case on purpose: it reads "Posted to locals of Koramangala".
+       The screen used to lowercase the whole string, which also
+       lowercased the area name. */
     assert.match(STORE, /single\s*\?\s*single\.displayName/);
   });
 
