@@ -155,13 +155,58 @@ describe("both forms validate, and neither reads Google", () => {
     assert.match(FIELDS, /or take one of these instead/);
   });
 
-  test("the calendar is still WRITE-ONLY: PRD 10.3 is not quietly broken", () => {
-    /* The PM asked for calendar visibility too. That needs a third grant
-       and a change to a stated privacy rule, so it is NOT in this change
-       and must not arrive by accident. */
-    assert.ok(!/calendar\.readonly|freeBusy|freebusy/i.test(GCAL),
-      "a read scope appeared without the PRD 10.3 decision being made");
-    assert.ok(!/calendar\.readonly|freeBusy/i.test(FIELDS),
-      "the clash check must run on Ally's own slots only");
+  /* This test used to assert that Ally read NOTHING from the calendar,
+     to stop a read arriving by accident while PRD 10.3 still said so. The
+     PM has since decided otherwise, explicitly - "provide user's calenday
+     visibility into rythm else user might book at conflicting slot" - so
+     the gate now guards the ENVELOPE of that read instead of forbidding
+     it. Each line below is a limit that must not quietly widen. */
+
+  test("the read is FREEBUSY, never calendar.readonly", () => {
+    /* freebusy can return only start and end. It cannot return a title, a
+       guest or a location - enforced by Google, so no bug of ours can
+       widen it. calendar.readonly would hand Ally the contents of every
+       meeting to answer "is Friday 7pm free?". */
+    /* Comments stripped: the header explains WHY it is not readonly, and
+       matching that prose is not a test. */
+    /* Block comments only, and line comments that START a line: a
+       bare //.* also eats the "//" inside an https:// URL. */
+    const code = GCAL.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    assert.match(code, /auth\/calendar\.freebusy/);
+    assert.ok(!/calendar\.readonly/.test(code), "readonly is too much for a clash check");
+  });
+
+  test("nothing stores a title, because nothing can receive one", () => {
+    const TYPES = F("lib", "types.ts");
+    const block = /export interface BusyBlock \{[\s\S]*?\}/.exec(TYPES)?.[0] ?? "";
+    assert.ok(block.length > 0, "BusyBlock must exist");
+    for (const field of ["title", "summary", "description", "location", "attendee"]) {
+      assert.ok(!new RegExp(field, "i").test(block), `BusyBlock must not carry ${field}`);
+    }
+    assert.match(block, /start: string/);
+    assert.match(block, /end: string/);
+  });
+
+  test("it is a THIRD grant: granting one never grants another", () => {
+    const STORE = F("lib", "store.ts");
+    assert.match(STORE, /kind: "write" \| "busy"/);
+    /* Revoking the read must leave the write alone, and vice versa. */
+    assert.match(STORE, /export function revokeBusyGrant/);
+    assert.match(STORE, /g\.userId === userId && g\.kind === "busy"/);
+  });
+
+  test("the screen works without the grant, and says what it can see", () => {
+    const PAGE2 = F("app", "(app)", "rhythm", "page.tsx");
+    assert.match(PAGE2, /seesCalendarBusy\(\)/);
+    assert.match(PAGE2, /seesBusy \? busyAsWeekly\(busyBlocks\(\)\) : \[\]/,
+      "no grant means no busy windows, not a broken screen");
+  });
+
+  test("a calendar clash is raised softly; only Ally's own slots are stated as fact", () => {
+    /* A block folded onto a weekday was true of ONE week. Saying "you
+       already have something every Friday" would overclaim. */
+    assert.match(FIELDS, /notice notice-info/);
+    assert.match(FIELDS, /a one-off is not every week/);
+    assert.match(FIELDS, /It\s*\n?\s*cannot see what it was/);
   });
 });

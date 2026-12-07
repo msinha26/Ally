@@ -17,10 +17,26 @@
       sign-in URL never carries it. Requesting calendar access to sign up is
       exactly the pattern PRD 8.7 is drawn against.
 
-   2. Ally READS NOTHING from the calendar (section 3.1, PRD 10.3). The only
-      verbs below are POST (the event) and DELETE (an event Ally itself
-      created). There is no GET against www.googleapis.com anywhere in this
-      module, and a review would reject one.
+   2. Ally reads ONLY when and where it is busy, and only on a separate
+      consent. Until 2026-12-07 this rule read "Ally READS NOTHING from the
+      calendar (section 3.1, PRD 10.3)" and was true. The PM then decided
+      otherwise, explicitly - "provide user's calenday visibility into
+      rythm else user might book at conflicting slot" - so the rule is now
+      the ENVELOPE of that read:
+
+        - the scope is calendar.freebusy, which can return only the start
+          and end of blocks. A title, a guest, a location or a description
+          cannot come back through it. That limit is Google's, so no bug
+          here can widen it; calendar.readonly is forbidden.
+        - it is a THIRD grant with its own consent, never requested at
+          sign-in and never bundled with the write grant. Granting one
+          does not grant the other and revoking one does not revoke the
+          other (PRD 8.7).
+        - the rhythm screen works without it, falling back to Ally's own
+          slots, and says which it is looking at.
+
+      The write path is unchanged: POST the event, DELETE an event Ally
+      itself created.
 
    3. One event per slot, after a yes (section 3.2). The body is exactly the
       spec's: weekly RRULE, Asia/Kolkata, a popup reminder an hour before,
@@ -49,6 +65,78 @@ import {
 } from "./google-oauth.ts";
 
 export const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
+
+/* READING the calendar, which Ally did not do until now.
+ *
+ * PM 2026-12-07: "provide user's calenday visibility into rythm else user
+ * might book at conflicting slot." This reverses a stated rule -
+ * rhythm-and-calendar.md 3.1 and PRD 10.3 both said "Reads: Nothing" - so
+ * it is the PM's decision, taken explicitly, and it is implemented as
+ * narrowly as Google allows.
+ *
+ * calendar.freebusy, NOT calendar.readonly. The freebusy scope can return
+ * only the START and END of blocks of time. It cannot return a title, a
+ * guest, a location or a description - that is enforced by Google, not by
+ * our restraint, so no bug of ours can widen it. calendar.readonly would
+ * have given Ally the contents of every meeting the person has, to answer
+ * the question "is 7pm on Friday free?", which it does not need to know.
+ *
+ * A THIRD grant, and its own consent. It is never requested at sign-in,
+ * never bundled with the write grant, and the rhythm screen works without
+ * it - the clash check simply falls back to Ally's own slots and says so
+ * (PRD 8.7: one consent never implies another). */
+export const CALENDAR_BUSY_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
+
+const FREEBUSY_ENDPOINT = "https://www.googleapis.com/calendar/v3/freeBusy";
+
+/** A block of time the person is not free. START AND END ONLY — there is
+    no title field here, and there is nowhere for one to arrive from. */
+export interface BusyWindow {
+  start: string;
+  end: string;
+}
+
+/**
+ * Ask Google which blocks are taken between two instants.
+ *
+ * Returns [] on any failure, which is the safe direction: a calendar Ally
+ * cannot read is a calendar it must not claim is empty OR claim is full.
+ * The caller shows the clash check it can actually back up.
+ */
+export async function fetchBusyWindows(args: {
+  accessToken: string;
+  timeMin: string;
+  timeMax: string;
+}): Promise<BusyWindow[]> {
+  try {
+    const res = await fetch(FREEBUSY_ENDPOINT, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${args.accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        timeMin: args.timeMin,
+        timeMax: args.timeMax,
+        timeZone: SLOT_TIME_ZONE,
+        items: [{ id: "primary" }],
+      }),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      calendars?: Record<string, { busy?: Array<{ start?: string; end?: string }> }>;
+    };
+    const busy = data.calendars?.primary?.busy ?? [];
+    /* Mapped field by field rather than spread, so that if Google ever
+       adds a field to these objects it does not travel any further. */
+    return busy
+      .filter((b): b is { start: string; end: string } =>
+        typeof b.start === "string" && typeof b.end === "string")
+      .map((b) => ({ start: b.start, end: b.end }));
+  } catch {
+    return [];
+  }
+}
 export const CALENDAR_STATE_COOKIE = "ally_gcal_state";
 export const CALENDAR_VERIFIER_COOKIE = "ally_gcal_verifier";
 /** The pending slot rides in the state itself, so no extra cookie is needed
@@ -81,12 +169,15 @@ export function calendarConsentUrl(args: {
   origin: string;
   state: string;
   codeChallenge: string;
+  /** Which permission to ask for. Defaults to the write scope, so an
+      existing caller cannot accidentally request the read. */
+  scope?: string;
 }): string {
   const params = new URLSearchParams({
     client_id: args.config.clientId,
     redirect_uri: calendarCallbackUrl(args.origin),
     response_type: "code",
-    scope: CALENDAR_SCOPE,
+    scope: args.scope ?? CALENDAR_SCOPE,
     state: args.state,
     code_challenge: args.codeChallenge,
     code_challenge_method: "S256",
@@ -107,15 +198,19 @@ export { pkcePair, randomState };
  * back, so the slot id is bound to the random half by position, and the
  * callback checks BOTH halves before anything is written.
  */
-export function encodeCalendarState(slotId: string | null): string {
-  return `${slotId ?? ""}.${randomState()}`;
+export function encodeCalendarState(slotId: string | null, kind: "write" | "busy" = "write"): string {
+  /* The KIND rides in the state too, so the callback can never mistake a
+     read grant for a write one and save the wrong permission. */
+  return `${slotId ?? ""}.${kind}.${randomState()}`;
 }
 
-export function parseCalendarState(state: string): { slotId: string | null } {
-  const idx = state.indexOf(".");
-  if (idx < 0) return { slotId: null };
-  const slotId = state.slice(0, idx);
-  return { slotId: slotId || null };
+export function parseCalendarState(state: string): { slotId: string | null; kind: "write" | "busy" } {
+  const parts = state.split(".");
+  if (parts.length < 2) return { slotId: null, kind: "write" };
+  const slotId = parts[0] || null;
+  /* States minted before the kind existed have a random second part, so
+     anything that is not exactly "busy" is the write grant. */
+  return { slotId, kind: parts[1] === "busy" ? "busy" : "write" };
 }
 
 /* ------------------------------------------------------- token exchange -- */

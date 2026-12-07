@@ -15,11 +15,13 @@ import type { SlotWindow } from "@/lib/rules";
  *  the only honest choices are to move it or to drop it.
  */
 export function AddSlot({
-  placeId, title, existing, startOpen = false,
+  placeId, title, existing, busy, startOpen = false,
 }: {
   placeId: string;
   title: string;
   existing: SlotWindow[];
+  /** Calendar blocks, when the person has let Ally see them. */
+  busy?: SlotWindow[];
   /** Opened already, when the person arrived here by pressing
       "+ Add to rhythm" on a pick card. */
   startOpen?: boolean;
@@ -66,6 +68,7 @@ export function AddSlot({
         {/* Its own id goes in, so it never reports clashing with itself. */}
         <SlotFields
           existing={existing}
+          busy={busy}
           slotId={mine.id}
           weekday={mine.weekday}
           startTime={mine.startTime}
@@ -95,7 +98,7 @@ export function AddSlot({
       <input type="hidden" name="title" value={title} />
       <strong style={{ fontSize: 14, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{title}</strong>
 
-      <SlotFields existing={existing} />
+      <SlotFields existing={existing} busy={busy} />
 
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>Cancel</button>

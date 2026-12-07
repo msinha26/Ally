@@ -175,6 +175,25 @@ export interface CalendarGrant {
   /** AES-256-GCM ciphertext, format set by encryptRefreshToken. */
   encryptedRefreshToken: string;
   grantedAt: string;
+  /** Which permission this row is.
+   *
+   *  "write" is the original: one event per slot, reading nothing.
+   *  "busy" is the freebusy read added on 2026-12-07 so the rhythm screen
+   *  can see a clash. They are SEPARATE ROWS on purpose - granting one
+   *  must never imply the other (PRD 8.7), and revoking one must not take
+   *  the other with it. Absent means "write", so rows written before this
+   *  existed keep their meaning. */
+  kind?: "write" | "busy";
+}
+
+/** A block of time the person is not free, cached from Google's freebusy
+    endpoint. START AND END ONLY: there is no title field, because the
+    freebusy scope cannot return one. */
+export interface BusyBlock {
+  userId: string;
+  start: string;
+  end: string;
+  fetchedAt: string;
 }
 
 export interface Profile {

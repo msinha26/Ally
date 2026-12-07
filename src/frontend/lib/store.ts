@@ -34,7 +34,7 @@ import {
   eventsClient, geocodingClient, placesClient, routesClient,
 } from "./integrations/index.ts";
 import type {
-  Account, AllyRequest, CalendarGrant, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
+  Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
   PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
@@ -53,6 +53,8 @@ interface State {
       live grant is written only by the calendar callback route, and the
       token in it is already encrypted (rhythm-and-calendar.md 3.3). */
   calendarGrants: CalendarGrant[];
+  /** Start/end only — see saveBusyBlocks. */
+  busyBlocks: BusyBlock[];
   /** Who the store is acting for. See actingUserId(). */
   actingUserId: string;
   /** Per request: the landmark the person said they are asking from, if any.
@@ -131,6 +133,7 @@ function build(): State {
     confirmTokens: [],
     outbox: [],
     calendarGrants: [],
+    busyBlocks: [],
     actingUserId: "",
     askingFrom: {},
     candidateIds: {},
@@ -1534,6 +1537,18 @@ function reasonText(r: rules.HelperSkipReason, areaName: string): string {
   return m[r];
 }
 
+/** Whether the person READING is a woman, for the one control that needs
+ *  to know: the women-only audience option.
+ *
+ *  PM 2026-12-07 asked what decides that option. It was offered to
+ *  everyone, so a man could ask to be answered only by women - the one
+ *  direction it must not work in. This gates it, through the same
+ *  predicate the matcher uses: a boolean out, never the value, and the
+ *  caller cannot learn anything else (constitution rule 3). */
+export function viewerIsWoman(): boolean {
+  return isWoman(actingUserId());
+}
+
 /** The ONLY reader of gender anywhere, and it returns a boolean. */
 function isWoman(uid: string): boolean {
   return db().privateAttributes.find((p) => p.userId === uid)?.gender === "woman";
@@ -2335,21 +2350,55 @@ export function connectCalendar(slotId: string, eventId?: string): RhythmSlot | 
  * (lib/google-calendar.ts); this store never sees the plaintext, so nothing
  * downstream can leak it. One row per person: a re-grant replaces it.
  */
-export function saveCalendarGrant(userId: string, encryptedRefreshToken: string): void {
-  const existing = db().calendarGrants.find((g) => g.userId === userId);
+export function saveCalendarGrant(
+  userId: string,
+  encryptedRefreshToken: string,
+  kind: "write" | "busy" = "write",
+): void {
+  const existing = db().calendarGrants.find((g) => g.userId === userId && (g.kind ?? "write") === kind);
   if (existing) {
     existing.encryptedRefreshToken = encryptedRefreshToken;
     existing.grantedAt = nowIso();
     return;
   }
-  db().calendarGrants.push({
-    userId, encryptedRefreshToken, grantedAt: nowIso(),
-  });
+  db().calendarGrants.push({ userId, encryptedRefreshToken, grantedAt: nowIso(), kind });
 }
 
-/** The encrypted token, for the one caller that needs it: the write path. */
-export function calendarGrant(userId: string): CalendarGrant | null {
-  return db().calendarGrants.find((g) => g.userId === userId) ?? null;
+/** The encrypted token for one permission. Rows written before the two
+    were separated have no kind and are the WRITE grant. */
+export function calendarGrant(userId: string, kind: "write" | "busy" = "write"): CalendarGrant | null {
+  return db().calendarGrants.find((g) => g.userId === userId && (g.kind ?? "write") === kind) ?? null;
+}
+
+/* ------------------------------------------------ what the calendar says -- */
+
+/* PM 2026-12-07: "provide user's calenday visibility into rythm else user
+   might book at conflicting slot."
+
+   Busy blocks are cached here as START AND END ONLY. Nothing stores a
+   title, a guest or a location, because the freebusy scope Ally asks for
+   cannot return them - the limit is Google's, not a promise of ours. The
+   rhythm screen says "something in your calendar", never what. */
+
+export function saveBusyBlocks(userId: string, blocks: Array<{ start: string; end: string }>): void {
+  db().busyBlocks = db().busyBlocks.filter((b) => b.userId !== userId);
+  const at = nowIso();
+  for (const b of blocks) db().busyBlocks.push({ userId, start: b.start, end: b.end, fetchedAt: at });
+}
+
+export function busyBlocks(): BusyBlock[] {
+  return db().busyBlocks.filter((b) => b.userId === actingUserId());
+}
+
+/** True once the person has let Ally see when they are busy. */
+export function seesCalendarBusy(): boolean {
+  return calendarGrant(actingUserId(), "busy") !== null;
+}
+
+/** Revoking the READ leaves the write grant, and vice versa. */
+export function revokeBusyGrant(userId: string): void {
+  db().calendarGrants = db().calendarGrants.filter((g) => !(g.userId === userId && g.kind === "busy"));
+  db().busyBlocks = db().busyBlocks.filter((b) => b.userId !== userId);
 }
 
 /**

@@ -16,9 +16,9 @@ import { NextResponse } from "next/server";
 import * as store from "@/lib/store";
 import { requireUser } from "@/lib/session";
 import {
-  CALENDAR_STATE_COOKIE, CALENDAR_VERIFIER_COOKIE, CALENDAR_FLOW_TTL_S,
-  calendarConfigured, calendarConsentUrl, encodeCalendarState,
-  pkcePair,
+  CALENDAR_BUSY_SCOPE, CALENDAR_STATE_COOKIE, CALENDAR_VERIFIER_COOKIE,
+  CALENDAR_FLOW_TTL_S, calendarConfigured, calendarConsentUrl,
+  encodeCalendarState, pkcePair,
 } from "@/lib/google-calendar";
 import { googleOAuthConfig } from "@/lib/google-oauth";
 
@@ -39,9 +39,15 @@ export async function GET(request: Request) {
     slotId = slot.id;
   }
 
+  /* ?read=1 asks for the FREEBUSY scope instead of the write one: "let
+     Ally see when I'm busy" on the rhythm screen (PM 2026-12-07). A
+     separate ask, a separate grant, and never bundled with the write. */
+  const wantsRead = new URL(request.url).searchParams.get("read") === "1";
+  const kind = wantsRead ? "busy" : "write";
+
   const config = googleOAuthConfig()!;
   const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || new URL(request.url).origin;
-  const state = encodeCalendarState(slotId);
+  const state = encodeCalendarState(slotId, kind);
   const { verifier, challenge } = pkcePair();
 
   const jar = await cookies();
@@ -55,6 +61,9 @@ export async function GET(request: Request) {
   });
 
   return NextResponse.redirect(
-    calendarConsentUrl({ config, origin, state, codeChallenge: challenge }),
+    calendarConsentUrl({
+      config, origin, state, codeChallenge: challenge,
+      ...(wantsRead ? { scope: CALENDAR_BUSY_SCOPE } : {}),
+    }),
   );
 }

@@ -95,7 +95,13 @@ export async function askAction(formData: FormData) {
     modeRaw === "company" ? "company" : modeRaw === "housing" ? "housing" : undefined;
 
   const areaId = String(formData.get("areaId") ?? "") || undefined;
-  const budgetRaw = String(formData.get("budgetMinor") ?? "");
+  /* Rupees on the form, paise in the store (PM 2026-12-07: the box asked
+     for paise and showed 500000 for Rs 5,000). Money is an integer of
+     minor units everywhere below this line, never a float. */
+  const rupeesRaw = String(formData.get("budgetRupees") ?? "");
+  const budgetRaw = rupeesRaw.trim() === ""
+    ? ""
+    : String(Math.round(Number(rupeesRaw) * 100));
   const audience = String(formData.get("audience") ?? "anyone") as "anyone" | "women_only" | "custom";
 
   const { request } = await store.createRequest({
@@ -501,6 +507,15 @@ export async function updateSlotAction(formData: FormData) {
   });
   revalidatePath("/rhythm");
   revalidatePath("/me/progress");
+}
+
+/** Stop reading the calendar. Deletes the read token AND the cached busy
+    blocks, and leaves the WRITE grant alone - the two are separate
+    permissions and revoking one must not revoke the other (PRD 8.7). */
+export async function stopSeeingBusyAction() {
+  const { account } = await requireUser();
+  store.revokeBusyGrant(account.userId);
+  revalidatePath("/rhythm");
 }
 
 export async function removeSlotAction(formData: FormData) {

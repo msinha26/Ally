@@ -7,7 +7,7 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { askAction } from "@/lib/actions";
-import { profile, searchAreaId } from "@/lib/store";
+import { profile, searchAreaId, viewerIsWoman } from "@/lib/store";
 import * as areas from "@/lib/areas";
 
 export default async function AskEntryPage({
@@ -23,6 +23,8 @@ export default async function AskEntryPage({
 
   const { mode, area } = await searchParams;
   const p = profile();
+  /* Gates the women-only option below. A boolean, never the value. */
+  const asksAsWoman = viewerIsWoman();
 
   const heading =
     mode === "company" ? "Find company"
@@ -60,28 +62,52 @@ export default async function AskEntryPage({
           </select>
         </label>
 
-        <label className="field">
-          Budget for this time
-          <input
-            name="budgetMinor"
-            className="input"
-            type="number"
-            inputMode="numeric"
-            defaultValue={p.budgetDefaultMinor ?? ""}
-            step={1000}
-          />
-          <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-            In paise. Your usual is ₹{((p.budgetDefaultMinor ?? 0) / 100).toFixed(0)}. A change here
-            applies to this request only.
-          </span>
-        </label>
+        {/* PM 2026-12-07: "Why is budget by default populated here? There
+            could be so many questions for which budget is not required ...
+            Only in case of housing, budget is required, or maybe to find
+            any cafes nearby or to find any eateries nearby."
+
+            It was on every ask, including "Is 4th Street safe at night?",
+            where there is nothing to spend. Budget RANKS PLACES - it is an
+            input to the fit score - so it belongs where Ally is going to
+            return places, and nowhere else. A question put to people has
+            no price.
+
+            It also asked for PAISE and showed the raw figure: ₹5,000 was
+            rendered as "500000" in the box. Nobody budgets in paise. The
+            box is rupees now and the conversion happens on the way in. */}
+        {(mode === undefined || mode === "housing") && (
+          <label className="field">
+            Budget for this one
+            <input
+              name="budgetRupees"
+              className="input"
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={100}
+              defaultValue={p.budgetDefaultMinor !== null ? Math.round(p.budgetDefaultMinor / 100) : ""}
+            />
+            <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+              In rupees. Your usual is ₹{((p.budgetDefaultMinor ?? 0) / 100).toLocaleString("en-IN")}.
+              A change here applies to this request only.
+            </span>
+          </label>
+        )}
 
         {(mode === "company" || mode === "ask_locals" || mode === "housing") && (
           <label className="field">
             Who would you like to hear from?
             <select name="audience" className="select" defaultValue="anyone">
               <option value="anyone">Anyone</option>
-              <option value="women_only">Women only</option>
+              {/* PM 2026-12-07 asked what decides this. It was offered to
+                  EVERYONE and filtered the people who answer by their
+                  stored gender - so a man could ask to be answered only by
+                  women, which is the one direction this control must not
+                  work in. It is now offered only to a woman, read through
+                  the same single predicate the matcher uses, which returns
+                  a boolean and never the value (constitution rule 3). */}
+              {asksAsWoman && <option value="women_only">Women only</option>}
             </select>
           </label>
         )}

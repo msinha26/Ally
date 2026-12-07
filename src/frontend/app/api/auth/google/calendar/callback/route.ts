@@ -26,7 +26,7 @@ import { sessionAccount } from "@/lib/auth";
 import * as store from "@/lib/store";
 import {
   CALENDAR_STATE_COOKIE, CALENDAR_VERIFIER_COOKIE,
-  createWeeklyEvent, exchangeCalendarCode, parseCalendarState,
+  createWeeklyEvent, exchangeCalendarCode, fetchBusyWindows, parseCalendarState,
   refreshAccessToken,
 } from "@/lib/google-calendar";
 import { googleOAuthConfig } from "@/lib/google-oauth";
@@ -63,7 +63,37 @@ export async function GET(request: Request) {
 
   const origin = process.env.NEXT_PUBLIC_APP_URL?.trim() || url.origin;
 
-  const { slotId } = parseCalendarState(state);
+  const { slotId, kind } = parseCalendarState(state);
+
+  /* The READ grant (PM 2026-12-07). No slot is involved and nothing is
+     written to the calendar: the token is kept so the rhythm screen can
+     ask which blocks are taken, and the first answer is fetched now so
+     the screen has something the moment it loads.
+
+     Four weeks ahead is the whole window: a weekly slot repeats, so a
+     month of blocks is enough to see a clash, and asking for more would
+     be collecting what is not needed. */
+  if (kind === "busy") {
+    const tokens = await exchangeCalendarCode({ config, code, origin, verifier });
+    if ("error" in tokens) return fail();
+    store.saveCalendarGrant(account.userId, tokens.refreshToken, "busy");
+
+    const access = await refreshAccessToken({ config, refreshToken: tokens.refreshToken });
+    if (!("error" in access)) {
+      const now = new Date();
+      const until = new Date(now.getTime() + 28 * 24 * 60 * 60 * 1000);
+      const windows = await fetchBusyWindows({
+        accessToken: access.accessToken,
+        timeMin: now.toISOString(),
+        timeMax: until.toISOString(),
+      });
+      store.saveBusyBlocks(account.userId, windows);
+    }
+    /* No connectChannel: that flag is the WRITE connection, and this is
+       not it. Granting one must never read as granting the other. */
+    return done();
+  }
+
   /* No slot: this was the /me connect, and the grant alone was the point.
      The connection is recorded and the event write is left to a slot tap. */
   if (!slotId) {

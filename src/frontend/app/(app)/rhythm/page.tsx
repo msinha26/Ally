@@ -9,9 +9,12 @@
        does not imply it. */
 
 import { requireUser } from "@/lib/session";
-import { rhythm, savedPicks, weekdayName } from "@/lib/store";
-import { Empty } from "@/components/States";
-import { connectCalendarAction, removeFromCalendarAction, removeSlotAction } from "@/lib/actions";
+import { busyBlocks, rhythm, savedPicks, seesCalendarBusy, weekdayName } from "@/lib/store";
+import { busyAsWeekly } from "@/lib/rules";
+import {
+  connectCalendarAction, removeFromCalendarAction, removeSlotAction, stopSeeingBusyAction,
+} from "@/lib/actions";
+import { calendarConfigured } from "@/lib/google-calendar";
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
 
@@ -29,6 +32,10 @@ export default async function RhythmPage({
 
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   const saved = savedPicks();
+  /* Only when the person has granted the freebusy read. Without it the
+     clash check is Ally's own slots, and the card below says so. */
+  const seesBusy = seesCalendarBusy();
+  const busy = seesBusy ? busyAsWeekly(busyBlocks()) : [];
 
   return (
     <div className="wrap mid">
@@ -36,7 +43,9 @@ export default async function RhythmPage({
         <div>
           <h1 className="h1">Your rhythm</h1>
           <p className="meta" style={{ margin: 0 }}>
-            What your week looks like · {slots.length} {slots.length === 1 ? "slot" : "slots"}
+            {slots.length === 0
+              ? "Nothing in your week yet"
+              : `What your week looks like · ${slots.length} ${slots.length === 1 ? "slot" : "slots"}`}
           </p>
         </div>
       </div>
@@ -69,10 +78,18 @@ export default async function RhythmPage({
            they had just opened, to find a place to like, when the thing
            they wanted is right below: "Add anything to your rhythm" sits
            a few lines down and needs no place at all. */
-        <Empty
-          title="Your week, the parts you want to keep"
-          body="A rhythm is anything you do regularly — a café on Friday evenings, a class, a walk, a call home. Add one below, or make a place you liked a weekly slot."
-        />
+        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <strong className="h2" style={{ fontSize: 15 }}>No rhythm yet</strong>
+          <span className="muted" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
+            A rhythm is the handful of things you do every week — a café on Friday evenings, a
+            class, a walk, a call home. It does not have to be a place.
+          </span>
+          <span className="muted" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
+            Add one below and Ally will remind you before it, and can put it in your calendar if
+            you ask. It will not check up on you: once something is in your rhythm it is yours,
+            and once a month the weekly check-in asks lightly whether you are still going.
+          </span>
+        </div>
       ) : (
         slots.map((s) => (
           <div key={s.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -137,26 +154,76 @@ export default async function RhythmPage({
       )}
 
       {/* A rhythm is not only places: "Call mom" is a slot (item 18). */}
+      {/* Letting Ally see when you are busy (PM 2026-12-07: "provide
+          user's calenday visibility into rythm else user might book at
+          conflicting slot").
+
+          Its own consent, asked here and nowhere else - never at sign-in,
+          never folded into "Add to Google Calendar". The screen works
+          without it and says so, which is the point of asking rather
+          than assuming. */}
+      {calendarConfigured() && (
+        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {seesBusy ? (
+            <>
+              <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
+                <strong className="h2" style={{ fontSize: 15 }}>Ally can see when you&apos;re busy</strong>
+                <span className="pill pill-safe" style={{ marginLeft: "auto" }}>On</span>
+              </div>
+              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+                It sees only the start and end of blocks in your calendar for the next four weeks —
+                never what they are, who is in them or where. It uses them to warn you before you
+                put a slot on top of one.
+              </span>
+              <form action={stopSeeingBusyAction}>
+                <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 13 }}>
+                  Stop reading my calendar
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <strong className="h2" style={{ fontSize: 15 }}>Let Ally see when you&apos;re busy?</strong>
+              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
+                Right now a clash is only checked against the slots below, so Ally cannot tell you
+                that a Friday evening is already taken by something in your own calendar. If you
+                let it look, it sees only the start and end of blocks — never what they are, who
+                is in them or where. Separate from adding slots TO your calendar, and you can stop
+                it any time.
+              </span>
+              <a href="/api/auth/google/calendar/start?read=1" className="btn2" style={{ minHeight: 38, fontSize: 13, alignSelf: "flex-start" }}>
+                Let Ally see when I&apos;m busy
+              </a>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Arrived from a pick card's "+ Add to rhythm" (PM 2026-12-07).
           The place is already chosen; what is missing is the day and the
           time, which is exactly what this screen can show against the rest
           of the week. Opened, not folded away, because the person pressed
           a button expecting to land on something. */}
       {add && title && (
-        <AddSlot placeId={add} title={title} existing={slots} startOpen />
+        <AddSlot placeId={add} title={title} existing={slots} busy={busy} startOpen />
       )}
 
-      <AddAnything existing={slots} />
+      <AddAnything existing={slots} busy={busy} />
 
       {saved.length > 0 && (
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <strong className="h2">Make one of your saved places regular</strong>
           {saved.map((pk) => (
-            <AddSlot key={pk.id} placeId={pk.placeId ?? ""} title={pk.name} existing={slots} />
+            <AddSlot key={pk.id} placeId={pk.placeId ?? ""} title={pk.name} existing={slots} busy={busy} />
           ))}
         </div>
       )}
 
+      {/* PM 2026-12-07: the empty screen must not explain reminders and
+          calendar writes for slots that do not exist. With none, the card
+          above says what a rhythm IS and how Ally follows up, in one
+          place; this card is how it works once there is one. */}
+      {slots.length > 0 && (
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13, lineHeight: 1.6 }}>
         <strong className="h2" style={{ fontSize: 15 }}>How Ally follows up</strong>
         <span className="muted">
@@ -165,6 +232,7 @@ export default async function RhythmPage({
           check-in, it asks lightly whether you&apos;re still going.
         </span>
       </div>
+      )}
 
       {/* PM 2026-12-07: "Remove your progress sections from rythm. they
           will be added in reports." They were already on /reports, the

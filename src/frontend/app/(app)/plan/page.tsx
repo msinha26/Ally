@@ -8,7 +8,6 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, planView, seed } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
-import { AskLocalsCta } from "@/components/AskLocals";
 import { planAddCustomAction } from "@/lib/actions";
 
 /* The PM's sequence (feedback 2026-12-07): housing first, then the home,
@@ -131,14 +130,12 @@ export default async function PlanPage() {
         </div>
       )}
 
-      {/* ONE ask-locals, for the plan (item 17). It used to sit on every step,
-          which made the same offer five times over and read as a dead end
-          rather than an option. */}
-      <AskLocalsCta
-        question="I have questions about my settle-in plan"
-        note="People who live near you see your question. Nobody is contacted until you tap."
-      />
-
+      {/* PM 2026-12-07: "remove ask locals from settle in plan screem".
+          It had already been cut from five copies to one (item 17); this
+          takes the last. The plan is a checklist of things Ally itself
+          has checked for this city, and a standing offer to go and ask
+          someone else sat oddly under it. Asking locals is a whole
+          screen of its own, reachable from Home and from the ask bar. */}
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         Every step here comes from Ally&apos;s own checked content for {cityName}, with a named owner
         and a review date. Timings are suggestions, not deadlines. Anything here you would rather ask

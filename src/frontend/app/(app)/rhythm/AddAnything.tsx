@@ -12,7 +12,11 @@ import { addSlotAction } from "@/lib/actions";
 import { SlotFields } from "./SlotFields";
 import type { SlotWindow } from "@/lib/rules";
 
-export function AddAnything({ existing }: { existing: SlotWindow[] }) {
+export function AddAnything({ existing, busy }: {
+  existing: SlotWindow[];
+  /** Calendar blocks, when the person has let Ally see them. */
+  busy?: SlotWindow[];
+}) {
   const [open, setOpen] = useState(false);
   /* PM 2026-12-07: "Text is bad. It cold be sophestocated as - add another
      to rythm or something similar." "Add anything to your rhythm" was
@@ -56,7 +60,7 @@ export function AddAnything({ existing }: { existing: SlotWindow[] }) {
         </span>
       </label>
 
-      <SlotFields existing={existing} weekday={0} startTime="19:00" endTime="19:30" />
+      <SlotFields existing={existing} busy={busy} weekday={0} startTime="19:00" endTime="19:30" />
 
       {/* PM 2026-12-07: "While adding to rythm - cancel and add". The only
           way out of this form was the × in its corner; the other add form

@@ -291,6 +291,65 @@ export function freeSlotsNear(
   return out;
 }
 
+/* A rhythm slot repeats WEEKLY; a calendar block happens ONCE, on a date.
+ * To compare them, each block is folded onto the weekday it falls on.
+ *
+ * PM 2026-12-07: "provide user's calenday visibility into rythm else user
+ * might book at conflicting slot."
+ *
+ * Folding loses information on purpose, and the screen must not overclaim
+ * because of it: a dentist on one Friday becomes "Friday 16:00-17:00 has
+ * something in your calendar", which is true of that Friday and not of
+ * every Friday. So these are reported as a SOFT clash - something to look
+ * at - and never as the firm "you already have X here" that Ally's own
+ * weekly slots get. They also carry no title: the freebusy scope cannot
+ * return one, so there is none to leak.
+ *
+ * Times are read in Asia/Kolkata, the one timezone Ally runs in
+ * (constitution rule 10), so a block is folded onto the day the person
+ * actually lives it rather than onto a UTC day.
+ */
+export function busyAsWeekly(
+  blocks: ReadonlyArray<{ start: string; end: string }>,
+): SlotWindow[] {
+  const out: SlotWindow[] = [];
+  const fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+  });
+  const DAY: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+  const read = (iso: string): { weekday: number; hhmm: string } | null => {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return null;
+    const parts = fmt.formatToParts(d);
+    const wd = DAY[parts.find((p) => p.type === "weekday")?.value ?? ""];
+    const hh = parts.find((p) => p.type === "hour")?.value;
+    const mm = parts.find((p) => p.type === "minute")?.value;
+    if (wd === undefined || !hh || !mm) return null;
+    return { weekday: wd, hhmm: `${hh}:${mm}` };
+  };
+
+  for (const b of blocks) {
+    const from = read(b.start);
+    const to = read(b.end);
+    if (!from || !to) continue;
+    /* A block running past midnight would fold onto two different days.
+       Rather than invent the split, the part on the first day is kept and
+       the remainder is left alone - an overclaim is worse than a gap. */
+    const end = to.weekday === from.weekday ? to.hhmm : "23:59";
+    if (minutesOfDay(end) === null || minutesOfDay(end)! <= minutesOfDay(from.hhmm)!) continue;
+    out.push({
+      id: `busy-${b.start}`,
+      title: "something in your calendar",
+      weekday: from.weekday,
+      startTime: from.hhmm,
+      endTime: end,
+      active: true,
+    });
+  }
+  return out;
+}
+
 /* ------------------------------------------------------- housing backup -- */
 
 /* Housing sites Ally will point at when someone is still looking for a
