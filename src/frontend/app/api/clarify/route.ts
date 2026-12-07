@@ -31,7 +31,7 @@ import {
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
 import {
-  knownAreaNames, sanitizeExtracted, validSkips,
+  groundFollowUp, knownAreaNames, sanitizeExtracted, validSkips, verdictOf,
   type ClarifyResult, type FollowUp, type UpcomingQuestion,
 } from "@/lib/clarify";
 
@@ -223,6 +223,17 @@ function extractionSchema(areaNames: string[]) {
             "Never a question about health, religion or caste, and never about a field the " +
             "person has already answered (see 'What the person has already told Ally').",
         },
+        follow_up_grounds: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "The exact items follow_up refers BACK to, copied VERBATIM from the person's " +
+            "words or from 'What the person has already told Ally'. Never a paraphrase. " +
+            "Empty when the follow-up refers back to nothing - and then the follow-up may " +
+            "NOT say \"other\", \"else\", \"besides\" or \"more\". Every item is verified " +
+            "against what is actually stored; a follow-up whose grounds cannot be found is " +
+            "discarded and nothing is asked.",
+        },
         skip_questions: {
           type: "array",
           items: { type: "string" },
@@ -237,7 +248,7 @@ function extractionSchema(areaNames: string[]) {
         "profession", "native_place", "passion", "weekends", "hopes",
         "marital_status", "gender",
         "weekdays", "free_time", "moved_reason", "moved_with", "absolute_nos", "looking_for", "meeting_people",
-        "distress", "verdict", "follow_up", "skip_questions",
+        "distress", "verdict", "follow_up", "follow_up_grounds", "skip_questions",
       ],
       additionalProperties: false,
     },
@@ -404,12 +415,24 @@ export async function POST(request: Request) {
             .trim()
             .slice(0, 160)
         : "";
-    const followUp: FollowUp | null = followUpText
-      ? { gap: "model", prompt: followUpText, help: "From what you wrote — one detail Ally couldn't quite make out." }
-      : null;
+    /* PM report 2026-12-07: a follow-up may not assert a history the
+       person does not have ("Any OTHER areas you're considering?" to
+       someone never asked about areas). groundFollowUp checks the
+       model's own claim against what she actually said and drops the
+       question when it cannot be traced - see lib/clarify.ts for why
+       this is constitution rule 1, not a deterministic question rule. */
+    const grounds = Array.isArray((raw as Record<string, unknown>).follow_up_grounds)
+      ? ((raw as Record<string, unknown>).follow_up_grounds as unknown[]).map((g) => String(g))
+      : [];
+    const said = [answer, ...Object.values(answers).filter((v): v is string => typeof v === "string" && v.length > 0)];
+    const followUp: FollowUp | null = groundFollowUp(followUpText, grounds, said);
+    if (followUpText && !followUp) {
+      console.warn(`clarify: follow-up DISCARDED for question ${questionKey || "(none)"} - "${followUpText}" (grounds: ${JSON.stringify(grounds)}) refers to something the person never said; nothing was asked (PM 2026-12-07)`);
+    }
     const result: ClarifyResult = {
       extracted,
       followUp,
+      verdict: verdictOf(raw),
       source: "mistral",
       skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? []),
     };

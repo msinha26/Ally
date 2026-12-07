@@ -65,7 +65,98 @@ export interface FollowUp {
   prompt: string;
   /** One line under it: why Ally is asking. */
   help: string;
+  /** The person's own earlier words this question builds on, verified
+      against what is actually stored (groundFollowUp). Null when the
+      question refers back to nothing. Shown above the question so it
+      never refers to something the person cannot see. */
+  context?: string | null;
 }
+
+/* ------------------------------------------------- grounding a follow-up --- */
+
+/* PM report 2026-12-07 (screenshot): the follow-up "Any other areas you're
+   considering?" was shown to someone who had never named an area and was
+   never asked for one - home_area is not asked at all of a person who
+   already has a place. Verbatim: "User hasn't specified any area in the
+   destination city. User wasn't even asked to provide areas she is
+   considering. The attached question hence cant be shown if user has
+   provided no area information. Also some context must be provided in the
+   question - As per your earlier response you are looking to settle in
+   {list of areas}."
+
+   The word "other" ASSERTS she had named areas. She had not. That is an
+   unsourced statement about the person, and constitution rule 1 is
+   absolute: nothing is stated without a source. So a follow-up now has to
+   show its source, and the app checks it.
+
+   On PM rule 2026-12-04 ("NO DETERMINISTIC RULE SHOULD BE FOLLOWED IN
+   SUGGESTING NEXT OR LATER QUESTIONS"): this does not suggest, rank,
+   rewrite or topic-judge anything. It never reads the person's answer to
+   decide what to ask. It asks one question of the MODEL'S OWN OUTPUT -
+   can this claim be traced to something the person actually said? - which
+   is constitution rule 2, the answer checker, applied to a generated
+   question. A follow-up that cannot show its source is dropped; nothing
+   deterministic is put in its place. */
+
+/** Words that make a question refer BACK to something already said. A
+    question using one of these without grounds is claiming a history the
+    person does not have. */
+const BACK_REFERENCE = /\b(other|others|else|besides|additional|more|apart from|aside from|rest of)\b/i;
+
+/** Loose match: the same words, ignoring case, spacing and punctuation.
+    The model is told to copy verbatim; this forgives only formatting, so
+    a paraphrase or an invention still fails. */
+function normalise(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * Verify a model-written follow-up against what the person actually said.
+ *
+ * Returns the follow-up with its verified context, or null when it may not
+ * be shown:
+ *   - a grounds item that appears nowhere in the person's words (invented)
+ *   - no grounds at all, but the question refers back as though there were
+ *
+ * `said` is everything the person has told Ally, including this answer.
+ */
+export function groundFollowUp(
+  text: string,
+  grounds: readonly string[],
+  said: readonly string[],
+): FollowUp | null {
+  if (!text.trim()) return null;
+
+  const haystack = normalise(said.join(" | "));
+  const cleaned = grounds
+    .map((g) => String(g).replace(/[<>`*_]/g, "").replace(/\s+/g, " ").trim())
+    .filter((g) => g.length > 0 && g.length <= 80)
+    .slice(0, 8);
+
+  /* An invented ground is the worse failure: the question would quote the
+     person saying something they never said. Drop the whole follow-up. */
+  for (const g of cleaned) {
+    const n = normalise(g);
+    if (!n || !haystack.includes(n)) return null;
+  }
+
+  if (cleaned.length === 0) {
+    /* No source, so the question may not imply one. */
+    if (BACK_REFERENCE.test(text)) return null;
+    return { gap: "model", prompt: text, help: FOLLOW_UP_HELP, context: null };
+  }
+
+  return {
+    gap: "model",
+    prompt: text,
+    help: FOLLOW_UP_HELP,
+    context: `Earlier you told Ally: ${cleaned.join(", ")}.`,
+  };
+}
+
+/** The one line under every follow-up. */
+export const FOLLOW_UP_HELP =
+  "From what you wrote \u2014 one detail Ally couldn't quite make out.";
 
 /** What the clarify API route returns. */
 export interface ClarifyResult {
@@ -80,6 +171,23 @@ export interface ClarifyResult {
   source: "mistral" | "none";
   /** True only when the answer signalled real distress (PRD 8.6). */
   distress?: boolean;
+  /** How well the answer answered the question. Null when the call could
+      not answer.
+
+      PM report 2026-12-07, verbatim: "The answer user provided didn't
+      actually answer the qustion. Yet when save was pressed, the answer
+      was saved and user was able to navigate to next screen. Ideally,
+      system must prompt the user on the same screen to provide a valid
+      ad clear response that answers the question."
+
+      The verdict existed since v17 but never left the server: it only
+      stopped fields being PINNED. Whether the person could ADVANCE hung
+      entirely on the model having written a follow-up, so a vague answer
+      with no follow-up walked straight through - and a follow-up REPLY
+      was never checked at all, because a follow-up may not chain a
+      second one. Now the verdict reaches the page and the page holds
+      the screen. */
+  verdict?: "complete" | "partial" | "vague" | "silent" | null;
   /** Wired questions to skip because the review said they are already
       answered. Keys only, structurally validated by validSkips. */
   skip?: string[];

@@ -188,7 +188,7 @@ describe("the versioned prompt file", () => {
     assert.ok(v18.includes("mashed keyboard"), "v18 carries the v17 nonsense case");
     assert.ok(v18.includes("PIN NOTHING"), "v18 carries the v17 pin-nothing rule");
     assert.ok(v18.includes("profession        ->  occupation"), "v18 adds the field->key mapping");
-    assert.match(template, /onboarding-clarifier\.v21/);
+    assert.match(template, /onboarding-clarifier\.v22/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -538,19 +538,19 @@ describe("the clarifier prompt, v17", () => {
 });
 
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
-describe("the clarifier prompt, v19", () => {
+describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const v19 = readFileSync(join(ROOT18, "onboarding-clarifier.v21.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v22.md"), "utf8");
 
-  test("v21 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v21.md");
+  test("v22 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v22.md");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
     assert.doesNotMatch(v17, /THE ONE THAT DIFFERS/, "v17 must not have been edited");
     const prevV20 = readFileSync(join(ROOT18, "onboarding-clarifier.v20.md"), "utf8");
     assert.match(prevV20, /that is not in its list is never\s+returned/, "v20 keeps its own wording");
     const prevV18 = readFileSync(join(ROOT18, "onboarding-clarifier.v18.md"), "utf8");
     assert.match(prevV18, /profession\s*->\s*occupation/, "v18 keeps its own rule");
-    assert.doesNotMatch(prevV18, /weekdays\s*->\s*weekdays/, "v18 predates the v19 fields");
+    assert.doesNotMatch(prevV18, /weekdays\s*->\s*weekdays/, "v18 predates the live fields");
   });
 
   /* The live defect: `profession` is the ONLY extractable schema field whose
@@ -560,28 +560,48 @@ describe("the clarifier prompt, v19", () => {
      saying it. Reproduced against the live model before the fix, and all
      five keys skipped after it. */
   test("the mapping names profession -> occupation explicitly", () => {
-    assert.match(v19, /IF YOU PIN A VALUE, NAME THE QUESTION THAT ASKS FOR IT/);
-    assert.match(v19, /profession\s*->\s*occupation/);
-    assert.match(v19, /If you pin profession, you MUST name\s+occupation in skip_questions/);
+    assert.match(live, /IF YOU PIN A VALUE, NAME THE QUESTION THAT ASKS FOR IT/);
+    assert.match(live, /profession\s*->\s*occupation/);
+    assert.match(live, /If you pin profession, you MUST name\s+occupation in skip_questions/);
   });
 
   test("the spouse-transfer case is worked through, not just stated", () => {
-    assert.match(v19, /\["moved_reason", "moved_with", "occupation"\]/);
-    assert.match(v19, /Naming only some of them is the common failure/);
+    assert.match(live, /\["moved_reason", "moved_with", "occupation"\]/);
+    assert.match(live, /Naming only some of them is the common failure/);
   });
 
   /* The mapping must stay complete: every field the route can extract has to
      appear in the prompt's table, or the next added field repeats this bug. */
+  test("v21 predates the grounds rule; v22 adds it (PRD 12.8)", () => {
+    const v21 = readFileSync(join(ROOT18, "onboarding-clarifier.v21.md"), "utf8");
+    assert.ok(!/follow_up_grounds/.test(v21), "v21 is kept as it was");
+    assert.ok(live.includes("follow_up_grounds"), "v22 adds the grounds field");
+    assert.ok(live.includes("GROUNDS - every follow-up must be able to show its source"));
+  });
+
+  test("the grounds rule names the live defect it exists to stop (PM 2026-12-07)", () => {
+    /* The exact question from the PM's screenshot, and the exact reason
+       it was unaskable: she was never asked about areas at all. */
+    assert.ok(live.includes("Any other areas you're considering?"));
+    assert.ok(live.includes("there was nothing to be \"other\" to"));
+    assert.ok(
+      live.includes("Which areas are you considering?"),
+      "the prompt must show the askable plain form, not just forbid the bad one",
+    );
+  });
+
   test("every extractable field appears in the prompt's mapping table", () => {
     const route = readFileSync(
       join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "clarify", "route.ts"),
       "utf8",
     );
     const required = /required: \[([\s\S]*?)\]/.exec(route)![1];
-    const meta = new Set(["distress", "verdict", "follow_up", "skip_questions"]);
+    /* follow_up_grounds is metadata about the QUESTION, like follow_up -
+       not a profile field anyone pins, so it has no mapping-table row. */
+    const meta = new Set(["distress", "verdict", "follow_up", "follow_up_grounds", "skip_questions"]);
     const fields = [...required.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter((f) => !meta.has(f));
     assert.ok(fields.length > 5, "parsed too few fields — the regex drifted");
-    const table = /pinned field[\s\S]*?\n\n/.exec(v19)![0];
+    const table = /pinned field[\s\S]*?\n\n/.exec(live)![0];
     const missing = fields.filter((f) => !new RegExp(`\\b${f}\\s*->`).test(table));
     assert.deepEqual(missing, [], `fields missing from the prompt's mapping table: ${missing.join(", ")}`);
   });

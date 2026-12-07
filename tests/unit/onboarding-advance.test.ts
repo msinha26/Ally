@@ -1,0 +1,125 @@
+/* The flow never wraps back to question 1.
+ *
+ * PM report 2026-12-07, verbatim: "After user answered the question -->
+ * 'What are you looking from the app', the user was automatically taken to
+ * the 1st question --> tell me your name. IT MUST NOT HAPPEN. ONCE ALL
+ * ONBOARDING QUESTIONS ARE ANSWERED BY USER, USER MUST SEE HIS / HER
+ * PROFILE AND SUMMARY SUMMARY WHICH HE/SHE CAN APPROVE."
+ */
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { QUESTIONS, screenFlow, type Answers, type Question } from "../../src/frontend/lib/onboarding.ts";
+
+const PAGE = readFileSync(
+  join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"),
+  "utf8",
+);
+
+/** advance()'s decision, mirrored from app/onboarding/page.tsx. */
+function advance(ans: Answers, skip: Record<string, boolean>, fromKey: string): number | "review" {
+  const flow = screenFlow(ans, skip);
+  const answered = (x: Question) => ans[x.key] !== undefined || skip[x.key];
+  if (flow.every(answered)) return "review";
+  const here = flow.findIndex((x) => x.key === fromKey);
+  let next = here === -1 ? flow.findIndex((x) => !answered(x)) : here + 1;
+  if (next >= flow.length) next = flow.findIndex((x) => !answered(x));
+  return next < 0 ? "review" : next;
+}
+
+describe("advance never wraps to question 1", () => {
+  test("looking_for is question 9 of 31, NOT the last - so this was never an off-by-one", () => {
+    const keys = QUESTIONS.map((q) => q.key);
+    assert.equal(keys.indexOf("looking_for"), 8);
+    assert.equal(screenFlow({}, {}).length, 31, "the empty flow is 31 - the screenshot's denominator");
+  });
+
+  test("THE REPORT: answering looking_for goes forward, never to question 1", () => {
+    const flow = screenFlow({}, {});
+    const ans: Answers = {};
+    for (const q of flow.slice(0, 9)) ans[q.key] = "x";
+    const got = advance(ans, {}, "looking_for");
+    assert.notEqual(got, 0, "question 1 is the bug");
+    assert.equal(got, 9);
+  });
+
+  test("when the answered question LEAVES the flow, it still goes forward", () => {
+    /* The AI review can name a question in skip_questions, so fromKey is
+       gone from the recomputed flow. The old code fell back to `index`,
+       a position in the PREVIOUS array. */
+    const flow = screenFlow({}, {});
+    const ans: Answers = {};
+    for (const q of flow.slice(0, 9)) ans[q.key] = "x";
+    const after = screenFlow(ans, { looking_for: true });
+    const got = advance(ans, { looking_for: true }, "looking_for");
+    assert.notEqual(got, 0, "question 1 is the bug");
+    /* Removing looking_for shifts every later index down by one, which is
+       exactly why comparing raw indices across two flows was wrong. Assert
+       on the QUESTION: the person must land on the one that followed it. */
+    assert.equal(typeof got, "number");
+    const landed = after[got as number];
+    assert.ok(landed, "must land on a real question");
+    assert.equal(ans[landed.key], undefined, "must land on something unanswered");
+    const order = screenFlow({}, {}).map((x) => x.key);
+    assert.ok(order.indexOf(landed.key) > order.indexOf("looking_for"), "forward, not back");
+  });
+
+  test("THE REQUIREMENT: everything answered means the review screen", () => {
+    const ans: Answers = {};
+    for (const q of QUESTIONS) ans[q.key] = "x";
+    assert.equal(advance(ans, {}, "looking_for"), "review");
+    assert.equal(advance(ans, {}, "a_key_that_is_gone"), "review");
+  });
+
+  test("everything SKIPPED also reaches the review, not question 1", () => {
+    const skip: Record<string, boolean> = {};
+    for (const q of QUESTIONS) skip[q.key] = true;
+    assert.equal(advance({}, skip, "looking_for"), "review");
+  });
+
+  test("a gap left by going Back is returned to, not skipped past", () => {
+    const flow = screenFlow({}, {});
+    const ans: Answers = {};
+    for (const q of flow) ans[q.key] = "x";
+    delete ans[flow[3].key];
+    assert.equal(advance(ans, {}, flow[flow.length - 1].key), 3);
+  });
+
+  test("the invariant is checked FIRST, on its own terms", () => {
+    assert.match(PAGE, /if \(nextApplicable\.every\(answered\)\) \{ toReview\(\); return; \}/);
+  });
+});
+
+describe("the draft survives a remount", () => {
+  const MOD = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "onboardingDraft.ts"),
+    "utf8",
+  );
+
+  test("state is seeded FROM the draft, not from empty", () => {
+    assert.match(PAGE, /useState<Answers>\(\(\) => readDraft\(\)\.answers\)/);
+    assert.match(PAGE, /useState\(\(\) => readDraft\(\)\.i\)/);
+  });
+
+  test("sessionStorage, not localStorage - the private attributes are in here", () => {
+    /* Strip the comments first: the header explains WHY it is not
+       localStorage, and matching that prose is not a test. */
+    const code = MOD.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.match(code, /window\.sessionStorage/);
+    assert.ok(!/localStorage/.test(code), "a draft must not outlive the browser session");
+  });
+
+  test("every storage access is guarded - a blocked store must not blank the screen", () => {
+    assert.equal((MOD.match(/try \{/g) ?? []).length, 3, "read, write and clear each guarded");
+    assert.match(MOD, /typeof window === "undefined"/);
+  });
+
+  test("the draft is cleared once the profile is saved", () => {
+    const REVIEW = readFileSync(
+      join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "review", "ReviewForm.tsx"),
+      "utf8",
+    );
+    assert.match(REVIEW, /clearOnboardingDraft\(\);/);
+  });
+});

@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { buildParagraphs, buildPublic } from "@/lib/profileText";
+import { clearOnboardingDraft } from "@/lib/onboardingDraft";
 
 export function ReviewForm() {
   const params = useSearchParams();
@@ -72,6 +73,10 @@ export function ReviewForm() {
       /* Nothing is lost: the review screen still holds everything, and the
          person can press again. */
     }
+    /* The draft has served its purpose. It must not linger in the tab on
+       a shared machine - onboarding answers include the private
+       attributes (constitution rule 3). */
+    clearOnboardingDraft();
     router.push("/home");
   }
 

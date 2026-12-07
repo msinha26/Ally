@@ -13,6 +13,7 @@
    is stored as written and nothing else happens. */
 
 import { useEffect, useMemo, useState } from "react";
+import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
@@ -137,9 +138,26 @@ function StateCityPicker({ value, onValue, state, onState }: {
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [answers, setAnswers] = useState<Answers>({});
-  const [skipped, setSkipped] = useState<Record<string, boolean>>({});
-  const [i, setI] = useState(0);
+  /* PM 2026-12-07: the person answered question 9 and landed back on
+     "What is your name?", question 1 of 31.
+     
+     Every answer lived in useState and NOWHERE else, so anything that
+     remounted this component - a reload, a restored tab, the browser's
+     back/forward cache, a dev recompile - silently threw away all 31
+     answers and started again from zero. The screenshot's "question 1 of
+     31" IS the empty state: 31 is the untouched flow with nothing
+     skipped. advance() has been hardened separately, but no arithmetic
+     fix helps a component whose memory is gone, so the draft now
+     survives in the tab.
+     
+     sessionStorage, not localStorage, and deliberately: this is a draft,
+     it belongs to this tab and this sitting, and it must not outlive the
+     browser session on a shared or family computer - onboarding answers
+     include the private attributes (PRD rule 3). Cleared the moment the
+     profile is saved. */
+  const [answers, setAnswers] = useState<Answers>(() => readDraft().answers);
+  const [skipped, setSkipped] = useState<Record<string, boolean>>(() => readDraft().skipped);
+  const [i, setI] = useState(() => readDraft().i);
   const [listening, setListening] = useState(false);
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
@@ -156,6 +174,20 @@ export default function OnboardingPage() {
      question card is replaced by one targeted question about the gap, and
      it is never chained — a reply is not itself followed up. */
   const [followUp, setFollowUp] = useState<{ key: string; fu: FollowUp } | null>(null);
+  /* PM report 2026-12-07, verbatim: "The answer user provided didn't
+     actually answer the qustion. Yet when save was pressed, the answer was
+     saved and user was able to navigate to next screen. Ideally, system
+     must prompt the user on the same screen to provide a valid ad clear
+     response that answers the question."
+
+     The model has judged every answer since v17, but the verdict never
+     left the server - it only stopped fields being pinned. Advancing hung
+     on the model having written a follow-up, so a vague answer with none
+     walked through, and a follow-up REPLY was never judged at all (a
+     follow-up may not chain a second one). This holds the screen instead:
+     a vague or silent answer stays where it was typed, with the model's
+     own rephrasing as the prompt. Null when the answer was fine. */
+  const [retry, setRetry] = useState<string | null>(null);
   const [followReply, setFollowReply] = useState("");
   /* While the clarify route reviews a free-text answer (the live model
      call), the flow waits and the buttons hold still, so an answer is
@@ -218,6 +250,10 @@ export default function OnboardingPage() {
      the paired question takes its own screen back, so it is never lost
      and never asked twice. */
   const flow = (ans: Answers, skip: Record<string, boolean>): Question[] => screenFlow(ans, skip);
+
+  /* Keep the draft in step with the flow, so a remount resumes where the
+     person was instead of at question 1 (PM 2026-12-07). */
+  useEffect(() => { writeDraft({ answers, skipped, i }); }, [answers, skipped, i]);
 
   const applicable = useMemo(() => flow(answers, skipped), [answers, skipped]);
   const index = Math.min(i, applicable.length - 1);
@@ -332,6 +368,8 @@ export default function OnboardingPage() {
 
     if (justNoted.length > 0) setJustNoted([]);
     setDistress(false);
+    /* A fresh attempt clears the last one's verdict before it is judged. */
+    setRetry(null);
 
     /* A free-text answer is also READ, not just stored: the AI review (the
        clarify route) reads it back and whatever it pins down (an area, what
@@ -371,6 +409,21 @@ export default function OnboardingPage() {
          names a skip — no keyword rule does. */
       if (r.skip && r.skip.length > 0) {
         for (const k of r.skip) nextSkipped[k] = true;
+      }
+
+      /* A non-answer does not advance the flow (PM 2026-12-07). The
+         question is asked again HERE, on the screen it was typed on,
+         with what she wrote still in the box to edit. Nothing is
+         stored: sanitizeExtracted already pins no field on this
+         verdict, and the raw text is dropped too rather than landing
+         on her profile. Skip still works - this holds a non-answer,
+         it never traps a person. */
+      if (r.verdict === "vague" || r.verdict === "silent") {
+        setRetry(
+          r.followUp?.prompt
+            ?? "That didn't quite answer the question — could you say a bit more?",
+        );
+        return;
       }
 
       /* And when the review wrote ONE follow-up question about the gap it
@@ -417,13 +470,39 @@ export default function OnboardingPage() {
        just-named skip that does not steer the flow is how a question
        got asked right after the notice said it wouldn't be. */
     const nextApplicable = flow(nextAnswers, nextSkipped);
-    const here = nextApplicable.findIndex((x) => x.key === fromKey);
-    const next = here === -1 ? index : here + 1;
-
-    if (next >= nextApplicable.length) {
+    const answered = (x: Question) =>
+      nextAnswers[x.key] !== undefined || nextSkipped[x.key];
+    const toReview = () => {
       router.push(`/onboarding/review?a=${encodeURIComponent(JSON.stringify(nextAnswers))}`);
-      return;
+    };
+
+    /* PM 2026-12-07, verbatim and in capitals: "ONCE ALL ONBOARDING
+       QUESTIONS ARE ANSWERED BY USER, USER MUST SEE HIS / HER PROFILE AND
+       SUMMARY WHICH HE/SHE CAN APPROVE."
+
+       This is the invariant, checked FIRST and on its own terms: nothing
+       left unanswered means the review screen, whatever the arithmetic
+       below would have said. It used to be inferred from one index
+       comparison (next >= length), which is only correct while fromKey
+       is still in the flow. */
+    if (nextApplicable.every(answered)) { toReview(); return; }
+
+    const here = nextApplicable.findIndex((x) => x.key === fromKey);
+
+    /* fromKey can be GONE from the flow - the AI review skipped it, or
+       answering it paired another question away. The old code then fell
+       back to `index`, a position in the PREVIOUS array that now points
+       at a different question entirely. Falling forward to the first
+       thing still unanswered is the honest move: it can never land on a
+       question the person already did, and it can never wrap. */
+    let next = here === -1 ? nextApplicable.findIndex((x) => !answered(x)) : here + 1;
+    if (next >= nextApplicable.length) {
+      /* Off the end with something still unanswered behind - a question
+         the person reached by going Back. Return to it rather than to
+         the review, which would drop it. */
+      next = nextApplicable.findIndex((x) => !answered(x));
     }
+    if (next < 0) { toReview(); return; }
     setI(next);
   }
 
@@ -436,6 +515,7 @@ export default function OnboardingPage() {
     goes straight on: a gap costs one optional field, never a wall. */
   async function saveFollowUp(reply: string | null) {
     const entry = followUp!;
+    setRetry(null);
     const nextAnswers: Answers = { ...answers };
     const nextSkipped = { ...skipped };
     if (reply) {
@@ -446,6 +526,18 @@ export default function OnboardingPage() {
         .map((x) => ({ key: x.key, prompt: x.prompt, mandatory: !!x.mandatory }));
       const r = await clarifyAnswer(entry.key, entry.fu.prompt, reply, nextAnswers, upcoming);
       setThinking(false);
+      /* THE REPORTED BUG (PM 2026-12-07): "What do you mean by area?" is
+         not an answer to "Which areas are you considering?", and it was
+         being appended to her profile and the flow advanced. A follow-up
+         cannot chain a second follow-up, so the model's rephrasing is
+         shown on THIS card instead and nothing is stored. */
+      if (r.verdict === "vague" || r.verdict === "silent") {
+        setRetry(
+          r.followUp?.prompt
+            ?? "That didn't quite answer it — could you give it another go?",
+        );
+        return;
+      }
       if (r.distress) setDistress(true);
       const noted = notedLines(r.extracted);
       Object.assign(nextAnswers, r.extracted);
@@ -461,6 +553,7 @@ export default function OnboardingPage() {
   }
 
   function goBack() {
+    setRetry(null);
     setDraft("");
     setMulti([]);
     setCustom("");
@@ -522,9 +615,32 @@ export default function OnboardingPage() {
                 <h1 className="h1" style={{ fontSize: 22 }}>{followUp.fu.prompt}</h1>
                 <span className="pill pill-neutral">One more thing</span>
               </div>
+              {/* PM 2026-12-07, verbatim: "some context must be provided in
+                  the question - As per your earlier response you are looking
+                  to settle in {list of areas}". This is the person's OWN
+                  earlier words, verified against what is stored before the
+                  question was allowed through (groundFollowUp). A question
+                  that refers back now shows what it refers to. */}
+              {followUp.fu.context && (
+                <p
+                  style={{
+                    margin: 0, fontSize: 13, lineHeight: 1.55,
+                    padding: "8px 12px", borderRadius: 10,
+                    background: "var(--accent-soft)", color: "var(--accent-ink)",
+                  }}
+                >
+                  {followUp.fu.context}
+                </p>
+              )}
               <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
                 {followUp.fu.help}
               </p>
+              {retry && (
+                <div className="notice notice-warn" role="alert">
+                  <strong>That didn&apos;t answer the question yet.</strong>
+                  <span style={{ display: "block", marginTop: 4 }}>{retry}</span>
+                </div>
+              )}
               <textarea
                 className="textarea"
                 style={{ minHeight: 96 }}
@@ -549,7 +665,10 @@ export default function OnboardingPage() {
                   disabled={followReply.trim() === ""}
                   onClick={() => saveFollowUp(followReply.trim())}
                 >
-                  Save
+                  {/* PM 2026-12-07: "All onboarding screens must have
+                      consistent button --> Next." This card said "Save",
+                      the only screen in the flow that did. */}
+                  Next
                 </button>
               </div>
               <span className="muted" style={{ fontSize: 12 }}>
@@ -1001,6 +1120,16 @@ export default function OnboardingPage() {
               <span className="muted" style={{ fontSize: 13 }} role="status">
                 Ally is reading your answer…
               </span>
+            )}
+
+            {/* A non-answer holds this screen (PM 2026-12-07). Skip and
+                Back stay live: this stops nonsense being stored, it does
+                not trap the person. */}
+            {retry && (
+              <div className="notice notice-warn" role="alert">
+                <strong>That didn&apos;t answer the question yet.</strong>
+                <span style={{ display: "block", marginTop: 4 }}>{retry}</span>
+              </div>
             )}
 
             <div className="row" style={{ marginTop: 4, gap: 8 }}>
