@@ -74,11 +74,27 @@ describe("the live state fetch", () => {
       assert.equal(state, "west bengal");
       return [{ name: "Durgapur", lat: 23.52, lng: 87.31, population: 566000 }];
     });
+    /* CHANGED 2026-12-07: the bundled baseline answers the FIRST read, with
+       no fetch at all, so the dropdown never waits on the network (PM: the
+       screen stuck on "Loading Goa's cities…"). The live source is fetched
+       on the next read and wins from then on. */
     const first = await stateCities.getStateCities("West Bengal");
-    const second = await stateCities.getStateCities("West Bengal");
-    assert.equal(calls, 1, "the second read is served from the cache");
-    assert.equal(first.length, 1);
-    assert.equal(second[0].name, "Durgapur");
+    assert.equal(calls, 0, "the first read costs no fetch - it is the bundled list");
+    assert.ok(first.length > 1, "and it is a real list, not a one-city stub");
+    /* A minute on, the bundled list's freshness expires and the live source
+       gets the next word - once, then the warm cache serves it. */
+    const realNow = Date.now;
+    const at = Date.now();
+    Date.now = () => at + 61_000;
+    try {
+      const second = await stateCities.getStateCities("West Bengal");
+      assert.equal(calls, 1, "the live source is fetched once");
+      assert.equal(second[0].name, "Durgapur");
+      await stateCities.getStateCities("West Bengal");
+      assert.equal(calls, 1, "and the warm cache serves it after that");
+    } finally {
+      Date.now = realNow;
+    }
   });
 
   test("a failing source answers the state's bundled baseline, never a one-city stub", async () => {
@@ -93,19 +109,42 @@ describe("the live state fetch", () => {
     const list = await stateCities.getStateCities("Assam");
     assert.ok(list.length > 5, "the baseline answers with a real list");
     assert.ok(list.some((c) => c.name === "Guwahati"));
-    assert.ok(list.every((c) => typeof c.lat === "number" && typeof c.lng === "number"));
+    /* CHANGED 2026-12-07. The baseline now comes from the LGD import, which
+       carries no coordinates, so a position is no longer guaranteed on every
+       row - only on the 551 kept from the hand-written baseline it replaced.
+       What still matters, and is asserted here: a row that HAS a position has
+       a usable one, and the list is real. The city the person picks is
+       geocoded on demand (stateCities.geocodeCity). */
+    for (const c of list) {
+      if (c.lat !== null) assert.equal(typeof c.lat, "number");
+      if (c.lng !== null) assert.equal(typeof c.lng, "number");
+    }
   });
 
   test("a live answer still beats the baseline, and the cache serves it again", async () => {
-    stateCities.setStateCitiesFetcherForTests(async () =>
-      [{ name: "Dibrugarh", lat: 27.47, lng: 94.91, population: 154000 }],
-    );
+    let calls = 0;
+    stateCities.setStateCitiesFetcherForTests(async () => {
+      calls++;
+      return [{ name: "Dibrugarh", lat: 27.47, lng: 94.91, population: 154000 }];
+    });
+    /* The baseline answers instantly, then the live list takes over and
+       keeps the place: the baseline is a floor, never a ceiling.
+       The first read is checked by the FETCH COUNT, not by a missing name -
+       Dibrugarh is a real Assam city and is in the bundled list too. */
     const first = await stateCities.getStateCities("Assam");
-    assert.ok(first.every((c) => c.name === "Dibrugarh"), "the live list wins while it answers");
-    /* The warm cache serves the next read: the baseline never masks a
-       list the live source already delivered. */
-    const second = await stateCities.getStateCities("Assam");
-    assert.equal(second[0].name, "Dibrugarh", "the successful fetch is served, not the baseline");
+    assert.equal(calls, 0, "the bundled list answered, with no fetch");
+    assert.ok(first.length > 1, "and it is a real list");
+    const realNow = Date.now;
+    const at = Date.now();
+    Date.now = () => at + 61_000;
+    try {
+      const second = await stateCities.getStateCities("Assam");
+      assert.ok(second.every((c) => c.name === "Dibrugarh"), "the live list wins once it answers");
+      const third = await stateCities.getStateCities("Assam");
+      assert.equal(third[0].name, "Dibrugarh", "and the baseline never masks it again");
+    } finally {
+      Date.now = realNow;
+    }
   });
 
   test("the baseline is served for one minute only, so the live source is retried", async () => {
@@ -137,8 +176,13 @@ describe("the bundled state baseline (the floor that is always there)", () => {
       assert.ok(base.length > 0, `${st} must never fall back to an empty list`);
       for (const c of base) {
         assert.ok(c.name.length > 1, "a city has a name");
-        assert.ok(c.lat >= 6 && c.lat <= 36, `${c.name} sits inside India`);
-        assert.ok(c.lng >= 68 && c.lng <= 97.5, `${c.name} sits inside India`);
+        /* A position is optional since the LGD import (see above). When one
+           IS carried it must still be inside India - a bad coordinate builds
+           a bounding box somewhere it should not be. */
+        if (c.lat !== null && c.lng !== null) {
+          assert.ok(c.lat >= 6 && c.lat <= 36, `${c.name} sits inside India`);
+          assert.ok(c.lng >= 68 && c.lng <= 97.5, `${c.name} sits inside India`);
+        }
       }
     }
   });
@@ -152,7 +196,12 @@ describe("the bundled state baseline (the floor that is always there)", () => {
     assert.equal(merged[0], "Bengaluru", "the registry's checked city stays first");
     assert.ok(merged.includes("Mysuru"), "Mysuru is on the list");
     assert.ok(merged.includes("Mangaluru"), "Mangaluru is on the list");
-    assert.ok(merged.includes("Hubballi"), "Hubballi is on the list");
+    /* "Hubballi-Dharwad" since the LGD import: that is the twin-city
+       municipal corporation's own name, and it is what the official
+       directory calls it. Still findable - a person typing "Hubballi"
+       matches it - so the name is kept as the source gives it rather than
+       split into two places that do not administratively exist. */
+    assert.ok(merged.includes("Hubballi-Dharwad"), "Hubballi-Dharwad is on the list");
   });
 
   test("a baseline city picked offline registers like a live city", async () => {
@@ -211,7 +260,13 @@ describe("a live city the registry never held", () => {
     stateCities.setStateCitiesFetcherForTests(async () => [
       { name: "Siliguri", lat: 26.72, lng: 88.43, population: 513000 },
     ]);
+    /* Twice: the first read is the bundled list, the second fetches live.
+       Siliguri's position comes from the live answer. */
     await stateCities.getStateCities("West Bengal");
+    const realNow = Date.now;
+    const at = Date.now();
+    Date.now = () => at + 61_000;
+    try { await stateCities.getStateCities("West Bengal"); } finally { Date.now = realNow; }
     const hit = stateCities.liveCoordsFor("siliguri ");
     assert.ok(hit);
     assert.equal(hit!.state, "West Bengal");

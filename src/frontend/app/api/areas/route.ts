@@ -40,7 +40,22 @@ export async function GET(request: Request) {
        keeps the areas off Bengaluru without waiting for the confirm. */
     const live = stateCities.liveCoordsFor(city);
     if (!live) return Response.json({ areas: [] });
-    areas.setActiveCity(cities.registerLiveCity(live).id);
+    /* The bundled LGD list gives every city in the country by NAME, with
+       no position - registerLiveCity needs one to build a bounding box.
+       So the ONE city the person actually picked is geocoded here, once,
+       rather than paying to geocode 5,021 up front. Without a key, or on
+       a failure, the city does not register and the areas list is
+       honestly empty, exactly as before. */
+    let { lat, lng } = live;
+    if (lat === null || lng === null) {
+      const at = await stateCities.geocodeCity(live.name, live.state);
+      if (!at) return Response.json({ areas: [] });
+      lat = at.lat;
+      lng = at.lng;
+    }
+    areas.setActiveCity(
+      cities.registerLiveCity({ name: live.name, state: live.state, lat, lng }).id,
+    );
   }
   await areas.getAreas();
   return Response.json({

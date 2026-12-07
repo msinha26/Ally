@@ -48,8 +48,14 @@ export { baselineStateCities };
    (big city first), never filters it - "all the cities" means all. */
 export interface RawStateCity {
   name: string;
-  lat: number;
-  lng: number;
+  /* NULL for a bundled baseline city. The LGD import that fills the
+     dropdown carries no position - the dropdown does not need one, and
+     geocoding 5,021 cities to answer a question nobody asked would have
+     cost one billed request each. The ONE city the person picks is
+     geocoded on demand (liveCoordsFor). A live source still returns real
+     numbers. */
+  lat: number | null;
+  lng: number | null;
   population: number | null;
 }
 
@@ -106,16 +112,57 @@ export function mergeStateCities(state: string, live: RawStateCity[]): string[] 
     process has already fetched. The onboarding flow warms the cache when the
     person picks their state (GET /api/cities), so by the time the answers
     are confirmed the city the person chose is here. */
-export function liveCoordsFor(name: string): { name: string; state: string; lat: number; lng: number } | null {
+export function liveCoordsFor(
+  name: string,
+): { name: string; state: string; lat: number | null; lng: number | null } | null {
   const key = stateNameKey(name);
   if (!key) return null;
   for (const entry of cacheMap().values()) {
-    const hit = entry.list.find(
-      (c: { name: string; lat: number; lng: number }) => stateNameKey(c.name) === key,
-    );
+    /* NO hand-written type here. It used to say `lat: number`, which was a
+       lie the moment the bundled baseline began shipping null positions -
+       and TypeScript believed the annotation instead of the data, so a
+       null would have reached registerLiveCity and made a bbox of
+       `null - 0.25` = NaN. The city would have registered with a broken
+       box and its areas would never have resolved. Let it infer. */
+    const hit = entry.list.find((c: RawStateCity) => stateNameKey(c.name) === key);
     if (hit) return { name: hit.name, state: entry.stateName, lat: hit.lat, lng: hit.lng };
   }
   return null;
+}
+
+/** The position of a city the bundled baseline knows by NAME only.
+ *
+ *  The LGD import gives every city in the country but no coordinates, and
+ *  registerLiveCity needs one to build a bounding box. Rather than geocode
+ *  5,021 cities up front, the ONE the person picks is geocoded here, once.
+ *  Google's Geocoding API answers a name directly - no Places search, no
+ *  place id round-trip - and the result is cached by the caller through
+ *  registerLiveCity. Without a key, or on any failure, this returns null
+ *  and the city simply does not register, exactly as before. */
+export async function geocodeCity(
+  name: string,
+  state: string,
+): Promise<{ lat: number; lng: number } | null> {
+  const key = process.env.GOOGLE_MAPS_SERVER_KEY?.trim();
+  if (!key) return null;
+  try {
+    const q = encodeURIComponent(`${name}, ${state}, India`);
+    const res = await fetch(
+      `https://maps.googleapis.com/maps/api/geocode/json?address=${q}&region=in&key=${key}`,
+      { signal: AbortSignal.timeout(10_000) },
+    );
+    if (!res.ok) return null;
+    const d = (await res.json()) as {
+      status?: string;
+      results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } } }>;
+    };
+    if (d.status !== "OK") return null;
+    const loc = d.results?.[0]?.geometry?.location;
+    if (typeof loc?.lat !== "number" || typeof loc?.lng !== "number") return null;
+    return { lat: loc.lat, lng: loc.lng };
+  } catch {
+    return null;
+  }
 }
 
 /* ----------------------------------------------------------------- fetch -- */
@@ -128,6 +175,27 @@ export async function getStateCities(state: string): Promise<RawStateCity[]> {
   const key = stateNameKey(state);
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.list;
+
+  /* THE BASELINE ANSWERS FIRST (PM report 2026-12-07, screenshot of the
+     dropdown sitting on "Loading Goa's cities…").
+     This used to await the live chain - Overpass, then Wikidata, then
+     Google - and only reach the bundled list when all three had FAILED.
+     Goa was in that bundled list the whole time, with eight cities; the
+     person was simply made to wait on a network round trip to be told
+     what the app already knew. A dropdown is not a place to wait.
+     The live sources are still better - longer lists, real positions -
+     so the answer is cached for ONE MINUTE only, exactly like a failed
+     fetch, and the next render goes and gets them. The baseline is a
+     floor, never a ceiling. */
+  const bundled = baselineStateCities(key);
+  if (bundled.length > 0 && !cached) {
+    cache.set(key, {
+      at: Date.now() - CACHE_TTL_MS + 60_000,
+      list: bundled,
+      stateName: state.trim(),
+    });
+    return bundled;
+  }
 
   const raw = await fetchStateCities(key);
   if (raw) {

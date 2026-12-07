@@ -2587,7 +2587,18 @@ export function applyOnboardingAnswers(
     let c = cities.cityByName(answers.city);
     if (!c) {
       const live = stateCities.liveCoordsFor(answers.city);
-      if (live) c = cities.registerLiveCity({ name: live.name, state: live.state, lat: live.lat, lng: live.lng });
+      /* Only when a POSITION is already known. A bundled LGD city has a
+         name and no coordinates, and this function is synchronous, so it
+         cannot geocode. GET /api/areas does it on the next call - it is
+         async and already registers the picked city - so nothing is lost
+         by waiting. Registering with a null here would have built a bbox
+         of `null - 0.25` = NaN and the city's areas would never have
+         resolved. */
+      if (live && live.lat !== null && live.lng !== null) {
+        c = cities.registerLiveCity({
+          name: live.name, state: live.state, lat: live.lat, lng: live.lng,
+        });
+      }
     }
     if (c) {
       u.cityId = c.id;
