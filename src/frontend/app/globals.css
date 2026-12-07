@@ -75,7 +75,22 @@ a:hover { color: var(--accent-ink); }
 .app {
   min-height: 100vh;
   display: flex;
-  background: linear-gradient(180deg, var(--bg-from) 0%, var(--bg-to) 100%);
+  /* PM 2026-12-07: "improve all the screens and make it consistent with
+     landing screen theme."
+     The warmth belongs HERE, in the one shell every screen renders inside,
+     not pasted onto 29 pages that would then drift apart. The vertical
+     white-to-grey gradient stays as the base; two very low radials of the
+     same lantern amber and accent pink the landing hero uses sit on top of
+     it, anchored to the top of the page where the heading is.
+     Deliberately fainter than the landing's .warm-wash - 9% and 7% against
+     22% and 20%. A landing page can be an image; a screen someone reads
+     lists on all day cannot. Text sits on --surface cards above this, so
+     no body copy changes contrast. */
+  background:
+    radial-gradient(70% 38% at 78% -4%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 70%),
+    radial-gradient(60% 32% at 10% -6%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
+    linear-gradient(180deg, var(--bg-from) 0%, var(--bg-to) 100%);
+  background-attachment: fixed;
   font-family: inherit;
   color: var(--ink);
 }
@@ -569,4 +584,44 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 @media (prefers-reduced-motion: no-preference) {
   .arrival { transition: transform 240ms ease, box-shadow 240ms ease; }
   .arrival:hover { transform: translateY(-2px); }
+}
+
+/* An empty state reads as a quiet aside, not a failure: the spot and the
+   words on one line, on the same warm ground the landing page uses, with
+   no hard border to make it look like an error box. */
+.empty-state {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  border-radius: var(--r-card);
+  background:
+    radial-gradient(90% 140% at 8% 0%, color-mix(in srgb, var(--lantern) 10%, transparent), transparent 70%),
+    var(--surface);
+  border: 1px solid var(--border);
+}
+@media (max-width: 520px) {
+  .empty-state { flex-direction: column; align-items: flex-start; gap: 10px; }
+}
+
+/* The shared states (components/States.tsx) lead with a small drawn spot.
+   The spot and the words sit on one line; the action stays full-width
+   beneath them, so the way out of an empty state is still the biggest
+   thing in it. */
+.state-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+}
+.state-card {
+  background:
+    radial-gradient(85% 130% at 6% 0%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 68%),
+    var(--surface);
+}
+.card.flat.state-card { background:
+    radial-gradient(85% 130% at 6% 0%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 68%),
+    var(--surface); }
+@media (max-width: 520px) {
+  .state-head { flex-direction: column; align-items: flex-start; gap: 10px; }
 }

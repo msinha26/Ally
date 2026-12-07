@@ -13,6 +13,7 @@
    =========================================================================== */
 
 import Link from "next/link";
+import { Spot } from "./Spot";
 
 export function Working({ label }: { label: string }) {
   return (
@@ -34,9 +35,14 @@ export function Empty({
   action: { label: string; href: string };
 }) {
   return (
-    <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
-      <strong className="h2">{title}</strong>
-      {body && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">{body}</p>}
+    <div className="card flat state-card" style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "flex-start" }}>
+      <div className="state-head">
+        <Spot name="nothing" size={58} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <strong className="h2">{title}</strong>
+          {body && <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">{body}</p>}
+        </div>
+      </div>
       <Link href={action.href} className="btn2" style={{ alignSelf: "stretch" }}>{action.label}</Link>
     </div>
   );
@@ -45,12 +51,17 @@ export function Empty({
 /** After the checker fails twice. A first-class state, not an error toast. */
 export function NotSure({ askLocalsHref }: { askLocalsHref: string }) {
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <strong className="h2">I&apos;m not sure</strong>
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">
-        I couldn&apos;t find anything I can back with a source I trust, so I&apos;d rather not guess.
-        People who live there will know.
-      </p>
+    <div className="card state-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div className="state-head">
+        <Spot name="quiet" size={58} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <strong className="h2">I&apos;m not sure</strong>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">
+            I couldn&apos;t find anything I can back with a source I trust, so I&apos;d rather not
+            guess. People who live there will know.
+          </p>
+        </div>
+      </div>
       <Link href={askLocalsHref} className="btn">Ask locals instead</Link>
     </div>
   );
@@ -73,11 +84,16 @@ export function NoLocals({
   ownAnswerHref?: string;
 }) {
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <strong className="h2">No one near {areaName} has joined yet</strong>
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">
-        Ally is new in this area. Here is what I can do in the meantime.
-      </p>
+    <div className="card state-card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="state-head">
+        <Spot name="nobody" size={58} />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+          <strong className="h2">No one near {areaName} has joined yet</strong>
+          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} className="muted">
+            Ally is new in this area. Here is what I can do in the meantime.
+          </p>
+        </div>
+      </div>
 
       {ownAnswerHref && (
         <Link href={ownAnswerHref} className="btn2">See what I found myself</Link>
