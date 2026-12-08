@@ -915,9 +915,17 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
     ]);
     try {
       await areas.getAreas();
+      /* 11:00, not the wall clock. practicalFit drops a place that is
+         SHUT at the arrival time, and arriveAtMinutes defaults to "now" -
+         so without this the test passes in the afternoon and fails
+         before the cafes open. Found at 07:58 IST, when every seeded
+         cafe (08:00 / 09:00 / 18:00) was still closed and the request
+         came back not_sure with no picks. Every other curation test in
+         this file already pins the hour; these two were the exceptions. */
       const { request } = await store.createRequest({
         questionText: "a quiet cafe to read in",
         areaId: "area-osm-777",
+        arriveAtMinutes: 11 * 60,
       });
       assert.equal(request.areaId, "area-osm-777");
       /* Distances are real haversine from the area's live centroid, and
@@ -1608,8 +1616,16 @@ describe("a pick's time names HOW it is measured (PM rule 2026-12-03)", () => {
     /* PM: "user needs to know whether time is for foot or 2 wheeler or
        car". A bare "N min away" is meaningless in a city where the same
        trip is 10 min by 2-wheeler and 40 by car. */
+    /* 11:00, not the wall clock. practicalFit drops a place that is
+     SHUT at the arrival time, and arriveAtMinutes defaults to "now" -
+     so without this the test passes in the afternoon and fails
+     before the cafes open. Found at 07:58 IST, when every seeded
+     cafe (08:00 / 09:00 / 18:00) was still closed and the request
+     came back not_sure with no picks. Every other curation test in
+     this file already pins the hour; these two were the exceptions. */
     const { request } = await store.createRequest({
       questionText: "a quiet cafe to read in", areaId: "area-hsr",
+      arriveAtMinutes: 11 * 60,
     });
     assert.ok(request.picks.length > 0, "picks were built");
     for (const pk of request.picks) {

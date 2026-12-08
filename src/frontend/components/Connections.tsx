@@ -86,12 +86,21 @@ export function ConnectPrompt({ missing }: { missing: ConnectionKey[] }) {
 
 /* --------------------------------------------------- the full Me section -- */
 
-export function ConnectionsSection({ connections }: { connections: ConnectionsView }) {
+export function ConnectionsSection({
+  connections, pending = false,
+}: {
+  connections: ConnectionsView;
+  /** Something here is still waiting on the person. Marked on the section
+      itself (PM 2026-12-07) rather than in a list above it that named the
+      same things over again. */
+  pending?: boolean;
+}) {
   return (
     <div id="connections" className="card flat" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="row" style={{ alignItems: "baseline" }}>
+      <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
         <strong className="h2">How Ally reaches you</strong>
         <span className="muted" style={{ fontSize: 12 }}>each one separate</span>
+        {pending && <span className="pill pill-warn" style={{ marginLeft: "auto" }}>Pending</span>}
       </div>
 
       <Row

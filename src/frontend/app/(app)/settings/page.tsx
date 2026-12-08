@@ -63,41 +63,19 @@ export default async function SettingsPage({
         </div>
       </div>
 
-      {/* ---------- what still needs you (item 29) ---------- */}
-      {alerts.count > 0 && (
-        <div
-          className="card flat"
-          style={{ borderColor: "var(--accent)", display: "flex", flexDirection: "column", gap: 8 }}
-        >
-          <strong className="h2" style={{ fontSize: 15 }}>Needs you</strong>
-          {alerts.verification && (
-            <Link href="/settings?task=verification#verification" style={{ fontSize: 14 }}>
-              Verify your ID · {m.verification.daysLeft} of 14 days left
-            </Link>
-          )}
-          {/* Each missing connection is named, in the same order as the
-              channels section, so the dot and the fix never disagree. */}
-          {alerts.whatsapp && (
-            <Link href="/settings?task=channels#channels" style={{ fontSize: 14 }}>
-              Connect WhatsApp — check-ins and reminders can&apos;t reach you without it
-            </Link>
-          )}
-          {alerts.gmail && (
-            <Link href="/settings?task=channels#channels" style={{ fontSize: 14 }}>
-              Connect Gmail — the fallback when WhatsApp can&apos;t deliver
-            </Link>
-          )}
-          {alerts.calendar && (
-            <Link href="/settings?task=channels#channels" style={{ fontSize: 14 }}>
-              Connect Google Calendar — for rhythm slots, written only when you say so
-            </Link>
-          )}
-          <span className="muted" style={{ fontSize: 12 }}>
-            None of these locks anything. You can ask, get picks, chat and follow your plan right
-            now. The dot on the Settings tab clears once all four are done.
-          </span>
-        </div>
-      )}
+      {/* PM 2026-12-07: "Remove this section. Instead show pending at the
+          right side of the sections that are not completed i.e which are
+          pending user action."
+
+          "Needs you" was a list of links to the sections immediately
+          below it, so every outstanding thing appeared twice on one
+          screen - once as a sentence at the top and once as the section
+          itself. The state now sits on the section it belongs to, which
+          is also where the control to fix it is.
+
+          Nothing is lost but the duplication: the sentence explaining
+          that none of this locks anything moves to the foot of the
+          screen, where it covers all of them at once. */}
 
       {/* ---------- how others see you (editable) ---------- */}
       <PublicSummaryToggle summary={m.publicSummary.summary} visible={m.publicSummary.visible} />
@@ -120,14 +98,21 @@ export default async function SettingsPage({
             </span>
           </span>
           <span className={m.verification.state === "verified" ? "pill pill-safe" : "pill pill-warn"}>
-            {m.verification.state === "verified" ? "Done" : "Open"}
+            {m.verification.state === "verified"
+              ? "Done"
+              : m.verification.state === "submitted"
+                ? "Being checked"
+                : "Pending"}
           </span>
         </Link>
       </div>
 
       {/* ---------- how Ally reaches you (item 20) ---------- */}
       <div id="channels" style={{ scrollMarginTop: 80, ...highlight("channels") }}>
-        <ConnectionsSection connections={m.connections} />
+        <ConnectionsSection
+          connections={m.connections}
+          pending={alerts.whatsapp || alerts.gmail || alerts.calendar}
+        />
       </div>
 
       {/* ---------- check-in settings (item 20) ---------- */}
@@ -145,6 +130,15 @@ export default async function SettingsPage({
         companyFor={m.helperSettings?.companyFor ?? "any"}
         stopped={m.helperSettings?.stopped ?? false}
       />
+
+      {/* The reassurance that used to sit inside "Needs you". It was never
+          about one section, so it reads better once, under all of them. */}
+      {alerts.count > 0 && (
+        <span className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
+          Nothing marked pending locks anything. You can ask, get picks, chat and follow your plan
+          right now. The dot on the Settings tab clears once all four are done.
+        </span>
+      )}
 
       {/* ---------- delete account (item 20) ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10, borderColor: "var(--danger-border)" }}>

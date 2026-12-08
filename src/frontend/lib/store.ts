@@ -2934,9 +2934,26 @@ function recordProfileVersion(
 
 export function applyOnboardingAnswers(
   answers: Record<string, string>,
-  summaryPrivate: string
+  summaryPrivate: string,
+  /** The words the person approved for OTHERS to read.
+   *
+   *  PM 2026-12-07: "How others see you" was empty on Settings after
+   *  approving the profile. The review screen showed this text, let the
+   *  person edit it, and then dropped it: "Looks right" posted only the
+   *  private summary, so the public one was never written and Settings
+   *  had nothing to show.
+   *
+   *  Storing the TEXT is not consent to show it. visible stays false
+   *  until the person turns the toggle on themselves - the database
+   *  refuses visible without an agreedAt (R-04), and one consent never
+   *  implies another (PRD 8.7). */
+  summaryPublic?: string,
 ): void {
   const p = profile();
+  if (summaryPublic !== undefined) {
+    const me = currentUser();
+    me.publicSummary.summary = summaryPublic.trim().slice(0, 300);
+  }
   /* The per-question record, kept as the person gave it.
      db().onboardingAnswers was declared with a `modality: "typed" |
      "spoken"` per answer and then written NOWHERE - an empty shell. The

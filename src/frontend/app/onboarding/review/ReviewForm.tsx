@@ -67,7 +67,15 @@ export function ReviewForm() {
       await fetch("/api/onboarding/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers, summaryPrivate: paragraphs.join("\n\n") }),
+        /* BOTH summaries. The public one is on this screen, editable, and
+           was not being sent - so Settings' "How others see you" was
+           empty for everyone who had just approved their profile
+           (PM 2026-12-07). */
+        body: JSON.stringify({
+          answers,
+          summaryPrivate: paragraphs.join("\n\n"),
+          summaryPublic: publicSummary,
+        }),
       });
     } catch {
       /* Nothing is lost: the review screen still holds everything, and the

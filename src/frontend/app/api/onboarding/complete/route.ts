@@ -34,9 +34,16 @@ export async function POST(request: NextRequest) {
   }
   const answers = (body as { answers?: Record<string, string> })?.answers;
   const summary = (body as { summaryPrivate?: string })?.summaryPrivate ?? "";
+  /* The public half, which the review screen shows and lets the person
+     edit, and which used to be dropped here (PM 2026-12-07). */
+  const summaryPublic = (body as { summaryPublic?: string })?.summaryPublic;
   if (!answers || typeof answers !== "object" || Array.isArray(answers))
     return NextResponse.json({ ok: false, error: "no answers" }, { status: 400 });
 
-  applyOnboardingAnswers(answers, summary.slice(0, MAX_SUMMARY));
+  applyOnboardingAnswers(
+    answers,
+    summary.slice(0, MAX_SUMMARY),
+    typeof summaryPublic === "string" ? summaryPublic.slice(0, MAX_SUMMARY) : undefined,
+  );
   return NextResponse.json({ ok: true });
 }
