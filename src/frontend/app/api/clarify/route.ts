@@ -480,7 +480,35 @@ export async function POST(request: Request) {
       followUp,
       verdict: contradicted ? "partial" : verdictOf(raw),
       source: "mistral",
-      skip: validSkips((raw as Record<string, unknown>).skip_questions, body.upcoming ?? []),
+      /* A PINNED field answers its own question.
+       *
+       * PM 2026-12-08, four reports of one shape: "I am a home maker and
+       * I moved due to spouse's work must have been pre selected since
+       * user already provided these responses in 'tell me about
+       * yourself'", and the same for who she is moving with, her native
+       * place, and what she is passionate about.
+       *
+       * The pins and the skips are TWO SEPARATE outputs of one model
+       * call, and nothing made them agree. The model can read "I am a
+       * homemaker", pin profession, and simply not name occupation in
+       * skip_questions - and then the flow asks her what she does,
+       * immediately after noting that she told it.
+       *
+       * They cannot disagree now: whatever was pinned is added to the
+       * skip list before it is validated. validSkips still has the last
+       * word, so this can never skip a mandatory question, never skip
+       * one of the five LIST questions (the biryani rule - a partial
+       * answer pins but never skips), and never name a question that
+       * is not actually coming up. */
+      skip: validSkips(
+        [
+          ...(Array.isArray((raw as Record<string, unknown>).skip_questions)
+            ? ((raw as Record<string, unknown>).skip_questions as unknown[])
+            : []),
+          ...Object.keys(extracted),
+        ],
+        body.upcoming ?? [],
+      ),
     };
     return Response.json(result);
   } catch (e) {

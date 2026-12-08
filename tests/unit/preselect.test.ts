@@ -68,3 +68,45 @@ describe("the screen uses it", () => {
     assert.match(ONB, /draft !== "" \? draft : storedAsOption\(q\.key, answers\[q\.key\] \?\? ""\)/);
   });
 });
+
+/* A pinned field answers its own question.
+ *
+ * PM 2026-12-08, the four "already provided in tell me about yourself"
+ * reports. The pins and the skips are two separate outputs of ONE model
+ * call, and nothing made them agree: the model could read "I am a
+ * homemaker", pin profession, and not name occupation in skip_questions -
+ * so the flow asked what she does, right after noting that she had said.
+ */
+describe("pins and skips cannot disagree", () => {
+  const ROUTE = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "clarify", "route.ts"), "utf8");
+  const CLARIFY = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
+
+  test("whatever was pinned is added to the skip list", () => {
+    assert.match(ROUTE, /\.\.\.Object\.keys\(extracted\),/);
+  });
+
+  test("validSkips still has the last word", () => {
+    /* So this can never skip a mandatory question, never skip one of the
+       five LIST questions, and never name one that is not coming up. */
+    const added = ROUTE.indexOf("...Object.keys(extracted)");
+    const validated = ROUTE.indexOf("skip: validSkips(");
+    assert.ok(validated > -1 && validated < added, "the pins go INTO validSkips");
+  });
+
+  test("THE BIRYANI RULE SURVIVES: a list question pins but never skips", () => {
+    /* food_veg is pinned from "I love chhat and dosa" and must still be
+       ASKED, with those answers preselected - which is the other half of
+       the PM's report: "Food preference which was already answered in
+       'tell me about yourself' MUST BE PRESELECTED". */
+    assert.match(CLARIFY, /!LIST_QUESTIONS\.includes\(q\.key\)/);
+    const list = /LIST_QUESTIONS: readonly string\[\] = \[([\s\S]*?)\]/.exec(CLARIFY)![1];
+    assert.match(list, /"food_veg"/);
+  });
+
+  test("the field-to-question alias is applied to pins too", () => {
+    /* profession is a FIELD; occupation is the question. */
+    assert.match(CLARIFY, /SKIP_ALIASES\[k\] \?\? k/);
+  });
+});

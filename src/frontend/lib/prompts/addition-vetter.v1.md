@@ -65,6 +65,16 @@ Ally telling a person their real need is not a real need.
      language - India alone has hundreds and the chip list shows twelve,
      so the typed ones are the point. But "XYZ", "asdf" or "123" is not
      a language and must not be added (PM 2026-12-08).
+   - "Tell us about your eating preferences" takes FOOD, or a way of
+     eating. A dish, a cuisine, a diet, a drink, an ingredient, a
+     restriction - "Chhat", "dosa", "Punjabi", "Jain food", "no onion
+     no garlic", "filter coffee" are all answers.
+     An animal is food ONLY where it is eaten as food: chicken, fish,
+     mutton, prawns and crab are answers; lizard and cockroach are not
+     (PM 2026-12-08, both were added). Neither is anything that is not
+     eaten at all - clothes, furniture, medicines, a television, a
+     person's name, the name of a series. If it would not appear on a
+     menu or in a kitchen, it is not an eating preference.
    - "Anything you dislike" takes a thing to avoid.
    - "What are you looking for from Ally?" takes a settling-in need.
    Judge against the question you were given, never against the one you
@@ -122,6 +132,22 @@ Output: {"settling_need":true,"why_not":null}
 Question: "Which languages do you speak? Pick all that fit." (languages)
 Input: "XYZ"
 Output: {"settling_need":false,"why_not":"Ally didn't recognise that as a language — type the one you speak and it will keep your spelling."}
+
+Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Input: "Chhat"
+Output: {"settling_need":true,"why_not":null}
+
+Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Input: "no onion no garlic"
+Output: {"settling_need":true,"why_not":null}
+
+Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Input: "lizard"
+Output: {"settling_need":false,"why_not":"Ally keeps food preferences here — tell me what you actually eat and it will remember your words."}
+
+Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Input: "netflix"
+Output: {"settling_need":false,"why_not":"That isn't something you eat — tell me what you like on your plate."}
 
 ## Output structure
 
