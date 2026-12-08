@@ -1209,6 +1209,48 @@ export const QUESTIONS: Question[] = [
     decides which question shows - every question applies to everyone.
     Only the AI review's skip list (screenFlow's second argument) removes
     a question, and nothing else ever does. */
+/* What the AI pinned, shown back as the chip the person would have
+   tapped.
+ *
+ * PM 2026-12-08: "I am a home maker and I moved due to spouse's work
+ * must have been pre selected since user already provided these
+ * responses in 'tell me about yourself'", and the same for "Who are you
+ * planning to move to the city with?"
+ *
+ * A chip is selected by an exact string match against the stored answer,
+ * and two questions can never satisfy it:
+ *
+ *   moved_reason stores a CODE - "job" | "transfer" | "study" | "other"
+ *   - because the clarifier's schema is a four-value union and the chips
+ *   are whole sentences. "transfer" matches no chip, ever.
+ *
+ *   moved_with stores the person's OWN WORDS ("my husband and two
+ *   kids"), which match no chip either.
+ *
+ * When the question is skipped none of this shows. When it is not -
+ * the model varies, and the review call can fail - the person is asked
+ * something they have already answered, with nothing selected, which is
+ * exactly what they reported.
+ *
+ * The code mapping below is CLOSED and documented: four codes, four
+ * chips, written once here rather than guessed at the screen. Free text
+ * is NOT mapped - guessing that "my husband and two kids" means "With
+ * family" is a deterministic read of their words (PM rule 2026-12-04),
+ * and the screen shows their own words as their own chip instead. */
+const MOVED_REASON_CHIP: Record<string, string> = {
+  job: "I moved for a job",
+  transfer: "I moved for my spouse's job",
+  study: "I moved for my studies",
+  other: "Something else",
+};
+
+/** The option a stored answer should light up, or the answer itself when
+    it is the person's own words and belongs on screen as it is. */
+export function storedAsOption(key: string, stored: string): string {
+  if (key === "moved_reason") return MOVED_REASON_CHIP[stored] ?? stored;
+  return stored;
+}
+
 export function applicableFor(a: Answers): Question[] {
   /* PM sequence 2026-12-04, verbatim: home_area is asked "only of user
      says earlier that he has not found a long term place to stay". This

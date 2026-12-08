@@ -19,7 +19,8 @@ import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import {
   ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
-  SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
+  SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
+  type Answers, type Question,
 } from "@/lib/onboarding";
 import { notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import * as rules from "@/lib/rules";
@@ -337,6 +338,13 @@ export default function OnboardingPage() {
         : q.options;
   /* The prompt can be worded for who the person said they are. */
   const prompt = q.promptFor?.(answers) ?? q.prompt;
+  /* Which chip a CHOICE question should show as picked. The draft wins
+     while the person is on the screen; otherwise it is what was stored,
+     translated out of the shape the store keeps it in. */
+  const chosenOption =
+    q.type === "choice"
+      ? (draft !== "" ? draft : storedAsOption(q.key, answers[q.key] ?? ""))
+      : "";
   const storedMulti = q.type === "multi" ? (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean) : [];
   const multiNow = draft !== "" ? multi : storedMulti;
   const current =
@@ -985,16 +993,27 @@ export default function OnboardingPage() {
 
             {q.type === "choice" && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                {options!.map((o) => (
+                {/* PM 2026-12-08: an answer already given in "tell us
+                    something about yourself" must come back selected.
+                    A chip lights up on an exact match, and two stored
+                    shapes can never match one: moved_reason holds a CODE
+                    ("transfer") and moved_with holds the person's own
+                    words. storedAsOption translates the closed code list;
+                    anything still unmatched is shown below as its own
+                    chip, so their answer is on screen either way. */}
+                {[
+                  ...options!,
+                  ...(chosenOption && !options!.includes(chosenOption) ? [chosenOption] : []),
+                ].map((o) => (
                   <button
                     key={o}
                     type="button"
-                    className={current === o ? "chip chip-on" : "chip"}
+                    className={chosenOption === o ? "chip chip-on" : "chip"}
                     onClick={() => {
                       setDraft(o);
                       if (Array.isArray(q.needsDetailWhen) ? !q.needsDetailWhen.includes(o) : o !== q.needsDetailWhen) setDetail("");
                     }}
-                    aria-pressed={current === o}
+                    aria-pressed={chosenOption === o}
                   >
                     {o}
                   </button>
