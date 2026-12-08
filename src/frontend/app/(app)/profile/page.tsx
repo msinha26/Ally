@@ -213,7 +213,7 @@ export default async function ProfilePage({
 
       {/* ---------- where the controls live ---------- */}
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-        Verification, how Ally reaches you, check-in settings, your public summary and deleting
+        KYC, how Ally reaches you, check-in settings, your public summary and deleting
         your account live on{" "}
         <Link href="/settings" style={{ fontSize: 12 }}>Settings</Link>.
       </p>

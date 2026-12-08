@@ -1,19 +1,23 @@
 /* S15 — Settings (items 20, 28, 29)
 
-   The CONTROLS, and only the controls: what others see of you, verification,
+   The CONTROLS, and only the controls: what others see of you, KYC,
    the ways Ally reaches you, check-ins, opening yourself as a helper, and
    deleting the account. Who you ARE — the story, the summary at a glance,
    basics, likes — lives on the Profile tab.
 
    Two things here are the point of it:
 
-     the two outstanding tasks — verification, and connecting a tool — are
+     the two outstanding tasks — KYC, and connecting a tool — are
      named at the top and highlighted in place, rather than sitting as two
      permanent cards on Home (item 29). The Settings tab carries a dot while
      either is outstanding, so it is visible from every screen.
 
-     every connection is its own grant: WhatsApp never implies email, and
-     neither implies Google Calendar (PRD 8.7).
+     every connection is its own grant: Gmail never implies Google
+     Calendar (PRD 8.7). (PM 2026-12-08, verbatim: "Remove connect with
+     Whatapp from the UI in setting screen. Only gmail and calendar connect
+     will be shown. keep the bakend Whatsapp integration code intact.")
+     (PM 2026-12-08, verbatim: "Rename verification to KYC" - the section
+     that was headed "Verification" is headed "KYC" now.)
 
    There is NO moderator console link. Who is staff is decided by the account's
    email, and a user is never told the console exists (item 22). */
@@ -80,7 +84,8 @@ export default async function SettingsPage({
       {/* ---------- how others see you (editable) ---------- */}
       <PublicSummaryToggle summary={m.publicSummary.summary} visible={m.publicSummary.visible} />
 
-      {/* ---------- verification ---------- */}
+      {/* ---------- KYC (renamed from Verification, PM 2026-12-08:
+          "Rename verification to KYC") ---------- */}
       <div id="verification" style={{ scrollMarginTop: 80 }}>
         <Link
           href="/verify"
@@ -88,7 +93,7 @@ export default async function SettingsPage({
           style={{ textDecoration: "none", color: "var(--ink)", ...highlight("verification") }}
         >
           <span>
-            <strong className="h2" style={{ display: "block" }}>Verification</strong>
+            <strong className="h2" style={{ display: "block" }}>KYC</strong>
             <span className="meta">
               {m.verification.state === "verified"
                 ? "Verified"
@@ -111,7 +116,7 @@ export default async function SettingsPage({
       <div id="channels" style={{ scrollMarginTop: 80, ...highlight("channels") }}>
         <ConnectionsSection
           connections={m.connections}
-          pending={alerts.whatsapp || alerts.gmail || alerts.calendar}
+          pending={alerts.gmail || alerts.calendar}
         />
       </div>
 

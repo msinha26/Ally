@@ -1,17 +1,27 @@
 "use client";
 
 /* ===========================================================================
-   Connecting WhatsApp, email and Google Calendar.
+   Connecting Gmail and Google Calendar.
+
+   PM 2026-12-08, verbatim: "Remove connect with Whatapp from the UI in
+   setting screen. Only gmail and calendar connect will be shown. keep the
+   bakend Whatsapp integration code intact." The WhatsApp row is gone from
+   this section: the settings screen offers exactly two connections, Gmail
+   and Google Calendar. The WhatsApp integration code is untouched (the
+   store's connectChannel/disconnectChannel, the channel plumbing, the
+   check-in channels): nothing was deleted behind this screen, the row
+   simply stopped rendering, the same way the per-question mic button was
+   removed while the STT backend stayed whole (2026-12-08).
 
    Ally reaches out first, for people who won't open the app and ask
-   (PRD Journey 7). It cannot do that until it has a channel, so the Home card
-   below asks for one in the same way the verification item does: visible,
+   (PRD Journey 7). It cannot do that until it has a channel, so the prompt
+   asks for one in the same way the verification item does: visible,
    dismissible in effect because it blocks nothing, and gone once done.
 
-   THREE SEPARATE GRANTS. Connecting WhatsApp never implies email, and neither
-   implies the calendar (PRD 8.7). The calendar is listed last and marked
-   optional, because Ally reads nothing from it and only writes a rhythm slot
-   after a further yes, per write.
+   SEPARATE GRANTS. Connecting Gmail never implies the calendar (PRD 8.7).
+   The calendar is listed last and marked optional, because Ally reads
+   nothing from it and only writes a rhythm slot after a further yes,
+   per write.
 
    The verification item is the only thing that blinks. A second blinking card
    would turn an alert into wallpaper, so this one is steady.
@@ -36,7 +46,7 @@ const META: Record<ConnectionKey, { name: string; what: string; optional?: boole
   },
   email: {
     name: "Email",
-    what: "The same check-ins, and anything about your account. Used as a fallback when WhatsApp can't deliver.",
+    what: "The same check-ins, and anything about your account. No marketing, and nothing that tracks whether you opened it.",
   },
   googleCalendar: {
     name: "Google Calendar",
@@ -103,11 +113,9 @@ export function ConnectionsSection({
         {pending && <span className="pill pill-warn" style={{ marginLeft: "auto" }}>Pending</span>}
       </div>
 
-      <Row
-        keyName="whatsapp"
-        connected={connections.whatsapp.connected}
-        detail={connections.whatsapp.numberHint}
-      />
+      {/* PM 2026-12-08: no WhatsApp row here - "Only gmail and calendar
+          connect will be shown." The settings screen offers exactly two
+          connections. */}
       <Row
         keyName="email"
         connected={connections.email.connected}
@@ -120,8 +128,8 @@ export function ConnectionsSection({
       />
 
       <span className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-        Your number and your email address are never shown to another member. Contact between people
-        happens in chat on Ally, and only you can share your own number. Turning one of these off never
+        Your email address is never shown to another member. Contact between people
+        happens in chat on Ally, and only you can share your own details. Turning one of these off never
         turns off another, and Ally always keeps the in-app version of your check-ins.
       </span>
     </div>
