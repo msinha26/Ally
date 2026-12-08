@@ -19,7 +19,9 @@ const F = (...p: string[]) =>
   readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...p), "utf8");
 const ACTIONS = F("lib", "actions.ts");
 const ROUTE = F("app", "api", "rhythm", "ics", "route.ts");
-const PAGE = F("app", "(app)", "rhythm", "page.tsx");
+/* PM 2026-12-08: the calendar control is a small gray label on the slot
+   card (SlotCard.tsx), not a button row on the page. */
+const CARD = F("app", "(app)", "rhythm", "SlotCard.tsx");
 
 const SLOT = { id: "rs-1", title: "Café X", weekday: 5, startTime: "16:00", endTime: "18:00" };
 /* Wednesday 2026-12-02 20:00 UTC: the next Friday 16:00 IST is
@@ -79,7 +81,7 @@ describe("the tap adds the rhythm, and never claims an add that did not happen",
     assert.match(ROUTE, /Cache-Control": "no-store"/);
   });
 
-  test("the button says what it can do - and the keyless control is a LINK, not a form action", () => {
+  test("the label says what it can do - and the keyless control is a LINK, not a form action", () => {
     /* PM 2026-12-08, verbatim: "nothing halledned when add to calendar was
        pressed." The first cut of this fix made the keyless control a form
        whose server action redirect()ed to the .ics route - but Next.js
@@ -88,15 +90,14 @@ describe("the tap adds the rhythm, and never claims an add that did not happen",
        plain <a> is a real top-level GET: the browser fetches the file and
        saves it. This pin keeps the control a link so that cannot return. */
     assert.match(
-      PAGE,
-      /href=\{`\/api\/rhythm\/ics\?slot=\$\{s\.id\}`\}/,
+      CARD,
+      /href=\{`\/api\/rhythm\/ics\?slot=\$\{slot\.id\}`\}/,
       "the keyless control must link straight to the .ics route",
     );
-    assert.match(PAGE, /download="ally-rhythm\.ics"/);
-    assert.match(PAGE, />\s*Add to your calendar\s*<\/a>/);
+    assert.match(CARD, /download="ally-rhythm\.ics"/);
+    assert.match(CARD, />\s*Add to your calendar\s*<\/a>/);
     /* The Google half is unchanged: the form and the consent flow stay. */
-    assert.match(PAGE, /<form action=\{connectCalendarAction\}/);
-    assert.match(PAGE, />\s*Add to Google Calendar\s*<\/button>/);
-    assert.match(PAGE, /This downloads the slot as a calendar file\./);
+    assert.match(CARD, /<form action=\{connectCalendarAction\}/);
+    assert.match(CARD, />\s*Add to Google Calendar\s*<\/button>/);
   });
 });

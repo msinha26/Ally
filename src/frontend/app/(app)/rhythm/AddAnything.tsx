@@ -70,7 +70,10 @@ export function AddAnything({ existing, busy }: {
         <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>
           Cancel
         </button>
-        <button type="submit" className="btn" style={{ flex: 1.4 }}>Add</button>
+        {/* PM 2026-12-08: same wording as the arrival-from-curation form,
+            so the two ways in agree on what the submit does: it adds the
+            slot to the rhythm, not to the calendar. */}
+        <button type="submit" className="btn" style={{ flex: 1.4 }}>Add to Rhythm</button>
       </div>
 
       <span className="muted" style={{ fontSize: 12 }}>

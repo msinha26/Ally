@@ -102,7 +102,11 @@ export function AddSlot({
 
       <div style={{ display: "flex", gap: 8 }}>
         <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>Cancel</button>
-        <button type="submit" className="btn" style={{ flex: 1.4 }}>Add</button>
+        {/* PM 2026-12-08: "it should mention Cancel and Add to Rhythm as
+            the button" - the landing from the curation card opens with a
+            default slot already selected, so the submit says what it does:
+            this adds the place to the rhythm, not to the calendar. */}
+        <button type="submit" className="btn" style={{ flex: 1.4 }}>Add to Rhythm</button>
       </div>
     </form>
   );

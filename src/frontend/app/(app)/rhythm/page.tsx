@@ -6,17 +6,23 @@
      - no per-slot "did you go?" is ever sent. Only a monthly "still going?",
        and only inside the weekly check-in.
      - a calendar write is its own explicit consent, per write. A slot existing
-       does not imply it. */
+       does not imply it.
+
+   PM 2026-12-08: one entry per activity or plan, never two. The saved-places
+   section and the arrival-from-curation form therefore skip a place that is
+   already in the week - its one entry is the slot card in the list, which
+   carries the calendar label and the Edit and Delete buttons. The two
+   explainer sections are gone with the buttons that needed them: the
+   per-slot "Ally only writes to your calendar when you tap this" line, and
+   the whole "Let Ally see when you're busy?" card. */
 
 import { requireUser } from "@/lib/session";
-import { busyBlocks, rhythm, savedPicks, seesCalendarBusy, weekdayName } from "@/lib/store";
+import { busyBlocks, rhythm, savedPicks, seesCalendarBusy } from "@/lib/store";
 import { busyAsWeekly } from "@/lib/rules";
-import {
-  connectCalendarAction, removeFromCalendarAction, removeSlotAction, stopSeeingBusyAction,
-} from "@/lib/actions";
 import { calendarConfigured } from "@/lib/google-calendar";
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
+import { SlotCard } from "./SlotCard";
 
 export default async function RhythmPage({
   searchParams,
@@ -33,9 +39,18 @@ export default async function RhythmPage({
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   const saved = savedPicks();
   /* Only when the person has granted the freebusy read. Without it the
-     clash check is Ally's own slots, and the card below says so. */
+     clash check is Ally's own slots, and the add forms say what they can
+     see (PM 2026-12-07: "provide user's calenday visibility into rythm else
+     user might book at conflicting slot" - the grant UI that used to sit on
+     this screen is gone, but the check itself runs on whatever grant the
+     person has given, wherever they gave it). */
   const seesBusy = seesCalendarBusy();
   const busy = seesBusy ? busyAsWeekly(busyBlocks()) : [];
+
+  /* One entry per activity (PM 2026-12-08). Matched on the PLACE, not the
+     title: two places can share a name, and a title can be edited. */
+  const inRhythm = (placeId: string) =>
+    slots.some((s) => s.active !== false && !!s.placeId && s.placeId === placeId);
 
   return (
     <div className="wrap mid">
@@ -91,153 +106,49 @@ export default async function RhythmPage({
           </span>
         </div>
       ) : (
+        /* PM 2026-12-08: "once it is added to Rhythm, the only buttons that
+           can show is Edit or Delete" - and the calendar is a small gray
+           label at the top of the card, "Add to Google Calendar" until the
+           write happens and "Added to Google Calendar" with a tick after.
+           SlotCard is the ONE entry per slot; nothing else on this screen
+           repeats it. */
         slots.map((s) => (
-          <div key={s.id} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div className="row" style={{ alignItems: "flex-start" }}>
-              <span>
-                <strong className="h2" style={{ display: "block" }}>{s.title}</strong>
-                <span className="meta">
-                  {weekdayName(s.weekday)} {s.startTime} to {s.endTime}
-                </span>
-              </span>
-              {s.calendarEventId ? (
-                <span className="pill pill-safe">In your calendar</span>
-              ) : (
-                <span className="pill pill-neutral">Reminder only</span>
-              )}
-            </div>
-
-            {s.companionUserId && (
-              <span className="meta">With someone you met on Ally. Both of you agreed to this.</span>
-            )}
-
-            {/* One state, one set of controls (items 18, 40).
-
-                Not in the calendar: the only thing on offer is putting it
-                there. In the calendar: take it out of the calendar, or out of
-                the rhythm altogether. "Add to calendar" and "Remove from
-                rhythm" never sit side by side. */}
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {s.calendarEventId ? (
-                <>
-                  <form action={removeFromCalendarAction} style={{ flex: 1, minWidth: 180 }}>
-                    <input type="hidden" name="slotId" value={s.id} />
-                    <button type="submit" className="btn2" style={{ width: "100%" }}>
-                      Remove from calendar
-                    </button>
-                  </form>
-                  <form action={removeSlotAction} style={{ flex: 1, minWidth: 160 }}>
-                    <input type="hidden" name="slotId" value={s.id} />
-                    <button type="submit" className="btn2" style={{ width: "100%" }}>
-                      Remove from rhythm
-                    </button>
-                  </form>
-                </>
-              ) : calendarConfigured() ? (
-                <form action={connectCalendarAction} style={{ flex: 1, minWidth: 180 }}>
-                  <input type="hidden" name="slotId" value={s.id} />
-                  <button type="submit" className="btn2" style={{ width: "100%" }}>
-                    Add to Google Calendar
-                  </button>
-                </form>
-              ) : (
-                /* PM 2026-12-08, verbatim: "nothing halledned when add to
-                   calendar was pressed". The keyless control used to be a
-                   form whose action redirect()ed to the .ics route - but
-                   Next.js follows a server-action redirect as an internal
-                   navigation, so the browser never performed the download
-                   and the tap did nothing. A plain link is a real top-level
-                   GET: the browser fetches the file and saves it. */
-                <a
-                  href={`/api/rhythm/ics?slot=${s.id}`}
-                  download="ally-rhythm.ics"
-                  className="btn2"
-                  style={{ flex: 1, minWidth: 180, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center" }}
-                >
-                  Add to your calendar
-                </a>
-              )}
-            </div>
-
-            {!s.calendarEventId && (
-              <span className="muted" style={{ fontSize: 12 }}>
-                {calendarConfigured()
-                  ? "Ally only writes to your calendar when you tap this, each time. It reads nothing from it."
-                  : "This downloads the slot as a calendar file. Open it and the weekly slot, with its reminder an hour before, is added to your calendar."}
-              </span>
-            )}
-          </div>
+          <SlotCard key={s.id} slot={s} existing={slots} busy={busy} configured={calendarConfigured()} />
         ))
-      )}
-
-      {/* A rhythm is not only places: "Call mom" is a slot (item 18). */}
-      {/* Letting Ally see when you are busy (PM 2026-12-07: "provide
-          user's calenday visibility into rythm else user might book at
-          conflicting slot").
-
-          Its own consent, asked here and nowhere else - never at sign-in,
-          never folded into "Add to Google Calendar". The screen works
-          without it and says so, which is the point of asking rather
-          than assuming. */}
-      {calendarConfigured() && (
-        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {seesBusy ? (
-            <>
-              <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
-                <strong className="h2" style={{ fontSize: 15 }}>Ally can see when you&apos;re busy</strong>
-                <span className="pill pill-safe" style={{ marginLeft: "auto" }}>On</span>
-              </div>
-              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
-                It sees only the start and end of blocks in your calendar for the next four weeks —
-                never what they are, who is in them or where. It uses them to warn you before you
-                put a slot on top of one.
-              </span>
-              <form action={stopSeeingBusyAction}>
-                <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 13 }}>
-                  Stop reading my calendar
-                </button>
-              </form>
-            </>
-          ) : (
-            <>
-              <strong className="h2" style={{ fontSize: 15 }}>Let Ally see when you&apos;re busy?</strong>
-              <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.6 }}>
-                Right now a clash is only checked against the slots below, so Ally cannot tell you
-                that a Friday evening is already taken by something in your own calendar. If you
-                let it look, it sees only the start and end of blocks — never what they are, who
-                is in them or where. Separate from adding slots TO your calendar, and you can stop
-                it any time.
-              </span>
-              <a href="/api/auth/google/calendar/start?read=1" className="btn2" style={{ minHeight: 38, fontSize: 13, alignSelf: "flex-start" }}>
-                Let Ally see when I&apos;m busy
-              </a>
-            </>
-          )}
-        </div>
       )}
 
       {/* Arrived from a pick card's "+ Add to rhythm" (PM 2026-12-07).
           The place is already chosen; what is missing is the day and the
           time, which is exactly what this screen can show against the rest
           of the week. Opened, not folded away, because the person pressed
-          a button expecting to land on something. */}
-      {add && title && (
+          a button expecting to land on something.
+
+          PM 2026-12-08: Cancel and "Add to Rhythm" as the two buttons, the
+          default slot already selected. And if the place is already in
+          the week, NOT rendered: its one entry is the slot card in the
+          list above, and a second form would be the second entry the PM
+          just forbade. */}
+      {add && title && !inRhythm(add) && (
         <AddSlot placeId={add} title={title} existing={slots} busy={busy} startOpen />
       )}
 
       <AddAnything existing={slots} busy={busy} />
 
-      {saved.length > 0 && (
+      {/* PM 2026-12-08, one entry per activity: a saved place that is
+          already in the week is NOT offered again. The slot card in the
+          list is its entry, with the calendar label and Edit and Delete on
+          it; a second "make it regular" here would be the second entry. */}
+      {saved.filter((pk) => !!pk.placeId && !inRhythm(pk.placeId)).length > 0 && (
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <strong className="h2">Make one of your saved places regular</strong>
-          {saved.map((pk) => (
+          {saved.filter((pk) => !!pk.placeId && !inRhythm(pk.placeId)).map((pk) => (
             <AddSlot key={pk.id} placeId={pk.placeId ?? ""} title={pk.name} existing={slots} busy={busy} />
           ))}
         </div>
       )}
 
       {/* PM 2026-12-08, verbatim: "This is essentially information to the
-          user about how Ally follows up on RythM. It should be displayed
+          user about how Ally follows up on Rythm. It should be displayed
           even when there is no Rythm added to screen." This RETIRES the
           earlier 2026-12-07 rule that the empty screen must not explain
           reminders and calendar writes for slots that do not exist: the

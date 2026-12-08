@@ -19,11 +19,7 @@ import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
 import { requireUser, setSessionCookie } from "./session";
 import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
-import {
-  calendarConfigured, decryptRefreshToken, deleteEvent,
-  refreshAccessToken,
-} from "./google-calendar";
-import { googleOAuthConfig } from "./google-oauth";
+import { calendarConfigured } from "./google-calendar";
 
 /* ------------------------------------------------------------------ auth --- */
 
@@ -471,33 +467,11 @@ export async function connectCalendarAction(formData: FormData) {
   redirect(`/api/rhythm/ics?slot=${encodeURIComponent(slotId)}`);
 }
 
-/** The mirror of the calendar write. Clearing the event clears the consent
-    with it, so a later write needs its own fresh yes (R-25, item 18). */
-export async function removeFromCalendarAction(formData: FormData) {
-  const { account } = await requireUser();
-  const slotId = String(formData.get("slotId") ?? "");
-  if (!slotId) return;
-  const slot = store.rhythm().find((s) => s.id === slotId);
-  if (!slot) return;
-
-  /* LIVE: the event Ally created is deleted on Google first, best-effort.
-     A slot id is deleted only if it is a real Google id — a stub id never
-     reaches the outside world. And a failed delete does NOT block the
-     removal: the slot is the person's to remove, whatever Google says. */
-  if (calendarConfigured() && slot.calendarEventId && !slot.calendarEventId.startsWith("gcal-")) {
-    const grant = store.calendarGrant(account.userId);
-    const refresh = grant ? decryptRefreshToken(grant.encryptedRefreshToken) : null;
-    if (refresh) {
-      const access = await refreshAccessToken({ config: googleOAuthConfig()!, refreshToken: refresh });
-      if (!("error" in access)) {
-        await deleteEvent({ accessToken: access.accessToken, eventId: slot.calendarEventId });
-      }
-    }
-  }
-
-  store.removeFromCalendar(slotId);
-  revalidatePath("/rhythm");
-}
+/* PM 2026-12-08: the "Remove from calendar" action is gone with its button.
+   A slot in the rhythm offers only Edit and Delete; after an edit the store
+   resets the calendar link (updateSlot), and the person manages the old
+   event inside Google Calendar itself. Ally never deletes a Google event it
+   can no longer vouch for matching the slot it has. */
 
 /**
  * Item 41. The person's own note on one occurrence. Tapping the state that is
@@ -531,15 +505,6 @@ export async function updateSlotAction(formData: FormData) {
   });
   revalidatePath("/rhythm");
   revalidatePath("/me/progress");
-}
-
-/** Stop reading the calendar. Deletes the read token AND the cached busy
-    blocks, and leaves the WRITE grant alone - the two are separate
-    permissions and revoking one must not revoke the other (PRD 8.7). */
-export async function stopSeeingBusyAction() {
-  const { account } = await requireUser();
-  store.revokeBusyGrant(account.userId);
-  revalidatePath("/rhythm");
 }
 
 export async function removeSlotAction(formData: FormData) {
