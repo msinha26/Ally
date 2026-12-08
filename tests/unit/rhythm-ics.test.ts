@@ -79,8 +79,24 @@ describe("the tap adds the rhythm, and never claims an add that did not happen",
     assert.match(ROUTE, /Cache-Control": "no-store"/);
   });
 
-  test("the button says what it can do: Google when configured, a calendar file otherwise", () => {
-    assert.match(PAGE, /\{calendarConfigured\(\) \? "Add to Google Calendar" : "Add to your calendar"\}/);
+  test("the button says what it can do - and the keyless control is a LINK, not a form action", () => {
+    /* PM 2026-12-08, verbatim: "nothing halledned when add to calendar was
+       pressed." The first cut of this fix made the keyless control a form
+       whose server action redirect()ed to the .ics route - but Next.js
+       follows a server-action redirect as an internal navigation, so the
+       browser never performed the download and the tap did nothing. A
+       plain <a> is a real top-level GET: the browser fetches the file and
+       saves it. This pin keeps the control a link so that cannot return. */
+    assert.match(
+      PAGE,
+      /href=\{`\/api\/rhythm\/ics\?slot=\$\{s\.id\}`\}/,
+      "the keyless control must link straight to the .ics route",
+    );
+    assert.match(PAGE, /download="ally-rhythm\.ics"/);
+    assert.match(PAGE, />\s*Add to your calendar\s*<\/a>/);
+    /* The Google half is unchanged: the form and the consent flow stay. */
+    assert.match(PAGE, /<form action=\{connectCalendarAction\}/);
+    assert.match(PAGE, />\s*Add to Google Calendar\s*<\/button>/);
     assert.match(PAGE, /This downloads the slot as a calendar file\./);
   });
 });

@@ -133,21 +133,29 @@ export default async function RhythmPage({
                     </button>
                   </form>
                 </>
-              ) : (
+              ) : calendarConfigured() ? (
                 <form action={connectCalendarAction} style={{ flex: 1, minWidth: 180 }}>
                   <input type="hidden" name="slotId" value={s.id} />
                   <button type="submit" className="btn2" style={{ width: "100%" }}>
-                    {/* PM 2026-12-08, verbatim: "Fix the BUG --> Add to
-                        calendar in Rythm MUST add the rythm to calendar."
-                        With Google configured the tap goes to Google's own
-                        consent and a real event write. Without it, the tap
-                        downloads the slot as a real .ics calendar file - so
-                        the label must not promise Google, and the old
-                        placeholder "In your calendar" pill is gone with it:
-                        the button now only ever offers what it can do. */}
-                    {calendarConfigured() ? "Add to Google Calendar" : "Add to your calendar"}
+                    Add to Google Calendar
                   </button>
                 </form>
+              ) : (
+                /* PM 2026-12-08, verbatim: "nothing halledned when add to
+                   calendar was pressed". The keyless control used to be a
+                   form whose action redirect()ed to the .ics route - but
+                   Next.js follows a server-action redirect as an internal
+                   navigation, so the browser never performed the download
+                   and the tap did nothing. A plain link is a real top-level
+                   GET: the browser fetches the file and saves it. */
+                <a
+                  href={`/api/rhythm/ics?slot=${s.id}`}
+                  download="ally-rhythm.ics"
+                  className="btn2"
+                  style={{ flex: 1, minWidth: 180, display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center" }}
+                >
+                  Add to your calendar
+                </a>
               )}
             </div>
 
