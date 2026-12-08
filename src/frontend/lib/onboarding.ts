@@ -942,6 +942,54 @@ export const QUESTIONS: Question[] = [
   },
 
   {
+    key: "anchor_address", group: "situation",
+    /* PM 2026-12-08, verbatim: "Value for Office or value for college
+       needs to be captured. If the user mentioned that she / he is moving
+       for her work or his work or huband's or wife's work - ask the
+       office name / office address in following onboarding question.
+       Similarly if someone as moved for study, ask the college name /
+       address in the following onboarding questions."
+
+       This key was retired 2026-12-04 as the day-place question ("This
+       question makes no sense. Pls remove") because it asked EVERYONE
+       where their day happens. It is back, scoped to exactly the branch
+       the PM names: the question right after moved_reason, applicable
+       only when the move is for a job (the person's own or a spouse's)
+       or for studies - the applicableFor filter holds that line, and it
+       never reaches a homemaker, a traveller or a "Something else".
+
+       The moved_reason answer arrives in two honest forms: the chip
+       sentence from a tap, or the clarifier's code from the AI review.
+       Both are a closed set the app itself defines - matching against
+       it is a structured branch on a stored answer, the same shape as
+       the home_area branch, and no free text is ever read to decide.
+
+       The answer itself is the person's own words: the office or
+       college name or address, verbatim. The store also tries to find
+       one of the city's areas inside the text to set the anchor pin; a
+       name it cannot find is kept exactly as said and pins nothing. */
+    /* promptFor covers the three branches; the base prompt exists for the
+       catalogue integrity check and is never shown (the question is not
+       applicable until a move reason names work or studies). */
+    prompt: "Where is your office or college?",
+    promptFor: (a) => {
+      const r = a.moved_reason ?? "";
+      if (r === "I moved for my spouse's job" || r === "transfer")
+        return "Where is the office you moved for? Its name or address";
+      if (r === "I moved for my studies" || r === "study")
+        return "Where is your college? Its name or address";
+      if (r === "I moved for a job" || r === "job")
+        return "Where is your office? Its name or address";
+      /* moved_reason unanswered or not one of the three: the question is
+         not applicable, so this wording is never shown. It exists only
+         so promptFor is total, like every other promptFor. */
+      return "Where is your office or college? Its name or address";
+    },
+    help: "Ally keeps the areas near it in mind when suggesting where to live and what's nearby.",
+    type: "long",
+  },
+
+  {
     key: "stay_length", group: "situation",
     prompt: "Is your stay in the city long term or short term?",
     help: "A short stay changes the plan: no house hunt, and Ally concentrates on what's near where you're staying.",
@@ -1278,7 +1326,26 @@ export function applicableFor(a: Answers): Question[] {
      one branch is the PM's own explicit instruction on her ordered list,
      quoted here - not a heuristic; every other question applies to
      everyone, and only the AI review's skip list ever removes one. */
-  return QUESTIONS.filter((q) => q.key !== "home_area" || a.has_place !== "Yes");
+  /* PM 2026-12-08, verbatim: "If the user mentioned that she / he is
+     moving for her work or his work or huband's or wife's work - ask the
+     office name / office address in following onboarding question.
+     Similarly if someone as moved for study, ask the college name /
+     address in the following onboarding questions." The second explicit
+     branch of the same shape: the office-or-college question applies only
+     when the moved_reason answer names work (own or a spouse's) or
+     studies. The stored answer is matched against a CLOSED set of the
+     six forms that answer can hold - three chips and their three codes -
+     never against free text (PM rule 2026-12-04). */
+  const WORK_OR_STUDY = new Set([
+    "I moved for a job", "job",
+    "I moved for my spouse's job", "transfer",
+    "I moved for my studies", "study",
+  ]);
+  return QUESTIONS.filter((q) => {
+    if (q.key === "home_area") return a.has_place !== "Yes";
+    if (q.key === "anchor_address") return WORK_OR_STUDY.has(a.moved_reason ?? "");
+    return true;
+  });
 }
 
 /** The screens the person actually walks (PM request 2026-12-03): the

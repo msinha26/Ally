@@ -1789,6 +1789,21 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.equal(store.meView().openToPeople, false, "not right now closes");
     assert.equal(store.meView().basics.areaName, "HSR Layout", "an unknown area is ignored");
     assert.equal(store.meView().basics.anchorName, "Indiranagar", "an unknown office name never becomes a pin");
+
+    /* PM 2026-12-08: the office-or-college question is back on the move
+       branch, and its answer is the person's own words - a NAME or an
+       ADDRESS, so the area can sit inside the text. The pin is set when
+       one of the city's own areas appears in it; the answer itself stays
+       verbatim either way. */
+    store.applyOnboardingAnswers({ anchor_address: "Infosys campus, Koramangala" }, "");
+    assert.equal(store.currentUser().anchorAreaId, "area-kora",
+      "the area inside the typed address pins the anchor (PM 2026-12-08)");
+    assert.equal(store.meView().onboardingAnswers.anchor_address?.value, "Infosys campus, Koramangala",
+      "the office answer stays verbatim, never rewritten to the area alone");
+    store.applyOnboardingAnswers({ anchor_address: "Somewhere with no area name in it" }, "");
+    assert.equal(store.currentUser().anchorAreaId, "area-kora",
+      "an answer with no known area never overwrites the pin");
+
     assert.equal(p.eatingPreferences, "Veg only | South Indian");
     assert.equal(p.food.drinks, "filter coffee, no sugar");
     assert.equal(p.weekends, "napping games");

@@ -3109,11 +3109,19 @@ export function applyOnboardingAnswers(
     const area = areas.areaByName(name);
     if (area) u.homeAreaId = area.id;
   }
-  /* Anchor — the office, college or wherever the day happens: by NAME,
-     the same rule. It used to be asked and then dropped on the floor,
-     which is why the Profile could never show it. */
+  /* Anchor — the office or college the move is for (PM 2026-12-08: the
+     onboarding question now captures its name or address). It used to be
+     asked and then dropped on the floor, which is why the Profile could
+     never show it. The typed answer is the person's own words, so the
+     area can sit INSIDE them ("Infosys, Electronic City"): the pin is
+     set when one of the city's own areas appears in the text - the same
+     by-NAME rule as the edit form, applied to the sentence. A name that
+     is not on the list never becomes a pin; the answer itself is kept
+     verbatim in the onboarding answers either way. */
   if (answers.anchor_address) {
-    const area = areas.areaByName(answers.anchor_address.trim());
+    const text = answers.anchor_address.trim();
+    const area = areas.areaByName(text)
+      ?? areas.areasSnapshot().find((a) => text.toLowerCase().includes(a.name.toLowerCase()));
     if (area) u.anchorAreaId = area.id;
   }
   /* The arrival date. The question's own help line says "Ally counts your

@@ -342,17 +342,57 @@ describe("which of these best describes you", () => {
   });
 });
 
-/* PM rule 2026-12-04 ("This question makes no sense. Pls remove"): the
-   day-place question is retired from the flow. The FIELD survives: the
-   Profile's edit screen still sets it. PM rule 2026-12-04 ("REMOVE
-   DETERMINISTIC LAYER DURING ONBOARDING. NO DETERMINISTIC RULES SHOULD BE
-   FLLOWED IN ANALYSING CUSTOMER INPUT"): the deterministic anchorIn read
-   that pinned a volunteered day-place is gone with the rest of the
-   layer — nothing reads free text by rules during onboarding any more. */
-describe("the day-place question is retired", () => {
-  test("no question asks where the day happens any more", () => {
-    assert.ok(!QUESTIONS.some((q) => q.key === "anchor_address"));
-    assert.ok(!keys(newcomer).includes("anchor_address"));
+/* The day-place question was retired 2026-12-04 ("This question makes
+   no sense. Pls remove") because it asked EVERYONE where their day
+   happens. PM 2026-12-08 brings the key back, scoped to the move branch,
+   verbatim: "Value for Office or value for college needs to be captured.
+   If the user mentioned that she / he is moving for her work or his work
+   or huband's or wife's work - ask the office name / office address in
+   following onboarding question. Similarly if someone as moved for
+   study, ask the college name / address in the following onboarding
+   questions." The applicableFor branch is the same explicit-instruction
+   shape as home_area: a closed set of the six forms a moved_reason answer
+   can hold (three chips and their three codes), never a read of free
+   text (PM rule 2026-12-04). */
+describe("the office-or-college question, back on the move branch (PM 2026-12-08)", () => {
+  const q = questionByKey("anchor_address")!;
+
+  test("it exists again, and it is the FOLLOWING question after moved_reason", () => {
+    const order = keys({ moved_reason: "I moved for a job" });
+    assert.equal(order.indexOf("anchor_address"), order.indexOf("moved_reason") + 1);
+  });
+
+  test("it applies only when the move is for work (own or spouse's) or studies", () => {
+    for (const reason of [
+      "I moved for a job", "job",
+      "I moved for my spouse's job", "transfer",
+      "I moved for my studies", "study",
+    ]) {
+      assert.ok(keys({ moved_reason: reason }).includes("anchor_address"), reason);
+    }
+    /* Never of a homemaker, a traveller, a "Something else" - and never
+       before moved_reason is answered at all. */
+    for (const reason of [
+      "I'm here on a staycation or travelling", "I'm a homemaker, not working right now",
+      "Something else", "other",
+    ]) {
+      assert.ok(!keys({ moved_reason: reason }).includes("anchor_address"), reason);
+    }
+    assert.ok(!keys({}).includes("anchor_address"), "not applicable before the move reason is answered");
+  });
+
+  test("the prompt names the office for a job, the spouse's office for a transfer, the college for studies", () => {
+    assert.match(q.promptFor!({ moved_reason: "I moved for a job" }), /office/);
+    assert.match(q.promptFor!({ moved_reason: "job" }), /office/);
+    assert.match(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), /office you moved for/);
+    assert.match(q.promptFor!({ moved_reason: "transfer" }), /office you moved for/);
+    assert.match(q.promptFor!({ moved_reason: "I moved for my studies" }), /college/);
+    assert.match(q.promptFor!({ moved_reason: "study" }), /college/);
+  });
+
+  test("the answer is the person's own words, not a chip list", () => {
+    assert.equal(q.type, "long");
+    assert.ok(!q.options, "a name or address is free text; there is no list to pick from");
   });
 });
 

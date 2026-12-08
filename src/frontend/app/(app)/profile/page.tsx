@@ -12,7 +12,7 @@
 import { requireUser } from "@/lib/session";
 import { NOT_ARRIVED_YET } from "@/lib/onboarding";
 import Link from "next/link";
-import { currentUser, meView, profile, seed } from "@/lib/store";
+import { currentUser, meView, profile } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
 import { LanternIcon } from "@/components/Lantern";
 import { LearningRow } from "../me/Controls";
@@ -51,8 +51,6 @@ export default async function ProfilePage({
       m.onboardingAnswers.arrived_on?.value === NOT_ARRIVED_YET
         ? "Not arrived yet"
         : null;
-
-  const city = seed.cities.find((c) => c.id === me.cityId)?.name ?? "your city";
 
   return (
     <div className="wrap mid">
@@ -120,7 +118,12 @@ export default async function ProfilePage({
         <Row label="Profession" value={p.profession ?? "not set yet"} />
         <Row label="Moved from" value={p.movedFrom ?? "not set yet"} />
         <Row label="Native place" value={p.nativePlace ?? "not set yet"} />
-        <Row label="Current city" value={city} />
+        {/* PM 2026-12-08, verbatim: "Current city = city you moved from
+            or moving from. So, current city can be removed." The row
+            said nothing the move rows do not: the city is the one the
+            person moved to, already shown as "Moved here" and carried by
+            every screen's context; a second row for the same fact was
+            the second entry the Rhythm work had just retired elsewhere. */}
         <Row label="Moved here" value={movedHere ?? "not set yet"} />
         <Row
           label="Eating preferences"
@@ -139,7 +142,16 @@ export default async function ProfilePage({
         <strong className="h2">Basics</strong>
         <Row label="Usual spend" value={m.basics.budgetMinor !== null ? `₹${(m.basics.budgetMinor / 100).toFixed(0)}` : "not set"} />
         <Row label="Your area" value={m.basics.areaName ?? "not sure yet"} />
-        <Row label="Office or college" value={m.basics.anchorName ?? "not set"} />
+        {/* PM 2026-12-08, verbatim: "Value for Office or value for
+            college needs to be captured." The onboarding question now
+            asks for it on the move branch, and this row shows the
+            person's own words first - the office or college name or
+            address exactly as they typed it - falling back to the area
+            pin the edit form sets, and only then "not set". */}
+        <Row
+          label="Office or college"
+          value={m.onboardingAnswers.anchor_address?.value ?? m.basics.anchorName ?? "not set"}
+        />
         <Row label="Languages" value={m.languages.map((l) => `${LANG[l.code] ?? l.code} (${l.level})`).join(", ")} />
         <Row label="Open to new people" value={m.openToPeople ? "Yes" : "No"} />
         {/* PM decision, 2026-12-03: this row stays exactly as it is, with no

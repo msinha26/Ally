@@ -71,6 +71,11 @@ const COLUMN_FOR: Record<string, { table: "users" | "profiles"; column: string }
   housing:        { table: "profiles", column: "housing" },
   has_place:      { table: "profiles", column: "has_place" },
   home_area:      { table: "profiles", column: "home_area" },
+  /* Back with the question (PM 2026-12-08: "Value for Office or value for
+     college needs to be captured"). The column never left the schema; the
+     mapping was dropped with the retired day-place question and the
+     answer had nowhere to live. */
+  anchor_address: { table: "profiles", column: "anchor_area" },
   absolute_nos:   { table: "profiles", column: "absolute_nos" },
   spend_max:      { table: "profiles", column: "spend_rupees" },
   open_to_meet:   { table: "profiles", column: "open_to_people" },
