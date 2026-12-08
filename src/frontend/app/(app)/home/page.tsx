@@ -150,6 +150,36 @@ export default async function HomePage({
             </span>
           </div>
 
+          {/* PM 2026-12-08, verbatim: "remove ask locals from this
+              position. It is too below in the screen. Add it at an
+              optimal place so that it is visible and user is informed
+              that he can ask locals if he has questions on the items /
+              places recommended." It sat under both curated panes, so
+              with a screen of picks it was below everything Ally had
+              recommended - the one person who could answer a question
+              about those very picks was offered last. It now sits at the
+              top of the curated section, directly under the heading, so
+              the offer is read before the first pick, not after the
+              last. */}
+
+          {/* PM 2026-12-07: "Ask locals at the bottom should not be shown
+              because we are already showing 2 ask locals, 1 per section
+              above." When a rail has nothing to show, its empty state
+              already offers "Ask locals instead" - so with both rails
+              empty the screen offered the same thing three times.
+
+              It is not removed outright: with picks on screen those empty
+              states are not there, and this is then the only way to ask
+              from Home. It appears when at least one rail has something,
+              and stands down when the sections are already asking. */}
+
+          {(basics.length > 0 || picks.length > 0) && (
+            <AskLocalsCta
+              question="I have questions about what Ally suggested near here"
+              note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
+            />
+          )}
+
           {/* ---- pane 1: essentials ---- */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="row" style={{ alignItems: "baseline" }}>
@@ -240,22 +270,9 @@ export default async function HomePage({
               heading was a photograph of an area the person had since left.
               The area lives on the request (req.areaId) and every screen
               prints it live, so the question carries no copy to go stale. */}
-          {/* PM 2026-12-07: "Ask locals at the bottom should not be shown
-              because we are already showing 2 ask locals, 1 per section
-              above." When a rail has nothing to show, its empty state
-              already offers "Ask locals instead" - so with both rails
-              empty the screen offered the same thing three times.
-
-              It is not removed outright: with picks on screen those empty
-              states are not there, and this is then the only way to ask
-              from Home. It appears when at least one rail has something,
-              and stands down when the sections are already asking. */}
-          {(basics.length > 0 || picks.length > 0) && (
-            <AskLocalsCta
-              question="I have questions about what Ally suggested near here"
-              note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
-            />
-          )}
+          {/* The Ask locals CTA that used to sit HERE, under both panes,
+              moved to the top of this section (PM 2026-12-08: "remove ask
+              locals from this position. It is too below in the screen."). */}
 
         </section>
 
