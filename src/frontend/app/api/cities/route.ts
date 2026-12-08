@@ -11,9 +11,20 @@
    city's real position, so the onboarding confirm can register a live
    city the registry never held. */
 
+import { requireUser } from "@/lib/session";
 import * as stateCities from "@/lib/stateCities";
 
 export async function GET(request: Request) {
+  /* Signed in first. PM 2026-12-08, found in an end-to-end sweep: this
+     route answered with NO SESSION COOKIE, and it spends money on every
+     call - a live city lookup, and Google geocoding behind it. An endpoint that
+     anyone who can reach the host may call in a loop is a quota drain
+     and, for a route that reads free text, an open model proxy.
+
+     Every caller is already behind a session: this is reached from
+     onboarding and the review screen, both of which require one, so
+     nothing legitimate is turned away. */
+  await requireUser();
   const state = new URL(request.url).searchParams.get("state") ?? "";
   if (!state.trim()) return Response.json({ cities: [] });
   const live = await stateCities.getStateCities(state);

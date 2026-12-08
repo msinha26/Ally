@@ -23,6 +23,7 @@
    route only writes words for them to check.
    --------------------------------------------------------------------------- */
 
+import { requireUser } from "@/lib/session";
 import { composeSystemPrompt, PROFILE_WRITER_PROMPT } from "@/lib/prompts/compose";
 import { rulesSummaries, sanitizeSummaries, type Summaries } from "@/lib/summarize";
 
@@ -121,6 +122,16 @@ async function callMistral(answers: Record<string, string>): Promise<unknown> {
 }
 
 export async function POST(request: Request) {
+  /* Signed in first. PM 2026-12-08, found in an end-to-end sweep: this
+     route answered with NO SESSION COOKIE, and it spends money on every
+     call - a Mistral completion. An endpoint that
+     anyone who can reach the host may call in a loop is a quota drain
+     and, for a route that reads free text, an open model proxy.
+
+     Every caller is already behind a session: this is reached from
+     onboarding and the review screen, both of which require one, so
+     nothing legitimate is turned away. */
+  await requireUser();
   let body: { answers?: Record<string, string> };
   try {
     body = await request.json();

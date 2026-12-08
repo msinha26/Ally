@@ -21,11 +21,22 @@
    - a name nothing knows -> an honest empty list, and the client shows
      its typed fallback. No assumption, ever. */
 
+import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import * as cities from "@/lib/cities";
 import * as stateCities from "@/lib/stateCities";
 
 export async function GET(request: Request) {
+  /* Signed in first. PM 2026-12-08, found in an end-to-end sweep: this
+     route answered with NO SESSION COOKIE, and it spends money on every
+     call - Overpass, then Google Places. An endpoint that
+     anyone who can reach the host may call in a loop is a quota drain
+     and, for a route that reads free text, an open model proxy.
+
+     Every caller is already behind a session: this is reached from
+     onboarding and the review screen, both of which require one, so
+     nothing legitimate is turned away. */
+  await requireUser();
   const city = new URL(request.url).searchParams.get("city") ?? "";
   if (!city.trim()) return Response.json({ areas: [] });
 
