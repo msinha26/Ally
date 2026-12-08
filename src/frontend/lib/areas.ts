@@ -681,15 +681,30 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
   }
 }
 
-export function nearestAreas(areaId: string, count: number): Area[] {
+/* PM 2026-12-08, verbatim: "In the housing section, show approx distance
+   from the office / college to suggested area and sort them from nearest
+   to farthest." The sort was already nearest-first; what was missing was
+   the distance itself. This is the same measured list nearestAreas has
+   always built, with the metres kept beside each area so the housing
+   panel can print an approx distance next to every suggested area.
+
+   The metres are centroid-to-centroid straight-line (metresBetween), so
+   the panel says "approx" / "about" and never claims a road distance. */
+export function nearestAreasWithDistance(
+  areaId: string,
+  count: number,
+): { area: Area; metres: number }[] {
   const from = areaById(areaId);
   if (!from) return [];
   return areasSnapshot()
     .filter((a) => a.id !== from.id)
-    .map((a) => ({ a, m: metresBetween(from.centroid, a.centroid) }))
-    .sort((x, y) => x.m - y.m)
-    .slice(0, count)
-    .map((x) => x.a);
+    .map((a) => ({ area: a, metres: metresBetween(from.centroid, a.centroid) }))
+    .sort((x, y) => x.metres - y.metres)
+    .slice(0, count);
+}
+
+export function nearestAreas(areaId: string, count: number): Area[] {
+  return nearestAreasWithDistance(areaId, count).map((x) => x.area);
 }
 
 /* ------------------------------------------------------------------ tests -- */

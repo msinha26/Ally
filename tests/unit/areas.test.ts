@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
-  nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests,
+  nearestAreas, nearestAreasWithDistance, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests,
   committedBaseline, setAreaBaselineForTests, setActiveCity, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
@@ -90,6 +90,38 @@ describe("the nearest areas: the city's own, measured, never typed into the code
 
   test("an unknown reference has no neighbours to offer", () => {
     assert.deepEqual(nearestAreas("area-nowhere", 3), []);
+  });
+
+  describe("the distances beside the areas (PM 2026-12-08: \"In the housing section, show approx distance from the office / college to suggested area and sort them from nearest to farthest\")", () => {
+    test("every suggestion carries its measured metres, nearest first", async () => {
+      setAreaFetcherForTests(async () => []);
+      await getAreas();
+      const near = nearestAreasWithDistance("area-hsr", 3);
+      assert.equal(near.length, 3);
+      /* Nearest first: the metres never increase down the list. */
+      assert.ok(
+        near.every((x, i) => i === 0 || near[i - 1].metres <= x.metres),
+        "sorted from nearest to farthest",
+      );
+      /* The distance is real and measured, not a decoration: a positive
+         number of metres between two different centroids. */
+      for (const x of near) {
+        assert.ok(Number.isFinite(x.metres) && x.metres > 0, `${x.area.name} carries a real distance`);
+        assert.notEqual(x.area.id, "area-hsr", "the reference is not suggested next to itself");
+      }
+    });
+
+    test("the metres belong to the same list the panel already showed - nearestAreas is the same order", async () => {
+      setAreaFetcherForTests(async () => []);
+      await getAreas();
+      const withM = nearestAreasWithDistance("area-hsr", 3);
+      const plain = nearestAreas("area-hsr", 3);
+      assert.deepEqual(withM.map((x) => x.area.id), plain.map((a) => a.id));
+    });
+
+    test("an unknown reference has no distances to offer either", () => {
+      assert.deepEqual(nearestAreasWithDistance("area-nowhere", 3), []);
+    });
   });
 
   test("with the live list fetched, the neighbours can be areas Ally has no content for", async () => {

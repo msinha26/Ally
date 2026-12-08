@@ -54,3 +54,29 @@ describe("the housing backup", () => {
     assert.ok(!/fetch\(/.test(rules), "rules.ts is pure: no I/O, no scraping (ADR-0005)");
   });
 });
+
+/* PM 2026-12-08, verbatim: "In the housing section, show approx distance
+ * from the office / college to suggested area and sort them from nearest
+ * to farthest." The panel prints an approx distance beside every
+ * suggested area, and the list it prints from is the measured,
+ * nearest-first one. */
+describe("the housing panel's approx distances", () => {
+  test("the panel draws from the measured, distance-carrying list", () => {
+    assert.match(HOME, /nearestAreasWithDistance/,
+      "the panel uses the list that keeps the metres beside each area");
+    assert.ok(!/nearestAreas\(ref\.id/.test(HOME),
+      "the bare list without distances is not what the panel maps over");
+  });
+
+  test("every suggested area shows an approx distance, nearest first", () => {
+    /* The approx mark: a straight-line estimate between area centroids is
+       printed as an approx number, never a road distance. */
+    assert.match(HOME, /≈ \{approxKm\(metres\)\}/);
+    assert.match(HOME, /under 1 km/,
+      "a walkable neighbour is honest about being under a kilometre");
+  });
+
+  test("the PM instruction is quoted in the panel, so the rule cannot drift silently", () => {
+    assert.match(HOME, /In the housing section, show\s+approx distance from the office \/ college to suggested\s+area and sort them from nearest to farthest/);
+  });
+});

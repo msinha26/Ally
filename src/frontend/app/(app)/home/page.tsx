@@ -276,10 +276,24 @@ export default async function HomePage({
                   Ally is curating for. Never a claim about an office that
                   was never asked, and never a list someone typed into the
                   code, the areas are the city's own, nearest first. */}
+              {/* PM 2026-12-08, verbatim: "In the housing section, show
+                  approx distance from the office / college to suggested
+                  area and sort them from nearest to farthest." Each
+                  suggested area now carries its approx distance from the
+                  reference (the office or college when one was named),
+                  and the list is nearest first - the distance is printed
+                  on the row, so the order is visible, not silent. The
+                  figure is a straight-line estimate between area
+                  centroids, so it is always an "approx" number, never a
+                  road distance or a commute time. */}
               {(() => {
                 const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
                 const ref = anchor ?? areas.areaById(searchAreaId());
-                const near = ref ? areas.nearestAreas(ref.id, 3) : [];
+                const near = ref ? areas.nearestAreasWithDistance(ref.id, 3) : [];
+                const approxKm = (m: number) =>
+                  m < 950
+                    ? "under 1 km"
+                    : `${Math.round(m / 100) / 10} km`;
                 return (
                   <>
                     <span className="meta">
@@ -291,10 +305,13 @@ export default async function HomePage({
                       You can connect with locals in {ref?.name ?? cityName} to know of
                       available housing.
                     </span>
-                    {near.map((a) => (
+                    {near.map(({ area: a, metres }) => (
                       <div key={a.id} className="row" style={{ fontSize: 14 }}>
                         <span>{a.name}</span>
-                        <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
+                        <span className="row" style={{ gap: 8 }}>
+                          <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(metres)}</span>
+                          <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
+                        </span>
                       </div>
                     ))}
                     {near.length === 0 && (
