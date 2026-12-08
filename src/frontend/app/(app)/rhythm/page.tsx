@@ -219,11 +219,12 @@ export default async function RhythmPage({
         </div>
       )}
 
-      {/* PM 2026-12-07: the empty screen must not explain reminders and
-          calendar writes for slots that do not exist. With none, the card
-          above says what a rhythm IS and how Ally follows up, in one
-          place; this card is how it works once there is one. */}
-      {slots.length > 0 && (
+      {/* PM 2026-12-08, verbatim: "This is essentially information to the
+          user about how Ally follows up on RythM. It should be displayed
+          even when there is no Rythm added to screen." This RETIRES the
+          earlier 2026-12-07 rule that the empty screen must not explain
+          reminders and calendar writes for slots that do not exist: the
+          card is shown always, empty week or not. */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13, lineHeight: 1.6 }}>
         <strong className="h2" style={{ fontSize: 15 }}>How Ally follows up</strong>
         <span className="muted">
@@ -232,7 +233,6 @@ export default async function RhythmPage({
           check-in, it asks lightly whether you&apos;re still going.
         </span>
       </div>
-      )}
 
       {/* PM 2026-12-07: "Remove your progress sections from rythm. they
           will be added in reports." They were already on /reports, the
