@@ -75,6 +75,17 @@ export interface Question {
       Never for questions whose options are a contract the app depends on
       (areas, personality types, occupation labels). */
   allowCustom?: boolean;
+  /** PM rule 2026-12-08, verbatim: "User MUST not be allowed to select
+      mutually exclusive descriptions. e.g student cant be retired."
+      On a multi question with this flag the options are ONE-OF, not
+      some-of: tapping a chip selects it and deselects every other chip,
+      because the options describe one life situation at a time - a
+      person cannot be a Student AND Retired, or a Working professional
+      AND Currently not working. The stored answer is a single value.
+      Only for questions whose options are mutually exclusive by their
+      meaning (occupation); never for a question where honest answers
+      combine (languages, cuisines, preferences). */
+  exclusive?: boolean;
   /** A hard rule on the answer, in the person's words when it fails. The
       page shows the message and keeps Next disabled until it passes. */
   validate?: (value: string) => string | null;
@@ -1036,8 +1047,18 @@ export const QUESTIONS: Question[] = [
 
   {
     key: "occupation", group: "you",
-    prompt: "Which of these describe you? Pick all that fit.",
+    /* PM rule 2026-12-08, verbatim: "User MUST not be allowed to select
+       mutually exclusive descriptions. e.g student cant be retired."
+       Screenshot: all six chips lit at once - Student, Working
+       professional, Homemaker, Freelancer, Currently not working,
+       Retired - which is a person who is a studying working retired
+       homemaker freelancer with no work. The prompt said "Pick all that
+       fit" and the chips obliged. These six describe ONE situation at a
+       time, so the question is exclusive: one chip only, and the prompt
+       says so. */
+    prompt: "Which of these describes you best?",
     type: "multi",
+    exclusive: true,
     options: ["Student", "Working professional", "Homemaker", "Freelancer", "Currently not working", "Retired"],
     /* The exact-work detail rides THIS screen, shown only when a working
        pick is in the selection. PM report 2026-12-04, verbatim: 'Why is "what exactly do you do shown" when user said in previoys screen she is a house wife' (screenshots "Screenshot 2026-12-04 at 6.07.21 PM.png", "Screenshot 2026-12-04 at 6.07.27 PM.png"). The exact-work prompt is not a question of its own any more: it is this question's OWN detail (the needsDetailWhen mechanism the PM has kept all along, like moved_reason's "Something else"), so a person who picks only Homemaker (or Student, Retired, Currently not working) is never asked "And what exactly do you do?" */

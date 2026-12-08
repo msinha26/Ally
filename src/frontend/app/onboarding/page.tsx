@@ -361,7 +361,18 @@ export default function OnboardingPage() {
     q.type === "choice"
       ? (draft !== "" ? draft : storedAsOption(q.key, answers[q.key] ?? ""))
       : "";
-  const storedMulti = q.type === "multi" ? (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean) : [];
+  /* PM rule 2026-12-08, verbatim: "User MUST not be allowed to select
+     mutually exclusive descriptions. e.g student cant be retired." An
+     exclusive question holds ONE answer, so a stored answer with
+     several values (an older answer, or an AI pin that matched more
+     than one label) hydrates as its FIRST value only - the rest were
+     never a valid combination, and showing them all selected again
+     would present the contradiction the rule forbids. */
+  const storedMulti = q.type === "multi"
+    ? (q.exclusive
+        ? (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean).slice(0, 1)
+        : (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean))
+    : [];
   const multiNow = draft !== "" ? multi : storedMulti;
   const current =
     q.type === "multi" ? multiNow.join(MULTI_SEP) : draft !== "" ? draft : answers[q.key] ?? "";
@@ -1191,9 +1202,20 @@ export default function OnboardingPage() {
                     key={o} type="button"
                     className={multiNow.includes(o) ? "chip chip-on" : "chip"}
                     onClick={() => {
-                      const next = multiNow.includes(o)
-                        ? multiNow.filter((x) => x !== o)
-                        : [...multiNow, o];
+                      /* PM rule 2026-12-08, verbatim: "User MUST not be
+                         allowed to select mutually exclusive
+                         descriptions. e.g student cant be retired."
+                         On an exclusive question (occupation), tapping a
+                         chip selects IT and deselects every other chip:
+                         the options are one situation at a time, so the
+                         tap REPLACES, it never adds. Tapping the one
+                         selected chip still takes it off (a person may
+                         clear the board and skip). */
+                      const next = q.exclusive
+                        ? (multiNow.includes(o) ? [] : [o])
+                        : multiNow.includes(o)
+                          ? multiNow.filter((x) => x !== o)
+                          : [...multiNow, o];
                       setMulti(next);
                       /* A single space, not "touched": the draft only says
                          "this question is live now". Empty multi then shows
