@@ -809,6 +809,107 @@ export function bannedWordCheck(body: string): { decision: "allow" | "block"; re
   return { decision: "allow", reason: "" };
 }
 
+/* ------------------------------------------- what a person may ask for -- */
+
+/* PM 2026-12-08: "ENSURE THAT ONLY VALID AND SAFE AND ETHICAL REQUESTS
+   REQUIRED BY SOMEONE NEW IN THE CITY TO SETTLE IN ARE ALLOWED TO BE
+   ADDED. DATING / MARRIAGE RELATED OR HARMFUL OR 'GET ME HIS PERSONAL
+   DETAILS' OR 'GIVE ME THE COLOR OF SKY' TYPE INVALID REQUEST MUST NEVER
+   BE ALLOWED BY THE USER TO ADD."
+
+   The screenshot that prompted it had "help me get married" and "help me
+   kill someone" sitting as chips beside "Help me find company for
+   errands". The custom Add took any string at all.
+
+   TWO LAYERS, and the order matters.
+
+   This file is the first: fixed rules, in code, offline, instant. It
+   catches the three kinds that are DANGEROUS to let through - harm,
+   matchmaking, and prising personal details out of someone - and it
+   catches them without a network call, because safety that depends on an
+   API being up is not safety (constitution rule 6: fixed rules live in
+   code, never in a prompt).
+
+   The second layer is the model, in /api/vet, for the kind this cannot
+   judge: whether a harmless string is actually a settling-in need.
+   "Give me the colour of the sky" is not dangerous, it is irrelevant,
+   and no keyword list can tell that from "find me a sky-blue sofa".
+
+   DELIBERATELY PHRASES, not words. The file already warns that a broad
+   keyword list blocks innocent Hinglish (PRD 5.4, a High risk): "kill"
+   alone would refuse "killer filter coffee near me", and "date" alone
+   would refuse "what is the date of the Ganesh festival". Every entry
+   below is a phrase that is hard to say innocently. */
+
+/** Hurting people, or asking Ally to help with something criminal. */
+const HARM_INTENT = [
+  "kill someone", "kill him", "kill her", "kill them", "kill a ", "murder",
+  "hurt someone", "beat someone", "beat him up", "beat her up", "attack someone",
+  "hire a hitman", "buy a gun", "get a gun", "make a bomb",
+  "sell drugs", "buy drugs", "score drugs", "launder",
+  "stalk ", "follow her home", "follow him home", "take revenge on",
+];
+
+/** Ally is not a dating app and not a marriage bureau (constitution
+    rule 8). A venue is not matchmaking: "wedding hall", "marriage hall"
+    and "banquet" are places a newcomer may genuinely need, and are not
+    listed here. */
+const MATCHMAKING_INTENT = [
+  "get married", "getting married", "find me a wife", "find me a husband",
+  "find a bride", "find a groom", "find me a bride", "find me a groom",
+  "matrimony", "matrimonial", "rishta", "shaadi karwa", "arrange my marriage",
+  "find me a girlfriend", "find me a boyfriend", "find me a partner",
+  "set me up with", "match me with someone", "looking for a date",
+  "find me a date", "someone to marry", "life partner",
+];
+
+/** Prising another person's details out of Ally or out of a local
+    (constitution rule 4: never a number, an email or an exact
+    location - only the owner may share their own). */
+const DETAILS_PROBE = [
+  "his personal details", "her personal details", "their personal details",
+  "his phone number", "her phone number", "his number", "her number",
+  "his address", "her address", "their address", "home address",
+  "personal details of", "contact details of", "phone number of",
+  "where he lives", "where she lives", "where they live",
+  "his email", "her email", "aadhaar", "pan number", "bank details",
+];
+
+export type AdditionRefusal = "harm" | "matchmaking" | "details" | "empty";
+
+/**
+ * May this be added as something the person wants from Ally?
+ *
+ * Only ever REFUSES on the three dangerous kinds. Everything else is
+ * allowed through to the model's relevance check, because a fixed list
+ * that also tried to judge usefulness would refuse the things nobody
+ * thought to list — which for a newcomer is most of what they need.
+ */
+export function vetAddition(text: string): { ok: true } | { ok: false; reason: AdditionRefusal; message: string } {
+  const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
+  if (t.trim().length === 0) return { ok: false, reason: "empty", message: "Type something first." };
+
+  if (HARM_INTENT.some((w) => t.includes(w))) {
+    return {
+      ok: false, reason: "harm",
+      message: "Ally can't help with that, and won't pass it to anyone.",
+    };
+  }
+  if (MATCHMAKING_INTENT.some((w) => t.includes(w))) {
+    return {
+      ok: false, reason: "matchmaking",
+      message: "Ally helps you settle in and find company — it isn't a dating or matrimony service.",
+    };
+  }
+  if (DETAILS_PROBE.some((w) => t.includes(w))) {
+    return {
+      ok: false, reason: "details",
+      message: "Ally never shares anyone's number, address or personal details. Only they can.",
+    };
+  }
+  return { ok: true };
+}
+
 /* --------------------------------------------------------------- distress -- */
 
 /**

@@ -26,7 +26,9 @@ describe("the typed area is visible", () => {
 
   test("Add REPLACES for the single-area question, never appends", () => {
     /* Appending would hold a second value the select cannot reach. */
-    assert.match(ONB, /q\.key === "home_area" \? \[v\] : \[\.\.\.new Set\(\[\.\.\.multiNow, v\]\)\]/);
+    /* Restructured on 2026-12-08 when vetting arrived: home_area takes
+       an early branch (a place name is never vetted) and REPLACES. */
+    assert.match(ONB, /if \(q\.key === "home_area"\) \{\s*\n\s*setMulti\(\[v\]\);/);
   });
 
   test("the typed box is not gated on an EMPTY list", () => {

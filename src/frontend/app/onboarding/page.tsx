@@ -22,6 +22,7 @@ import {
   SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, type Answers, type Question,
 } from "@/lib/onboarding";
 import { notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import * as rules from "@/lib/rules";
 import { ALL_STATES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
 /* A place answer is "City, State" once complete, or just the state while
@@ -240,14 +241,62 @@ export default function OnboardingPage() {
     return () => { alive = false; };
   }, [answers.city]);
 
-  const addCustom = () => {
+  /* PM 2026-12-08: "ENSURE THAT ONLY VALID AND SAFE AND ETHICAL REQUESTS
+     REQUIRED BY SOMEONE NEW IN THE CITY TO SETTLE IN ARE ALLOWED TO BE
+     ADDED." The screenshot had "help me get married" and "help me kill
+     someone" as chips: Add took any string at all.
+
+     Two layers, in this order. rules.vetAddition runs HERE, in the
+     browser, so harm, matchmaking and personal-details probes are
+     refused instantly and offline - and again on the server, because a
+     client check is a convenience and never a control. Then /api/vet
+     asks the model the one thing a word list cannot judge: whether a
+     harmless line is actually a settling-in need.
+
+     An AREA is not a request and is never vetted: "Kalyanpur" is a place
+     name, and asking a model whether it is a settling-in need would
+     refuse half of India. */
+  const [addRefusal, setAddRefusal] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const addCustom = async () => {
     const v = custom.trim();
     if (!v) return;
+
     /* home_area is ONE area, shown in a <select> that renders multiNow[0].
        Appending there would hold a value the control cannot show and the
        person cannot reach (PM 2026-12-08). Every other custom question is
        a real multi-select, where adding is adding. */
-    setMulti(q.key === "home_area" ? [v] : [...new Set([...multiNow, v])]);
+    if (q.key === "home_area") {
+      setMulti([v]);
+      setCustom("");
+      setDraft(" ");
+      return;
+    }
+
+    const fixed = rules.vetAddition(v);
+    if (!fixed.ok) { setAddRefusal(fixed.message); return; }
+
+    setAdding(true);
+    setAddRefusal(null);
+    try {
+      const res = await fetch("/api/vet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: v, questionKey: q.key, prompt }),
+      });
+      const verdict = (await res.json()) as { ok?: boolean; message?: string };
+      if (verdict.ok === false) {
+        setAddRefusal(verdict.message ?? "Ally can't help with that one.");
+        setAdding(false);
+        return;
+      }
+    } catch {
+      /* Relevance fails OPEN: an outage must not tell someone their real
+         need is not a need. Safety already ran, above and server-side. */
+    }
+    setAdding(false);
+    setMulti([...new Set([...multiNow, v])]);
     setCustom("");
     setDraft(" ");
   };
@@ -1068,7 +1117,7 @@ export default function OnboardingPage() {
                           : "Not in the list? Type your area"
                       }
                       value={custom}
-                      onChange={(e) => setCustom(e.target.value)}
+                      onChange={(e) => { setCustom(e.target.value); setAddRefusal(null); }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -1119,7 +1168,7 @@ export default function OnboardingPage() {
                       className="input"
                       placeholder="Or type your own…"
                       value={custom}
-                      onChange={(e) => setCustom(e.target.value)}
+                      onChange={(e) => { setCustom(e.target.value); setAddRefusal(null); }}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
                           e.preventDefault();
@@ -1128,7 +1177,16 @@ export default function OnboardingPage() {
                       }}
                       aria-label="Type your own, if the list doesn't have it"
                     />
-                    <button type="button" className="btn2" onClick={addCustom}>Add</button>
+                    <button type="button" className="btn2" onClick={addCustom} disabled={adding}>
+                      {adding ? "Checking…" : "Add"}
+                    </button>
+                    {/* Refused, and WHY, in Ally's voice. Never scolding,
+                        and never repeating back what they typed. */}
+                    {addRefusal && (
+                      <div className="notice notice-warn" role="alert" style={{ width: "100%" }}>
+                        {addRefusal}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
