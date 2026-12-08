@@ -87,9 +87,13 @@ test("the route requires a session and never invents a transcript", async () => 
     throw new Error("/api/stt must require a session - it spends money on every call (PM 2026-12-08 sweep)");
   if (!src.includes("503"))
     throw new Error("an unavailable transcription must be a 503, never a fake 200 transcript");
+  /* PM instruction 2026-12-08, verbatim: "remove this button from ALL
+     THE UI screens only. Don't remove the backedn or model logic..
+     Speech to text is ok." The per-question mic button is gone from
+     every screen; the STT backend and the component stay. */
   const page = readFileSync(resolve(FRONTEND, "app/onboarding/page.tsx"), "utf8");
-  if (!page.includes("MicButton"))
-    throw new Error("the onboarding free-text questions must offer the real mic");
+  if (page.includes("<MicButton") || page.includes("components/MicButton"))
+    throw new Error("the per-question mic button must stay OFF the UI screens (PM 2026-12-08) - typing is the way to answer; the STT backend stays");
   if (page.includes("SAMPLE_SPEECH[q.key]"))
     throw new Error("the canned stand-in transcript is back - a transcript the person never spoke must never be stored");
   const onb = readFileSync(resolve(FRONTEND, "lib/onboarding.ts"), "utf8");
@@ -97,7 +101,7 @@ test("the route requires a session and never invents a transcript", async () => 
     throw new Error("SAMPLE_SPEECH must stay deleted; the mic is real now");
 });
 
-test("the mic keeps the typed path: the transcript lands in the editable answer box", async () => {
+test("the STT backend stays whole though no screen offers the per-question mic", async () => {
   const mic = readFileSync(resolve(FRONTEND, "components/MicButton.tsx"), "utf8");
   if (!mic.includes("/api/stt")) throw new Error("the mic must post to the server route, not to Deepgram from the browser");
   if (mic.includes("api.deepgram.com"))

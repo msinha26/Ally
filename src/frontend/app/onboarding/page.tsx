@@ -17,7 +17,6 @@ import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { MicButton } from "@/components/MicButton";
 import { VoiceRound } from "@/components/VoiceRound";
 import { ANCHOR_QUESTIONS } from "@/lib/voiceRound";
 import {
@@ -172,7 +171,12 @@ export default function OnboardingPage() {
   const [voiceMode, setVoiceMode] = useState(false);
   const [voiceDone, setVoiceDone] = useState(false);
   const [voiceKeys, setVoiceKeys] = useState<string[]>([]);
-  const [micPhase, setMicPhase] = useState<"idle" | "recording" | "transcribing" | "error">("idle");
+  /* PM instruction 2026-12-08, verbatim: "remove this button from ALL
+     THE UI screens only. Don't remove the backedn or model logic..
+     Speech to text is ok." The per-question mic button is gone from
+     every screen; the STT backend (/api/stt, Deepgram Nova-3) and the
+     MicButton component stay in the codebase untouched, and the voice
+     round ("Talk it through with Ally") still speaks and listens. */
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
   /* What extraction pulled out of a free-text answer, as one-line notices
@@ -601,7 +605,6 @@ export default function OnboardingPage() {
         setMulti([]);
         setCustom("");
         setDetail("");
-        setMicPhase("idle");
         setFollowReply("");
         setFollowUp({ key: q.key, fu });
         return;
@@ -614,7 +617,6 @@ export default function OnboardingPage() {
     setMulti([]);
     setCustom("");
     setDetail("");
-    setMicPhase("idle");
     setSideDraft("");
     setCityState("");
 
@@ -801,15 +803,9 @@ export default function OnboardingPage() {
                     onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))}
                     aria-label={promptTextFor(key)}
                   />
-                  {/* The mic stays available on the review (PM design
-                      2026-12-08): a spoken addition is APPENDED below
-                      the pair as additional text, never overwriting the
-                      original words. */}
-                  <MicButton
-                    onTranscript={(t) =>
-                      setAnswers((a) => ({ ...a, [key]: `${a[key] ?? ""} ${t}`.trim() }))
-                    }
-                  />
+                  {/* PM 2026-12-08: the per-question mic button is
+                      removed from every UI screen. A spoken addition is
+                      typed here instead; the STT backend stays. */}
                 </label>
               ))}
               {voiceKeys.length === 0 && (
@@ -1077,40 +1073,20 @@ export default function OnboardingPage() {
                 <textarea
                   className="textarea"
                   style={{ minHeight: q.key === "about_you" ? 150 : 96 }}
-                  value={micPhase === "recording" ? "Listening…" : current}
+                  value={current}
                   onChange={(e) => setDraft(e.target.value)}
                   aria-label={prompt}
-                  placeholder="Type, or tap the mic"
+                  placeholder="Type your answer"
                 />
-                {/* PM instruction 2026-12-08, verbatim: "SPEECH_TO_TEXT is
-                    added in .env.local to allow user to speak out his
-                    details during onboarding rather than type answers in
-                    'tell me about yourself'. It will capture his speech to
-                    text and save in DB after analysis. Deepgram Nova-3 is
-                    used for this."
-
-                    The mic is REAL now: MediaRecorder captures the
-                    speech, /api/stt (the server, which alone holds the
-                    key) sends it to Deepgram Nova-3, and the transcript
-                    lands in this box - where the person can edit it
-                    before Next saves it through the same /api/clarify
-                    review a typed answer gets. The canned SAMPLE_SPEECH
-                    stand-in that used to play here is gone: an invented
-                    answer stored as the person's own words is exactly
-                    what the no-deterministic-layer rule (PM 2026-12-04)
-                    forbids. English only for now. */}
-                <MicButton
-                  onTranscript={(t) =>
-                    setDraft((d) => (d ? `${d.trim()} ` : "") + t)
-                  }
-                  onPhaseChange={setMicPhase}
-                />
-                {micPhase === "transcribing" && (
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    Transcribing what you said - it will appear in the box, and you can edit it.
-                  </span>
-                )}
-                {draft !== "" && micPhase !== "recording" && micPhase !== "transcribing" && (
+                {/* PM instruction 2026-12-08, verbatim: "remove this
+                    button from ALL THE UI screens only. Don't remove the
+                    backedn or model logic.. Speech to text is ok." The
+                    per-question "Speak instead" mic is removed from this
+                    screen; typing is the way to answer, and the STT
+                    backend stays available (the voice round and any
+                    future UI can still use /api/stt). English only for
+                    now. */}
+                {draft !== "" && (
                   <span className="muted" style={{ fontSize: 12 }}>
                     Check this reads right before you continue. You can edit it.
                   </span>

@@ -156,9 +156,13 @@ test("the page: the voice round lives ON the Tell Me About Yourself screen", asy
   /* The mic is offered only once the five recapped answers exist. */
   if (!page.includes("recapDone"))
     throw new Error("the voice interview must wait for the five recapped answers - they are recapped, never asked");
-  /* A spoken addition is appended, never overwriting. */
-  const append = page.match(/\$\{a\[key\] \?\? ""\} \$\{t\}/);
-  assert.ok(append, "a spoken addition on the transcript card must be appended below the pair, never overwrite the original words");
+  /* PM instruction 2026-12-08, verbatim: "remove this button from ALL
+     THE UI screens only. Don't remove the backedn or model logic..
+     Speech to text is ok." The per-question mic button is gone from the
+     screen (the STT backend and the voice round stay); a spoken
+     addition is typed on the transcript card instead. */
+  assert.ok(!page.includes("<MicButton") && !page.includes("components/MicButton"),
+    "the per-question mic button must stay OFF the onboarding screen - typing is the way to answer (PM 2026-12-08)");
 });
 
 test("the spoken interview is English only, and the voice never bypasses the record", async () => {
