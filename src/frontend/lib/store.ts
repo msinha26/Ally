@@ -2768,11 +2768,19 @@ export function connections(): Connections {
  * What still needs the person (item 29). Surfaced as one dot on the Settings
  * tab and named on the Settings screen, instead of two standing cards on Home.
  *
- * The dot clears ONLY when every one of these is done: ID verification,
- * WhatsApp, Gmail and Google Calendar all connected. Each missing connection
- * is its own outstanding task — connecting WhatsApp alone never counts as
- * "reachable enough" — and the count says how many are left, so the person
- * is never left guessing what the dot still wants.
+ * PM 2026-12-08, verbatim: "Remove connect with Whatapp from the UI in
+ * setting screen. Only gmail and calendar connect will be shown. keep the
+ * bakend Whatsapp integration code intact." WhatsApp is no longer an
+ * outstanding task, because the settings screen no longer shows the connect
+ * control for it: a dot that demands something the screen cannot offer is
+ * a dot that never clears. The WhatsApp connection itself (connecting,
+ * disconnecting, the check-in channel) still works behind the scenes; it
+ * just never appears on this list.
+ *
+ * The dot clears ONLY when every one of these is done: KYC, Gmail and
+ * Google Calendar. Each missing connection is its own outstanding task,
+ * and the count says how many are left, so the person is never left
+ * guessing what the dot still wants.
  *
  * None of these blocks anything: verification blocks nothing before day 14
  * (R-06), being unreachable blocks nothing at all — it only means Ally
@@ -2781,24 +2789,20 @@ export function connections(): Connections {
  */
 export function settingsAlerts(): {
   verification: boolean;
-  whatsapp: boolean;
   gmail: boolean;
   calendar: boolean;
   count: number;
 } {
   const verification = currentUser().verificationState !== "verified";
   const c = connections();
-  const whatsapp = !c.whatsapp.connected;
   const gmail = !c.email.connected;
   const calendar = !c.googleCalendar.connected;
   return {
     verification,
-    whatsapp,
     gmail,
     calendar,
     count:
       (verification ? 1 : 0) +
-      (whatsapp ? 1 : 0) +
       (gmail ? 1 : 0) +
       (calendar ? 1 : 0),
   };
