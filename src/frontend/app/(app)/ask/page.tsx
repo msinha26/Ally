@@ -85,7 +85,20 @@ export default async function AskEntryPage({
               type="number"
               inputMode="numeric"
               min={0}
-              step={100}
+              /* PM 2026-12-08, verbatim: "The entered budget value is
+                 valid. The invalid message must be prompted only if user
+                 enters alphabets. special characters, decimal, negative
+                 numbers etc"
+
+                 There is NO step on this box any more. step={100} made
+                 the browser call 89990 invalid ("The two nearest valid
+                 values are 89900 and 90000" - the screenshot), but a
+                 person's real budget is not a multiple of anything. With
+                 no step, the browser's own defaults do exactly what the
+                 PM asked: type="number" refuses alphabets and special
+                 characters, the default step of 1 refuses decimals,
+                 min={0} refuses negatives, and every whole rupee figure,
+                 89990 included, is simply valid. */
               defaultValue={p.budgetDefaultMinor !== null ? Math.round(p.budgetDefaultMinor / 100) : ""}
             />
             <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
