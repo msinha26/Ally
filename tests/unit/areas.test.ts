@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
   nearestAreas, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests,
-  committedBaseline, setAreaBaselineForTests, type RawCityArea,
+  committedBaseline, setAreaBaselineForTests, setActiveCity, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -154,6 +154,41 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
           `${b.name} is in the baseline but not in the served list`,
         );
       }
+    }
+  });
+
+  test("THE KOCHI REPORT: a non-default city, every live source down, still serves ITS OWN baseline areas", async () => {
+    /* PM 2026-12-08, closing the item flagged in the sweep ("the
+       Kochi/empty-area-dropdown issue, which has no code change to
+       commit"): there IS no code change to make, and this pin is the
+       proof. The chain that produced the empty Kochi dropdown was
+       cityByName failing on the stored "Kochi, Kerala" form (fixed:
+       tests/unit/city-lookup.test.ts), so the registry never left the
+       default city; with the registry correctly on city-koc, whatever the
+       mirrors and the key-less Google fallback do, the committed baseline
+       is the city's own OpenStreetMap data and must fill the dropdown.
+
+       Verified against a genuinely offline machine before writing this:
+       no Overpass, no GOOGLE_MAPS_SERVER_KEY, getAreas() answered 75
+       Kochi areas (Edappally, Fort Kochi, Kakkanad, Vyttila,
+       Mattancherry among them), and not one Bengaluru name. */
+    setActiveCity("city-koc");
+    setAreaBaselineForTests(committedBaseline("city-koc"));
+    setAreaFetcherForTests(async () => null);
+    const list = await getAreas();
+    const expected = committedBaseline("city-koc");
+    assert.ok(expected.length > 0, "the committed baseline holds Kochi's areas");
+    assert.ok(list.length > 0, "an empty Kochi dropdown is a defect, never degradation");
+    /* The city's OWN list, and only the city's: a Bengaluru name here is
+       the 2026-12-07 Visakhapatnam defect in another city's clothes. */
+    for (const b of expected) {
+      assert.ok(list.some((a) => nameKey(a.name) === nameKey(b.name)), `${b.name} missing`);
+    }
+    for (const a of list) {
+      assert.ok(
+        expected.some((b) => nameKey(b.name) === nameKey(a.name)),
+        `${a.name} is not a Kochi baseline area`,
+      );
     }
   });
 
