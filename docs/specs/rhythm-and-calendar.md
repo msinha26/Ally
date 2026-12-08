@@ -107,7 +107,7 @@ The whole of section 3 exists in this build, behind the same key pair as sign-in
 
 | | |
 | --- | --- |
-| LIVE when | `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are both set. Without them the buttons keep their in-process behaviour and nothing leaves the machine. |
+| LIVE when | `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` are both set. Without them the per-slot button downloads the slot as a real `.ics` calendar file (`slotIcs` — section 3.2's repeat, IST times and 60-minute reminder, so opening it adds the rhythm to any calendar); nothing is sent anywhere, and no event id is recorded. |
 | Scope | `calendar.events`, requested from `lib/google-calendar.ts` only. The sign-in module (`lib/google-oauth.ts`) has no way to reach it, and `google-calendar.test.ts` asserts the sign-in URL never carries it. |
 | Consent screen | `access_type=offline` + `prompt=consent`, so a refresh token comes back even on a re-grant. |
 | Reads | **None.** The only verbs are POST (create one event) and DELETE (an event Ally itself created). There is no GET against `www.googleapis.com` in the module, and a test asserts that over every request a write issues. |

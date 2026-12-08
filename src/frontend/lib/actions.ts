@@ -456,8 +456,19 @@ export async function connectCalendarAction(formData: FormData) {
     redirect(`/api/auth/google/calendar/start?slot=${encodeURIComponent(slotId)}`);
   }
 
-  store.connectCalendar(slotId);
-  revalidatePath("/rhythm");
+  /* PM 2026-12-08, verbatim: "Fix the BUG --> Add to calendar in Rythm MUST
+     add the rythm to calendar." Without the Google OAuth key pair there is
+     no Google to write to, and this branch used to record a placeholder id
+     (gcal-<slot>) that flipped the pill to "In your calendar" while NOTHING
+     had been added to any calendar - a success the product could not back
+     up, the same shape of fake the no-deterministic-layer rule (PM
+     2026-12-04) forbids. The tap now downloads the slot as a real calendar
+     file: /api/rhythm/ics builds the exact 3.2 event (weekly repeat, IST
+     times, a reminder an hour before) as an .ics, and opening it in any
+     calendar adds the rhythm to it. No event id is recorded, so the slot
+     stays honestly "Reminder only" in-app until a real write says
+     otherwise. */
+  redirect(`/api/rhythm/ics?slot=${encodeURIComponent(slotId)}`);
 }
 
 /** The mirror of the calendar write. Clearing the event clears the consent

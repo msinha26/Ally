@@ -137,7 +137,15 @@ export default async function RhythmPage({
                 <form action={connectCalendarAction} style={{ flex: 1, minWidth: 180 }}>
                   <input type="hidden" name="slotId" value={s.id} />
                   <button type="submit" className="btn2" style={{ width: "100%" }}>
-                    Add to Google Calendar
+                    {/* PM 2026-12-08, verbatim: "Fix the BUG --> Add to
+                        calendar in Rythm MUST add the rythm to calendar."
+                        With Google configured the tap goes to Google's own
+                        consent and a real event write. Without it, the tap
+                        downloads the slot as a real .ics calendar file - so
+                        the label must not promise Google, and the old
+                        placeholder "In your calendar" pill is gone with it:
+                        the button now only ever offers what it can do. */}
+                    {calendarConfigured() ? "Add to Google Calendar" : "Add to your calendar"}
                   </button>
                 </form>
               )}
@@ -145,8 +153,9 @@ export default async function RhythmPage({
 
             {!s.calendarEventId && (
               <span className="muted" style={{ fontSize: 12 }}>
-                Ally only writes to your calendar when you tap this, each time. It reads nothing from
-                it.
+                {calendarConfigured()
+                  ? "Ally only writes to your calendar when you tap this, each time. It reads nothing from it."
+                  : "This downloads the slot as a calendar file. Open it and the weekly slot, with its reminder an hour before, is added to your calendar."}
               </span>
             )}
           </div>

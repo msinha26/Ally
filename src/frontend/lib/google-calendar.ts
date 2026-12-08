@@ -396,6 +396,71 @@ export function weeklyEventBody(slot: SlotForCalendar, now: Date): {
   };
 }
 
+/** The same slot as a standard iCalendar file, for the build with no Google
+ *  OAuth key pair (PM 2026-12-08, verbatim: "Fix the BUG --> Add to calendar
+ *  in Rythm MUST add the rythm to calendar.").
+ *
+ *  Without the key pair there is no Google to write to, and the old answer
+ *  was a placeholder id that made the screen SAY "In your calendar" while
+ *  nothing had been added to any calendar. This file is the real thing
+ *  instead: the exact section 3.2 event - the slot title, the next matching
+ *  weekday in Asia/Kolkata, RRULE:FREQ=WEEKLY, a display reminder 60
+ *  minutes before, no attendees - in the one format every calendar (Google,
+ *  Apple, Outlook) opens as a real recurring event. The first occurrence
+ *  reuses firstOccurrence, so the Google write and the file can never
+ *  disagree about when a slot starts.
+ *
+ *  Nothing is recorded on the slot: no event id exists until a real write
+ *  creates one, so the screen keeps saying "Reminder only" until the
+ *  rhythm really is in a calendar. */
+export function slotIcs(slot: SlotForCalendar, now?: Date): string {
+  const IST_MS = 5.5 * 3_600_000;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  /* 20261204T160000, a wall time read against the TZID below. */
+  const stamp = (ms: number, offsetMs: number) => {
+    const d = new Date(ms + offsetMs);
+    return `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
+      `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`;
+  };
+  /* RFC 5545: a backslash, a semicolon, a comma and a line break are all
+     syntax, so a title containing one must not break the file. */
+  const esc = (t: string) =>
+    t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+
+  const startMs = new Date(firstOccurrence(slot, now ?? new Date())).getTime();
+  const [sh, sm] = slot.startTime.split(":").map(Number);
+  const [eh, em] = slot.endTime.split(":").map(Number);
+  const endMs = startMs + (((eh * 60 + em) - (sh * 60 + sm)) * 60_000);
+  const at = now ?? new Date();
+
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Ally//Rhythm//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    /* The slot id in the UID means importing the file twice cannot create
+       two events for one rhythm slot. */
+    `UID:ally-rhythm-${slot.id}@ally`,
+    `DTSTAMP:${stamp(at.getTime(), 0)}Z`,
+    `DTSTART;TZID=${SLOT_TIME_ZONE}:${stamp(startMs, IST_MS)}`,
+    `DTEND;TZID=${SLOT_TIME_ZONE}:${stamp(endMs, IST_MS)}`,
+    "RRULE:FREQ=WEEKLY",
+    `SUMMARY:${esc(slot.title)}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "TRIGGER:-PT60M",
+    `DESCRIPTION:${esc(slot.title)}`,
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  /* CRLF is the RFC's line ending; a bare \n is tolerated by most readers
+     but is not the standard. */
+  return lines.join("\r\n") + "\r\n";
+}
+
 export async function createWeeklyEvent(args: {
   accessToken: string;
   slot: SlotForCalendar;
