@@ -14,6 +14,9 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { applicableFor, questionByKey, type Answers } from "../../src/frontend/lib/onboarding.ts";
+
+const keys = (a: Answers) => applicableFor(a).map((q) => q.key);
 
 const F = (...p: string[]) =>
   readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...p), "utf8");
@@ -50,5 +53,42 @@ describe("the office-or-college capture is on the move branch (PM 2026-12-08)", 
       /text\.toLowerCase\(\)\.includes\(a\.name\.toLowerCase\(\)\)/,
       "the pin is set when one of the city's areas appears in the typed words",
     );
+  });
+});
+
+/* PM 2026-12-08, verbatim: "If the user has not found a place yet to stay
+ * long term, ask the user whether they intend to stay closer to office or
+ * college (preferred within 10 km radius)?" - the typed flow asks what the
+ * voice round asks (the SAME key, so neither path re-asks the other), on
+ * the same branch as home_area: only someone without a long term place.
+ */
+describe("the stay-closer question, asked only of someone still hunting (PM 2026-12-08)", () => {
+  const q = questionByKey("anchor_nearer")!;
+
+  test("it is the question right after home_area on the no-place branch", () => {
+    const order = keys({ has_place: "Not yet" });
+    assert.equal(order.indexOf("anchor_nearer"), order.indexOf("home_area") + 1);
+  });
+
+  test("it applies exactly where home_area applies: not once a place is found", () => {
+    assert.ok(keys({ has_place: "Not yet" }).includes("anchor_nearer"));
+    assert.ok(keys({ has_place: "Staying somewhere temporary" }).includes("anchor_nearer"));
+    assert.ok(keys({}).includes("anchor_nearer"),
+      "the flow reaches it only after has_place, so an unanswered has_place is the no-place branch");
+    assert.ok(!keys({ has_place: "Yes" }).includes("anchor_nearer"),
+      "someone with a long term place is not asked where they would rather live");
+  });
+
+  test("the 10 kilometre preference rides in the options", () => {
+    assert.equal(q.type, "choice");
+    assert.ok(q.options!.some((o) => o.includes("within 10 kilometres")),
+      "a yes stores the radius with the intent (PM: preferred within 10 km radius)");
+    assert.ok(q.options!.some((o) => /^No,/.test(o)), "a no stores no constraint");
+    assert.match(q.help ?? "", /10 kilometre/);
+  });
+
+  test("it is the SAME key the voice round asks, so neither path re-asks the other", () => {
+    const VOICE = F("lib", "voiceRound.ts");
+    assert.match(VOICE, /key: "anchor_nearer"/);
   });
 });

@@ -85,6 +85,10 @@ create table if not exists profiles (
   spend_rupees integer,
   home_area text,
   anchor_area text,
+  -- "Would you want to stay closer to your office or college?" (PM
+  -- 2026-12-08), asked only of someone without a long term place: the
+  -- intent plus the 10 km preference, as the option sentence itself.
+  anchor_near text,
   confirmed_at timestamptz not null,              -- "Looks right" (R-04)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()

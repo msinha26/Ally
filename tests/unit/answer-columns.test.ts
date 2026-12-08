@@ -76,6 +76,11 @@ const COLUMN_FOR: Record<string, { table: "users" | "profiles"; column: string }
      mapping was dropped with the retired day-place question and the
      answer had nowhere to live. */
   anchor_address: { table: "profiles", column: "anchor_area" },
+  /* PM 2026-12-08: "If the user has not found a place yet to stay long
+     term, ask the user whether they intend to stay closer to office or
+     college (preferred within 10 km radius)?" - the intent answer, stored
+     as the option sentence the person picked. */
+  anchor_nearer:  { table: "profiles", column: "anchor_near" },
   absolute_nos:   { table: "profiles", column: "absolute_nos" },
   spend_max:      { table: "profiles", column: "spend_rupees" },
   open_to_meet:   { table: "profiles", column: "open_to_people" },

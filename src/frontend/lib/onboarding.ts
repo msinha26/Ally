@@ -903,6 +903,31 @@ export const QUESTIONS: Question[] = [
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
   },
 
+  {
+    key: "anchor_nearer", group: "essential",
+    /* PM 2026-12-08, verbatim: "If the user has not found a place yet to
+       stay long term, ask the user whether they intend to stay closer to
+       office or college (preferred within 10 km radius)?"
+
+       The SAME key the voice round asks (voiceRound.ts
+       ANCHOR_QUESTIONS, "Would you want to stay nearer your school,
+       college or office?"): one answer, whichever way it was given, and
+       the voice branch never re-asks what the typed flow captured.
+
+       Applicable on the same branch as home_area (the PM's own
+       condition, quoted): only someone who has not found a long term
+       place is asked where they would rather live. The 10 kilometre
+       preference the PM names rides in the options, so a yes stores the
+       radius WITH the intent, and "No" stores no constraint - the
+       honest line the voice round closes with applies here too: Ally
+       does not find accommodation, but locals in those areas know which
+       is better. */
+    prompt: "Would you want to stay closer to your office or college?",
+    help: "Ally prefers a 10 kilometre radius - roughly 45 minutes in peak traffic - and keeps those areas in mind when suggesting where to live.",
+    type: "choice",
+    options: ["Yes, within 10 kilometres", "Yes, but further is fine too", "No, anywhere is fine"],
+  },
+
 
   /* --- what you want right now. Mandatory: it is the first thing Ally
          shows on Home, so an empty answer there is a broken promise. The
@@ -1343,6 +1368,12 @@ export function applicableFor(a: Answers): Question[] {
   ]);
   return QUESTIONS.filter((q) => {
     if (q.key === "home_area") return a.has_place !== "Yes";
+    /* PM 2026-12-08, verbatim: "If the user has not found a place yet
+       to stay long term, ask the user whether they intend to stay
+       closer to office or college (preferred within 10 km radius)?"
+       The same branch as home_area: only a person still without a long
+       term place is asked where they would rather live. */
+    if (q.key === "anchor_nearer") return a.has_place !== "Yes";
     if (q.key === "anchor_address") return WORK_OR_STUDY.has(a.moved_reason ?? "");
     return true;
   });

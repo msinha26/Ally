@@ -29,19 +29,21 @@ function advance(ans: Answers, skip: Record<string, boolean>, fromKey: string): 
 }
 
 describe("advance never wraps to question 1", () => {
-  test("looking_for is question 9 of 31, NOT the last - so this was never an off-by-one", () => {
+  test("looking_for is question 10 of 32, NOT the last - so this was never an off-by-one", () => {
+    /* 32 = 31 plus the stay-closer question (PM 2026-12-08), shown only
+       when the person has not found a place yet. */
     const keys = QUESTIONS.map((q) => q.key);
-    assert.equal(keys.indexOf("looking_for"), 8);
-    assert.equal(screenFlow({}, {}).length, 31, "the empty flow is 31 - the screenshot's denominator");
+    assert.equal(keys.indexOf("looking_for"), 9);
+    assert.equal(screenFlow({}, {}).length, 32, "31 plus the stay-closer question (PM 2026-12-08)");
   });
 
   test("THE REPORT: answering looking_for goes forward, never to question 1", () => {
     const flow = screenFlow({}, {});
     const ans: Answers = {};
-    for (const q of flow.slice(0, 9)) ans[q.key] = "x";
+    for (const q of flow.slice(0, 10)) ans[q.key] = "x";
     const got = advance(ans, {}, "looking_for");
     assert.notEqual(got, 0, "question 1 is the bug");
-    assert.equal(got, 9);
+    assert.equal(got, 10);
   });
 
   test("when the answered question LEAVES the flow, it still goes forward", () => {
@@ -50,7 +52,7 @@ describe("advance never wraps to question 1", () => {
        a position in the PREVIOUS array. */
     const flow = screenFlow({}, {});
     const ans: Answers = {};
-    for (const q of flow.slice(0, 9)) ans[q.key] = "x";
+    for (const q of flow.slice(0, 10)) ans[q.key] = "x";
     const after = screenFlow(ans, { looking_for: true });
     const got = advance(ans, { looking_for: true }, "looking_for");
     assert.notEqual(got, 0, "question 1 is the bug");
