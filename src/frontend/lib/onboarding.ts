@@ -1289,18 +1289,15 @@ export const GROUP_LABEL: Record<Question["group"], string> = {
   helping: "Helping others",
 };
 
-/* A stand-in transcript per question, so the mic demonstrates the real
-   interaction: text you can edit before it is sent. */
-export const SAMPLE_SPEECH: Record<string, string> = {
-  about_you:
-    "I moved here for work and I'm still finding my feet. Weekdays are busy, mostly office and the gym " +
-    "early. Weekends I like a quiet café where I can read, nothing crowded. I'm not vegetarian but I " +
-    "don't eat much meat. Filter coffee, no sugar. I'm fairly introverted, I'd rather be invited than " +
-    "make the first move. I'm hoping to find a couple of regular places and maybe one friend here.",
-  looking_for: "Somewhere quiet to read this Saturday, and a gym I can get to before eight.",
-  weekdays: "Office until about seven, gym before work if I can manage it.",
-  weekends: "Slow mornings, a café where I can read, maybe a walk.",
-  free_time: "Usually a book, or a walk if the weather holds.",
-  hopes: "A few places that feel like mine, and one or two people to call.",
-  default: "I moved here for work and I'm still finding my feet.",
-};
+/* The canned SAMPLE_SPEECH stand-in that used to live here is DELETED
+   (PM instruction 2026-12-08: "SPEECH_TO_TEXT is added in .env.local to
+   allow user to speak out his details during onboarding rather than
+   type answers in 'tell me about yourself'. It will capture his speech
+   to text and save in DB after analysis. Deepgram Nova-3 is used for
+   this."). The mic is real now: MediaRecorder captures the speech and
+   /api/stt sends it to Deepgram Nova-3, so a transcript the person
+   never spoke is gone - an invented answer stored as the person's own
+   words is exactly what the no-deterministic-layer rule (PM 2026-12-04)
+   forbids. The real transcript lands in the answer box, editable
+   before it is saved, and the /api/clarify review reads it like any
+   typed answer. */

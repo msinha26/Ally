@@ -17,9 +17,10 @@ import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
+import { MicButton } from "@/components/MicButton";
 import {
   ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
-  SAMPLE_SPEECH, applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
+  applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
 import { notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
@@ -160,7 +161,7 @@ export default function OnboardingPage() {
   const [answers, setAnswers] = useState<Answers>(() => readDraft().answers);
   const [skipped, setSkipped] = useState<Record<string, boolean>>(() => readDraft().skipped);
   const [i, setI] = useState(() => readDraft().i);
-  const [listening, setListening] = useState(false);
+  const [micPhase, setMicPhase] = useState<"idle" | "recording" | "transcribing" | "error">("idle");
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
   /* What extraction pulled out of a free-text answer, as one-line notices
@@ -514,7 +515,7 @@ export default function OnboardingPage() {
         setMulti([]);
         setCustom("");
         setDetail("");
-        setListening(false);
+        setMicPhase("idle");
         setFollowReply("");
         setFollowUp({ key: q.key, fu });
         return;
@@ -527,7 +528,7 @@ export default function OnboardingPage() {
     setMulti([]);
     setCustom("");
     setDetail("");
-    setListening(false);
+    setMicPhase("idle");
     setSideDraft("");
     setCityState("");
 
@@ -934,26 +935,40 @@ export default function OnboardingPage() {
                 <textarea
                   className="textarea"
                   style={{ minHeight: q.key === "about_you" ? 150 : 96 }}
-                  value={listening ? "Listening…" : current}
+                  value={micPhase === "recording" ? "Listening…" : current}
                   onChange={(e) => setDraft(e.target.value)}
                   aria-label={prompt}
                   placeholder="Type, or tap the mic"
                 />
-                <button
-                  type="button"
-                  className="btn2"
-                  onClick={() => {
-                    if (listening) return;
-                    setListening(true);
-                    setTimeout(() => {
-                      setListening(false);
-                      setDraft((d) => (d ? `${d} ` : "") + (SAMPLE_SPEECH[q.key] || SAMPLE_SPEECH.default));
-                    }, 900);
-                  }}
-                >
-                  {listening ? "Listening…" : "🎙 Speak instead"}
-                </button>
-                {draft !== "" && !listening && (
+                {/* PM instruction 2026-12-08, verbatim: "SPEECH_TO_TEXT is
+                    added in .env.local to allow user to speak out his
+                    details during onboarding rather than type answers in
+                    'tell me about yourself'. It will capture his speech to
+                    text and save in DB after analysis. Deepgram Nova-3 is
+                    used for this."
+
+                    The mic is REAL now: MediaRecorder captures the
+                    speech, /api/stt (the server, which alone holds the
+                    key) sends it to Deepgram Nova-3, and the transcript
+                    lands in this box - where the person can edit it
+                    before Next saves it through the same /api/clarify
+                    review a typed answer gets. The canned SAMPLE_SPEECH
+                    stand-in that used to play here is gone: an invented
+                    answer stored as the person's own words is exactly
+                    what the no-deterministic-layer rule (PM 2026-12-04)
+                    forbids. English only for now. */}
+                <MicButton
+                  onTranscript={(t) =>
+                    setDraft((d) => (d ? `${d.trim()} ` : "") + t)
+                  }
+                  onPhaseChange={setMicPhase}
+                />
+                {micPhase === "transcribing" && (
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    Transcribing what you said - it will appear in the box, and you can edit it.
+                  </span>
+                )}
+                {draft !== "" && micPhase !== "recording" && micPhase !== "transcribing" && (
                   <span className="muted" style={{ fontSize: 12 }}>
                     Check this reads right before you continue. You can edit it.
                   </span>
