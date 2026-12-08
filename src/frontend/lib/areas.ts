@@ -591,6 +591,96 @@ function plotFor(lat: number, lng: number): { x: number; y: number } {
     person sees near their office is the city's own areas, measured from
     the office area's centroid — never a list someone typed into the
     code. */
+/* An area the PERSON named, that neither source knew.
+ *
+ * PM 2026-12-08: "When user tries to add 'Kalyanpur' and press ADD, the
+ * entered Kalyanpur value vanishes from UI and doesnt get stored."
+ *
+ * Both halves were true. The screen held it in state the control could
+ * not render, and applyOnboardingAnswers then looked it up with
+ * areaByName, got nothing and dropped it - so a person in a town the
+ * area sources do not cover could not say where they live at all.
+ *
+ * Dwarka is the case that found it. Overpass is throttled or 502 for it,
+ * and Google's text search inside its bbox returns apartment complexes
+ * and temples; across repeated calls it yielded one genuine neighbourhood
+ * ONCE and none the next time. The data is not there to fetch, so the
+ * typed name is not a fallback - it is the only source there is.
+ *
+ * It is GEOCODED before it is kept, for two reasons that are really one:
+ * constitution rule 4 says a pin sits at a neighbourhood centroid, and
+ * every distance, every nearest-areas list and every match radius is
+ * measured from that centroid. An area with no position is not a cheaper
+ * area, it is one that silently breaks all of them. Within the city's own
+ * bbox, so "Kalyanpur" cannot resolve to a Kalyanpur in another state.
+ *
+ * Returns null when it cannot be placed. The caller then keeps the
+ * person's words without a pin rather than inventing a position. */
+export async function registerTypedArea(name: string): Promise<Area | null> {
+  const clean = name.trim();
+  if (!clean || !looksLikeAnArea(clean)) return null;
+
+  const existing = areaByName(clean);
+  if (existing) return existing;
+
+  const key = googleApiKey();
+  if (!key) return null;
+
+  const city = cityById(activeCityId);
+  if (!city) return null;
+  const b = city.bbox;
+
+  try {
+    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      headers: {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": key,
+        "X-Goog-FieldMask": "places.displayName,places.location",
+      },
+      body: JSON.stringify({
+        textQuery: `${clean}, ${city.name}`,
+        maxResultCount: 1,
+        /* The city's own box, so a common neighbourhood name cannot
+           resolve to the same name in another city. */
+        locationRestriction: {
+          rectangle: {
+            low: { latitude: b.south, longitude: b.west },
+            high: { latitude: b.north, longitude: b.east },
+          },
+        },
+      }),
+    });
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      places?: Array<{ location?: { latitude?: number; longitude?: number } }>;
+    };
+    const loc = data.places?.[0]?.location;
+    if (typeof loc?.latitude !== "number" || typeof loc?.longitude !== "number") return null;
+
+    /* Added to the live list under the person's OWN spelling, not
+       Google's: they named their neighbourhood and that is what the
+       screens should say back to them. */
+    const area: Area = {
+      id: `area-typed-${nameKey(clean).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+      cityId: activeCityId,
+      name: clean,
+      centroid: { lat: loc.latitude, lng: loc.longitude },
+      plot: plotFor(loc.latitude, loc.longitude),
+    };
+    const cached = cacheMap().get(activeCityId);
+    if (cached) {
+      cached.list = [...cached.list, area].sort((x, y) => x.name.localeCompare(y.name));
+    } else {
+      cacheMap().set(activeCityId, { at: Date.now(), list: [area] });
+    }
+    return area;
+  } catch {
+    return null;
+  }
+}
+
 export function nearestAreas(areaId: string, count: number): Area[] {
   const from = areaById(areaId);
   if (!from) return [];

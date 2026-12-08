@@ -2942,6 +2942,20 @@ function recordProfileVersion(
   });
 }
 
+/** Set the person's home area to one Ally now knows about.
+ *
+ *  For an area the person TYPED that neither source had: it can only be
+ *  geocoded asynchronously, and applyOnboardingAnswers is synchronous, so
+ *  the completion route registers it afterwards and calls this
+ *  (PM 2026-12-08). Only ever fills a gap - an area already resolved is
+ *  left alone, so this can never overwrite a real pick with a guess. */
+export function setHomeAreaIfUnset(areaId: string): void {
+  const u = currentUser();
+  if (u.homeAreaId) return;
+  if (!areas.areaById(areaId)) return;
+  u.homeAreaId = areaId;
+}
+
 export function applyOnboardingAnswers(
   answers: Record<string, string>,
   summaryPrivate: string,

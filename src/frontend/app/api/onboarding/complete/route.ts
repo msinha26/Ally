@@ -13,7 +13,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireUser } from "@/lib/session";
-import { applyOnboardingAnswers } from "@/lib/store";
+import { applyOnboardingAnswers, setHomeAreaIfUnset } from "@/lib/store";
 import * as areas from "@/lib/areas";
 
 /** A cap on the summary, for the same reason every text field has one: a
@@ -45,5 +45,22 @@ export async function POST(request: NextRequest) {
     summary.slice(0, MAX_SUMMARY),
     typeof summaryPublic === "string" ? summaryPublic.slice(0, MAX_SUMMARY) : undefined,
   );
+  /* An area the person TYPED, that neither source had (PM 2026-12-08:
+     "Kalyanpur ... doesnt get stored"). applyOnboardingAnswers resolves
+     home_area by name and silently drops an unknown one, and being
+     synchronous it cannot geocode.
+
+     AFTER it, not before: the registry searches the ACTIVE city's bbox,
+     and the active city only becomes this person's when their answers
+     are applied. Registering first searched the default city and found
+     a Kalyanpur that was not theirs - or nothing at all. */
+  const typedArea = answers.home_area?.split(" | ")[0]?.trim();
+  if (typedArea && typedArea !== "Not sure yet" && !areas.areaByName(typedArea)) {
+    const placed = await areas.registerTypedArea(typedArea);
+    /* Nothing is invented when it cannot be placed: no area, no pin, and
+       the person's words stay in their onboarding answers either way. */
+    if (placed) setHomeAreaIfUnset(placed.id);
+  }
+
   return NextResponse.json({ ok: true });
 }

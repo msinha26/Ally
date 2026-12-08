@@ -243,7 +243,11 @@ export default function OnboardingPage() {
   const addCustom = () => {
     const v = custom.trim();
     if (!v) return;
-    setMulti([...new Set([...multiNow, v])]);
+    /* home_area is ONE area, shown in a <select> that renders multiNow[0].
+       Appending there would hold a value the control cannot show and the
+       person cannot reach (PM 2026-12-08). Every other custom question is
+       a real multi-select, where adding is adding. */
+    setMulti(q.key === "home_area" ? [v] : [...new Set([...multiNow, v])]);
     setCustom("");
     setDraft(" ");
   };
@@ -1031,13 +1035,38 @@ export default function OnboardingPage() {
                   {(runtimeAreas ?? []).map((o) => (
                     <option key={o} value={o}>{o}</option>
                   ))}
+                  {/* PM 2026-12-08: "When user tries to add 'Kalyanpur' and
+                      press ADD, the entered Kalyanpur value vanishes from
+                      UI and doesnt get stored or displayed."
+
+                      It WAS stored - addCustom put it in the multi state -
+                      but this select's value is multiNow[0] and there was
+                      no <option> with that value, so the browser had
+                      nothing to show and fell back to the placeholder. The
+                      typed area is an option now, exactly as the chip
+                      branch already does for its own custom values. */}
+                  {multiNow
+                    .filter((v) => v && v !== "Not sure yet" && !(runtimeAreas ?? []).includes(v))
+                    .map((v) => (
+                      <option key={v} value={v}>{v} — your own</option>
+                    ))}
                   <option value="Not sure yet">Not sure yet</option>
                 </select>
-                {runtimeAreas !== null && runtimeAreas.length === 0 && (
+                {/* The typed box is NOT only for an empty list. Dwarka
+                    returns nothing and Calangute returns one area: a list
+                    that loaded is not the same as a list that holds the
+                    person's own neighbourhood, and gating the box on
+                    length === 0 left everyone in a small town with a
+                    dropdown that could not answer the question. */}
+                {runtimeAreas !== null && (
                   <div style={{ display: "flex", gap: 8 }}>
                     <input
                       className="input"
-                      placeholder={`${answers.city}'s area list didn't load — type the area`}
+                      placeholder={
+                        runtimeAreas.length === 0
+                          ? `${answers.city}'s area list didn't load — type the area`
+                          : "Not in the list? Type your area"
+                      }
                       value={custom}
                       onChange={(e) => setCustom(e.target.value)}
                       onKeyDown={(e) => {
