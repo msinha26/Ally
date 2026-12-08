@@ -18,6 +18,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { MicButton } from "@/components/MicButton";
+import { VoiceRound } from "@/components/VoiceRound";
+import { ANCHOR_QUESTIONS } from "@/lib/voiceRound";
 import {
   ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
   applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
@@ -161,6 +163,15 @@ export default function OnboardingPage() {
   const [answers, setAnswers] = useState<Answers>(() => readDraft().answers);
   const [skipped, setSkipped] = useState<Record<string, boolean>>(() => readDraft().skipped);
   const [i, setI] = useState(() => readDraft().i);
+  /* PM design 2026-12-08 (canvas "voice-onboarding-design"): the voice
+     conversation happens ON this Tell Me About Yourself screen. The
+     five answered-before questions are recapped, never asked; Ally
+     walks HER decision tree; every line it speaks is on screen as text,
+     and every captured answer is stored as her verbatim words exactly
+     like a typed one. */
+  const [voiceMode, setVoiceMode] = useState(false);
+  const [voiceDone, setVoiceDone] = useState(false);
+  const [voiceKeys, setVoiceKeys] = useState<string[]>([]);
   const [micPhase, setMicPhase] = useState<"idle" | "recording" | "transcribing" | "error">("idle");
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
@@ -400,6 +411,55 @@ export default function OnboardingPage() {
     current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "") &&
     (pairKey === null || side.trim() !== "");
   const isLast = index + 1 >= applicable.length;
+
+  /* The mic for the whole interview exists only once the five recapped
+     answers exist: Ally recaps them, never asks them (PM design
+     2026-12-08). */
+  const recapDone = ["name", "city", "moved_from", "is_new", "arrived_on"]
+    .every((k) => (answers[k] ?? "") !== "");
+
+  /* A captured spoken answer: the person's VERBATIM words, stored exactly
+     like a typed answer - the same /api/clarify review reads it, and the
+     same review decides any skip. The mic never bypasses the record. */
+  function captureByVoice(key: string, verbatim: string) {
+    setAnswers((a) => ({ ...a, [key]: verbatim }));
+    setVoiceKeys((v) => (v.includes(key) ? v : [...v, key]));
+  }
+
+  function voiceFinished() {
+    setVoiceMode(false);
+    setVoiceDone(true);
+  }
+
+  function promptTextFor(key: string): string {
+    const anchor = ANCHOR_QUESTIONS.find((a) => a.key === key);
+    if (anchor) return anchor.prompt;
+    const q = questionByKey(key);
+    return q?.promptFor?.(answers) ?? q?.prompt ?? "";
+  }
+
+  /* Corrections commit at the Next button (PM 2026-12-08, verbatim:
+     "The moment user completes what he's saying, all of it, and he's
+     able to see his question and answer in, in Tell Me About Yourself,
+     and he presses next. At that moment, if there's any correction to be
+     done in the previous answer, will be done because the profile
+     screen will appear after that, and the profile screen needs the
+     latest up-to-date corrected information."). Continue here is that
+     Next: whatever was fixed on the transcript becomes the stored
+     answer, the flow resumes at the first question still unanswered -
+     a voice failure is never dropped, it is typed - and the profile
+     screen that follows builds on the corrected record. */
+  function continueAfterVoice() {
+    setVoiceDone(false);
+    const nextApplicable = flow(answers, skipped);
+    const answered = (x: Question) => answers[x.key] !== undefined || skipped[x.key];
+    if (nextApplicable.every(answered)) {
+      router.push(`/onboarding/review?a=${encodeURIComponent(JSON.stringify(answers))}`);
+      return;
+    }
+    const next = nextApplicable.findIndex((x) => !answered(x));
+    setI(next < 0 ? 0 : next);
+  }
 
 
   /* The clarify route reads the answer back: the AI review (Mistral) is
@@ -711,7 +771,63 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {followUp !== null ? (
+          {voiceMode ? (
+            /* ---- the spoken interview (PM design 2026-12-08): recap,
+                    consent, then HER decision tree by voice, with the
+                    transcript on screen as the record ---- */
+            <VoiceRound answers={answers} onCapture={captureByVoice} onDone={voiceFinished} />
+          ) : voiceDone ? (
+            /* ---- the verbatim record of the voice round: question and
+                    answer exactly as spoken, editable in place, spoken
+                    additions appended below a pair (never overwriting).
+                    Continue is the Next that commits the corrections. */
+            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12, padding: 20 }}>
+              <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
+                <h1 className="h1" style={{ fontSize: 22 }}>What you told Ally</h1>
+                <span className="pill pill-neutral">Voice round</span>
+              </div>
+              <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
+                Exactly what was asked and exactly how you answered it. Fix anything right here,
+                in your own words - or speak an addition, which joins the words instead of
+                replacing them. Press Continue and this becomes your record.
+              </span>
+              {voiceKeys.map((key) => (
+                <label key={key} className="field" style={{ margin: 0 }}>
+                  {promptTextFor(key)}
+                  <input
+                    className="input"
+                    value={answers[key] ?? ""}
+                    maxLength={2000}
+                    onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))}
+                    aria-label={promptTextFor(key)}
+                  />
+                  {/* The mic stays available on the review (PM design
+                      2026-12-08): a spoken addition is APPENDED below
+                      the pair as additional text, never overwriting the
+                      original words. */}
+                  <MicButton
+                    onTranscript={(t) =>
+                      setAnswers((a) => ({ ...a, [key]: `${a[key] ?? ""} ${t}`.trim() }))
+                    }
+                  />
+                </label>
+              ))}
+              {voiceKeys.length === 0 && (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  Nothing was captured by voice this round - the questions are all still on
+                  screen, the way they always were.
+                </span>
+              )}
+              <div className="row" style={{ gap: 8 }}>
+                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setVoiceDone(false)}>
+                  Back to typing
+                </button>
+                <button type="button" className="btn" style={{ flex: 1.4 }} onClick={continueAfterVoice}>
+                  Continue
+                </button>
+              </div>
+            </div>
+          ) : followUp !== null ? (
             /* ---- the deep-dive follow-up: ONE question about the gap the
                     answer just left, never chained, always skippable ---- */
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
@@ -1299,6 +1415,17 @@ export default function OnboardingPage() {
                 />
                 <span className="muted" style={{ fontSize: 12 }}>Separate with commas.</span>
               </>
+            )}
+
+            {/* The whole interview by voice (PM design 2026-12-08): shown
+                only once the five recapped answers exist, because Ally
+                recaps those five and never asks them. */}
+            {recapDone && (
+              <div className="row" style={{ gap: 8 }}>
+                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => { setVoiceDone(false); setVoiceMode(true); }}>
+                  Prefer to talk? Talk it through with Ally
+                </button>
+              </div>
             )}
 
             {thinking && (

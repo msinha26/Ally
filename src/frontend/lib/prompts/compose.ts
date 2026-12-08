@@ -29,6 +29,11 @@ export const CLARIFYER_PROMPT = "onboarding-clarifier.v26.md";
 export const PROFILE_WRITER_PROMPT = "profile-writer.v2.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
+/* The voice interview's live version (PM design 2026-12-08: the spoken
+   conversation on Tell Me About Yourself). Drives the TALKING only —
+   the reading of each captured answer stays in the clarify call above,
+   so neither prompt does the other's job. */
+export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v1.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt
