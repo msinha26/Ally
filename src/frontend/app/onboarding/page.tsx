@@ -1081,7 +1081,7 @@ export default function OnboardingPage() {
                 )}
                 {runtimeAreas !== null && runtimeAreas.length === 0 && (
                   <span className="muted" style={{ fontSize: 12, width: "100%" }}>
-                    {answers.city}'s area list didn't load — type the area and Ally will match it.
+                    {answers.city}'s area list didn't load - type the area and Ally will match it.
                   </span>
                 )}
               </div>
@@ -1135,21 +1135,24 @@ export default function OnboardingPage() {
                     ))}
                   <option value="Not sure yet">Not sure yet</option>
                 </select>
-                {/* The typed box is NOT only for an empty list. Dwarka
-                    returns nothing and Calangute returns one area: a list
-                    that loaded is not the same as a list that holds the
-                    person's own neighbourhood, and gating the box on
-                    length === 0 left everyone in a small town with a
-                    dropdown that could not answer the question. */}
-                {runtimeAreas !== null && (
+                {/* PM rule 2026-12-08, verbatim: "Any random area MUST not
+                    be allowed to be added. Enable ADD and text box ONLY if
+                    downdown is empty due to any error in backend."
+
+                    So the typed box and Add exist ONLY on the error path:
+                    a list that loaded non-empty is the whole answer
+                    surface, and no typed area can be added to it. The
+                    earlier reasoning here (Dwarka returns nothing,
+                    Calangute one area, so gate on load not on length) is
+                    retired by this rule: the person who cannot find their
+                    neighbourhood in the loaded list must pick from it,
+                    pick "Not sure yet", or skip - never mint an area the
+                    registry never gave them. */}
+                {runtimeAreas !== null && runtimeAreas.length === 0 && (
                   <div style={{ display: "flex", gap: 8 }}>
                     <input
                       className="input"
-                      placeholder={
-                        runtimeAreas.length === 0
-                          ? `${answers.city}'s area list didn't load — type the area`
-                          : "Not in the list? Type your area"
-                      }
+                      placeholder={`${answers.city}'s area list didn't load - type the area`}
                       value={custom}
                       onChange={(e) => { setCustom(e.target.value); setAddRefusal(null); }}
                       onKeyDown={(e) => {
@@ -1158,7 +1161,7 @@ export default function OnboardingPage() {
                           addCustom();
                         }
                       }}
-                      aria-label="Type your area, if the list doesn't have it"
+                      aria-label="Type your area, because the list didn't load"
                     />
                     <button type="button" className="btn2" onClick={addCustom}>Add</button>
                   </div>

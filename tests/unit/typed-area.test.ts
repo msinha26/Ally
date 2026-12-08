@@ -31,11 +31,18 @@ describe("the typed area is visible", () => {
     assert.match(ONB, /if \(q\.key === "home_area"\) \{\s*\n\s*setMulti\(\[v\]\);/);
   });
 
-  test("the typed box is not gated on an EMPTY list", () => {
-    /* Dwarka returns nothing and Calangute one area: a list that loaded
-       is not a list that holds the person's own neighbourhood. */
-    assert.match(ONB, /Not in the list\? Type your area/);
-    assert.ok(!/runtimeAreas !== null && runtimeAreas\.length === 0 && \(\s*\n\s*<div style=\{\{ display: "flex", gap: 8 \}\}>\s*\n\s*<input/.test(ONB));
+  test("THE BOX IS THE ERROR PATH ONLY: Add and the text box exist only when the dropdown is empty from a backend failure (PM 2026-12-08)", () => {
+    /* PM rule 2026-12-08, verbatim: "Any random area MUST not be allowed
+       to be added. Enable ADD and text box ONLY if downdown is empty due
+       to any error in backend." This RETIRES the earlier reasoning here
+       (Dwarka returns nothing, Calangute one area): a list that loaded
+       non-empty is the whole answer surface now, and no typed area can
+       be added to it. */
+    assert.match(ONB, /runtimeAreas !== null && runtimeAreas\.length === 0 && \(/);
+    assert.ok(!/Not in the list\? Type your area/.test(ONB), "the box must say the list didn't load, not that the person may add around it");
+    const gate = ONB.indexOf("runtimeAreas !== null && runtimeAreas.length === 0 && (");
+    const box = ONB.indexOf(`placeholder={\`\${answers.city}'s area list didn't load`);
+    assert.ok(gate > -1 && box > gate, "the typed box must sit behind the empty-list gate");
   });
 });
 
