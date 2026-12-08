@@ -1163,6 +1163,12 @@ describe("rhythm progress is about the rhythm, not settling in (item 19)", () =>
 });
 
 describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)", () => {
+  /* PM 2026-12-08, verbatim: "Remove connect with Whatapp from the UI in
+     setting screen. Only gmail and calendar connect will be shown. keep the
+     bakend Whatsapp integration code intact." WhatsApp is no longer an
+     outstanding task: the settings screen no longer offers the connect
+     control for it, so the dot must never demand it. The backend grant
+     itself is pinned whole in tests/integration/connections.test.ts. */
   test("each missing thing is its own outstanding task, in a fixed order", async () => {
     store.currentUser().verificationState = "unverified";
     store.disconnectChannel("whatsapp");
@@ -1170,10 +1176,10 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
     store.disconnectChannel("googleCalendar");
     const a = store.settingsAlerts();
     assert.equal(a.verification, true);
-    assert.equal(a.whatsapp, true);
     assert.equal(a.gmail, true);
     assert.equal(a.calendar, true);
-    assert.equal(a.count, 4);
+    assert.equal(a.count, 3);
+    assert.ok(!("whatsapp" in a), "WhatsApp is not a task the settings screen can name any more");
   });
 
   test("connecting one channel clears that one alone", async () => {
@@ -1181,22 +1187,20 @@ describe("outstanding tasks are badged on Settings, not pinned to Home (item 29)
     store.disconnectChannel("whatsapp");
     store.connectChannel("email", "priya@example.in");
     const a = store.settingsAlerts();
-    assert.equal(a.whatsapp, true);
     assert.equal(a.gmail, false);
     assert.equal(a.verification, true);
-    assert.equal(a.count, 3, "verification + WhatsApp + calendar still outstanding");
+    assert.equal(a.count, 2, "verification + calendar still outstanding");
   });
 
-  test("the dot clears ONLY when all four are done", async () => {
+  test("the dot clears when the three shown things are done - an unconnected WhatsApp never keeps it on", async () => {
     store.currentUser().verificationState = "verified";
     store.connectChannel("email", "priya@example.in");
     store.disconnectChannel("whatsapp");
     store.disconnectChannel("googleCalendar");
     assert.ok(store.settingsAlerts().count > 0, "email alone is not enough");
-    store.connectChannel("whatsapp", "+919845000000");
     assert.equal(store.settingsAlerts().count, 1, "calendar missing keeps the dot on");
     store.connectChannel("googleCalendar");
-    assert.equal(store.settingsAlerts().count, 0);
+    assert.equal(store.settingsAlerts().count, 0, "WhatsApp can stay unconnected forever now");
   });
 
   test("a verified, fully connected person has no badge at all", async () => {
