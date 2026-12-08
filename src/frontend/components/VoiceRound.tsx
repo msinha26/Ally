@@ -20,16 +20,33 @@
    /api/tts + /api/stt (Deepgram Aura-2 and Nova-3, one console) carry
    the audio. Nothing is invented anywhere: no stand-in audio, no
    stand-in words, no deterministic layer (PM rule 2026-12-04).
+
+   THE HISTORY CARRIES EVERY EXCHANGE (v2, from the live E2E run of v1,
+   2026-12-08): the recap, the consent, the captured answers AND the
+   failed attempts, each with the question exactly as Ally asked it. A
+   history of captures alone made the model re-ask the recap every turn
+   and lose count of its one retry per question.
    --------------------------------------------------------------------------- */
 
 import { useEffect, useRef, useState } from "react";
-import { ANCHOR_QUESTIONS, voiceRemainingQuestions, type VoiceTurn } from "@/lib/voiceRound";
+import { ANCHOR_QUESTIONS, VOICE_PHASE_KEYS, voiceRemainingQuestions, type VoiceTurn } from "@/lib/voiceRound";
 import type { Answers } from "@/lib/onboarding";
 
+/* The recap and the consent carry their phase keys here too, so the
+   model always sees that those lines were said (found live in the
+   2026-12-08 E2E run: the consent got re-asked after her yes). */
+const PHASE_KEYS = new Set<string>(VOICE_PHASE_KEYS);
+
 interface HistoryEntry {
+  /** The question this exchange answered ("recap"/"consent" for those
+      two spoken turns, never ""). */
   key: string;
+  /** The question as Ally asked it (for the recap and consent: the line
+      Ally said), so the model always knows what was asked. */
   question: string;
   answer: string;
+  /** True when the attempt failed - the model may not retry again. */
+  unclear?: boolean;
 }
 
 interface Props {
@@ -50,6 +67,11 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
   const [currentKey, setCurrentKey] = useState<string | null>(null);
   const [currentPrompt, setCurrentPrompt] = useState<string>("");
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  /** The question her next words answer: the key when one was asked, the
+      line Ally said otherwise (the recap, the consent) - found live in
+      the 2026-12-08 E2E run: the model must know WHAT her reply answers,
+      or it cannot tell the consent's yes from the recap's yes. */
+  const [lastAsk, setLastAsk] = useState<{ key: string | null; question: string }>({ key: null, question: "" });
   /* The live transcript of what Ally is saying and what was just said. */
   const [allyLine, setAllyLine] = useState("");
   const [myLine, setMyLine] = useState("");
@@ -94,10 +116,15 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
     }
   }
 
-  /** One converser turn: send the state, get the next thing to say. */
+  /** One converser turn: send the whole conversation state, get the next
+      thing to say. The history carries EVERY exchange - found live in
+      the 2026-12-08 E2E run: without the recap, the consent and the
+      failed attempts, the model re-asked the recap on every turn and
+      could not count retries. */
   async function converse(
     transcript: string,
     askedKey: string | null,
+    askedPrompt: string,
     historyNow: HistoryEntry[],
   ): Promise<VoiceTurn | null> {
     try {
@@ -108,6 +135,7 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
           answers,
           transcript,
           askedKey,
+          askedPrompt,
           history: historyNow,
         }),
       });
@@ -129,9 +157,18 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
     return found?.prompt ?? "";
   }
 
+  /** What her next words answer: the catalogue/anchor prompt when a
+      question was asked, the line Ally said for the recap and the
+      consent - so the model always knows what her reply answers. */
+  function askedPromptFor(turn: VoiceTurn): string {
+    const k = turn.question_key;
+    if (!k || PHASE_KEYS.has(k)) return turn.said_aloud;
+    return promptFor(k);
+  }
+
   async function start() {
     setPhase("starting");
-    const turn = await converse("", null, []);
+    const turn = await converse("", null, "", []);
     if (!turn || turn.next === "stop" || turn.declined) {
       setError(
         "Ally's voice interview is not available right now - you can carry on typing, nothing is lost.",
@@ -141,8 +178,9 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
     }
     await speak(turn.said_aloud);
     if (turn.next === "close") { setPhase("ending"); onDone(); return; }
-    setCurrentKey(turn.question_key);
-    setCurrentPrompt(turn.question_key ? promptFor(turn.question_key) : "");
+    setCurrentKey(PHASE_KEYS.has(turn.question_key ?? "") ? null : turn.question_key);
+    setCurrentPrompt(askedPromptFor(turn));
+    setLastAsk({ key: turn.question_key, question: askedPromptFor(turn) });
     setPhase("listening");
   }
 
@@ -171,18 +209,19 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
           });
           const data = (await stt.json()) as { text?: string; error?: string };
           if (!stt.ok || !data.text) {
-            /* STT failed: this turn is honestly lost, the question stays
-               on screen as a typed question. Keep the conversation going
-               rather than dropping the whole round. */
+            /* STT failed: this attempt is honestly lost - it goes into
+               the history as a FAILED attempt, so the model knows not to
+               burn its one retry on silence, and the question stays on
+               the screen as a typed question. */
             setMyLine("(that did not come through - the question stays on the screen)");
-            await nextTurn("", null);
+            await nextTurn("", true);
             return;
           }
           setMyLine(data.text);
-          await nextTurn(data.text, currentKey);
+          await nextTurn(data.text, false);
         } catch {
           setMyLine("(that did not come through - the question stays on the screen)");
-          await nextTurn("", null);
+          await nextTurn("", true);
         }
       };
       rec.start();
@@ -193,10 +232,30 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
     }
   }
 
-  /** Send her transcript in, play the reply, store what was captured. */
-  async function nextTurn(transcript: string, askedKey: string | null) {
-    const historyNow = [...history];
-    const turn = await converse(transcript, askedKey, historyNow);
+  /** Send her transcript in, play the reply, store what was captured. The
+      completed exchange - asked question plus her raw words, unclear when
+      it failed - joins the history so the model never repeats a line and
+      counts its one retry honestly (v2, from the live E2E run of v1). */
+  async function nextTurn(transcript: string, failedAttempt: boolean) {
+    const askedKey = lastAsk.key;
+    const askedPrompt = lastAsk.question;
+    const turn = await converse(transcript, askedKey, askedPrompt, history);
+    /* The exchange is complete whatever the model replies: her words and
+       the failed flag are facts of the conversation, not the model's to
+       rewrite. */
+    /* A retry IS a failed attempt: the first try did not capture, so it
+       goes into the history marked unclear - otherwise the model cannot
+       see that its one retry is already spent (found live in the
+       2026-12-08 E2E run). */
+    const attemptFailed =
+      failedAttempt || !turn || turn.unclear === true || turn.next === "retry";
+    const entry: HistoryEntry = {
+      key: askedKey ?? "",
+      question: askedPrompt,
+      answer: transcript,
+      unclear: attemptFailed,
+    };
+    setHistory((h) => [...h, entry]);
     if (!turn || turn.next === "stop" || turn.declined) {
       if (turn?.declined) {
         await speak(turn.said_aloud || "No problem at all - thanks for your time.");
@@ -206,13 +265,17 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
       return;
     }
     /* Her answer was captured: store the VERBATIM words, exactly like a
-       typed answer, and remember the pair for the transcript on screen. */
-    if (turn.captured && askedKey && !turn.unclear) {
-      onCapture(askedKey, turn.captured);
-      setHistory((h) => [
-        ...h,
-        { key: askedKey, question: promptFor(askedKey), answer: turn.captured! },
-      ]);
+       typed answer. */
+    /* The capture is stored under the key the MODEL named
+       (captured_key, validated by the route), not under what was
+       asked last: the live 2026-12-08 E2E run showed the model asks
+       the anchor follow-ups with question_key null while capturing
+       their answers correctly - keyed storage keeps those answers. A
+       phase key (the recap, the consent) is never stored: her yes
+       confirms the line, and a correction to the recap stays on the
+       typed screen (PM decision pending 2026-12-08). */
+    if (turn.captured && turn.captured_key && !turn.unclear && !PHASE_KEYS.has(turn.captured_key)) {
+      onCapture(turn.captured_key, turn.captured);
     }
     if (turn.next === "close") {
       await speak(turn.said_aloud);
@@ -221,8 +284,9 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
       return;
     }
     await speak(turn.said_aloud);
-    setCurrentKey(turn.question_key);
-    setCurrentPrompt(turn.question_key ? promptFor(turn.question_key) : "");
+    setCurrentKey(PHASE_KEYS.has(turn.question_key ?? "") ? null : turn.question_key);
+    setCurrentPrompt(askedPromptFor(turn));
+    setLastAsk({ key: turn.question_key, question: askedPromptFor(turn) });
     setMyLine("");
     setPhase("listening");
   }
@@ -259,7 +323,7 @@ export function VoiceRound({ answers, onCapture, onDone }: Props) {
         <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 200, overflowY: "auto" }}>
           {history.map((h, idx) => (
             <p key={h.key + idx} style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }} className="muted">
-              {h.question} - {h.answer}
+              {h.question} - {h.answer}{h.unclear ? " (did not come through - it stays on the screen)" : ""}
             </p>
           ))}
         </div>

@@ -32,8 +32,12 @@ export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken
    conversation on Tell Me About Yourself). Drives the TALKING only —
    the reading of each captured answer stays in the clarify call above,
-   so neither prompt does the other's job. */
-export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v1.md";
+   so neither prompt does the other's job. v2 (2026-12-08, from the live
+   E2E run of v1): the history now carries every exchange — recap,
+   consent, failed attempts — so the model never repeats a said line,
+   counts retries honestly, and captures the exact option text. v1
+   stays untouched beside it (PRD 12.8). */
+export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v2.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

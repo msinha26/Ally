@@ -117,6 +117,35 @@ test("the voice route: session-gated, model-driven, honest failure", async () =>
     throw new Error("the route must bound the model's questions to the tree");
 });
 
+test("v2: the whole conversation is the model's memory - captures AND failures (E2E 2026-12-08)", async () => {
+  const { composeSystemPrompt, VOICE_CONVERSER_PROMPT } = await import(FRONTEND + "/lib/prompts/compose.ts");
+  /* v1 is kept untouched beside v2 (PRD 12.8). */
+  const v1 = readFileSync(resolve(FRONTEND, "lib/prompts/onboarding-voice-converser.v1.md"), "utf8");
+  assert.match(v1, /## Role/, "v1 stays in the folder, untouched");
+  assert.equal(VOICE_CONVERSER_PROMPT, "onboarding-voice-converser.v2.md", "v2 is the live version");
+  /* The live E2E run of v1: the model saw only captured pairs, so it
+     re-asked the recap on every turn and lost count of retries. v2
+     receives every exchange, failed attempts flagged. */
+  const route = readFileSync(resolve(FRONTEND, "app/api/onboarding/voice/route.ts"), "utf8");
+  if (!route.includes("unclear: TRUE"))
+    throw new Error("the route must tell the model which exchanges FAILED - one retry per question, counted honestly");
+  if (!route.includes("askedPrompt"))
+    throw new Error("the route must say WHAT her reply answers (the recap's yes and the consent's yes are different facts)");
+  if (!route.includes("FAILED attempt"))
+    throw new Error("a transcript that came back empty must be reported as a failed attempt, never silently skipped");
+  const client = readFileSync(resolve(FRONTEND, "components/VoiceRound.tsx"), "utf8");
+  if (!client.includes("failedAttempt"))
+    throw new Error("the client must record failed attempts in the history the model reads");
+  if (!client.includes("lastAsk"))
+    throw new Error("the client must track which question (or recap/consent line) her next words answer");
+  const template = readFileSync(resolve(FRONTEND, "lib/prompts", VOICE_CONVERSER_PROMPT), "utf8");
+  assert.match(template, /NEVER repeat anything it contains/, "the model must be bound to the whole history");
+  assert.match(template, /One retry per question in total/, "one retry per question, then the typed screen");
+  assert.match(template, /EXACT option strings/, "an options question captures the exact option, never raw words");
+  const composed = composeSystemPrompt(VOICE_CONVERSER_PROMPT);
+  assert.ok(!composed.includes("{{"), "no placeholder is left unfilled");
+});
+
 test("the page: the voice round lives ON the Tell Me About Yourself screen", async () => {
   const page = readFileSync(resolve(FRONTEND, "app/onboarding/page.tsx"), "utf8");
   if (!page.includes("VoiceRound"))
@@ -140,4 +169,125 @@ test("the spoken interview is English only, and the voice never bypasses the rec
     throw new Error("every captured answer must go back to the page's stored answers - the mic never bypasses the record");
   const prompt = readFileSync(resolve(FRONTEND, "lib/prompts/onboarding-voice-converser.v1.md"), "utf8");
   assert.match(prompt, /English only/, "the prompt holds the language rule");
+});
+
+test("E2E round 2 (2026-12-08): phase keys, burnt questions, keyed captures, the surviving anchors", async () => {
+  const vr = await import(FRONTEND + "/lib/voiceRound.ts");
+  const { allowedVoiceKeys, voiceBurntKeys, inferAskedKey, sanitizeTurn, voiceRemainingQuestions } = vr;
+  const base = {
+    name: "Meha", city: "Bengaluru", moved_from: "Patna, Bihar",
+    is_new: "Yes, I'm new here", arrived_on: "This week",
+  };
+
+  /* The recap and the consent carry KEYS: without them the model
+     re-asked the consent after her yes, because the consent existed
+     nowhere in the history it saw (live E2E run). */
+  const none = allowedVoiceKeys(["gender"], [], null);
+  assert.ok(none.includes("recap"), "an empty history allows the recap");
+  assert.ok(!none.includes("consent"), "the consent waits for the recap");
+  const afterRecap = allowedVoiceKeys(["gender"], [{ key: "recap", answer: "yes" }], null);
+  assert.ok(afterRecap.includes("consent") && !afterRecap.includes("recap"), "the recap said once, the consent next");
+  const afterBoth = allowedVoiceKeys(["gender"], [
+    { key: "recap", answer: "yes" }, { key: "consent", answer: "yes" },
+  ], null);
+  assert.ok(!afterBoth.includes("recap") && !afterBoth.includes("consent"), "neither phase line is ever said twice");
+
+  /* Two failed attempts burn a question: it is never askable again and
+     stays on the screen as the typed question it always was (the
+     prompt rule alone did not stop the model re-asking). */
+  const burnt = voiceBurntKeys([
+    { key: "gender", answer: "hmm", unclear: true },
+    { key: "gender", answer: "blah", unclear: true },
+  ]);
+  assert.ok(burnt.has("gender"), "two failures burn the question");
+  const afterBurn = allowedVoiceKeys(["gender", "age_band"], [
+    { key: "gender", answer: "hmm", unclear: true },
+    { key: "gender", answer: "blah", unclear: true },
+  ], "gender");
+  assert.ok(!afterBurn.includes("gender") && afterBurn.includes("age_band"), "a burnt question is not askable");
+
+  /* captured_key: the model names the question a capture belongs to,
+     so an answer to a null-keyed ask is still stored. */
+  const keyed = sanitizeTurn(
+    { said_aloud: "Got it.", question_key: null, captured: "yes ten kilometres is fine", captured_key: "anchor_radius", unclear: false, declined: false, next: "ask" },
+    ["anchor_radius", "anchor_place"], null,
+  );
+  assert.equal(keyed!.captured_key, "anchor_radius", "the model's own keying is kept");
+  const fallback = sanitizeTurn(
+    { said_aloud: "Got it.", question_key: "age_band", captured: "25 to 34", unclear: false, declined: false, next: "ask" },
+    ["age_band"], "age_band",
+  );
+  assert.equal(fallback!.captured_key, "age_band", "a missing key falls back to the question just answered");
+  const refused = sanitizeTurn(
+    { said_aloud: "Got it.", question_key: null, captured: "hello", captured_key: "name", unclear: false, declined: false, next: "ask" },
+    ["gender"], null,
+  );
+  assert.equal(refused!.captured_key, null, "a capture for a key the flow does not owe is refused");
+
+  /* The repair for null-keyed asks: infer the key from ALLY'S OWN
+     spoken prompt, never from her words. */
+  const remaining = voiceRemainingQuestions({ ...base, has_place: "Not yet", home_area: "not decided yet" });
+  assert.equal(
+    inferAskedKey("Got it. Within 10 kilometres? That is roughly 45 minutes in peak traffic.", remaining),
+    "anchor_radius",
+    "the radius question Ally actually asked is recognised",
+  );
+  assert.equal(inferAskedKey("Got it.", remaining), null, "an ambiguous prompt infers nothing");
+
+  /* The anchors SURVIVE the home_area answer: they used to vanish the
+     moment her area answer was stored, leaving the model no valid
+     anchor keys (live E2E run) and silently losing the radius and the
+     place. */
+  const keys = remaining.map((q) => q.key);
+  assert.ok(keys.includes("anchor_radius") && keys.includes("anchor_place"), "the anchors stay askable after home_area is answered");
+  assert.ok(keys.indexOf("anchor_nearer") < keys.indexOf("moved_with"), "the anchors sit before the tree moves on");
+  const settledArea = voiceRemainingQuestions({ ...base, has_place: "Not yet", home_area: "not decided yet", anchor_nearer: "no, far is fine" }).map((q) => q.key);
+  assert.ok(!settledArea.includes("anchor_nearer") && settledArea.includes("anchor_radius"), "an answered anchor is never re-asked");
+});
+
+test("E2E round 2: the route's hygiene on the model's own output, and the medium converser", async () => {
+  const route = readFileSync(resolve(FRONTEND, "app/api/onboarding/voice/route.ts"), "utf8");
+  /* mistral-small could not map spoken words to the exact option
+     ("she her" stayed null, "I am thirty two" came back verbatim), so
+     the converser runs on medium unless VOICE_MODEL says otherwise. */
+  if (!route.includes("mistral-medium-latest") || !route.includes("VOICE_MODEL"))
+    throw new Error("the converser must default to mistral-medium-latest (live E2E: small cannot map words to options), overridable via VOICE_MODEL");
+  /* A non-exact option capture is dropped: a near-variant would be
+     stored as a value the catalogue never defined. */
+  if (!route.includes("capQ.options.includes(turn.captured)"))
+    throw new Error("an options capture must be checked against the exact options the model was given");
+  /* A question just captured is never re-asked; a close with questions
+     still owed is a lie. */
+  if (!route.includes("turn.question_key === askedKey"))
+    throw new Error("the re-ask of a just-captured key must be demoted");
+  if (!route.includes('next === "close"'))
+    throw new Error("a premature close must be demoted - the interview continues while questions are owed");
+  /* THIS TURN names the question her words answer: without it the model
+     read "captured" as the answer to question_key and returned null on
+     every answered question (live E2E). */
+  if (!route.includes("THIS TURN"))
+    throw new Error("the route must name the question her words answer");
+  if (!route.includes("captured_key"))
+    throw new Error("the schema must let the model key its own capture");
+  if (!route.includes("voiceBurntKeys"))
+    throw new Error("a twice-failed question must not even be shown to the model");
+  if (!route.includes("inferAskedKey"))
+    throw new Error("a null-keyed ask needs the prompt-based repair so its answer is not lost");
+
+  const client = readFileSync(resolve(FRONTEND, "components/VoiceRound.tsx"), "utf8");
+  /* A retry IS a failed attempt: the history must show it, or the
+     model cannot see its one retry is spent. */
+  if (!client.includes('turn.next === "retry"'))
+    throw new Error("a retry must be recorded as a failed attempt in the history");
+  if (!client.includes("onCapture(turn.captured_key"))
+    throw new Error("captures are stored under the model's validated key, so null-keyed asks keep their answers");
+  if (!client.includes("PHASE_KEYS.has(turn.captured_key)"))
+    throw new Error("the recap and the consent are never captured into the answers");
+
+  const template = readFileSync(resolve(FRONTEND, "lib/prompts", "onboarding-voice-converser.v2.md"), "utf8");
+  /* Speech-to-text writes pronouns without their slash. */
+  assert.match(template, /"she her" is the option "Woman"/, "the STT form of the pronoun is taught");
+  assert.match(template, /captured_key/, "the prompt documents captured_key");
+  assert.match(template, /never skipping one/, "the anchor branch is three questions in order");
+  assert.ok(!template.includes("\u2014"), "no em dashes in anything Ally may say or show");
 });
