@@ -76,3 +76,8 @@ Thumbs.db
 
 # Superpowers scratch (ledger, briefs, review packages)
 .superpowers/
+
+# The dev-only store snapshot (src/frontend/lib/devState.ts). Holds real
+# sign-up data from local testing, including scrypt password hashes.
+.ally-dev-state.json
+.ally-dev-state.json.tmp

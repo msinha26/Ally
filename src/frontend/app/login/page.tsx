@@ -9,6 +9,7 @@
 
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
+import { ReturnScene } from "@/components/ReturnScene";
 import { loginAction, loginGoogleAction, resendAction } from "@/lib/actions";
 import { googleOAuthConfigured } from "@/lib/google-oauth";
 
@@ -22,9 +23,53 @@ export default async function LoginPage({
   return (
     <div className="app">
       <main className="main">
-        <div className="wrap narrow" style={{ gap: 16, paddingTop: 8 }}>
-          <Logo width={72} />
-          <h1 className="h1" style={{ fontSize: 28 }}>Welcome back</h1>
+        {/* PM 2026-12-08: "Login screen ... should have similar look as
+            landing page with similar graphic or a slightly different one."
+
+            The same two-column warm-wash the landing uses, so arriving
+            here from "I already have an account" does not feel like
+            leaving the product. The left column carries the welcome and
+            the picture; the form keeps its own column, exactly as sign-up
+            does, so the thing you came to do is never below the fold on a
+            laptop. Both collapse to one column on a phone through .split
+            itself - nothing new was added for that. */}
+        <div className="split warm-wash">
+          <div className="col" style={{ gap: 18 }}>
+            <Logo width={84} />
+
+            <p
+              style={{
+                margin: 0, fontSize: 11, fontWeight: 500, letterSpacing: "0.08em",
+                textTransform: "uppercase", color: "var(--ink-muted)",
+                display: "flex", alignItems: "center", gap: 8,
+              }}
+            >
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--lantern)" }} />
+              Pick up where you left off
+            </p>
+
+            <h1 className="h1" style={{ fontSize: "clamp(30px, 5.5vw, 40px)", lineHeight: 1.05 }}>
+              Welcome back
+            </h1>
+
+            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, color: "var(--ink-muted)", maxWidth: 440 }}>
+              Your plan, your rhythm and the people you have met are where you left them.
+            </p>
+
+            {/* The companion to the landing's arrival: same hand, later in
+                the story. See components/ReturnScene.tsx for why it is a
+                different scene rather than the same one again. */}
+            <figure style={{ margin: "4px 0 0", maxWidth: 440 }}>
+              <div className="arrival">
+                <ReturnScene />
+              </div>
+              <figcaption className="arrival-note">
+                A door you know, and the light left on. Ally picks up from here.
+              </figcaption>
+            </figure>
+          </div>
+
+          <div className="col" style={{ gap: 16 }}>
 
           {error === "mismatch" && (
             <div role="alert" className="notice notice-danger">
@@ -114,6 +159,7 @@ export default async function LoginPage({
               demo account itself. A person signs in with their OWN account,
               and there is nothing else to say on the login screen. */}
 
+          </div>
         </div>
       </main>
     </div>

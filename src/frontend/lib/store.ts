@@ -21,6 +21,7 @@
    =========================================================================== */
 
 import * as seed from "./seed.ts";
+import { loadDevState, startDevStateSnapshots } from "./devState.ts";
 import * as areas from "./areas.ts";
 import * as stateCities from "./stateCities.ts";
 import * as cities from "./cities.ts";
@@ -171,11 +172,20 @@ function build(): State {
   };
 }
 
-/* Survives dev-server hot reloads so interaction is not lost on every edit. */
+/* Survives dev-server hot reloads so interaction is not lost on every edit,
+   and - in development only - a dev-server RESTART too.
+
+   PM 2026-12-08: "If user has already signed up with onboarding done, the
+   user mist be allowed to login the same email." Nothing was wrong with
+   the login flow; the account was gone. globalThis does not survive a new
+   process, lib/persist.ts never reads back, so every sign-up died with
+   the server. See lib/devState.ts for the snapshot and its guards. */
 const g = globalThis as unknown as { __allyState?: State };
-if (!g.__allyState) g.__allyState = build();
+if (!g.__allyState) g.__allyState = loadDevState<State>() ?? build();
+startDevStateSnapshots(() => g.__allyState);
 export const db = (): State => g.__allyState!;
 
+/** A clean store. Used by every test, and by nothing in the app. */
 export function resetStore(): void {
   g.__allyState = build();
 }
