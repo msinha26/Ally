@@ -22,8 +22,11 @@ import { join } from "node:path";
 export const GUARDRAILS_FILE = "_guardrails.md";
 export const VOICE_FILE = "_voice.md";
 /* The live version. Earlier versions stay in the folder, untouched: a
-   change to a prompt is a new version, never an edit in place (PRD 12.8). */
-export const CLARIFYER_PROMPT = "onboarding-clarifier.v26.md";
+   change to a prompt is a new version, never an edit in place (PRD 12.8).
+   v27 (PM 2026-12-09): the looking_for field echoes the question's four
+   theme sentences verbatim, so a need she already stated comes back with
+   its chip PRESELECTED. */
+export const CLARIFYER_PROMPT = "onboarding-clarifier.v27.md";
 /* The profile-writing call's live version (PRD 12.8: a change is a new
    version file, never an edit in place). v1 is its first version. */
 export const PROFILE_WRITER_PROMPT = "profile-writer.v2.md";

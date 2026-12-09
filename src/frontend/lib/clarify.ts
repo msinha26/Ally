@@ -38,7 +38,7 @@
    earlier the same day.
    =========================================================================== */
 
-import { LANGUAGES, MULTI_SEP, PERSONALITY_TYPES, joinedMulti, type Answers } from "./onboarding.ts";
+import { LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, joinedMulti, type Answers } from "./onboarding.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
@@ -418,7 +418,15 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (nos.length > 0) out.absolute_nos = joinedMulti(nos);
   }
   if (!answers.looking_for) {
-    const want = pickOpen("looking_for", []);
+    /* PM 2026-12-09, verbatim: "THIS ANSWER WAS ALREADY PROVIDED BY USER.
+       IT SHOULD BE PRESELECTED IN THE SCREEN." The review is asked (v27)
+       to echo the question's four theme sentences exactly when a stated
+       need fits one; allowing them here aligns the model's echo with the
+       chip so the screen shows it PRESELECTED, themes first, then her own
+       words for needs that fit no theme. This joins on the MODEL's
+       structured reading, the same closed-set match as the moved_reason
+       codes - no free text is inspected here (PM rule 2026-12-04). */
+    const want = pickOpen("looking_for", LOOKING_FOR_THEMES);
     if (want.length > 0) out.looking_for = joinedMulti(want);
   }
   if (!answers.meeting_people) {

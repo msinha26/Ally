@@ -548,10 +548,17 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v26.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v27.md"), "utf8");
 
-  test("v26 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v26.md");
+  test("v27 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    /* CHANGED 2026-12-09 (PM: "THIS ANSWER WAS ALREADY PROVIDED BY USER.
+    IT SHOULD BE PRESELECTED IN THE SCREEN"): v27 adds the looking_for
+    THEME ECHOES rule - a stated need that fits one of the question's four
+    theme sentences is returned verbatim, so its chip comes back
+    PRESELECTED. v26 and earlier stay unedited. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v27.md");
+    const v26 = readFileSync(join(ROOT18, "onboarding-clarifier.v26.md"), "utf8");
+    assert.doesNotMatch(v26, /THEME ECHOES/, "v26 must not have been edited");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
     assert.doesNotMatch(v17, /THE ONE THAT DIFFERS/, "v17 must not have been edited");
     const prevV20 = readFileSync(join(ROOT18, "onboarding-clarifier.v20.md"), "utf8");
@@ -640,7 +647,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v26.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v27.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));
@@ -686,7 +693,12 @@ describe("the live clarifier prompt does not contradict itself", () => {
   });
 
   test("every open list is named, and the closed ones are not called open", () => {
-    assert.match(body, /Exactly three are open: food_veg[\s\S]{0,120}absolute_nos/);
+    /* CHANGED 2026-12-09 (PM: "THIS ANSWER WAS ALREADY PROVIDED BY USER.
+    IT SHOULD BE PRESELECTED IN THE SCREEN"): v27 keeps exactly three
+    open lists; looking_for's clause now carries the THEME ECHOES rule,
+    so the sentence is longer than the old 120-character window. */
+    assert.match(body, /Exactly three are open: food_veg[\s\S]{0,400}absolute_nos/);
+    assert.match(body, /THEME ECHOES/, "the preselect rule is in the live prompt");
   });
 
   test("no sentence lost a word or its indent in a splice", () => {
