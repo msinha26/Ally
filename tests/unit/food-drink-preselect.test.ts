@@ -34,11 +34,10 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("the live clarifier prompt preselects food AND drinks (v28, PM rule 2026-12-09)", () => {
   test("v28 is live, and v27 stays unedited", () => {
-    /* CHANGED 2026-12-09: the live version is now v29 (PM: "User had
-       provided drink information in the "tell me about
-       yourself". the value must be prepopulated"), which keeps this
-       v28 rule unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v29.md");
+    /* CHANGED 2026-12-09: the live version is now v30 (PM: "User had
+       provided answer in "tell me about yourself". Answer must be
+       prepopulated here"), which keeps this v28 rule unedited. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v30.md");
   });
 
   test("the PM instruction is quoted verbatim beside the food_veg guidance", () => {

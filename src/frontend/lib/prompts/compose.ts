@@ -38,8 +38,14 @@ export const VOICE_FILE = "_voice.md";
    the drink question's text box shows the review's food_drink string,
    so a stated drink fills food_drink in her own words (with the style
    when she stated one), even when a drink chip is also named in
-   food_veg, and "None" when she drinks none of it. */
-export const CLARIFYER_PROMPT = "onboarding-clarifier.v29.md";
+   food_veg, and "None" when she drinks none of it.
+   v30 (PM 2026-12-09, verbatim: "User had provided answer in "tell me
+   about yourself". Answer must be prepopulated here"): the same
+   PREPOPULATE rule on the whole free-text block - every one of those
+   screens shows exactly the returned string in its box, so a topic the
+   answer stated (weekdays and kin) is returned in her own words, and
+   null only when the answer says nothing about that topic. */
+export const CLARIFYER_PROMPT = "onboarding-clarifier.v30.md";
 /* The profile-writing call's live version (PRD 12.8: a change is a new
    version file, never an edit in place). v1 is its first version. */
 export const PROFILE_WRITER_PROMPT = "profile-writer.v2.md";
