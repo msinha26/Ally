@@ -32,8 +32,14 @@ export const VOICE_FILE = "_voice.md";
    screen - every food AND drink the answer states is returned in
    food_veg, a stated idea that fits a chip as that chip exactly, and a
    stated drink also names its drink chip even when the style detail
-   goes in food_drink. */
-export const CLARIFYER_PROMPT = "onboarding-clarifier.v28.md";
+   goes in food_drink.
+   v29 (PM 2026-12-09, verbatim: "User had provided drink information
+   in the "tell me about yourself". the value must be prepopulated"):
+   the drink question's text box shows the review's food_drink string,
+   so a stated drink fills food_drink in her own words (with the style
+   when she stated one), even when a drink chip is also named in
+   food_veg, and "None" when she drinks none of it. */
+export const CLARIFYER_PROMPT = "onboarding-clarifier.v29.md";
 /* The profile-writing call's live version (PRD 12.8: a change is a new
    version file, never an edit in place). v1 is its first version. */
 export const PROFILE_WRITER_PROMPT = "profile-writer.v2.md";

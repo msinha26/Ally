@@ -35,8 +35,11 @@ describe("the live clarifier prompt echoes the themes (v27, PM rule 2026-12-09)"
     /* CHANGED 2026-12-09: the live version is now v28 (PM: "The food and
        drinks were already specified by user in "tell me about
        yourself". those whould be pre-selected in this screen"), which
-       keeps this v27 rule unedited. */ 
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v28.md");
+       keeps this v27 rule unedited. CHANGED again 2026-12-09: the
+       live version is now v29 (PM: "User had provided drink
+       information in the "tell me about yourself". the value must be
+       prepopulated"), which keeps this v27 rule unedited too. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v29.md");
     assert.ok(!v26.includes("THEME ECHOES"), "v26 must not have been edited in place");
   });
 
