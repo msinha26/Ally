@@ -27,6 +27,7 @@ import { CLARIFYER_PROMPT } from "../../src/frontend/lib/prompts/compose.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
 const live = readFileSync(join(ROOT, CLARIFYER_PROMPT), "utf8");
+const v31 = readFileSync(join(ROOT, "onboarding-clarifier.v31.md"), "utf8");
 const v30 = readFileSync(join(ROOT, "onboarding-clarifier.v30.md"), "utf8");
 const PAGE = readFileSync(
   join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
@@ -35,7 +36,8 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("the live clarifier prompt prepopulates the weekend screen (v31, PM rule 2026-12-09)", () => {
   test("v31 is live, and v30 stays unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v31.md");
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v32.md");
+    assert.ok(!v31.includes("PREPOPULATE (v32"), "v31 must not have been edited in place");
     assert.ok(!v30.includes("PREPOPULATE (v31"), "v30 must not have been edited in place");
   });
 

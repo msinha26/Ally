@@ -37,7 +37,7 @@ describe("the live clarifier prompt preselects food AND drinks (v28, PM rule 202
     /* CHANGED 2026-12-09: the live version is now v30 (PM: "User had
        provided answer in "tell me about yourself". Answer must be
        prepopulated here"), which keeps this v28 rule unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v31.md");
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v32.md");
   });
 
   test("the PM instruction is quoted verbatim beside the food_veg guidance", () => {
