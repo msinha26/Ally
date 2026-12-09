@@ -273,17 +273,26 @@ export default function OnboardingPage() {
      refuse half of India. */
   const [addRefusal, setAddRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /* The max-5 line under the home_area multiselect (PM rule 2026-12-09):
+     shown when a sixth pick was trimmed, cleared on the next coherent
+     pick. A cap a person cannot see is a silent refusal. */
+  const [areaCapNotice, setAreaCapNotice] = useState<string | null>(null);
 
   const addCustom = async () => {
     const v = custom.trim();
     if (!v) return;
 
-    /* home_area is ONE area, shown in a <select> that renders multiNow[0].
-       Appending there would hold a value the control cannot show and the
-       person cannot reach (PM 2026-12-08). Every other custom question is
-       a real multi-select, where adding is adding. */
+    /* PM rule 2026-12-09, verbatim: "WHAT AREAS ARE YOU PLANNING TO
+       SAY AT SHOULD BE A MULTISELECT OPTION ALLOWING USER TO SELECT
+       MAX 5 AREAS". home_area is a MULTIselect now, so Add APPENDS -
+       the single-area REPLACE this branch used to do (PM 2026-12-08,
+       when the control could hold one value) is superseded. "Not sure
+       yet" never rides alongside a real area, and the list is capped
+       at five, exactly like the dropdown above. */
     if (q.key === "home_area") {
-      setMulti([v]);
+      setMulti((m) =>
+        [...new Set([...m.filter((x) => x !== "Not sure yet"), v])].slice(0, 5),
+      );
       setCustom("");
       setDraft(" ");
       return;
@@ -1160,32 +1169,60 @@ export default function OnboardingPage() {
 
             {/* Multi-select: tap as many as fit. Tapping one does not turn
                 another off — a person is more than one label. */}
-            {/* PM rule 2026-12-04: "This question must allow user to select
-                area within the city selected in the previous question. Show
-                list of areas in a dropdown for user to select." The home-area
-                question is a DROPDOWN of the city's areas (the runtime list
-                fetched for answers.city), with Not sure yet as an option —
-                never chips again. While the list loads the control is a
-                named disabled state; when it fails or comes back empty, the
-                typed box is the fallback so a person can still name their
-                area. */}
+            {/* PM rule 2026-12-09, verbatim: "WHAT AREAS ARE YOU PLANNING
+                TO SAY AT SHOULD BE A MULTISELECT OPTION ALLOWING USER TO
+                SELECT MAX 5 AREAS". The home-area question is a
+                MULTIselect of the city's areas now - the single-answer
+                dropdown of 2026-12-04 ("This question must allow user to
+                select area within the city selected in the previous
+                question. Show list of areas in a dropdown for user to
+                select.") is superseded in its single-pick half only: the
+                list is still the runtime areas of answers.city, never
+                chips, and "Not sure yet" is still a real answer. The
+                pick is capped at five areas; a sixth is left unpicked
+                with a line saying so, never a silent refusal. While
+                the list loads the control is a named disabled state;
+                when it fails or comes back empty, the typed box is the
+                fallback so a person can still name their area. */}
             {q.key === "home_area" && (
               <div style={{ display: "grid", gap: 8 }}>
+                {/* The multiselect itself (PM rule 2026-12-09): a
+                    listbox of the city's areas, five picks at most.
+                    `value` holds every picked area, so the control
+                    shows exactly what the answer holds - and a typed
+                    area from the error path is one of the options, so
+                    it is reachable and visible, the fix of 2026-12-08
+                    carried forward. */}
                 <select
                   className="input"
-                  value={multiNow[0] ?? ""}
+                  multiple
+                  value={multiNow.filter(Boolean)}
                   disabled={runtimeAreas === null}
                   onChange={(e) => {
-                    setMulti(e.target.value ? [e.target.value] : []);
+                    const picked = Array.from(e.target.selectedOptions).map((o) => o.value);
+                    /* PM rule 2026-12-09: MAX 5 AREAS. "Not sure yet"
+                       is the whole answer or nothing - it never rides
+                       alongside a real area. */}
+                    let next = picked.filter(Boolean);
+                    if (next.includes("Not sure yet")) {
+                      const reals = next.filter((v) => v !== "Not sure yet");
+                      next = reals.length > 0 ? reals : ["Not sure yet"];
+                    }
+                    if (next.length > 5) {
+                      next = next.slice(0, 5);
+                      setAreaCapNotice("You can pick up to 5 areas - the rest were left unpicked.");
+                    } else {
+                      setAreaCapNotice(null);
+                    }
+                    setMulti(next);
                     setDraft(" ");
                   }}
-                  aria-label={`Select an area in ${answers.city ?? "your city"}`}
+                  aria-label={`Select up to 5 areas in ${answers.city ?? "your city"}`}
+                  style={{ minHeight: 132 }}
                 >
-                  <option value="" disabled>
-                    {runtimeAreas === null
-                      ? `Loading ${answers.city}'s areas…`
-                      : `Select an area in ${answers.city}`}
-                  </option>
+                  {runtimeAreas === null && (
+                    <option disabled value="">Loading {answers.city}'s areas…</option>
+                  )}
                   {(runtimeAreas ?? []).map((o) => (
                     <option key={o} value={o}>{o}</option>
                   ))}
@@ -1194,11 +1231,10 @@ export default function OnboardingPage() {
                       UI and doesnt get stored or displayed."
 
                       It WAS stored - addCustom put it in the multi state -
-                      but this select's value is multiNow[0] and there was
-                      no <option> with that value, so the browser had
-                      nothing to show and fell back to the placeholder. The
-                      typed area is an option now, exactly as the chip
-                      branch already does for its own custom values. */}
+                      but the control had no option for it, so the browser
+                      had nothing to show. The typed area is an option now,
+                      exactly as the chip branch already does for its own
+                      custom values. */}
                   {multiNow
                     .filter((v) => v && v !== "Not sure yet" && !(runtimeAreas ?? []).includes(v))
                     .map((v) => (
@@ -1206,6 +1242,14 @@ export default function OnboardingPage() {
                     ))}
                   <option value="Not sure yet">Not sure yet</option>
                 </select>
+                <span className="muted" style={{ fontSize: 12 }}>
+                  {runtimeAreas === null
+                    ? `Loading ${answers.city}'s areas…`
+                    : `Pick up to 5 areas - ${multiNow.filter((v) => v !== "Not sure yet").length} picked.`}
+                </span>
+                {areaCapNotice && (
+                  <span className="muted" style={{ fontSize: 12 }}>{areaCapNotice}</span>
+                )}
                 {/* PM rule 2026-12-08, verbatim: "Any random area MUST not
                     be allowed to be added. Enable ADD and text box ONLY if
                     downdown is empty due to any error in backend."

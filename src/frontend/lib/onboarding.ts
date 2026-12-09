@@ -879,13 +879,16 @@ export const QUESTIONS: Question[] = [
   {
     /* PM rule 2026-12-04 ("This question must allow user to select area
        within the city selected in the previous question. Show list of
-       areas in a dropdown for user to select."): the onboarding page
-       renders this as a dropdown of the selected city's live areas (not
-       chips), with "Not sure yet" as a real option. The areas themselves
-       come from /api/areas at runtime. */
+       areas in a dropdown for user to select."), superseded in its
+       single-pick half by PM rule 2026-12-09, verbatim: "WHAT AREAS ARE
+       YOU PLANNING TO SAY AT SHOULD BE A MULTISELECT OPTION ALLOWING
+       USER TO SELECT MAX 5 AREAS": the onboarding page renders this as
+       a MULTIselect of the selected city's live areas (not chips), up
+       to five areas, with "Not sure yet" as a real option. The areas
+       themselves come from /api/areas at runtime. */
     key: "home_area", group: "essential",
     prompt: "What areas are you planning to stay at?",
-    help: "Pick the area from the dropdown — it holds this city's own areas. Not sure yet is a real answer: Ally works from where your day happens instead.",
+    help: "Pick up to 5 areas from the list - it holds this city's own areas. Not sure yet is a real answer: Ally works from where your day happens instead.",
     /* PM rule 2026-12-03 ("I am entering real customer data. There is no
        test data."): these options are FILLED AT RUNTIME with the active
        city's live areas (the onboarding page fetches /api/areas). The

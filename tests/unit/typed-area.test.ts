@@ -24,11 +24,15 @@ describe("the typed area is visible", () => {
     assert.match(ONB, /\{v\} — your own/);
   });
 
-  test("Add REPLACES for the single-area question, never appends", () => {
-    /* Appending would hold a second value the select cannot reach. */
-    /* Restructured on 2026-12-08 when vetting arrived: home_area takes
-       an early branch (a place name is never vetted) and REPLACES. */
-    assert.match(ONB, /if \(q\.key === "home_area"\) \{\s*\n\s*setMulti\(\[v\]\);/);
+  test("Add APPENDS on the multiselect, capped at five (PM 2026-12-09)", () => {
+    /* SUPERSEDED: the single-area REPLACE of 2026-12-08 (PM rule
+       2026-12-09, verbatim: "WHAT AREAS ARE YOU PLANNING TO SAY AT
+       SHOULD BE A MULTISELECT OPTION ALLOWING USER TO SELECT MAX 5
+       AREAS"). The question is a multiselect now, so Add appends,
+       "Not sure yet" is dropped when a real area arrives, and the
+       list never passes five. */
+    assert.match(ONB, /if \(q\.key === "home_area"\) \{\s*\n\s*setMulti\(\(m\) =>/);
+    assert.match(ONB, /\[\.\.\.new Set\(\[\.\.\.m\.filter\(\(x\) => x !== "Not sure yet"\), v\]\)\]\.slice\(0, 5\),/);
   });
 
   test("THE BOX IS THE ERROR PATH ONLY: Add and the text box exist only when the dropdown is empty from a backend failure (PM 2026-12-08)", () => {
@@ -86,6 +90,9 @@ describe("the typed area is stored", () => {
   });
 
   test("'Not sure yet' is a real answer, never geocoded", () => {
-    assert.match(ROUTE, /typedArea !== "Not sure yet"/);
+    /* CHANGED 2026-12-09 (PM rule: multiselect, max 5): the single
+       typedArea string is a filtered LIST now, so the exclusion lives
+       in the filter. */
+    assert.match(ROUTE, /\.filter\(\(x\) => x && x !== "Not sure yet"\)/);
   });
 });

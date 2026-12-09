@@ -54,8 +54,17 @@ export async function POST(request: NextRequest) {
      and the active city only becomes this person's when their answers
      are applied. Registering first searched the default city and found
      a Kalyanpur that was not theirs - or nothing at all. */
-  const typedArea = answers.home_area?.split(" | ")[0]?.trim();
-  if (typedArea && typedArea !== "Not sure yet" && !areas.areaByName(typedArea)) {
+  /* PM rule 2026-12-09, verbatim: "WHAT AREAS ARE YOU PLANNING TO SAY AT
+     SHOULD BE A MULTISELECT OPTION ALLOWING USER TO SELECT MAX 5 AREAS":
+     the answer can now hold up to five areas, so EVERY unknown typed
+     name is registered (the loop's first placed area still wins the
+     pin, exactly the single-name rule this used to be). */
+  const typedAreas = (answers.home_area ?? "")
+    .split(" | ")
+    .map((x) => x.trim())
+    .filter((x) => x && x !== "Not sure yet");
+  for (const typedArea of typedAreas) {
+    if (areas.areaByName(typedArea)) continue;
     const placed = await areas.registerTypedArea(typedArea);
     /* Nothing is invented when it cannot be placed: no area, no pin, and
        the person's words stay in their onboarding answers either way. */
