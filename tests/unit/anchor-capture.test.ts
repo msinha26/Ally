@@ -65,9 +65,33 @@ describe("the office-or-college capture is on the move branch (PM 2026-12-08)", 
 describe("the stay-closer question, asked only of someone still hunting (PM 2026-12-08)", () => {
   const q = questionByKey("anchor_nearer")!;
 
-  test("it is the question right after home_area on the no-place branch", () => {
-    const order = keys({ has_place: "Not yet" });
-    assert.equal(order.indexOf("anchor_nearer"), order.indexOf("home_area") + 1);
+  test("it is the question right after anchor_address, on the next screen (PM 2026-12-09)", () => {
+    /* SUPERSEDED: the 2026-12-08 position right after home_area. PM
+       2026-12-09, verbatim: "THEN THE NEXT QUESTION ON THE NEXT SCREEN
+       WILL BE - "WOULD YOU PREFER STAYING NEAR THE {OFFICE
+       NAME/COLLEGE NAME}. If yes, would a max distance of 10 km be
+       fine to commute?" - the stay-nearer question names the office
+       or college the person just typed, so it follows anchor_address,
+       not home_area. */
+    const order = keys({ has_place: "Not yet", moved_reason: "I moved for a job" });
+    assert.equal(order.indexOf("anchor_nearer"), order.indexOf("anchor_address") + 1,
+      "the next screen after the name/address question");
+  });
+
+  test("its prompt names the typed office or college, with the 10 km ask", () => {
+    /* PM 2026-12-09, verbatim: "WOULD YOU PREFER STAYING NEAR THE
+       {OFFICE NAME/COLLEGE NAME}. If yes, would a max distance of
+       10 km be fine to commute?" */
+    const q2 = questionByKey("anchor_nearer")!;
+    assert.equal(
+      q2.promptFor!({ anchor_address: "Infosys, Electronic City" }),
+      "Would you prefer staying near the Infosys, Electronic City? If yes, would a max distance of 10 km be fine to commute?",
+    );
+    assert.match(
+      q2.promptFor!({}),
+      /Would you prefer staying near your office or college\? If yes, would a max distance of 10 km be fine to commute\?/,
+      "with no anchor name to name, the generic wording",
+    );
   });
 
   test("it applies exactly where home_area applies: not once a place is found", () => {

@@ -906,30 +906,9 @@ export const QUESTIONS: Question[] = [
     promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
   },
 
-  {
-    key: "anchor_nearer", group: "essential",
-    /* PM 2026-12-08, verbatim: "If the user has not found a place yet to
-       stay long term, ask the user whether they intend to stay closer to
-       office or college (preferred within 10 km radius)?"
-
-       The SAME key the voice round asks (voiceRound.ts
-       ANCHOR_QUESTIONS, "Would you want to stay nearer your school,
-       college or office?"): one answer, whichever way it was given, and
-       the voice branch never re-asks what the typed flow captured.
-
-       Applicable on the same branch as home_area (the PM's own
-       condition, quoted): only someone who has not found a long term
-       place is asked where they would rather live. The 10 kilometre
-       preference the PM names rides in the options, so a yes stores the
-       radius WITH the intent, and "No" stores no constraint - the
-       honest line the voice round closes with applies here too: Ally
-       does not find accommodation, but locals in those areas know which
-       is better. */
-    prompt: "Would you want to stay closer to your office or college?",
-    help: "Ally prefers a 10 kilometre radius - roughly 45 minutes in peak traffic - and keeps those areas in mind when suggesting where to live.",
-    type: "choice",
-    options: ["Yes, within 10 kilometres", "Yes, but further is fine too", "No, anywhere is fine"],
-  },
+  /* anchor_nearer MOVED 2026-12-09: it now sits directly after
+     anchor_address, the question whose answer it names. See its
+     comment at its new home below. */
 
 
   /* --- what you want right now. Mandatory: it is the first thing Ally
@@ -1002,12 +981,27 @@ export const QUESTIONS: Question[] = [
     prompt: "Where is your office or college?",
     promptFor: (a) => {
       const r = a.moved_reason ?? "";
+      /* PM 2026-12-09, verbatim: "Since the user mentioned in
+         "tell me about yourself" that she moved because her husband had
+         to move for work, ask in the question - What is your husband's
+         office name and address? If the user had mentione earlier that
+         she moved because of HER work, ask -"What is your office name
+         and address?", If the user mentioned in "tell me about
+         yourself" that she moved because she got admission in a
+         college in the city, ask - "what is your college ame and
+         adress"?"
+         The three wordings are the PM's own, one per branch of the
+         stored moved_reason answer. The Tell Me About Yourself free
+         text is never read to decide (PM rule 2026-12-04): the AI
+         review maps it to moved_reason's closed set, and the branch
+         matches the structured answer - the same shape as the
+         home_area branch. */
       if (r === "I moved for my spouse's job" || r === "transfer")
-        return "Where is the office you moved for? Its name or address";
+        return "What is your husband's office name and address?";
       if (r === "I moved for my studies" || r === "study")
-        return "Where is your college? Its name or address";
+        return "What is your college name and address?";
       if (r === "I moved for a job" || r === "job")
-        return "Where is your office? Its name or address";
+        return "What is your office name and address?";
       /* moved_reason unanswered or not one of the three: the question is
          not applicable, so this wording is never shown. It exists only
          so promptFor is total, like every other promptFor. */
@@ -1015,6 +1009,41 @@ export const QUESTIONS: Question[] = [
     },
     help: "Ally keeps the areas near it in mind when suggesting where to live and what's nearby.",
     type: "long",
+  },
+
+  {
+    key: "anchor_nearer", group: "situation",
+    /* PM 2026-12-09, verbatim: "THEN THE NEXT QUESTION ON THE NEXT SCREEN
+       WILL BE - "WOULD YOU PREFER STAYING NEAR THE {OFFICE
+       NAME/COLLEGE NAME}. If yes, would a max distance of 10 km be
+       fine to commute?"
+
+       The question moved HERE, directly after anchor_address (it used
+       to sit right after home_area): the name or address the person
+       just typed is what the question names, on the very next screen.
+
+       promptFor does the naming. The anchor_address answer is the
+       person's own words, so the prompt says them back exactly as
+       given; when there is no anchor name to name (the move reason was
+       not work or studies, or the answer is empty) the question falls
+       back to its own generic wording, and it is still applicable only
+       to someone who has not found a long term place (PM 2026-12-08,
+       unchanged).
+
+       The 10 kilometre preference rides in the options, so a yes
+       stores the radius WITH the intent, and "No" stores no
+       constraint. The SAME key the voice round asks (voiceRound.ts
+       ANCHOR_QUESTIONS): one answer, whichever way it was given. */
+    prompt: "Would you prefer staying near your office or college? If yes, would a max distance of 10 km be fine to commute?",
+    promptFor: (a) => {
+      const name = (a.anchor_address ?? "").trim();
+      if (name)
+        return `Would you prefer staying near the ${name}? If yes, would a max distance of 10 km be fine to commute?`;
+      return "Would you prefer staying near your office or college? If yes, would a max distance of 10 km be fine to commute?";
+    },
+    help: "Ally prefers a 10 kilometre radius - roughly 45 minutes in peak traffic - and keeps those areas in mind when suggesting where to live.",
+    type: "choice",
+    options: ["Yes, within 10 kilometres", "Yes, but further is fine too", "No, anywhere is fine"],
   },
 
   {

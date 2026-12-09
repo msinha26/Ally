@@ -381,13 +381,20 @@ describe("the office-or-college question, back on the move branch (PM 2026-12-08
     assert.ok(!keys({}).includes("anchor_address"), "not applicable before the move reason is answered");
   });
 
-  test("the prompt names the office for a job, the spouse's office for a transfer, the college for studies", () => {
-    assert.match(q.promptFor!({ moved_reason: "I moved for a job" }), /office/);
-    assert.match(q.promptFor!({ moved_reason: "job" }), /office/);
-    assert.match(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), /office you moved for/);
-    assert.match(q.promptFor!({ moved_reason: "transfer" }), /office you moved for/);
-    assert.match(q.promptFor!({ moved_reason: "I moved for my studies" }), /college/);
-    assert.match(q.promptFor!({ moved_reason: "study" }), /college/);
+  test("the prompt is the PM's own wording per branch (PM 2026-12-09)", () => {
+    /* SUPERSEDED: the "Where is the office you moved for?" wordings of
+       2026-12-08. PM 2026-12-09, verbatim: "Since the user mentioned in
+       "tell me about yourself" that she moved because her husband had to
+       move for work, ask in the question - What is your husband's office
+       name and address? ... she moved because of HER work, ask -"What is
+       your office name and address?", ... she got admission in a college
+       in the city, ask - "what is your college ame and adress"?" */
+    assert.equal(q.promptFor!({ moved_reason: "I moved for a job" }), "What is your office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "job" }), "What is your office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), "What is your husband's office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "What is your husband's office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "I moved for my studies" }), "What is your college name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "study" }), "What is your college name and address?");
   });
 
   test("the answer is the person's own words, not a chip list", () => {

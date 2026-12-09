@@ -29,11 +29,13 @@ function advance(ans: Answers, skip: Record<string, boolean>, fromKey: string): 
 }
 
 describe("advance never wraps to question 1", () => {
-  test("looking_for is question 10 of 32, NOT the last - so this was never an off-by-one", () => {
-    /* 32 = 31 plus the stay-closer question (PM 2026-12-08), shown only
-       when the person has not found a place yet. */
+  test("looking_for is question 9 of 32, NOT the last - so this was never an off-by-one", () => {
+    /* 32 = 31 plus the stay-closer question, shown only when the person
+       has not found a place yet. CHANGED 2026-12-09 (PM rule: the
+       stay-closer question moved after anchor_address, off the essential
+       run), so looking_for slides up one slot in the catalogue. */
     const keys = QUESTIONS.map((q) => q.key);
-    assert.equal(keys.indexOf("looking_for"), 9);
+    assert.equal(keys.indexOf("looking_for"), 8);
     assert.equal(screenFlow({}, {}).length, 32, "31 plus the stay-closer question (PM 2026-12-08)");
   });
 
@@ -43,7 +45,9 @@ describe("advance never wraps to question 1", () => {
     for (const q of flow.slice(0, 10)) ans[q.key] = "x";
     const got = advance(ans, {}, "looking_for");
     assert.notEqual(got, 0, "question 1 is the bug");
-    assert.equal(got, 10);
+    /* CHANGED 2026-12-09: the stay-closer question moved after
+       anchor_address, so the next unanswered slot is 9, not 10. */
+    assert.equal(got, 9);
   });
 
   test("when the answered question LEAVES the flow, it still goes forward", () => {
