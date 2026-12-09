@@ -146,23 +146,37 @@ test("v2: the whole conversation is the model's memory - captures AND failures (
   assert.ok(!composed.includes("{{"), "no placeholder is left unfilled");
 });
 
-test("the page: the voice round lives ON the Tell Me About Yourself screen", async () => {
+test("the page: the conversational voice round is OFF the screen, superseded by the dictation mic (PM 2026-12-09)", async () => {
   const page = readFileSync(resolve(FRONTEND, "app/onboarding/page.tsx"), "utf8");
-  if (!page.includes("VoiceRound"))
-    throw new Error("the onboarding screen must offer the spoken interview");
-  /* Corrections commit at the Next button (PM 2026-12-08, verbatim). */
-  if (!page.includes("continueAfterVoice"))
-    throw new Error("the transcript card must have the Continue that commits corrections (PM: corrections commit at the Next button)");
-  /* The mic is offered only once the five recapped answers exist. */
-  if (!page.includes("recapDone"))
-    throw new Error("the voice interview must wait for the five recapped answers - they are recapped, never asked");
-  /* PM instruction 2026-12-08, verbatim: "remove this button from ALL
-     THE UI screens only. Don't remove the backedn or model logic..
-     Speech to text is ok." The per-question mic button is gone from the
-     screen (the STT backend and the voice round stay); a spoken
-     addition is typed on the transcript card instead. */
-  assert.ok(!page.includes("<MicButton") && !page.includes("components/MicButton"),
-    "the per-question mic button must stay OFF the onboarding screen - typing is the way to answer (PM 2026-12-08)");
+  /* PM instruction 2026-12-09, verbatim: "Remove this CTA that I have
+     attached from all the screens. Only in Tell Me About Yourself, we
+     will have the mic option." The conversational round ("Prefer to
+     talk? Talk it through with Ally") no longer renders anywhere; the
+     component and the /api/onboarding/voice backend stay in the
+     codebase, unrendered - the same way the STT backend stayed.
+     Comments are stripped first, so the comments that record the
+     removal never trip the pin. */
+  const bare = page.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  if (bare.includes("<VoiceRound") || bare.includes('from "@/components/VoiceRound"'))
+    throw new Error("the conversational voice round must not render on any screen (PM 2026-12-09); the component stays in the codebase, unrendered");
+  if (bare.includes("Prefer to talk"))
+    throw new Error("the \"Prefer to talk? Talk it through with Ally\" CTA must be gone from every screen (PM 2026-12-09)");
+  if (bare.includes("continueAfterVoice") || bare.includes("recapDone"))
+    throw new Error("the removed round's helpers must be gone with it - the dictation mic is the only voice on the screen");
+  /* The mic is offered on the about_you question alone, as dictation
+     into the answer box: PM 2026-12-09, verbatim: "when the user speaks
+     in mic, his text will be converted to speech and populated in the
+     Tell Me About Yourself text box, just the way the user has
+     spoken." */
+  const micUses = (page.match(/<MicButton/g) ?? []).length;
+  if (micUses !== 1)
+    throw new Error(`the mic must appear exactly once (Tell Me About Yourself only), found ${micUses}`);
+  assert.ok(/q\.key === "about_you" && \(\s*<MicButton/.test(page),
+    "the mic must be guarded by q.key === \"about_you\" (PM 2026-12-09)");
+  /* The unrendered round's component and backend survive, so nothing
+     else in this file loses its subject. */
+  const client = readFileSync(resolve(FRONTEND, "components/VoiceRound.tsx"), "utf8");
+  assert.ok(client.includes("onCapture"), "the VoiceRound component stays in the codebase, untouched");
 });
 
 test("the spoken interview is English only, and the voice never bypasses the record", async () => {

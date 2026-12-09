@@ -1,0 +1,85 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+/* PM instruction 2026-12-09, verbatim: "Remove this CTA that I have
+   attached from all the screens. Only in Tell Me About Yourself, we
+   will have the mic option. And when the user speaks in mic, his text
+   will be converted to speech and populated in the Tell Me About
+   Yourself text box, just the way the user has spoken. Only after the
+   user stops speaking and when he presses the Next button, AI will
+   analyze the data that user has shared and then show the profile
+   screen with the data or information about the user in natural
+   language. And the profile section will also comprise of summary. The
+   user can review and then say it is okay, and then the data gets
+   saved in the profile."
+
+   These pins hold the whole instruction: the CTA gone from every
+   screen, the mic on Tell Me About Yourself alone, the transcript in
+   the answer box verbatim, the analysis at Next, and the profile
+   screen with its summary saved only after the person says it is okay.
+   Comments are stripped before string checks, so the comments that
+   quote the PM never trip a pin. */
+
+const FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
+const page = readFileSync(join(FRONTEND, "app/onboarding/page.tsx"), "utf8");
+const bare = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const p = join(dir, e.name);
+    return e.isDirectory() ? walk(p) : [p];
+  });
+
+test("the \"Prefer to talk? Talk it through with Ally\" CTA is gone from every screen", () => {
+  const screens = walk(join(FRONTEND, "app")).filter((f) => f.endsWith(".tsx"));
+  const offenders = screens.filter((f) => bare(readFileSync(f, "utf8")).includes("Prefer to talk"));
+  if (offenders.length > 0)
+    throw new Error("the CTA still renders on: " + offenders.join(", "));
+});
+
+test("the mic exists on Tell Me About Yourself alone - no other screen, no other question", () => {
+  const users = walk(join(FRONTEND, "app"))
+    .filter((f) => f.endsWith(".tsx"))
+    .filter((f) => bare(readFileSync(f, "utf8")).includes("<MicButton"));
+  if (users.length !== 1 || !users[0].endsWith(join("onboarding", "page.tsx")))
+    throw new Error("the mic must appear on the onboarding screen only, found: " + users.join(", "));
+  const micUses = (bare(page).match(/<MicButton/g) ?? []).length;
+  if (micUses !== 1)
+    throw new Error(`exactly one mic on the onboarding page, found ${micUses}`);
+  if (!/q\.key === "about_you" && \(\s*<MicButton/.test(page))
+    throw new Error("the mic must be guarded by q.key === \"about_you\" - Tell Me About Yourself is its only home");
+});
+
+test("the spoken words land in the answer box, just the way the user has spoken", () => {
+  if (!/onTranscript=\{\(text\) =>/.test(page))
+    throw new Error("the mic's transcript must be handed straight into the answer state");
+  if (!/setDraft\(\(d\) => \(d\.trim\(\) \? `\$\{d\.trim\(\)\} \$\{text\}` : text\)\)/.test(page))
+    throw new Error("the transcript must populate the Tell Me About Yourself text box verbatim, joining (never discarding) what was typed");
+});
+
+test("the analysis runs at Next, not live: the answer is judged only when the person moves on", () => {
+  if (!bare(page).includes("commit(current.trim())"))
+    throw new Error("the Next button must commit the answer for analysis");
+  if (!bare(page).includes("clarifyAnswer"))
+    throw new Error("the committed answer is read by the AI review, the only reader of an answer");
+});
+
+test("Next leads to the profile screen: natural language, summary, and save only on okay", () => {
+  if (!bare(page).includes("/onboarding/review?a="))
+    throw new Error("finishing the questions must run to the review (the profile screen)");
+  const review = bare(readFileSync(join(FRONTEND, "app/onboarding/review/ReviewForm.tsx"), "utf8"));
+  if (!review.includes('"/api/summarize"'))
+    throw new Error("the profile screen must have the AI write the profile in natural language");
+  if (!review.includes("summaryPublic"))
+    throw new Error("the profile section must comprise the summary too");
+  if (!review.includes("Looks right"))
+    throw new Error("the profile saves only when the user reviews and says it is okay");
+  if (!review.includes('"/api/onboarding/complete"'))
+    throw new Error("the okay is what saves the data into the profile");
+});
+
+test("the PM instruction is quoted verbatim at the changed site", () => {
+  if (!page.includes("Remove this CTA that I have"))
+    throw new Error("the verbatim PM instruction is missing from the onboarding screen");
+});

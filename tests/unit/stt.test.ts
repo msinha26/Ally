@@ -89,11 +89,19 @@ test("the route requires a session and never invents a transcript", async () => 
     throw new Error("an unavailable transcription must be a 503, never a fake 200 transcript");
   /* PM instruction 2026-12-08, verbatim: "remove this button from ALL
      THE UI screens only. Don't remove the backedn or model logic..
-     Speech to text is ok." The per-question mic button is gone from
-     every screen; the STT backend and the component stay. */
+     Speech to text is ok." SUPERSEDED for exactly one screen by PM
+     2026-12-09, verbatim: "Only in Tell Me About Yourself, we will
+     have the mic option. And when the user speaks in mic, his text
+     will be converted to speech and populated in the Tell Me About
+     Yourself text box, just the way the user has spoken." The mic is
+     back on the onboarding page for the about_you question alone; it
+     must not appear on any other question or any other screen. */
   const page = readFileSync(resolve(FRONTEND, "app/onboarding/page.tsx"), "utf8");
-  if (page.includes("<MicButton") || page.includes("components/MicButton"))
-    throw new Error("the per-question mic button must stay OFF the UI screens (PM 2026-12-08) - typing is the way to answer; the STT backend stays");
+  const micUses = (page.match(/<MicButton/g) ?? []).length;
+  if (micUses !== 1)
+    throw new Error(`the mic must appear exactly once on the onboarding page (about_you only), found ${micUses}`);
+  if (!/q\.key === "about_you" && \(\s*<MicButton/.test(page))
+    throw new Error("the mic must be guarded by q.key === \"about_you\" - Tell Me About Yourself is the only question with a mic (PM 2026-12-09)");
   if (page.includes("SAMPLE_SPEECH[q.key]"))
     throw new Error("the canned stand-in transcript is back - a transcript the person never spoke must never be stored");
   const onb = readFileSync(resolve(FRONTEND, "lib/onboarding.ts"), "utf8");

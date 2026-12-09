@@ -17,8 +17,11 @@ import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { VoiceRound } from "@/components/VoiceRound";
-import { ANCHOR_QUESTIONS } from "@/lib/voiceRound";
+/* VoiceRound is no longer imported here (PM 2026-12-09, quoted at the
+   render): the conversational round is unrendered. The component file
+   and the /api/onboarding/voice route stay in the codebase, like the
+   STT backend did. */
+import { MicButton } from "@/components/MicButton";
 import {
   ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
   applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
@@ -168,15 +171,10 @@ export default function OnboardingPage() {
      walks HER decision tree; every line it speaks is on screen as text,
      and every captured answer is stored as her verbatim words exactly
      like a typed one. */
-  const [voiceMode, setVoiceMode] = useState(false);
-  const [voiceDone, setVoiceDone] = useState(false);
-  const [voiceKeys, setVoiceKeys] = useState<string[]>([]);
-  /* PM instruction 2026-12-08, verbatim: "remove this button from ALL
-     THE UI screens only. Don't remove the backedn or model logic..
-     Speech to text is ok." The per-question mic button is gone from
-     every screen; the STT backend (/api/stt, Deepgram Nova-3) and the
-     MicButton component stay in the codebase untouched, and the voice
-     round ("Talk it through with Ally") still speaks and listens. */
+  /* PM 2026-12-09 supersedes the voice round (verbatim, quoted in full
+     at the render): the conversational interview state is gone from
+     this screen; VoiceRound.tsx and /api/onboarding/voice stay in the
+     codebase, unrendered. */
   const [draft, setDraft] = useState("");
   const [detail, setDetail] = useState("");
   /* What extraction pulled out of a free-text answer, as one-line notices
@@ -416,54 +414,11 @@ export default function OnboardingPage() {
     (pairKey === null || side.trim() !== "");
   const isLast = index + 1 >= applicable.length;
 
-  /* The mic for the whole interview exists only once the five recapped
-     answers exist: Ally recaps them, never asks them (PM design
-     2026-12-08). */
-  const recapDone = ["name", "city", "moved_from", "is_new", "arrived_on"]
-    .every((k) => (answers[k] ?? "") !== "");
-
-  /* A captured spoken answer: the person's VERBATIM words, stored exactly
-     like a typed answer - the same /api/clarify review reads it, and the
-     same review decides any skip. The mic never bypasses the record. */
-  function captureByVoice(key: string, verbatim: string) {
-    setAnswers((a) => ({ ...a, [key]: verbatim }));
-    setVoiceKeys((v) => (v.includes(key) ? v : [...v, key]));
-  }
-
-  function voiceFinished() {
-    setVoiceMode(false);
-    setVoiceDone(true);
-  }
-
-  function promptTextFor(key: string): string {
-    const anchor = ANCHOR_QUESTIONS.find((a) => a.key === key);
-    if (anchor) return anchor.prompt;
-    const q = questionByKey(key);
-    return q?.promptFor?.(answers) ?? q?.prompt ?? "";
-  }
-
-  /* Corrections commit at the Next button (PM 2026-12-08, verbatim:
-     "The moment user completes what he's saying, all of it, and he's
-     able to see his question and answer in, in Tell Me About Yourself,
-     and he presses next. At that moment, if there's any correction to be
-     done in the previous answer, will be done because the profile
-     screen will appear after that, and the profile screen needs the
-     latest up-to-date corrected information."). Continue here is that
-     Next: whatever was fixed on the transcript becomes the stored
-     answer, the flow resumes at the first question still unanswered -
-     a voice failure is never dropped, it is typed - and the profile
-     screen that follows builds on the corrected record. */
-  function continueAfterVoice() {
-    setVoiceDone(false);
-    const nextApplicable = flow(answers, skipped);
-    const answered = (x: Question) => answers[x.key] !== undefined || skipped[x.key];
-    if (nextApplicable.every(answered)) {
-      router.push(`/onboarding/review?a=${encodeURIComponent(JSON.stringify(answers))}`);
-      return;
-    }
-    const next = nextApplicable.findIndex((x) => !answered(x));
-    setI(next < 0 ? 0 : next);
-  }
+  /* The conversational voice round's helpers (recapDone,
+     captureByVoice, voiceFinished, promptTextFor, continueAfterVoice)
+     are removed with the round itself (PM 2026-12-09, quoted at the
+     render). The dictation mic below is the only voice on this screen,
+     and it only fills the about_you answer box. */
 
 
   /* The clarify route reads the answer back: the AI review (Mistral) is
@@ -773,57 +728,33 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {voiceMode ? (
-            /* ---- the spoken interview (PM design 2026-12-08): recap,
-                    consent, then HER decision tree by voice, with the
-                    transcript on screen as the record ---- */
-            <VoiceRound answers={answers} onCapture={captureByVoice} onDone={voiceFinished} />
-          ) : voiceDone ? (
-            /* ---- the verbatim record of the voice round: question and
-                    answer exactly as spoken, editable in place, spoken
-                    additions appended below a pair (never overwriting).
-                    Continue is the Next that commits the corrections. */
-            <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12, padding: 20 }}>
-              <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
-                <h1 className="h1" style={{ fontSize: 22 }}>What you told Ally</h1>
-                <span className="pill pill-neutral">Voice round</span>
-              </div>
-              <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
-                Exactly what was asked and exactly how you answered it. Fix anything right here,
-                in your own words - or speak an addition, which joins the words instead of
-                replacing them. Press Continue and this becomes your record.
-              </span>
-              {voiceKeys.map((key) => (
-                <label key={key} className="field" style={{ margin: 0 }}>
-                  {promptTextFor(key)}
-                  <input
-                    className="input"
-                    value={answers[key] ?? ""}
-                    maxLength={2000}
-                    onChange={(e) => setAnswers((a) => ({ ...a, [key]: e.target.value }))}
-                    aria-label={promptTextFor(key)}
-                  />
-                  {/* PM 2026-12-08: the per-question mic button is
-                      removed from every UI screen. A spoken addition is
-                      typed here instead; the STT backend stays. */}
-                </label>
-              ))}
-              {voiceKeys.length === 0 && (
-                <span className="muted" style={{ fontSize: 13 }}>
-                  Nothing was captured by voice this round - the questions are all still on
-                  screen, the way they always were.
-                </span>
-              )}
-              <div className="row" style={{ gap: 8 }}>
-                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setVoiceDone(false)}>
-                  Back to typing
-                </button>
-                <button type="button" className="btn" style={{ flex: 1.4 }} onClick={continueAfterVoice}>
-                  Continue
-                </button>
-              </div>
-            </div>
-          ) : followUp !== null ? (
+          {/* PM 2026-12-09, verbatim: "Remove this CTA that I have
+              attached from all the screens. Only in Tell Me About
+              Yourself, we will have the mic option. And when the user
+              speaks in mic, his text will be converted to speech and
+              populated in the Tell Me About Yourself text box, just the
+              way the user has spoken. Only after the user stops speaking
+              and when he presses the Next button, AI will analyze the
+              data that user has shared and then show the profile screen
+              with the data or information about the user in natural
+              language. And the profile section will also comprise of
+              summary. The user can review and then say it is okay, and
+              then the data gets saved in the profile."
+
+              The "Prefer to talk? Talk it through with Ally" CTA and
+              the conversational voice round it opened are gone from the
+              UI; the VoiceRound component and the /api/onboarding/voice
+              backend stay in the codebase untouched, the same way the
+              STT backend stayed when the per-question mic went. The mic
+              now lives ONLY on the Tell Me About Yourself question
+              (about_you), as dictation into the answer box. The
+              analysis the PM describes is the flow that was already
+              Next: Finish runs the answers to /onboarding/review, where
+              /api/summarize writes the profile in natural language and
+              the summary, the person edits and says it looks right, and
+              only then /api/onboarding/complete saves it. */}
+
+          {followUp !== null ? (
             /* ---- the deep-dive follow-up: ONE question about the gap the
                     answer just left, never chained, always skippable ---- */
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
@@ -1078,14 +1009,23 @@ export default function OnboardingPage() {
                   aria-label={prompt}
                   placeholder="Type your answer"
                 />
-                {/* PM instruction 2026-12-08, verbatim: "remove this
-                    button from ALL THE UI screens only. Don't remove the
-                    backedn or model logic.. Speech to text is ok." The
-                    per-question "Speak instead" mic is removed from this
-                    screen; typing is the way to answer, and the STT
-                    backend stays available (the voice round and any
-                    future UI can still use /api/stt). English only for
-                    now. */}
+                {/* PM 2026-12-09, verbatim: "Only in Tell Me About
+                    Yourself, we will have the mic option. And when the
+                    user speaks in mic, his text will be converted to
+                    speech and populated in the Tell Me About Yourself
+                    text box, just the way the user has spoken." The mic
+                    is back on exactly ONE question: this one. The
+                    transcript lands in THIS box, the person's own
+                    words, joinable with what is already typed and
+                    editable before Next - it is dictation, not a
+                    conversation. No other question offers it. */}
+                {q.key === "about_you" && (
+                  <MicButton
+                    onTranscript={(text) =>
+                      setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
+                    }
+                  />
+                )}
                 {draft !== "" && (
                   <span className="muted" style={{ fontSize: 12 }}>
                     Check this reads right before you continue. You can edit it.
@@ -1393,16 +1333,11 @@ export default function OnboardingPage() {
               </>
             )}
 
-            {/* The whole interview by voice (PM design 2026-12-08): shown
-                only once the five recapped answers exist, because Ally
-                recaps those five and never asks them. */}
-            {recapDone && (
-              <div className="row" style={{ gap: 8 }}>
-                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => { setVoiceDone(false); setVoiceMode(true); }}>
-                  Prefer to talk? Talk it through with Ally
-                </button>
-              </div>
-            )}
+            {/* The whole-interview voice CTA ("Prefer to talk? Talk it
+                through with Ally") is removed by the PM 2026-12-09
+                instruction quoted at the top of this component's render:
+                the mic is a dictation aid on Tell Me About Yourself
+                only, and there is no conversational voice round. */}
 
             {thinking && (
               <span className="muted" style={{ fontSize: 13 }} role="status">
