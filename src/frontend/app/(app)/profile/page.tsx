@@ -64,22 +64,26 @@ export default async function ProfilePage({
         <div style={{ display: "flex", gap: 14, alignItems: "center", flexDirection: "row" }}>
           <Avatar initials={m.initials} size={56} />
           <div style={{ minWidth: 0 }}>
-            <h1 className="h1" style={{ fontSize: 26 }}>{m.displayName}</h1>
-            {/* The name is NOT editable here: the ID verification check
-                owns it, and a pass writes the document's name onto the
-                profile by default. Everything else is Edit's to change. */}
+            {/* PM rule 2026-12-09, verbatim: "Verified profile icon - blue,
+                unverified profile icon- gray. Place the icons next to the
+                user's name". The badge sits beside the NAME itself now,
+                not in the line under it: blue rosette with a check when
+                verified, gray rosette with a question mark when not.
+                The title and aria-label keep the words for hover and
+                screen readers. */}
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              {/* The name is NOT editable here: the ID verification check
+                  owns it, and a pass writes the document's name onto the
+                  profile by default. Everything else is Edit's to change. */}
+              <h1 className="h1" style={{ fontSize: 26, margin: 0 }}>{m.displayName}</h1>
+              <VerifyBadge verified={m.verification.state === "verified"} />
+            </div>
             <span
               className="meta"
               style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}
             >
               {m.basics.areaName && <span>{m.basics.areaName}</span>}
               {m.basics.areaName && <span aria-hidden="true">·</span>}
-              {/* The verification state is a small icon, not a word:
-                  green check = verified, grey = not yet (the PM's rule).
-                  The title and aria-label keep the words for hover and
-                  screen readers. */}
-              <VerifyBadge verified={m.verification.state === "verified"} />
-              <span aria-hidden="true">·</span>
               <LanternIcon size={15} />
               <span>{m.lanterns} {m.lanterns === 1 ? "Lantern" : "Lanterns"}</span>
               {m.badge && <span className="pill pill-accent">{m.badge}</span>}

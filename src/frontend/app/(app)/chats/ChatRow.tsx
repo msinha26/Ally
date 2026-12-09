@@ -68,6 +68,11 @@ export function ChatRow({
         <span style={{ flex: 1, minWidth: 0 }}>
           <span className="row" style={{ gap: 8 }}>
             <strong className="h2" style={{ fontSize: 15 }}>{name}</strong>
+            {/* PM rule 2026-12-09, verbatim: "Verified profile icon - blue,
+                unverified profile icon- gray. Place the icons next to the
+                user's name": the badge rides beside the name on the closed
+                row, so the state is visible before the row is opened. */}
+            <VerifyBadge verified={verified} />
             <span className={s.pill}>{s.label}</span>
           </span>
           <span style={{ display: "block", fontSize: 12, color: "var(--accent-deep)", marginTop: 2 }}>
@@ -82,7 +87,6 @@ export function ChatRow({
       {open && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <span className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <VerifyBadge verified={verified} />
             {labels.map((l) => (
               <span key={l.code} className="pill pill-neutral">{l.text}</span>
             ))}
