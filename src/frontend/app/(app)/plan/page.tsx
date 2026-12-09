@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, planView, seed } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
-import { MilestoneBar } from "./MilestoneBar";
+import { PlanSections } from "./PlanSections";
 import { AddPlanItem } from "./AddPlanItem";
 import { planAddCustomAction } from "@/lib/actions";
 
@@ -56,12 +56,43 @@ export default async function PlanPage() {
           bar divided into the plan's own sections, in the plan's own
           order, each turning green as its steps are done - so the
           sequence is visible instead of captioned. */}
-      <MilestoneBar
+      {/* PM rule 2026-12-09, verbatim: "When the different subsections in
+          the milestone are clicked one at a time, the correesponding
+          questions which belong to the subsection must be displayed.
+          This means that in the screen only those questions should be
+          displayed which belong to selected subsections. By default,
+          when user lands on the screen the 1st subsection must be
+          selected. When a subsection is selected it will be slightly
+          dark grayed." The subsections are the navigation now: clicking
+          one shows only its questions, the first is selected on arrival,
+          and the selected one is slightly dark grayed (the wash lives in
+          the milestone bar, where the buttons live). */}
+      <PlanSections
         sections={groups.map((g) => ({
           key: g.group,
           label: GROUP_LABEL[g.group] ?? g.group,
           done: g.steps.filter((x) => x.status === "done").length,
           total: g.steps.length,
+          content: (
+            <>
+              <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
+              {g.group === "transport" && info.map((i) => (
+                /* Fares are information, never a task (PM feedback 2026-12-07):
+                   the getting-around card says which modes run in the city and
+                   where the latest fare lives, and there is nothing to tick off. */
+                <div key={i.id} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{i.title}</strong>
+                  <span style={{ fontSize: 13, lineHeight: 1.6 }}>{i.bodyMd}</span>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    Source: {i.source.name}, last checked {i.source.lastCheckedAt}. Kept by {i.ownerName}.
+                  </span>
+                </div>
+              ))}
+              {g.steps.map((s) => (
+                <PlanStepRow key={s.id} step={s} />
+              ))}
+            </>
+          ),
         }))}
       />
 
@@ -72,26 +103,6 @@ export default async function PlanPage() {
           house; the second is now visible in the milestone bar, where
           those sections simply are not there yet. */}
 
-      {groups.map((g) => (
-        <div key={g.group} className="section">
-          <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
-          {g.group === "transport" && info.map((i) => (
-            /* Fares are information, never a task (PM feedback 2026-12-07):
-               the getting-around card says which modes run in the city and
-               where the latest fare lives, and there is nothing to tick off. */
-            <div key={i.id} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{i.title}</strong>
-              <span style={{ fontSize: 13, lineHeight: 1.6 }}>{i.bodyMd}</span>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Source: {i.source.name}, last checked {i.source.lastCheckedAt}. Kept by {i.ownerName}.
-              </span>
-            </div>
-          ))}
-          {g.steps.map((s) => (
-            <PlanStepRow key={s.id} step={s} />
-          ))}
-        </div>
-      ))}
 
       {/* The person's own items (PM feedback 2026-12-07, verbatim: "the user
           can have an option to add any item ... So one item could be find,
