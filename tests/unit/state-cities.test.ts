@@ -127,10 +127,11 @@ describe("the live state fetch", () => {
       calls++;
       return [{ name: "Dibrugarh", lat: 27.47, lng: 94.91, population: 154000 }];
     });
-    /* The baseline answers instantly, then the live list takes over and
-       keeps the place: the baseline is a floor, never a ceiling.
-       The first read is checked by the FETCH COUNT, not by a missing name -
-       Dibrugarh is a real Assam city and is in the bundled list too. */
+    /* CHANGED 2026-12-09 (PM: "FIX IT: All cities must be displayed in
+       dropdown"): the live answer is MERGED with the baseline, so the live
+       list still leads (its rows carry real positions) but every baseline
+       city stays on the dropdown. The baseline is a floor, never a
+       ceiling - and never a wall either. */
     const first = await stateCities.getStateCities("Assam");
     assert.equal(calls, 0, "the bundled list answered, with no fetch");
     assert.ok(first.length > 1, "and it is a real list");
@@ -139,13 +140,30 @@ describe("the live state fetch", () => {
     Date.now = () => at + 61_000;
     try {
       const second = await stateCities.getStateCities("Assam");
-      assert.ok(second.every((c) => c.name === "Dibrugarh"), "the live list wins once it answers");
+      assert.equal(second[0].name, "Dibrugarh", "the live list leads once it answers");
+      assert.ok(
+        second.some((c) => c.name === "Guwahati"),
+        "and the baseline's cities are all still on the dropdown",
+      );
+      assert.equal(
+        second.filter((c) => stateNameKeyIs(c.name, "Dibrugarh")).length,
+        1,
+        "a live duplicate of a baseline name is merged, never doubled",
+      );
+      const dibrugarh = second.find((c) => stateNameKeyIs(c.name, "Dibrugarh"));
+      assert.equal(dibrugarh?.lat, 27.47, "the live row wins the collision, keeping its position");
       const third = await stateCities.getStateCities("Assam");
-      assert.equal(third[0].name, "Dibrugarh", "and the baseline never masks it again");
+      assert.equal(third[0].name, "Dibrugarh", "and the warm cache serves it again");
     } finally {
       Date.now = realNow;
     }
   });
+
+  /* Normalised-name equality without importing the helper (tests keep to
+     the public surface; the merge itself is what is pinned). */
+  function stateNameKeyIs(a: string, b: string): boolean {
+    return a.toLowerCase().replace(/\s+/g, " ").trim() === b.toLowerCase().replace(/\s+/g, " ").trim();
+  }
 
   test("the baseline is served for one minute only, so the live source is retried", async () => {
     let down = true;
@@ -162,7 +180,54 @@ describe("the live state fetch", () => {
     Date.now = () => at + 61_000;
     try {
       const recovered = await stateCities.getStateCities("Assam");
-      assert.deepEqual(recovered.map((c) => c.name), ["Tezpur"], "the next read retries the live source");
+      assert.ok(
+        recovered.some((c) => c.name === "Tezpur"),
+        "the next read retries the live source and the live city is on the list",
+      );
+      /* CHANGED 2026-12-09 (PM: "FIX IT: All cities must be displayed in
+         dropdown"): the recovered answer is merged with the baseline, so it
+         is never ONLY Tezpur - the whole baseline list stays too. */
+      assert.ok(recovered.length > 5, "and the baseline's cities all remain");
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  test("the PM's own case: a thin live answer never hides the baseline (2026-12-09)", async () => {
+    /* PM 2026-12-09, verbatim: "FIX IT: All cities must be displayed in
+       dropdown" (screenshot: the moved_from city dropdown on Manipur,
+       offering only the few nodes OSM tags place=city/town while the
+       baseline holds 32). A live source that undercounts must never
+       shorten the dropdown. */
+    stateCities.setStateCitiesFetcherForTests(async () => [
+      { name: "Imphal", lat: 24.82, lng: 93.94, population: 268000 },
+    ]);
+    const base = stateCities.baselineStateCities("Manipur");
+    assert.ok(base.length >= 30, "the fixture holds Manipur's real list");
+    const first = await stateCities.getStateCities("Manipur");
+    assert.ok(first.length > 1, "the first read is the bundled list, no fetch");
+    const realNow = Date.now;
+    const at = Date.now();
+    Date.now = () => at + 61_000;
+    try {
+      const merged = await stateCities.getStateCities("Manipur");
+      assert.equal(merged[0].name, "Imphal", "the live row leads, with its position");
+      assert.equal(merged[0].lat, 24.82);
+      for (const c of base) {
+        assert.ok(
+          merged.some((m) => stateNameKeyIs(m.name, c.name)),
+          `every baseline city stays on the dropdown: ${c.name}`,
+        );
+      }
+      assert.equal(
+        merged.filter((m) => stateNameKeyIs(m.name, "Imphal")).length,
+        1,
+        "Imphal appears once - the live row wins the collision",
+      );
+      const names = stateCities.mergeStateCities("Manipur", merged);
+      for (const c of base) {
+        assert.ok(names.includes(c.name), `the dropdown offers it: ${c.name}`);
+      }
     } finally {
       Date.now = realNow;
     }

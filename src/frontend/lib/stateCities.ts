@@ -87,6 +87,34 @@ let fetcherForTests: ((state: string) => Promise<RawStateCity[] | null>) | null 
 
 /* ------------------------------------------------------------------ looks -- */
 
+/** PM 2026-12-09, verbatim: "FIX IT: All cities must be displayed in
+    dropdown" (screenshot of the moved_from city dropdown on Manipur).
+
+    The live sources UNDERCOUNT. Overpass only sees nodes tagged
+    place=city or place=town, so a state whose towns OSM maps thinly
+    (Manipur: a handful of nodes against the LGD registry's 32) answered
+    with a short list that was then cached for six hours, while the
+    bundled baseline - which has the state's full registry - sat unused,
+    and the screen claimed "Every city and town in Manipur is listed".
+
+    The baseline is therefore no longer an either/or fallback: EVERY
+    answer, live or not, carries every baseline city. The live list
+    wins collisions (its entries carry real coordinates and population;
+    a baseline city has none), and baseline names the live source never
+    returned are appended with null positions. Pure, so tests pin it. */
+export function mergeBaselineInto(state: string, live: RawStateCity[]): RawStateCity[] {
+  const base = baselineStateCities(stateNameKey(state));
+  const out = [...live];
+  const seen = new Set(out.map((c) => stateNameKey(c.name)));
+  for (const c of base) {
+    const key = stateNameKey(c.name);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(c);
+  }
+  return out;
+}
+
 /** The merged dropdown list: the registry's checked cities FIRST (registry
     order), then every live city the state has, biggest first, deduped.
     Pure, so tests pin it. */
@@ -199,10 +227,15 @@ export async function getStateCities(state: string): Promise<RawStateCity[]> {
 
   const raw = await fetchStateCities(key);
   if (raw) {
+    /* PM 2026-12-09 ("FIX IT: All cities must be displayed in dropdown"):
+       the live list is merged with the baseline BEFORE it is cached, so
+       the dropdown always shows every baseline city plus whatever extra
+       the live source found. See mergeBaselineInto. */
+    const merged = mergeBaselineInto(key, raw);
     /* The cache key is normalised; the DISPLAY name is kept as the person
        wrote it, so a live city's state is "West Bengal", never "west bengal". */
-    cache.set(key, { at: Date.now(), list: raw, stateName: state.trim() });
-    return raw;
+    cache.set(key, { at: Date.now(), list: merged, stateName: state.trim() });
+    return merged;
   }
   /* A stale-but-successful list still beats anything bundled. */
   if (cached && cached.list.length > 0) return cached.list;
