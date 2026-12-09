@@ -412,6 +412,17 @@ export default function OnboardingPage() {
   const canContinue =
     current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "") &&
     (pairKey === null || side.trim() !== "");
+  /* PM rule 2026-12-09 ("SKIP button MUST NEVER BE SHOWN FOR ANY
+     QUESTION") removed the Skip button, so for a NON-mandatory question
+     Next is the way past an answer the person does not have: enabled
+     once the control is coherent (no rule error, no missing detail, no
+     half-answered pair), and committing null when the box is empty -
+     exactly the skip commit(null) always performed, with no button
+     called Skip anywhere. A MANDATORY question keeps its disabled Next
+     until it is answered: there was never a Skip on those, and there is
+     no silent way around them either. */
+  const canPassEmpty =
+    !q.mandatory && !ruleError && !needsDetail && (pairKey === null || side.trim() !== "");
   const isLast = index + 1 >= applicable.length;
 
   /* The conversational voice round's helpers (recapDone,
@@ -537,8 +548,9 @@ export default function OnboardingPage() {
          with what she wrote still in the box to edit. Nothing is
          stored: sanitizeExtracted already pins no field on this
          verdict, and the raw text is dropped too rather than landing
-         on her profile. Skip still works - this holds a non-answer,
-         it never traps a person. */
+         on her profile. The person is never trapped here (PM rule
+         2026-12-09 removed the Skip button, so Back, Save and finish
+         later, and Next on an empty optional box are the ways on). */
       if ((r.verdict === "vague" || r.verdict === "silent") && !heldOnce[q.key]) {
         setHeldOnce((h) => ({ ...h, [q.key]: true }));
         setRetry(
@@ -549,9 +561,11 @@ export default function OnboardingPage() {
       }
 
       /* And when the review wrote ONE follow-up question about the gap it
-         saw, it is asked before the flow moves on. Skippable like
-         everything optional, and only ever written by the review — no
-         deterministic stand-in (PM rule 2026-12-04). */
+         saw, it is asked before the flow moves on. Next with the box
+         empty moves on without saving (the old Skip, gone with the
+         button itself, PM rule 2026-12-09), and the follow-up is only
+         ever written by the review — no deterministic stand-in (PM
+         rule 2026-12-04). */
       if (r.followUp) {
         const fu: FollowUp = r.followUp;
         setAnswers(nextAnswers);
@@ -796,31 +810,30 @@ export default function OnboardingPage() {
                 aria-label={followUp.fu.prompt}
                 placeholder="A few words is plenty"
               />
+              {/* PM rule 2026-12-09, verbatim: "SKIP button MUST NEVER BE
+                  SHOWN FOR ANY QUESTION." This card is a question too
+                  (the review's follow-up), so it has ONE button: Next.
+                  A person who does not want to answer simply presses
+                  Next with the box empty, which saves nothing and moves
+                  the flow on - the skip behaviour saveFollowUp(null)
+                  always had, reached the same way every other empty
+                  answer is left behind. The button below used to be a
+                  pair, Skip and Next; the Skip half is gone. */}
               <div className="row" style={{ marginTop: 4, gap: 8 }}>
-                <button
-                  type="button"
-                  className="btn2"
-                  style={{ flex: 1 }}
-                  onClick={() => saveFollowUp(null)}
-                >
-                  Skip
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ flex: 1.4 }}
-                  disabled={followReply.trim() === ""}
-                  onClick={() => saveFollowUp(followReply.trim())}
-                >
-                  {/* PM 2026-12-07: "All onboarding screens must have
-                      consistent button --> Next." This card said "Save",
-                      the only screen in the flow that did. */}
-                  Next
-                </button>
-              </div>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Optional: skipping costs one detail, not the flow.
-              </span>
+              <button
+                type="button"
+                className="btn"
+                style={{ flex: 1 }}
+                onClick={() => saveFollowUp(followReply.trim() || null)}
+              >
+                {/* PM 2026-12-07: "All onboarding screens must have
+                    consistent button --> Next." */}
+                Next
+              </button>
+            </div>
+            <span className="muted" style={{ fontSize: 12 }}>
+              Optional: answer in your own words, or press Next to move on.
+            </span>
             </div>
           ) : (
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
@@ -1359,18 +1372,22 @@ export default function OnboardingPage() {
               {index > 0 && (
                 <button type="button" className="btn2" style={{ flex: 1 }} onClick={goBack} disabled={thinking}>Back</button>
               )}
-              {/* A mandatory question has no Skip. Everything else does. */}
-              {!q.mandatory && (
-                <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => commit(null)} disabled={thinking}>
-                  Skip
-                </button>
-              )}
+              {/* PM rule 2026-12-09, verbatim: "SKIP button MUST NEVER BE
+                  SHOWN FOR ANY QUESTION." There is no Skip on this row.
+                  The skip machinery underneath is untouched - commit(null)
+                  still holds a non-answer and the AI review still removes
+                  questions it says were already answered (both silently,
+                  PM rules 2026-12-03 and 2026-12-04) - but no screen
+                  offers a button called Skip any more, mandatory or not.
+                  The old comment here ("A mandatory question has no
+                  Skip. Everything else does.") described the pair this
+                  rule retires. */}
               <button
                 type="button"
                 className="btn"
                 style={{ flex: 1.4 }}
-                disabled={!canContinue || thinking}
-                onClick={() => commit(current.trim())}
+                disabled={(!canContinue && !canPassEmpty) || thinking}
+                onClick={() => commit(current.trim() === "" && !q.mandatory ? null : current.trim())}
               >
                 {isLast ? "Finish" : "Next"}
               </button>
@@ -1387,7 +1404,7 @@ export default function OnboardingPage() {
 
           <p className="muted" style={{ fontSize: 12, margin: 0 }}>
             Ally asks up front because more answers mean better suggestions. Six questions are
-            mandatory; the rest you can skip, and you can change any answer later in How Ally sees you.
+            mandatory; answer the rest in your own words, and you can change any answer later in How Ally sees you.
           </p>
         </div>
       </main>

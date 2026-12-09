@@ -112,8 +112,18 @@ describe("a vague or silent answer holds the screen", () => {
   });
 
   test("Skip survives the gate on both screens", () => {
-    assert.match(PAGE, /onClick=\{\(\) => commit\(null\)\}/, "main question Skip");
-    assert.match(PAGE, /onClick=\{\(\) => saveFollowUp\(null\)\}/, "follow-up Skip");
+    /* SUPERSEDED 2026-12-09 (PM: "SKIP button MUST NEVER BE SHOWN FOR ANY
+       QUESTION"): the Skip button no longer renders on either card, so the
+       old pins on its onClicks are gone with it. What still holds, and is
+       pinned in tests/unit/skip-button.test.ts: no button called Skip
+       anywhere on the page, and the empty-answer paths (Next on an empty
+       optional box; Next on an empty follow-up box) run the same commit /
+       saveFollowUp null the buttons did. The gate itself is unaffected. */
+    assert.ok(!/>Skip</.test(PAGE), "no Skip button renders on any question");
+    assert.match(PAGE, /commit\(current\.trim\(\) === "" && !q\.mandatory \? null : current\.trim\(\)\)/,
+      "Next on an empty optional question commits the null Skip used to commit");
+    assert.match(PAGE, /saveFollowUp\(followReply\.trim\(\) \|\| null\)/,
+      "Next on an empty follow-up box saves nothing and moves on");
   });
 
   test("every onboarding button is Next (PM 2026-12-07)", () => {
