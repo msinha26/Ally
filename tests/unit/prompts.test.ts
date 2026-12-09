@@ -194,7 +194,7 @@ describe("the versioned prompt file", () => {
        "tell me about yourself". those whould be pre-selected in this
        screen"). v27's header still said v26, the quirk this pin had
        come to pin. */
-    assert.match(template, /onboarding-clarifier\.v28/);
+    assert.match(template, /onboarding-clarifier\.v29/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -553,18 +553,21 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v28.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v29.md"), "utf8");
 
-  test("v28 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    /* CHANGED 2026-12-09 (PM, verbatim: "The food and drinks were
-    already specified by user in "tell me about yourself". those
-    whould be pre-selected in this screen"): v28 extends the v27
-    PRESELECT rule to the eating screen - every food AND drink the
-    answer states goes in food_veg, a stated idea that fits a chip as
-    that chip exactly, and a stated drink also names its drink chip
-    even when the style detail goes in food_drink. v27 and earlier
-    stay unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v28.md");
+  test("v29 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    /* CHANGED 2026-12-09 (PM, verbatim: "User had provided drink
+    information in the "tell me about yourself". the value must be
+    prepopulated"): v29 gives food_drink its own PREPOPULATE rule - a
+    stated drink fills the field in her own words, even when a drink
+    chip is also named in food_veg, and "None" when she drinks none of
+    it, so the drink screen's box arrives filled. v28 (the eating
+    screen preselect, PM: "The food and drinks were already
+    specified by user in "tell me about yourself". those whould be
+    pre-selected in this screen") and earlier stay unedited. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v29.md");
+    const v28 = readFileSync(join(ROOT18, "onboarding-clarifier.v28.md"), "utf8");
+    assert.doesNotMatch(v28, /PREPOPULATE \(v29/, "v28 must not have been edited");
     const v27 = readFileSync(join(ROOT18, "onboarding-clarifier.v27.md"), "utf8");
     assert.doesNotMatch(v27, /PRESELECT \(v28/, "v27 must not have been edited");
     const v26 = readFileSync(join(ROOT18, "onboarding-clarifier.v26.md"), "utf8");
@@ -657,7 +660,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v28.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v29.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));
