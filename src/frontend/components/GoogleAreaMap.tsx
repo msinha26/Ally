@@ -109,8 +109,13 @@ export function GoogleAreaMap({
           }).Circle;
           if (!circleRef.current) {
             circleRef.current = new C({
-              strokeColor: "#8c2f4b", strokeOpacity: 0.85, strokeWeight: 2,
-              fillColor: "#8c2f4b", fillOpacity: 0.08,
+              /* PM 2026-12-09, verbatim: "use the design language of
+                 perfect.com in Ally." The old deep-pink radius stroke
+                 followed the retired pink accent; in the monochrome
+                 chrome the circle is drawn in Ally's own ink, the same
+                 black the rest of the chrome draws with. */
+              strokeColor: "#121a2b", strokeOpacity: 0.85, strokeWeight: 2,
+              fillColor: "#121a2b", fillOpacity: 0.08,
               clickable: false,
             });
           }

@@ -14,6 +14,20 @@
 
 :root {
   /* colour */
+  /* PM 2026-12-09, verbatim: "use the design language of perfect.com in
+     Ally." The reference (the PM's screenshot of perfect.com) is starkly
+     minimal: a plain white ground, black type and mark, clean sans-serif,
+     generous whitespace - no decorative colour anywhere. That is a
+     MONOCHROME language, so the accent system that carried Ally's pink
+     becomes black, white and grey, at token level only: every component
+     already reads these variables, so the whole app moves together and
+     no screen is restyled by hand. Three kinds of colour survive on
+     purpose, because perfect.com has no equivalent of them to imitate:
+     the SEMANTIC states (danger red, safe green, warn amber, done green
+     - a refusal and a success must never read the same), the MAP and
+     illustrative content, and the amber LANTERN, which is Ally's logo
+     mark (perfect.com keeps its own black P; Ally keeps its lantern) and
+     the only hue that separates a LIKED heart from an unliked one. */
   --ink: #121a2b;
   --ink-soft: #3a4456;
   --ink-muted: #5f6877;
@@ -22,11 +36,14 @@
   --bg-to: #f7f7f9;
   --border: #ececef;
   --border-strong: #dedee3;
-  --accent: #f2a7b8;
-  --accent-ink: #4a1a2c;
-  --accent-soft: #fde6ec;
-  --accent-deep: #8c2f4b;
-  --accent-mid: #d9708c;
+  /* Black, not pink: the primary action is a black button with white
+     text, the selected chip a black-bordered grey, the link plain ink -
+     exactly the black-on-white vocabulary of the reference. */
+  --accent: #000000;
+  --accent-ink: #ffffff;
+  --accent-soft: #f1f1f3;
+  --accent-deep: #000000;
+  --accent-mid: #17171c;
   --lantern: #f2a541;
   /* components/Lantern.tsx asked for --lantern-soft and it was never
      defined, so every lantern on every screen has been painted with that
@@ -77,7 +94,10 @@ body {
 }
 
 a { color: var(--accent-deep); }
-a:hover { color: var(--accent-ink); }
+/* The old hover (--accent-ink) is white now, and white on white is
+   invisible: a link darkens slightly instead, the way black type does
+   in a monochrome system. */
+a:hover { color: #3a3a40; }
 
 :focus-visible {
   outline: 2px solid var(--accent-deep);
@@ -91,19 +111,17 @@ a:hover { color: var(--accent-ink); }
   min-height: 100vh;
   display: flex;
   /* PM 2026-12-07: "improve all the screens and make it consistent with
-     landing screen theme."
-     The warmth belongs HERE, in the one shell every screen renders inside,
-     not pasted onto 29 pages that would then drift apart. The vertical
-     white-to-grey gradient stays as the base; two very low radials of the
-     same lantern amber and accent pink the landing hero uses sit on top of
-     it, anchored to the top of the page where the heading is.
-     Deliberately fainter than the landing's .warm-wash - 9% and 7% against
-     22% and 20%. A landing page can be an image; a screen someone reads
-     lists on all day cannot. Text sits on --surface cards above this, so
-     no body copy changes contrast. */
+     landing screen theme." The warmth belongs HERE, in the one shell every
+     screen renders inside, not pasted onto 29 pages that would then drift
+     apart.
+     PM 2026-12-09 supersedes it, verbatim: "use the design language of
+     perfect.com in Ally." The reference sits on a PLAIN WHITE ground: no
+     wash, no tint, no gradient but the barest white-to-grey. The two warm
+     radials (lantern amber at 9%, accent pink at 7%) are REMOVED - in a
+     monochrome language there is no decorative colour to wash with, and a
+     grey tint of the new black accent would read as dirt, not light. The
+     base gradient stays, and text still sits on --surface cards above it. */
   background:
-    radial-gradient(70% 38% at 78% -4%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 70%),
-    radial-gradient(60% 32% at 10% -6%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 72%),
     linear-gradient(180deg, var(--bg-from) 0%, var(--bg-to) 100%);
   background-attachment: fixed;
   font-family: inherit;
@@ -262,7 +280,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   font-weight: 500;
   border: none;
 }
-.btn:hover { background: #eb97ab; color: var(--accent-ink); }
+.btn:hover { background: #26262c; color: var(--accent-ink); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
 .btn2 {
@@ -538,7 +556,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .pin > span {
   border-radius: 50%;
   border: 3px solid var(--surface);
-  box-shadow: 0 2px 6px rgba(74, 26, 44, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 /* Chat */
@@ -592,14 +610,13 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    in an aesthetic way" and "the image ... MUST look warm, signal that
    people moved to another city."
 
-   The palette was already warm at the edges - a pink accent, an amber
-   lantern - but the page sat on a cool white-to-grey gradient that
-   flattened both. These add a low, wide wash of that same lantern amber
-   behind the first screen, so the warmth comes from the LIGHT in the room
-   rather than from a band of colour laid over it.
-
-   Tokens only: nothing here introduces a colour the design guidelines do
-   not already name, so a palette change still moves the whole app. */
+   PM 2026-12-09 supersedes the WASHES, verbatim: "use the design language
+   of perfect.com in Ally." The warmth stays where it always truly lived -
+   in the arrival illustration's CONTENT, a home someone has just moved to
+   - and the decorative colour washes behind it go: the reference is plain
+   white, and a 22%-amber glow behind a monochrome chrome is not minimal,
+   it is leftover. The class stays (screens render it), it just paints
+   nothing now. */
 
 .warm-wash {
   position: relative;
@@ -612,9 +629,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   height: 70%;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(60% 70% at 72% 18%, color-mix(in srgb, var(--lantern) 22%, transparent), transparent 70%),
-    radial-gradient(55% 60% at 12% 8%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
+  background: none;
 }
 
 /* The illustration sits in light, not in a box: no border, no hard edge,
@@ -650,9 +665,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   min-width: 0;
 }
 .state-card {
-  background:
-    radial-gradient(85% 130% at 6% 0%, color-mix(in srgb, var(--lantern) 9%, transparent), transparent 68%),
-    var(--surface);
+  /* PM 2026-12-09: "use the design language of perfect.com in Ally."
+     The amber tint this card carried is gone; it is the plain surface
+     now, like everything else in the monochrome chrome. */
+  background: var(--surface);
 }
 @media (max-width: 520px) {
   .state-head { flex-direction: column; align-items: flex-start; gap: 10px; }
