@@ -38,7 +38,7 @@ describe("the live clarifier prompt prepopulates the drink (v29, PM rule 2026-12
     /* CHANGED 2026-12-09: the live version is now v30 (PM: "User had
        provided answer in "tell me about yourself". Answer must be
        prepopulated here"), which keeps this v29 rule unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v30.md");
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v31.md");
     assert.ok(!v28.includes("PREPOPULATE (v29"), "v28 must not have been edited in place");
   });
 

@@ -194,7 +194,7 @@ describe("the versioned prompt file", () => {
        "tell me about yourself". those whould be pre-selected in this
        screen"). v27's header still said v26, the quirk this pin had
        come to pin. */
-    assert.match(template, /onboarding-clarifier\.v30/);
+    assert.match(template, /onboarding-clarifier\.v31/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -553,9 +553,9 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v30.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v31.md"), "utf8");
 
-  test("v30 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+  test("v31 is the live clarifier prompt; the earlier versions are kept unedited", () => {
     /* CHANGED 2026-12-09 (PM, verbatim: "User had provided answer in
     "tell me about yourself". Answer must be prepopulated here"): v30
     extends the PREPOPULATE rule to the whole free-text block; v29
@@ -571,7 +571,9 @@ describe("the clarifier prompt, live version", () => {
     screen preselect, PM: "The food and drinks were already
     specified by user in "tell me about yourself". those whould be
     pre-selected in this screen") and earlier stay unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v30.md");
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v31.md");
+    const v30 = readFileSync(join(ROOT18, "onboarding-clarifier.v30.md"), "utf8");
+    assert.doesNotMatch(v30, /PREPOPULATE \(v31/, "v30 must not have been edited");
     const v29 = readFileSync(join(ROOT18, "onboarding-clarifier.v29.md"), "utf8");
     assert.doesNotMatch(v29, /PREPOPULATE \(v30/, "v29 must not have been edited");
     const v28 = readFileSync(join(ROOT18, "onboarding-clarifier.v28.md"), "utf8");
@@ -668,7 +670,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v30.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v31.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));
