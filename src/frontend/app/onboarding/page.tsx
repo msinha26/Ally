@@ -802,7 +802,15 @@ export default function OnboardingPage() {
                   {followUp.fu.context}
                 </p>
               )}
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
+              {/* PM rule 2026-12-09, verbatim: "subtext is not clearly
+                  visible. make it visible" (screenshot: the follow-up
+                  question Got shopping malls. What else do you usually
+                  do on weekends? with its gray help line barely
+                  readable). Every help line under a question on the
+                  onboarding cards is subtext, so every one of them is
+                  now clearly visible: 14px, half-bold, in the darker
+                  --ink-soft ink instead of the faint --ink-muted gray. */}
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
                 {followUp.fu.help}
               </p>
               {retry && (
@@ -840,7 +848,7 @@ export default function OnboardingPage() {
                 Next
               </button>
             </div>
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span style={{ fontSize: 13, color: "var(--ink-soft)" }}>
               Optional: answer in your own words, or press Next to move on.
             </span>
             </div>
@@ -865,7 +873,7 @@ export default function OnboardingPage() {
                   {pairQ.prompt}
                 </label>
                 {pairQ.help && (
-                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
+                  <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
                     {pairQ.help}
                   </p>
                 )}
@@ -888,7 +896,7 @@ export default function OnboardingPage() {
                 says where it came from so the person knows they may
                 change or add to it, not answer from scratch. */}
             {(answers[q.key] ?? "") !== "" && q.key !== "about_you" && (
-              <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">
+              <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>
                 From what you told Ally earlier - change it, or add more.
               </p>
             )}
@@ -901,7 +909,7 @@ export default function OnboardingPage() {
                   {q.help}
                 </span>
               ) : (
-                <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }} className="muted">{q.help}</p>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>{q.help}</p>
               )
             )}
 
