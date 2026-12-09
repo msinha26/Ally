@@ -404,10 +404,26 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (v) out.free_time = v;
   }
   if (!answers.moved_reason) {
-    /* A code, validated against the same four the union and the database
-       enum allow - never the chip's whole sentence. */
-    const v = typeof r.moved_reason === "string" ? r.moved_reason : "";
-    if (["job", "transfer", "study", "other"].includes(v)) out.moved_reason = v;
+    /* PM rule 2026-12-09, verbatim: "user had answered tis question too
+       in \"tell me about yourself\". The answer MUST be preselected".
+
+       The preselect chain itself has been in place since 2026-12-08
+       (preselect.test.ts): the review pins the CODE, storedAsOption
+       maps the code to its chip, the screen lights the chip. The gap
+       this closes is the review's FORM: the prompt asks for the code,
+       and the model sometimes answers with the chip's whole sentence
+       ("I moved for my spouse's job" instead of "transfer"), which the
+       old code silently dropped - and a dropped pin preselects
+       NOTHING, so a person who said why she moved in Tell Me About
+       Yourself was asked to pick it again. Both forms are accepted
+       now, translated through a CLOSED set the app itself defines
+       (the same closed-set match as storedAsOption, on the model's
+       structured output - never a read of her free text, PM rule
+       2026-12-04). Anything outside the closed set is still dropped,
+       never guessed. */
+    const v = typeof r.moved_reason === "string" ? r.moved_reason.trim() : "";
+    const code = MOVED_REASON_CODE[v];
+    if (code) out.moved_reason = code;
   }
   if (!answers.moved_with) {
     const v = clean(r.moved_with, 120);
@@ -530,6 +546,20 @@ const NO_ARTICLE = new Set(["Currently not working", "Retired"]);
 /** The move reason is stored as a CODE, never as the chip's sentence
     (the clarifier schema's four-value union). "Why you're here: transfer."
     printed the code at the person (PM 2026-12-07). */
+/* PM rule 2026-12-09: the review's answer for moved_reason, in EITHER
+   form - the code or the chip sentence - to the code the store keeps.
+   Closed set, defined by the app's own chips; anything else is absent
+   and dropped, never guessed. */
+const MOVED_REASON_CODE: Record<string, string> = {
+  job: "job", transfer: "transfer", study: "study", other: "other",
+  "I moved for a job": "job",
+  "I moved for my spouse's job": "transfer",
+  "I moved for my studies": "study",
+  "I'm here on a staycation or travelling": "other",
+  "I'm a homemaker, not working right now": "other",
+  "Something else": "other",
+};
+
 const MOVED_REASON_LINE: Record<string, string> = {
   job: "You moved here for work.",
   transfer: "You moved here because of a transfer.",
