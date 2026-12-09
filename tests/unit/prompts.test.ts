@@ -189,7 +189,12 @@ describe("the versioned prompt file", () => {
     assert.ok(v18.includes("mashed keyboard"), "v18 carries the v17 nonsense case");
     assert.ok(v18.includes("PIN NOTHING"), "v18 carries the v17 pin-nothing rule");
     assert.ok(v18.includes("profession        ->  occupation"), "v18 adds the field->key mapping");
-    assert.match(template, /onboarding-clarifier\.v26/);
+    /* CHANGED 2026-12-09: the live template's header now names itself
+       v28 (PM: "The food and drinks were already specified by user in
+       "tell me about yourself". those whould be pre-selected in this
+       screen"). v27's header still said v26, the quirk this pin had
+       come to pin. */
+    assert.match(template, /onboarding-clarifier\.v28/);
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -548,15 +553,20 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v27.md"), "utf8");
+  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v28.md"), "utf8");
 
-  test("v27 is the live clarifier prompt; the earlier versions are kept unedited", () => {
-    /* CHANGED 2026-12-09 (PM: "THIS ANSWER WAS ALREADY PROVIDED BY USER.
-    IT SHOULD BE PRESELECTED IN THE SCREEN"): v27 adds the looking_for
-    THEME ECHOES rule - a stated need that fits one of the question's four
-    theme sentences is returned verbatim, so its chip comes back
-    PRESELECTED. v26 and earlier stay unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v27.md");
+  test("v28 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+    /* CHANGED 2026-12-09 (PM, verbatim: "The food and drinks were
+    already specified by user in "tell me about yourself". those
+    whould be pre-selected in this screen"): v28 extends the v27
+    PRESELECT rule to the eating screen - every food AND drink the
+    answer states goes in food_veg, a stated idea that fits a chip as
+    that chip exactly, and a stated drink also names its drink chip
+    even when the style detail goes in food_drink. v27 and earlier
+    stay unedited. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v28.md");
+    const v27 = readFileSync(join(ROOT18, "onboarding-clarifier.v27.md"), "utf8");
+    assert.doesNotMatch(v27, /PRESELECT \(v28/, "v27 must not have been edited");
     const v26 = readFileSync(join(ROOT18, "onboarding-clarifier.v26.md"), "utf8");
     assert.doesNotMatch(v26, /THEME ECHOES/, "v26 must not have been edited");
     const v17 = readFileSync(join(ROOT18, "onboarding-clarifier.v17.md"), "utf8");
@@ -647,7 +657,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v27.md"), "utf8");
+  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v28.md"), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));
