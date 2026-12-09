@@ -556,11 +556,19 @@ describe("the settle-in plan (R-20)", () => {
     }
   });
 
-  test("a stale step is flagged rather than hidden", async () => {
+  test("content from an earlier day is flagged rather than hidden", async () => {
     asNewcomer();
+    /* PM rule 2026-12-09, verbatim: "Remove seeded data - Bangalore.
+       Always inform about the city the user has moved to. Fetch data
+       about the city from latest credible sources only considering
+       today's date". A row fetched on an earlier day keeps its honest
+       date and is flagged stale - computed, never shown on the card. */
+    await store.ensureCityPlanContent();
+    const userId = store.db().actingUserId;
+    store.db().cityPlanContent.find((r) => r.userId === userId)!.asOf = "2020-01-01";
     const steps = store.planView().groups.flatMap((g) => g.steps);
     const stale = steps.find((s) => s.source.stale);
-    assert.ok(stale, "the seed has one item past its review date");
+    assert.ok(stale, "content checked on an earlier day is flagged");
     assert.ok(stale.title.length > 0, "and it is still shown");
   });
 

@@ -60,6 +60,13 @@ export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
    counts retries honestly, and captures the exact option text. v1
    stays untouched beside it (PRD 12.8). */
 export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v2.md";
+/* The settle-in city-content call's live version (PM rule 2026-12-09,
+   verbatim: "Remove seeded data - Bangalore. Always inform about the
+   city the user has moved to. Fetch data about the city from latest
+   credible sources only considering today's date"): the plan's text is
+   fetched for the person's own city with today's date in the request.
+   v1 is its first version. */
+export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

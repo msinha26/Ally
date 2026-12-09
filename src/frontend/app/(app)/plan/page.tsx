@@ -6,7 +6,7 @@
 
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
-import { currentUser, planView, seed } from "@/lib/store";
+import { currentUser, ensureCityPlanContent, planView, seed } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
 import { PlanSections } from "./PlanSections";
 import { AddPlanItem } from "./AddPlanItem";
@@ -30,6 +30,13 @@ export default async function PlanPage() {
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+  /* PM rule 2026-12-09, verbatim: "Remove seeded data - Bangalore. Always
+     inform about the city the user has moved to. Fetch data about the city
+     from latest credible sources only considering today's date". The
+     plan's words are fetched for the person's own city as of today before
+     the view is read; the source line below names their city, and the
+     checked date is today's. */
+  await ensureCityPlanContent();
   /* Any city (2026-12-03): the label names the person's own city. */
   const cityName = seed.cities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
 

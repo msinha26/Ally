@@ -35,11 +35,12 @@ import {
   eventsClient, geocodingClient, placesClient, routesClient,
 } from "./integrations/index.ts";
 import type {
-  Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, ConfirmToken, Confidence, ConnectionKey, Connections,
+  Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, CityPlanContentRecord, CityPlanItem, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
   PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
+import * as planContent from "./planContent.ts";
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -79,6 +80,10 @@ interface State {
   threads: Thread[];
   messages: Message[];
   planSteps: PlanStep[];
+  /** The plan's fetched city content (PM rule 2026-12-09: no seeded city
+      data - one row per user + city + day, replaced by a newer day's
+      fetch, so the plan always shows what was checked today). */
+  cityPlanContent: CityPlanContentRecord[];
   rhythmSlots: RhythmSlot[];
   rhythmMarks: RhythmMark[];
   surveys: SurveyResponse[];
@@ -150,6 +155,7 @@ function build(): State {
     threads: [],
     messages: [],
     planSteps: [],
+    cityPlanContent: [],
     rhythmSlots: [],
     rhythmMarks: [],
     surveys: [],
@@ -2164,8 +2170,68 @@ export function setPlanTargetDate(stepId: string, date: string | null): void {
   step.targetDate = date;
 }
 
+/** PM rule 2026-12-09, verbatim: "Remove seeded data - Bangalore. Always
+ *  inform about the city the user has moved to. Fetch data about the city
+ *  from latest credible sources only considering today's date". The plan's
+ *  words are no longer one city's seeded content: they are fetched for
+ *  the person's OWN city as of TODAY (lib/planContent.ts), kept for the
+ *  day so the screen renders from the record, and a new day fetches again.
+ *  The plan page awaits this before reading the view. */
+export async function ensureCityPlanContent(): Promise<void> {
+  const userId = actingUserId();
+  if (!userId) return;
+  const u = db().users.find((x) => x.id === userId);
+  const cityId = u?.cityId ?? "";
+  const today = seed.TODAY();
+  const existing = db().cityPlanContent.find(
+    (r) => r.userId === userId && r.cityId === cityId && r.asOf === today,
+  );
+  if (existing) return;
+  const cityName = myCityNameOf(userId);
+  const { asOf, items } = await planContent.fetchCityPlanContent(cityName, today);
+  const rest = db().cityPlanContent.filter((r) => !(r.userId === userId && r.cityId === cityId));
+  db().cityPlanContent = [...rest, { userId, cityId, asOf, items }];
+}
+
+/** The city the person moved to, by name — on every plan row's source
+ *  line and the getting-around card (PM rule 2026-12-09: always inform
+ *  about the city the user has moved to). A person whose onboarding has
+ *  not named a city gets "your city", never some seeded other city. */
+function myCityNameOf(uid: string): string {
+  const u = db().users.find((x) => x.id === uid);
+  const name = u?.cityId ? cities.cityById(u.cityId)?.name : undefined;
+  return name ?? "your city";
+}
+
+/** The text one plan item shows: today's fetched content for the
+ *  person's own city when it exists, and the city-agnostic skeleton
+ *  otherwise (the skeleton carries no other city's data either). */
+function itemText(
+  item: ContentItem,
+  fetched: Record<string, CityPlanItem> | null,
+  cityName: string,
+): { title: string; bodyMd: string; phoneNumbers: string[]; officialLinks: Array<{ label: string; url: string }> } {
+  const f = fetched?.[item.id];
+  return {
+    title: f?.title ?? (item.id === "ci-getting-around" ? `Getting around ${cityName}` : item.title),
+    bodyMd: f?.body ?? item.bodyMd,
+    phoneNumbers: f?.phoneNumbers ?? item.phoneNumbers,
+    officialLinks: f?.officialLinks ?? item.officialLinks,
+  };
+}
+
 export function planView() {
   const p = profile();
+  const userId = actingUserId();
+  const today = seed.TODAY();
+  const cityName = myCityNameOf(userId);
+  const record = db().cityPlanContent.find((r) => r.userId === userId);
+  const fetched = record && record.asOf === today ? record.items : null;
+  /* What the source line says the content was checked: today's fetch, or
+     today itself while the fetch has not run (the page awaits it first).
+     A record from an earlier day is stale — the review machinery keeps
+     its flag, only the on-screen warning section is gone (PM 2026-12-09). */
+  const asOf = record?.asOf ?? today;
   /* A deleted to do (PM 2026-12-09) is the person's own removal: the row
      stays, so provisioning never re-seeds it, but it is never shown again. */
   const steps = db().planSteps.filter((s) => s.userId === actingUserId() && !s.removedAt);
@@ -2197,26 +2263,31 @@ export function planView() {
       steps: rows
         .filter(({ step }) => step.group === g)
         .sort((a, b) => a.step.position - b.step.position)
-        .map(viewStep),
+        .map((r) => viewStep(r, fetched, cityName, asOf)),
     }))
     .filter((g) => g.steps.length > 0);
 
   /* Information, not a to-do (PM, 2026-12-07, on fares): the getting-around
      section is something to read. It is not a step, has no Done or Skip,
-     and never counts in progress. */
+     and never counts in progress. Its words come from the same fetched
+     city content as the steps (PM rule 2026-12-09), and its source line
+     names the person's own city, checked today. */
   const info = seed.contentItems
     .filter((c) => c.informational && appliesTo(c, p))
-    .map((item) => ({
-      id: item.id,
-      title: item.title,
-      bodyMd: item.bodyMd,
-      source: {
-        name: "Ally checked content, Bengaluru",
-        lastCheckedAt: item.lastCheckedAt,
-        stale: new Date(item.reviewDueAt) < new Date(),
-      },
-      ownerName: item.ownerName,
-    }));
+    .map((item) => {
+      const t = itemText(item, fetched, cityName);
+      return {
+        id: item.id,
+        title: t.title,
+        bodyMd: t.bodyMd,
+        source: {
+          name: `Ally checked content, ${cityName}`,
+          lastCheckedAt: asOf,
+          stale: asOf < today,
+        },
+        ownerName: item.ownerName,
+      };
+    });
 
   const all = groups.flatMap((g) => g.steps);
   return {
@@ -2227,8 +2298,13 @@ export function planView() {
   };
 }
 
-/** One row of the plan, from a checked-content step or the person's own. */
-function viewStep({ step, item }: { step: PlanStep; item: ContentItem | null }) {
+/** One row of the plan, from the fetched city content or the person's own. */
+function viewStep(
+  { step, item }: { step: PlanStep; item: ContentItem | null },
+  fetched: Record<string, CityPlanItem> | null,
+  cityName: string,
+  asOf: string,
+) {
   if (item === null) {
     return {
       id: step.id,
@@ -2249,21 +2325,22 @@ function viewStep({ step, item }: { step: PlanStep; item: ContentItem | null }) 
       ownerName: "You",
     };
   }
+  const t = itemText(item, fetched, cityName);
   return {
     id: step.id,
-    title: item.title,
+    title: t.title,
     custom: false,
     status: step.status,
     targetDate: step.targetDate ?? null,
     hint: item.hint,
     reorderNote: step.reorderNote,
-    bodyMd: item.bodyMd,
-    phoneNumbers: item.phoneNumbers,
-    officialLinks: item.officialLinks,
+    bodyMd: t.bodyMd,
+    phoneNumbers: t.phoneNumbers,
+    officialLinks: t.officialLinks,
     source: {
-      name: "Ally checked content, Bengaluru",
-      lastCheckedAt: item.lastCheckedAt,
-      stale: new Date(item.reviewDueAt) < new Date(),
+      name: `Ally checked content, ${cityName}`,
+      lastCheckedAt: asOf,
+      stale: asOf < seed.TODAY(),
     },
     ownerName: item.ownerName,
   };

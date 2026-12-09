@@ -416,6 +416,28 @@ export interface ContentItem {
   informational?: boolean;
 }
 
+/** One settle-in item fetched for the person's OWN city (PM rule
+ *  2026-12-09: no seeded city data any more - the plan's text is fetched
+ *  for the city the person moved to, as of today's date, from credible
+ *  sources only). The sanitizer builds these from the model's reply:
+ *  unknown keys and off-shape strings are dropped, never repaired. */
+export interface CityPlanItem {
+  title: string;
+  body: string;
+  phoneNumbers: string[];
+  officialLinks: Array<{ label: string; url: string }>;
+}
+
+/** One day's fetched content for one person in their city. A fetch for a
+ *  new day replaces the person's older row for that city, so the plan
+ *  always shows what was checked TODAY, never a stale seed. */
+export interface CityPlanContentRecord {
+  userId: string;
+  cityId: string;
+  asOf: string;
+  items: Record<string, CityPlanItem>;
+}
+
 /** Local alias so the name Pick is free for the product concept. */
 type Pick_<T, K extends keyof T> = { [P in K]: T[P] };
 

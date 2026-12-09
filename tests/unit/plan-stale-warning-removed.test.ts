@@ -52,8 +52,13 @@ describe("the stale warning section is removed from the plan step card (PM rule 
 });
 
 describe("the review machinery behind the scenes keeps its stale flag", () => {
-  test("the store still computes stale from the review date", () => {
-    assert.match(STORE, /stale: new Date\(item\.reviewDueAt\) < new Date\(\)/);
+  test("the store still computes stale from the checked date", () => {
+    /* PM rule 2026-12-09 (verbatim: "Remove seeded data - Bangalore.
+       Always inform about the city the user has moved to. Fetch data
+       about the city from latest credible sources only considering
+       today's date") moved the checked date to the fetched record's
+       asOf; the flag is still computed, still never rendered. */
+    assert.match(STORE, /stale: asOf < seed\.TODAY\(\)/);
   });
 
   test("the step still carries the flag in its type, unused by the card", () => {

@@ -466,10 +466,23 @@ export const contentItems: ContentItem[] = [
      it depends upon where the user is choosing to live") carries
      appliesWhen: { hasPlace: true }: it appears only once a place is
      found. The one item that never depends on it - choosing the place -
-     shows while there is none. */
+     shows while there is none.
+
+     PM 2026-12-09, verbatim: "Remove seeded data - Bangalore. Always
+     inform about the city the user has moved to. Fetch data about the
+     city from latest credible sources only considering today's date".
+     So these items are SKELETONS, not content: no city's providers,
+     helplines, operators or dates live here any more (the Bengaluru
+     specifics - BESCOM, Namma Metro, ACT Fibernet, "Getting around
+     Bengaluru" - are gone). The words the plan shows for a real person
+     are fetched for THEIR city as of TODAY (lib/planContent.ts, kept
+     per day in the store); what remains here is the sequence, the
+     conditions and city-agnostic wording that is true in any Indian
+     city, used as the offline fallback exactly as the deterministic
+     composition backs the profile writer. */
   {
     id: "ci-area", cityId: CITY_ID, group: "area", title: "Choose where to live",
-    bodyMd: "Pick an area by travel time to your office rather than by distance. Bengaluru traffic makes 8 km feel like 40 minutes at peak. Ask locals what a lane is like after dark before you commit.",
+    bodyMd: "Pick an area by travel time to your office rather than by distance: in a big city a few kilometres can still take most of an hour at peak. Ask locals what a lane is like after dark before you commit.",
     phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: false },
     urgency: 95, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewOverdue,
     hint: "Ideally in your first two weeks",
@@ -477,16 +490,15 @@ export const contentItems: ContentItem[] = [
   {
     id: "ci-wifi", cityId: CITY_ID, group: "home", title: "Get Wi-Fi at home",
     bodyMd: "Book a connection with an internet provider that serves your building. Installation usually needs your address proof and takes two to five days.",
-    phoneNumbers: ["1800 102 5252 (ACT)", "198 (Airtel)"],
-    officialLinks: [{ label: "ACT Fibernet", url: "https://www.actcorp.in" }, { label: "Airtel Broadband", url: "https://www.airtel.in/broadband" }],
+    phoneNumbers: [], officialLinks: [],
     appliesWhen: { hasPlace: true }, urgency: 85, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
     hint: "Ideally within your first week",
   },
   {
     id: "ci-power", cityId: CITY_ID, group: "home", title: "Open an electricity account",
-    bodyMd: "BESCOM supplies electricity in Bengaluru. If you are renting, the account usually stays in the owner's name and you pay through them. Ask who pays and how before you move in.",
-    phoneNumbers: ["1912 (BESCOM helpline)"],
-    officialLinks: [{ label: "BESCOM", url: "https://bescom.karnataka.gov.in" }],
+    bodyMd: "Electricity for your new home comes from the city's distribution company. If you are renting, the account usually stays in the owner's name and you pay through them. Ask who pays and how before you move in.",
+    phoneNumbers: [],
+    officialLinks: [],
     appliesWhen: { hasPlace: true }, urgency: 80, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue,
     hint: null,
   },
@@ -565,16 +577,16 @@ export const contentItems: ContentItem[] = [
      the rate per kilometer ... this should be just an information in the
      settle in. It's not a plan." So: information, never a task. */
   {
-    id: "ci-getting-around", cityId: CITY_ID, group: "transport", title: "Getting around Bengaluru",
-    bodyMd: "App cabs and autos - Ola, Uber, Rapido and Namma Yatri - run across the city. Their fares are set by the app and change with demand: at peak hours you pay more, so the estimate you see on the app before you book is the latest information there is, and there is no fixed rate to look up. Autos and meter taxis run at a rate per kilometre fixed by the state transport authority (a minimum for the first stretch, then per km); ask the driver to run by meter, and the rate card the driver carries names it. This is information, not a to-do: nothing here to tick off.",
+    id: "ci-getting-around", cityId: CITY_ID, group: "transport", title: "Getting around the city",
+    bodyMd: "App cabs and autos - Ola, Uber, Rapido and Namma Yatri - run in the city. Their fares are set by the app and change with demand: at peak hours you pay more, so the estimate you see on the app before you book is the latest information there is, and there is no fixed rate to look up. Autos and meter taxis run at a rate per kilometre fixed by the state transport authority (a minimum for the first stretch, then per km); ask the driver to run by meter, and the rate card the driver carries names it. This is information, not a to-do: nothing here to tick off.",
     phoneNumbers: [], officialLinks: [], appliesWhen: {},
     urgency: 0, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
     informational: true,
   },
   {
     id: "ci-metro", cityId: CITY_ID, group: "transport", title: "Get a metro card",
-    bodyMd: "Namma Metro sells a stored-value card at any station counter. It is cheaper than tokens and saves queuing at peak.",
-    phoneNumbers: [], officialLinks: [{ label: "BMRCL", url: "https://english.bmrc.co.in" }],
+    bodyMd: "If the city has a metro, its stations sell a stored-value card at any counter. It is cheaper than tokens and saves queuing at peak.",
+    phoneNumbers: [], officialLinks: [],
     appliesWhen: { hasPlace: true }, urgency: 60, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
   },
   /* The SIM step is gone and must never come back (PM feedback 2026-12-07,
