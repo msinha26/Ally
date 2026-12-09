@@ -29,6 +29,7 @@ import { join } from "node:path";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as seed from "../../src/frontend/lib/seed.ts";
 import * as planContent from "../../src/frontend/lib/planContent.ts";
+import * as areas from "../../src/frontend/lib/areas.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import { PLAN_CITY_PROMPT, PROMPT_PARTS, composeSystemPrompt } from "../../src/frontend/lib/prompts/compose.ts";
 
@@ -166,6 +167,31 @@ describe("the model's reply is judged (the sanitizer)", () => {
     for (const item of Object.values(generic)) {
       assert.doesNotMatch(`${item.title} ${item.body}`, /Bengaluru|BESCOM|Namma Metro/i);
     }
+  });
+});
+
+describe("a fact answer names the person's city, never a seeded other city", () => {
+  /* PM rule 2026-12-09, verbatim: "Only the city where the user moved in
+     MUST be shown". The ask flow's fact answers used to cite a hardcoded
+     "Ally checked content, Bengaluru" for everyone; they now cite the
+     person's own city (the account's city until onboarding says
+     otherwise), with today's checked date and their city's fetched text. */
+  test("the answer's source is the person's own city, checked today", async () => {
+    await areas.getAreas(); /* offline: Bengaluru degrades to its continuity areas */
+    store.applyOnboardingAnswers({ home_area: "HSR Layout" }, "");
+    const { request } = await store.createRequest({ questionText: "how do I open an electricity account", areaId: "area-kora" });
+    assert.equal(request.status, "answered");
+    const a = request.answer![0];
+    assert.equal(a.source.name, "Ally checked content, Bengaluru"); /* this account's city is Bengaluru */
+    assert.equal(a.source.date, seed.TODAY());
+    assert.doesNotMatch(a.text, /BESCOM/, "the seeded provider is gone from the answer");
+  });
+
+  test("no hardcoded city name survives in the fact path", () => {
+    /* The name follows the account's city at run time (myCityNameOf); the
+       hardcoded string is gone from the store for every surface. */
+    const storeSource = readFileSync(join(import.meta.dirname, "../../src/frontend/lib/store.ts"), "utf8");
+    assert.doesNotMatch(storeSource, /Ally checked content, Bengaluru/, "a hardcoded city name survived in the store");
   });
 });
 
