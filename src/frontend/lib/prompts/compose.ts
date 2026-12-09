@@ -25,8 +25,15 @@ export const VOICE_FILE = "_voice.md";
    change to a prompt is a new version, never an edit in place (PRD 12.8).
    v27 (PM 2026-12-09): the looking_for field echoes the question's four
    theme sentences verbatim, so a need she already stated comes back with
-   its chip PRESELECTED. */
-export const CLARIFYER_PROMPT = "onboarding-clarifier.v27.md";
+   its chip PRESELECTED.
+   v28 (PM 2026-12-09, verbatim: "The food and drinks were already
+   specified by user in "tell me about yourself". those whould be
+   pre-selected in this screen"): the same preselect rule for the eating
+   screen - every food AND drink the answer states is returned in
+   food_veg, a stated idea that fits a chip as that chip exactly, and a
+   stated drink also names its drink chip even when the style detail
+   goes in food_drink. */
+export const CLARIFYER_PROMPT = "onboarding-clarifier.v28.md";
 /* The profile-writing call's live version (PRD 12.8: a change is a new
    version file, never an edit in place). v1 is its first version. */
 export const PROFILE_WRITER_PROMPT = "profile-writer.v2.md";

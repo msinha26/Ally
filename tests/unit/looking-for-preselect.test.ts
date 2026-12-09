@@ -32,7 +32,11 @@ const ONB = readFileSync(
 
 describe("the live clarifier prompt echoes the themes (v27, PM rule 2026-12-09)", () => {
   test("v27 is live, and v26 stays unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v27.md");
+    /* CHANGED 2026-12-09: the live version is now v28 (PM: "The food and
+       drinks were already specified by user in "tell me about
+       yourself". those whould be pre-selected in this screen"), which
+       keeps this v27 rule unedited. */ 
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v28.md");
     assert.ok(!v26.includes("THEME ECHOES"), "v26 must not have been edited in place");
   });
 
