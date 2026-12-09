@@ -113,11 +113,21 @@ export function formatRupees(minor: number | null): string {
   return minor === null ? "not set" : `₹${(minor / 100).toFixed(0)}`;
 }
 
-const LANG: Record<string, string> = {
-  en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil",
-  ur: "Urdu", te: "Telugu", ml: "Malayalam",
+/* Every language the onboarding answer can store (store.ts's name-to-code
+   map is the closed set). One shared source of truth: no screen keeps its
+   own partial map any more - that is exactly how "pa" and "bn" ended up
+   shown as raw codes (PM 2026-12-09: "also fix why invalid language such
+   as pa and bn is shown" - the codes were never invalid, the NAME MAP
+   was incomplete). */
+export const LANG: Record<string, string> = {
+  en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", te: "Telugu",
+  ml: "Malayalam", mr: "Marathi", bn: "Bengali", gu: "Gujarati",
+  pa: "Punjabi", ur: "Urdu", or: "Odia",
 };
 
+/** PM rule 2026-12-09, verbatim: "Language data is incorrect: remove
+ *  (conversational)". The level is a conservative storage floor, never a
+ *  line to show: the display names the language and nothing else. */
 export function languageLine(languages: Array<{ code: string; level: string }>): string {
-  return languages.map((l) => `${LANG[l.code] ?? l.code} (${l.level})`).join(", ");
+  return languages.map((l) => LANG[l.code] ?? l.code).join(", ");
 }

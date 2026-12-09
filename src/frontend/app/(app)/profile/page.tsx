@@ -18,8 +18,13 @@ import { LanternIcon } from "@/components/Lantern";
 import { LearningRow } from "../me/Controls";
 import { VerifyBadge } from "@/components/VerifyBadge";
 import { savePrivateSummaryAction } from "@/lib/actions";
+import { languageLine } from "@/lib/format";
 
-const LANG: Record<string, string> = { en: "English", hi: "Hindi", kn: "Kannada", ta: "Tamil", ur: "Urdu" };
+/* PM rule 2026-12-09, verbatim: "Language data is incorrect: remove
+   (conversational), also fix why invalid language such as pa and bn is
+   shown". The screen keeps no language map of its own any more: the
+   shared one covers every language onboarding can store, and no level
+   is appended. */
 const GENDER: Record<string, string> = { woman: "Woman", man: "Man", other: "Other", undisclosed: "Prefer not to say" };
 const AGE: Record<string, string> = { "18_24": "18 to 24", "25_34": "25 to 34", "35_44": "35 to 44", "45_plus": "45 or over" };
 const MARITAL: Record<string, string> = { single: "Single", married: "Married", undisclosed: "Prefer not to say" };
@@ -152,7 +157,7 @@ export default async function ProfilePage({
           label="Office or college"
           value={m.onboardingAnswers.anchor_address?.value ?? m.basics.anchorName ?? "not set"}
         />
-        <Row label="Languages" value={m.languages.map((l) => `${LANG[l.code] ?? l.code} (${l.level})`).join(", ")} />
+        <Row label="Languages" value={languageLine(m.languages)} />
         <Row label="Open to new people" value={m.openToPeople ? "Yes" : "No"} />
         {/* PM decision, 2026-12-03: this row stays exactly as it is, with no
             "not set yet" and no new personality question. The values are the
