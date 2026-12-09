@@ -1294,10 +1294,15 @@ export const QUESTIONS: Question[] = [
 
   {
     key: "checkin_ok", group: "preferences",
-    prompt: "Will you be OK if we check with you via WhatsApp or email to get your feedback on our suggestions, to remind you of a scheduled plan, or to know how you are doing in general?",
+    /* PM rule 2026-12-09, verbatim: "Whatsapp has been removed from the
+       app. hence Whatsapp must not be mentioned in the question": the
+       word WhatsApp is gone from the question text and its options, in
+       the same shape as the Connections row removal (PM 2026-12-08).
+       The backend integration is untouched (PM rule 2026-12-08, kept). */
+    prompt: "Will you be OK if we check with you via email to get your feedback on our suggestions, to remind you of a scheduled plan, or to know how you are doing in general?",
     help: "Say no and everything stays in the app. You can change this any time on Settings.",
     type: "choice",
-    options: ["Yes, that's fine", "Only on WhatsApp", "Only on email", "No, in the app only"],
+    options: ["Yes, that's fine", "Only on email", "No, in the app only"],
   },
 
   /* --- helping. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the settled-only branch rule is gone; a newcomer

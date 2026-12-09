@@ -62,8 +62,7 @@ const STAY_LINE: Record<string, string> = {
 };
 
 const CHECKIN_LINE: Record<string, string> = {
-  "Yes, that's fine": "You're OK with Ally checking in on WhatsApp or email, for feedback, reminders and the occasional how-are-you.",
-  "Only on WhatsApp": "You're OK with Ally checking in, but only on WhatsApp.",
+  "Yes, that's fine": "You're OK with Ally checking in on email, for feedback, reminders and the occasional how-are-you.",
   "Only on email": "You're OK with Ally checking in, but only on email.",
   "No, in the app only": "You'd rather Ally stayed inside the app.",
 };
