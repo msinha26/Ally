@@ -117,12 +117,14 @@ export function PlanStepRow({ step }: { step: Step }) {
             {step.ownerName}.
           </span>
 
-          {step.source.stale && (
-            <span className="notice notice-warn" style={{ fontSize: 12 }}>
-              This may be out of date. It is past its review date and has been flagged to{" "}
-              {step.ownerName}.
-            </span>
-          )}
+          {/* PM rule 2026-12-09, verbatim: "Remove this section" (screenshot:
+              the yellow "This may be out of date. It is past its review
+              date and has been flagged to Content team." warning under the
+              Source line). The stale warning box is gone from the card: the
+              source line above still says where a step came from and when
+              it was last checked (R-20), and the review machinery behind the
+              scenes keeps its stale flag untouched - only the on-screen
+              warning section is removed. */}
 
           {/* Set or change the date YOU want this done by (PM
               2026-12-07). Optional, and clearing it is submitting an
