@@ -397,6 +397,19 @@ export async function planStepAction(formData: FormData) {
   revalidatePath("/home");
 }
 
+/** The small x on a to do row (PM 2026-12-09, verbatim: "Show a small 'x'
+    clicking which user can delete the suggested to do item."): the tap is
+    the delete, no confirm screen in between - the same one-tap shape as
+    Done and Skip. */
+export async function planDeleteStepAction(formData: FormData) {
+  await requireUser();
+  const stepId = String(formData.get("stepId") ?? "");
+  if (!stepId) return;
+  store.removePlanStep(stepId);
+  revalidatePath("/plan");
+  revalidatePath("/home");
+}
+
 /* The person's own item (PM feedback 2026-12-07): a title and the step it
    should sit before, or empty for the end of the plan. */
 /** The person's own target date for a step (PM 2026-12-07). */

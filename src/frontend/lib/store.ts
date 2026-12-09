@@ -2166,7 +2166,9 @@ export function setPlanTargetDate(stepId: string, date: string | null): void {
 
 export function planView() {
   const p = profile();
-  const steps = db().planSteps.filter((s) => s.userId === actingUserId());
+  /* A deleted to do (PM 2026-12-09) is the person's own removal: the row
+     stays, so provisioning never re-seeds it, but it is never shown again. */
+  const steps = db().planSteps.filter((s) => s.userId === actingUserId() && !s.removedAt);
 
   /* A custom step (the person's own item) has no content item behind it; it
      is shown wherever the person placed it in the sequence. Ally's steps
@@ -2306,6 +2308,18 @@ function appliesTo(item: ContentItem, p: Profile): boolean {
   if (w.movedWith !== undefined && w.movedWith !== p.movedWith) return false;
   // A short stay has no housing group at all: the company arranged the stay.
   if (p.stayLength === "short" && item.group === "area") return false;
+  return true;
+}
+
+/** PM 2026-12-09, verbatim: "Show a small 'x' clicking which user can
+ *  delete the suggested to do item." The x deletes the step FOR THIS
+ *  PERSON ONLY: the checked-content item itself stays in the template for
+ *  everyone else, and the row is soft-removed so provisioning never
+ *  re-seeds a plan the person has chosen to trim. */
+export function removePlanStep(stepId: string): boolean {
+  const s = db().planSteps.find((x) => x.id === stepId && x.userId === actingUserId());
+  if (!s) return false;
+  s.removedAt = nowIso();
   return true;
 }
 

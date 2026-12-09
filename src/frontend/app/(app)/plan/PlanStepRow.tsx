@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { planStepAction, planTargetDateAction } from "@/lib/actions";
+import { planDeleteStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 
 interface Step {
@@ -43,49 +43,77 @@ export function PlanStepRow({ step }: { step: Step }) {
       className={open ? "card" : "card flat"}
       style={{ padding: 0, borderColor: open ? "var(--accent)" : "var(--border)" }}
     >
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        style={{
-          width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center",
-          font: "inherit", fontSize: 14, color: "var(--ink)", background: "none", border: "none",
-          padding: "12px 14px", minHeight: 48, cursor: "pointer", textAlign: "left", gap: 12,
-        }}
-      >
-        <span style={{ minWidth: 0 }}>
-          {/* No strikethrough on a done step (item 15): the status text on the
-              right says it, and striking a step through reads as cancelled
-              rather than finished. */}
-          <strong
+      {/* PM rule 2026-12-09, verbatim: "Show a small 'x' clicking which
+          user can delete the suggested to do item." A small x sits at the
+          right edge of every to do row, next to the status; one tap and
+          the item is gone from the plan. It is its own button OUTSIDE the
+          row's toggle (a button cannot nest in a button), so the x deletes
+          and never expands, and the expand area between the title and the
+          x still toggles the card. */}
+      <div style={{ display: "flex", alignItems: "stretch" }}>
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          style={{
+            flex: 1, minWidth: 0, display: "flex", justifyContent: "space-between", alignItems: "center",
+            font: "inherit", fontSize: 14, color: "var(--ink)", background: "none", border: "none",
+            padding: "12px 14px", minHeight: 48, cursor: "pointer", textAlign: "left", gap: 12,
+          }}
+        >
+          <span style={{ minWidth: 0 }}>
+            {/* No strikethrough on a done step (item 15): the status text on the
+                right says it, and striking a step through reads as cancelled
+                rather than finished. */}
+            <strong
+              style={{
+                display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
+                color: isDone ? "var(--ink-muted)" : "var(--ink)",
+              }}
+            >
+              {step.title}
+            </strong>
+            {step.hint && !isDone && (
+              <span style={{ fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
+            )}
+            {step.reorderNote && (
+              <span style={{ display: "block", fontSize: 12, color: "var(--accent-deep)" }}>
+                {step.reorderNote}
+              </span>
+            )}
+          </span>
+          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, whiteSpace: "nowrap" }}>
+            <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)" }}>
+              {STATUS_TEXT[step.status]}
+            </span>
+            {/* A date the person set, shown plainly and never as a warning:
+                a passed date is not "overdue" (PM 2026-12-07 - the plan's
+                own copy says timings are suggestions, not deadlines). */}
+            {step.targetDate && !isDone && (
+              <span className="muted" style={{ fontSize: 11 }}>by {dayMonth(step.targetDate)}</span>
+            )}
+          </span>
+        </button>
+
+        {/* The small x itself: small, quiet and clearly a button, with the
+            row's title as its accessible name so a screen reader says what
+            is being deleted. */}
+        <form action={planDeleteStepAction} style={{ display: "flex" }}>
+          <input type="hidden" name="stepId" value={step.id} />
+          <button
+            type="submit"
+            aria-label={`Delete ${step.title}`}
+            title="Remove this to do"
             style={{
-              display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
-              color: isDone ? "var(--ink-muted)" : "var(--ink)",
+              width: 34, minHeight: 48, fontSize: 15, lineHeight: 1, color: "var(--ink-muted)",
+              background: "none", border: "none", borderLeft: "1px solid var(--border)",
+              cursor: "pointer", padding: "0 12px", fontFamily: "inherit",
             }}
           >
-            {step.title}
-          </strong>
-          {step.hint && !isDone && (
-            <span style={{ fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
-          )}
-          {step.reorderNote && (
-            <span style={{ display: "block", fontSize: 12, color: "var(--accent-deep)" }}>
-              {step.reorderNote}
-            </span>
-          )}
-        </span>
-        <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, whiteSpace: "nowrap" }}>
-          <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)" }}>
-            {STATUS_TEXT[step.status]}
-          </span>
-          {/* A date the person set, shown plainly and never as a warning:
-              a passed date is not "overdue" (PM 2026-12-07 - the plan's
-              own copy says timings are suggestions, not deadlines). */}
-          {step.targetDate && !isDone && (
-            <span className="muted" style={{ fontSize: 11 }}>by {dayMonth(step.targetDate)}</span>
-          )}
-        </span>
-      </button>
+            ✕
+          </button>
+        </form>
+      </div>
 
       {open && (
         <div style={{ padding: "0 14px 14px", display: "flex", flexDirection: "column", gap: 10, fontSize: 13, lineHeight: 1.6 }}>

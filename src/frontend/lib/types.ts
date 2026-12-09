@@ -433,6 +433,11 @@ export interface PlanStep {
   /** Fractional positions let a custom step sit exactly before the item the
    *  person chose without renumbering anything. */
   createdAt?: string;
+  /** The person deleted this to do (PM 2026-12-09, verbatim: "Show a small
+   *  'x' clicking which user can delete the suggested to do item."). Soft:
+   *  the row stays (so provisioning never re-seeds a deleted plan), and the
+   *  plan view simply stops showing it. */
+  removedAt?: string | null;
   /** The date the person wants this done by, YYYY-MM-DD, or null.
    *
    *  PM 2026-12-07: "user can also specify any time duration. Say for
