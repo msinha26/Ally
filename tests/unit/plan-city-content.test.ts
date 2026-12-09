@@ -57,13 +57,16 @@ describe("no city's data is seeded any more (PM rule 2026-12-09)", () => {
   });
 
   test("the plan view names the person's city, never another city's data", async () => {
-    /* The account's city is Bengaluru until onboarding says otherwise, so
-       the plan INFORMS about Bengaluru by name - but from the fetched
-       content and the live registry, not from seeded specifics. */
+    /* PM rule 2026-12-09, verbatim: "Remove ALL the seeded Bangalore data
+       from the Plan screen. Only show data fror the city the user moved
+       to." A fresh account has not named a city yet, so it has NO city:
+       the plan says "your city" and shows no other city's name. */
     const view = store.planView();
+    const seen = JSON.stringify(view);
+    assert.doesNotMatch(seen, /Bengaluru/, "the plan still names the seeded city");
     const card = view.info.find((i) => /Getting around/.test(i.title))!;
-    assert.equal(card.title, "Getting around Bengaluru");
-    assert.equal(card.source.name, "Ally checked content, Bengaluru");
+    assert.equal(card.title, "Getting around your city");
+    assert.equal(card.source.name, "Ally checked content, your city");
     assert.equal(card.source.lastCheckedAt, seed.TODAY());
     /* A person who moved to Pune is informed about Pune, and Bengaluru is
        gone from their screen entirely. */
@@ -172,19 +175,22 @@ describe("the model's reply is judged (the sanitizer)", () => {
 
 describe("a fact answer names the person's city, never a seeded other city", () => {
   /* PM rule 2026-12-09, verbatim: "Only the city where the user moved in
-     MUST be shown". The ask flow's fact answers used to cite a hardcoded
-     "Ally checked content, Bengaluru" for everyone; they now cite the
-     person's own city (the account's city until onboarding says
-     otherwise), with today's checked date and their city's fetched text. */
+     MUST be shown" and "Remove ALL the seeded Bangalore data from the
+     Plan screen. Only show data fror the city the user moved to." The
+     ask flow's fact answers used to cite a hardcoded "Ally checked
+     content, Bengaluru" for everyone; they now cite the person's own
+     city (or "your city" until onboarding names it), with today's
+     checked date. */
   test("the answer's source is the person's own city, checked today", async () => {
-    await areas.getAreas(); /* offline: Bengaluru degrades to its continuity areas */
+    await areas.getAreas(); /* offline: the registry degrades to its continuity areas */
     store.applyOnboardingAnswers({ home_area: "HSR Layout" }, "");
     const { request } = await store.createRequest({ questionText: "how do I open an electricity account", areaId: "area-kora" });
     assert.equal(request.status, "answered");
     const a = request.answer![0];
-    assert.equal(a.source.name, "Ally checked content, Bengaluru"); /* this account's city is Bengaluru */
+    /* This account has not named a city: no city name is shown at all. */
+    assert.equal(a.source.name, "Ally checked content, your city");
     assert.equal(a.source.date, seed.TODAY());
-    assert.doesNotMatch(a.text, /BESCOM/, "the seeded provider is gone from the answer");
+    assert.doesNotMatch(`${a.text} ${a.source.name}`, /Bengaluru|BESCOM/, "a fact answer still names the seeded city");
   });
 
   test("no hardcoded city name survives in the fact path", () => {

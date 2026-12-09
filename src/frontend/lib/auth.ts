@@ -98,7 +98,15 @@ function newcomerFor(email: string): User {
     email,
     displayName,
     initials: displayName.replace(/[^a-zA-Z]/g, "").slice(0, 2).toUpperCase() || "AL",
-    cityId: "city-blr",
+    /* PM rule 2026-12-09, verbatim: "Remove ALL the seeded Bangalore data
+       from the Plan screen. Only show data fror the city the user moved
+       to." A fresh account has not named a city yet, so it has NO city:
+       nothing (the plan above all) may assume Bengaluru for them. The
+       onboarding answer sets the city; until then every surface says
+       "your city" and shows no other city's data. The areas registry
+       still falls back to its continuity list behind the scenes so the
+       app works before onboarding, but no city NAME is shown from it. */
+    cityId: null,
     homeAreaId: null,
     anchorAreaId: null,
     searchAreaId: null,

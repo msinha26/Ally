@@ -100,7 +100,11 @@ export interface User {
   email: string;
   displayName: string;
   initials: string;
-  cityId: string;
+  /** The city the person moved to, set by their own onboarding answer.
+   *  null until they name it: nothing may assume a city for them (PM rule
+   *  2026-12-09, verbatim: "Remove ALL the seeded Bangalore data from the
+   *  Plan screen. Only show data fror the city the user moved to."). */
+  cityId: string | null;
   homeAreaId: string | null;
   anchorAreaId: string | null;
   /** The area Curated for you, Essentials and the next question all search.
