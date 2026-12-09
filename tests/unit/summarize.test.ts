@@ -122,13 +122,20 @@ describe("sanitizeSummaries: no picked eating preference may be dropped", () => 
     assert.ok(r!.summaryPrivate.includes("Food-wise, you're south indian, north indian, thai and continental."), r!.summaryPrivate);
   });
 
-  test("a model summary that already says every option passes unchanged", () => {
+  test("a model summary that already says every option passes with every sentence on its own row", () => {
     const complete = {
       ...dropped,
       summary_private: "You are Aarav.\n\nFood-wise, you're south indian, north indian, thai and continental. Your weekends are napping and games.",
     };
     const r = sanitizeSummaries(complete, many);
     assert.ok(r);
-    assert.equal(r!.summaryPrivate, complete.summary_private, "nothing is appended when the model said it all");
+    /* PM rule 2026-12-09, verbatim: "Every sentence in the profile must
+       start in a new row". Nothing is appended when the model said it all,
+       but the layout is the rule: one sentence per row. */
+    assert.equal(
+      r!.summaryPrivate,
+      "You are Aarav.\nFood-wise, you're south indian, north indian, thai and continental.\nYour weekends are napping and games.",
+      "nothing appended, every sentence on its own row",
+    );
   });
 });

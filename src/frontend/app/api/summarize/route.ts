@@ -43,7 +43,8 @@ function writerSchema() {
           type: "string",
           description:
             '"How Ally sees you" — to the person, complete natural sentences, ' +
-            "short paragraphs separated by \\n\\n, at most 4000 characters. Built only " +
+            "every sentence on its own line (a single \\n after each sentence, a blank line " +
+            "between themes, PM rule 2026-12-09), at most 4000 characters. Built only " +
             "from the answers in this message.",
         },
         summary_public: {

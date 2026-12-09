@@ -396,7 +396,10 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (!isNew && a.helper_role && HELPER_LINE[a.helper_role]) rules.push(HELPER_LINE[a.helper_role]);
   if (rules.length) paragraphs.push(rules);
 
-  return paragraphs.filter((p) => p.length).map((p) => p.join(" "));
+  /* PM rule 2026-12-09, verbatim: "Every sentence in the profile must
+     start in a new row". Each sentence is its own row: a paragraph is a
+     block of rows, not a run-on line. */
+  return paragraphs.filter((p) => p.length).map((p) => p.join("\n"));
 }
 
 /** The public summary: the person's own voice, "I am…", complete sentences. */

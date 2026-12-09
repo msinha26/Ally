@@ -107,6 +107,18 @@ function cityNamed(text: string, answers: Record<string, string>): boolean {
   return m.every((c) => allowed.has(c.toLowerCase()));
 }
 
+/** PM rule 2026-12-09, verbatim: "Every sentence in the profile must
+ *  start in a new row". Whatever the model wrote, the private summary
+ *  comes back one sentence per row; a run-on paragraph never reaches the
+ *  screen. This is formatting, never content: no word is changed. */
+function sentenceRows(text: string): string {
+  return text
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
 /** Judge a model reply. Returns the sanitized texts when every rule
     holds, or null when anything is off-spec — the caller then uses the
     deterministic composition. No repair, no partial credit. */
@@ -116,7 +128,7 @@ export function sanitizeSummaries(
 ): Summaries | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  const priv = typeof r.summary_private === "string" ? r.summary_private.trim() : "";
+  const priv = typeof r.summary_private === "string" ? sentenceRows(r.summary_private.trim()) : "";
   const pub = typeof r.summary_public === "string" ? r.summary_public.trim() : "";
   if (!priv || !pub) return null;
   if (priv.length > MAX_PRIVATE || pub.length > MAX_PUBLIC) return null;
