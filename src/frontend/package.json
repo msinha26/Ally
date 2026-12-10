@@ -2,6 +2,7 @@
   "name": "ally-frontend",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Ally — an AI companion for a newcomer's first 90 days. Responsive web app for phone, tablet and laptop.",
   "scripts": {
     "predev": "node --experimental-strip-types scripts/check-jsx.ts",
