@@ -1210,7 +1210,7 @@ export default function OnboardingPage() {
                     const picked = Array.from(e.target.selectedOptions).map((o) => o.value);
                     /* PM rule 2026-12-09: MAX 5 AREAS. "Not sure yet"
                        is the whole answer or nothing - it never rides
-                       alongside a real area. */}
+                       alongside a real area. */
                     let next = picked.filter(Boolean);
                     if (next.includes("Not sure yet")) {
                       const reals = next.filter((v) => v !== "Not sure yet");

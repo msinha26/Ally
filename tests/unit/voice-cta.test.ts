@@ -59,8 +59,17 @@ test("the spoken words land in the answer box, just the way the user has spoken"
 });
 
 test("the analysis runs at Next, not live: the answer is judged only when the person moves on", () => {
-  if (!bare(page).includes("commit(current.trim())"))
+  /* The Next button is the only committer. The pin asserts that behaviour, not
+     one exact spelling: commit(null) for an empty optional answer is the skip
+     machinery retained by the 2026-12-09 "no Skip button" rule, so the handler
+     reads commit(current.trim() === "" && !q.mandatory ? null : current.trim()).
+     What must never change is that Next, and nothing live, hands the trimmed
+     answer to commit. */
+  const next = bare(page).match(/onClick=\{\(\) => commit\(([^\n]*)\)\}/);
+  if (!next || !next[1].includes("current.trim()"))
     throw new Error("the Next button must commit the answer for analysis");
+  if (/onChange=\{[^}]*commit\(/.test(bare(page)))
+    throw new Error("the answer must be judged at Next only, never live as the person types");
   if (!bare(page).includes("clarifyAnswer"))
     throw new Error("the committed answer is read by the AI review, the only reader of an answer");
 });

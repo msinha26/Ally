@@ -274,7 +274,11 @@ export async function POST(request: Request) {
       const inferred = inferAskedKey(askedPrompt, remaining);
       if (inferred) turn = { ...turn, captured_key: inferred };
     }
-    const capQ = turn.captured_key ? remaining.find((q) => q.key === turn.captured_key) : undefined;
+    /* capKey is held in a const because `turn` is a let: TypeScript drops its
+       non-null narrowing inside the find() closure, and reading the key once
+       is also what the check below means. */
+    const capKey = turn.captured_key;
+    const capQ = capKey ? remaining.find((q) => q.key === capKey) : undefined;
     if (turn.captured && capQ?.options?.length && !capQ.multi
         && !capQ.options.includes(turn.captured)) {
       turn = { ...turn, captured: null, captured_key: null, unclear: true };

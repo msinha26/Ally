@@ -173,3 +173,32 @@ export function walk(dir: string): string[] {
   }
   return out;
 }
+
+/* The authoritative pass. check() above is a bracket/tag counter, and a
+   counter is structurally blind to a whole class of real compile errors:
+   on 2026-12-10 app/onboarding/page.tsx closed a block comment INSIDE an
+   onChange body with a close-comment followed by a brace - the JSX-child
+   comment idiom, which is correct only for a comment that is itself a JSX
+   child. That stray brace closed the arrow body early, so the rest of the
+   element parsed as JSX text and `next dev` failed with "Unexpected token
+   `div`. Expected jsx identifier" - yet the brace totals still balanced,
+   so check() returned clean and the guard reported "75 .tsx files parse
+   clean" while head was genuinely broken. parse() asks the real
+   TypeScript parser instead, so the guard can no longer give a false
+   all-clear. The counter is kept because its messages name the offending
+   tag and line. */
+export async function parse(src: string, file: string): Promise<string | null> {
+  const ts = (await import("typescript")).default;
+  const { diagnostics } = ts.transpileModule(src, {
+    fileName: file.endsWith(".tsx") ? file : `${file}.tsx`,
+    reportDiagnostics: true,
+    compilerOptions: { jsx: ts.JsxEmit.Preserve, target: ts.ScriptTarget.ESNext },
+  });
+  const syntactic = (diagnostics ?? []).filter((d) => d.category === ts.DiagnosticCategory.Error);
+  if (syntactic.length === 0) return null;
+  const d = syntactic[0];
+  const where = d.file && d.start !== undefined
+    ? `line ${d.file.getLineAndCharacterOfPosition(d.start).line + 1}`
+    : "unknown line";
+  return `${where}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`;
+}
