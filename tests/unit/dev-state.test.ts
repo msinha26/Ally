@@ -18,8 +18,16 @@ const DEV = F("lib", "devState.ts");
 const STORE = F("lib", "store.ts");
 
 describe("the dev store snapshot", () => {
-  test("the store loads it before building an empty one", () => {
-    assert.match(STORE, /loadDevState<State>\(\) \?\? build\(\)/);
+  test("the store loads it, hydrated over fresh defaults, before building an empty one", () => {
+    /* PM 2026-12-10: a snapshot written before a newer key existed must
+       not break the boot (the dev server's GET /plan 500), and the
+       signed-up account must still survive the boot (PM 2026-12-08), so
+       the loaded snapshot is merged over the fresh build: its own keys
+       win, predated keys get the defaults. */
+    assert.match(STORE, /loadDevState<Partial<State>>\(\)/);
+    assert.match(STORE, /loaded \? hydrateLoadedState\(loaded\) : build\(\)/);
+    assert.match(STORE, /export function hydrateLoadedState\(loaded: Partial<State>\): State/);
+    assert.match(STORE, /return \{ \.\.\.build\(\), \.\.\.loaded \};/);
     assert.match(STORE, /startDevStateSnapshots\(\(\) => g\.__allyState\)/);
   });
 

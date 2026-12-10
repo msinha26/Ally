@@ -187,14 +187,38 @@ function build(): State {
    process, lib/persist.ts never reads back, so every sign-up died with
    the server. See lib/devState.ts for the snapshot and its guards. */
 const g = globalThis as unknown as { __allyState?: State };
-if (!g.__allyState) g.__allyState = loadDevState<State>() ?? build();
+if (!g.__allyState) {
+  /* PM 2026-12-10, dev-server log on GET /plan: "TypeError: Cannot read
+     properties of undefined (reading 'find')" at ensureCityPlanContent.
+     The snapshot on disk was written before the cityPlanContent key
+     existed and VERSION never moved, so the boot accepted a state missing
+     the key and the plan page 500'd. Guard two, beside the version guard:
+     every missing top-level key is filled from the fresh build, so a
+     stale snapshot can never break a boot while the account itself
+     survives (PM 2026-12-08: login must survive a restart). */
+  const loaded = loadDevState<Partial<State>>();
+  g.__allyState = loaded ? hydrateLoadedState(loaded) : build();
+}
 startDevStateSnapshots(() => g.__allyState);
 export const db = (): State => g.__allyState!;
+
+/** A snapshot written by an older build, laid over the current defaults:
+ *  every key the snapshot has wins (the accounts, the plans, all of it),
+ *  every key it predates gets the fresh default, so the result never
+ *  misses a top-level key. */
+export function hydrateLoadedState(loaded: Partial<State>): State {
+  return { ...build(), ...loaded };
+}
 
 /** A clean store. Used by every test, and by nothing in the app. */
 export function resetStore(): void {
   g.__allyState = build();
 }
+
+/* PM 2026-12-10: the dev-server /plan crash quoted above. Even with the
+   boot merge, a state that lost this key any other way must not 500 the
+   plan, so every read goes through here and starts from an empty list. */
+const cityPlanRecords = (): CityPlanContentRecord[] => db().cityPlanContent ?? [];
 
 const id = (p: string) => `${p}-${db().seq++}`;
 const nowIso = () => new Date().toISOString();
@@ -418,7 +442,7 @@ export function routeRequest(question: string): {
     return { label: "ask_locals", needsLocalJudgement: true, reason: "needs local judgement" };
   }
   if (/\b(where|how|what|which|when|cost|fare|procedure|register|document)\b/.test(q) &&
-      !/\b(cafe|café|coffee|gym|park|library|eat|dinner|lunch|breakfast|place to work)\b/.test(q)) {
+      !/\b(cafe|café|coffee|gym|park|library|eat|dinner|lunch|breakfast|place to work|food|dosa|idli|restaurant|snack|meal|takeaway)\b/.test(q)) {
     return { label: "fact", needsLocalJudgement: false, reason: "a practical question" };
   }
   return { label: "places", needsLocalJudgement: false, reason: "asks for somewhere to go" };
@@ -625,7 +649,7 @@ async function answerFromCheckedContent(req: AllyRequest): Promise<void> {
   const userId = actingUserId();
   const today = seed.TODAY();
   const cityName = myCityNameOf(userId);
-  const record = db().cityPlanContent.find((r) => r.userId === userId && r.asOf === today);
+  const record = cityPlanRecords().find((r) => r.userId === userId && r.asOf === today);
   const q = req.questionText.toLowerCase();
   const item = seed.contentItems.find(
     (c) => q.split(/\s+/).some((w) => w.length > 3 && c.title.toLowerCase().includes(w)) ||
@@ -2192,13 +2216,13 @@ export async function ensureCityPlanContent(): Promise<void> {
   const u = db().users.find((x) => x.id === userId);
   const cityId = u?.cityId ?? "";
   const today = seed.TODAY();
-  const existing = db().cityPlanContent.find(
+  const existing = cityPlanRecords().find(
     (r) => r.userId === userId && r.cityId === cityId && r.asOf === today,
   );
   if (existing) return;
   const cityName = myCityNameOf(userId);
   const { asOf, items } = await planContent.fetchCityPlanContent(cityName, today);
-  const rest = db().cityPlanContent.filter((r) => !(r.userId === userId && r.cityId === cityId));
+  const rest = cityPlanRecords().filter((r) => !(r.userId === userId && r.cityId === cityId));
   db().cityPlanContent = [...rest, { userId, cityId, asOf, items }];
 }
 
@@ -2234,7 +2258,7 @@ export function planView() {
   const userId = actingUserId();
   const today = seed.TODAY();
   const cityName = myCityNameOf(userId);
-  const record = db().cityPlanContent.find((r) => r.userId === userId);
+  const record = cityPlanRecords().find((r) => r.userId === userId);
   const fetched = record && record.asOf === today ? record.items : null;
   /* What the source line says the content was checked: today's fetch, or
      today itself while the fetch has not run (the page awaits it first).
