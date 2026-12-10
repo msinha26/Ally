@@ -54,8 +54,15 @@ test("the mic exists on Tell Me About Yourself alone - no other screen, no other
 test("the spoken words land in the answer box, just the way the user has spoken", () => {
   if (!/onTranscript=\{\(text\) =>/.test(page))
     throw new Error("the mic's transcript must be handed straight into the answer state");
-  if (!/setDraft\(\(d\) => \(d\.trim\(\) \? `\$\{d\.trim\(\)\} \$\{text\}` : text\)\)/.test(page))
-    throw new Error("the transcript must populate the Tell Me About Yourself text box verbatim, joining (never discarding) what was typed");
+  /* CHANGED 2026-12-10: the join is a NEWLINE, not a space. PM rule,
+     verbatim: "If the user adds or speaks anything new using the mic
+     again, those texts will be added below." One row per mic press - a
+     transcript carries no punctuation to split on, so the row break is
+     where the person actually stopped speaking. What this pin has always
+     defended is unchanged: the transcript goes in verbatim, and whatever
+     was already in the box is joined, never discarded. */
+  if (!/setDraft\(\(d\) => \(d\.trim\(\) \? `\$\{d\.trim\(\)\}\\n\$\{text\}` : text\)\)/.test(page))
+    throw new Error("the transcript must populate the Tell Me About Yourself text box verbatim, each burst on its own row below what was typed");
 });
 
 test("the analysis runs at Next, not live: the answer is judged only when the person moves on", () => {

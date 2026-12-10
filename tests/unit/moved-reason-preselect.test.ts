@@ -55,13 +55,21 @@ describe("a move reason she already gave comes back selected (PM rule 2026-12-09
     assert.equal(
       sanitizeExtracted({ moved_reason: "Something else" }, {}).moved_reason,
       "other");
+    /* CHANGED 2026-12-10, deliberately. These two asserted the collapse
+       into "other" on the premise named here at the time - "the database
+       enum has four codes" - and that premise was the defect: four codes
+       for six chips left these two reachable by no answer at all, so the
+       clarifier returned null and the screen preselected nothing. The
+       enum now carries one code per chip (types.ts, persist.ts, the
+       clarify schema and supabase-schema.sql all widened together), so
+       each of these keeps its own answer. */
     assert.equal(
       sanitizeExtracted({ moved_reason: "I'm a homemaker, not working right now" }, {}).moved_reason,
-      "other",
-      "the database enum has four codes; homemaking is the other code");
+      "homemaker",
+      "homemaking is its own code now, and lights its own chip");
     assert.equal(
       sanitizeExtracted({ moved_reason: "I'm here on a staycation or travelling" }, {}).moved_reason,
-      "other");
+      "staycation");
   });
 
   test("the pinned code lights its chip through the existing chain", () => {
@@ -82,5 +90,76 @@ describe("a move reason she already gave comes back selected (PM rule 2026-12-09
       "a phrase that is not a code or a chip is dropped, never guessed");
     assert.equal(sanitizeExtracted({ moved_reason: "transfer" }, { moved_reason: "study" } as never).moved_reason,
       undefined, "an already-stored answer is never overwritten");
+  });
+});
+
+/* PM report 2026-12-10, on the "Which of these best describes you?" screen
+   with nothing selected, verbatim: "The user had already answered this
+   question using speech to text in the tell me about yourself. That answer
+   should have been that option should have been selected here."
+
+   THE ROOT CAUSE, and it is not the chain the 2026-12-09 pass repaired:
+   the screen offers SIX chips and the clarifier enum defined FOUR codes.
+   "I'm here on a staycation or travelling" and "I'm a homemaker, not
+   working right now" had no code at all, so a person who said either one
+   left the model with no honest value to return - and, exactly as the
+   app's own rule requires, it returned null rather than guessing, which
+   preselects NOTHING. Confirmed against the live model on 2026-12-10:
+   "I am here on a long staycation travelling around for a few months" and
+   "I am not working at the moment I look after the house and family" both
+   came back moved_reason: null, while the four covered reasons all pinned.
+
+   The test above walked codes to chips, which is why this was invisible:
+   every code did light a real chip. These walk CHIPS TO CODES, the
+   direction that catches a chip no answer can ever reach. */
+describe("every chip on the screen can be preselected (PM report 2026-12-10)", () => {
+  const CODES = ["job", "transfer", "study", "staycation", "homemaker", "other"];
+
+  test("every chip is reachable from some code", () => {
+    const unreachable = CHIPS.filter(
+      (chip) => !CODES.some((code) =>
+        storedAsOption("moved_reason", sanitizeExtracted({ moved_reason: code }, {}).moved_reason ?? "") === chip));
+    assert.deepEqual(unreachable, [],
+      "a chip no code reaches is a chip that can never come back selected");
+  });
+
+  test("the two chips the PM's report names pin and light their own chip", () => {
+    assert.equal(sanitizeExtracted({ moved_reason: "staycation" }, {}).moved_reason, "staycation");
+    assert.equal(storedAsOption("moved_reason", "staycation"),
+      "I'm here on a staycation or travelling");
+    assert.equal(sanitizeExtracted({ moved_reason: "homemaker" }, {}).moved_reason, "homemaker");
+    assert.equal(storedAsOption("moved_reason", "homemaker"),
+      "I'm a homemaker, not working right now");
+  });
+
+  test("code and chip are a round trip, so neither list can drift from the other", () => {
+    for (const chip of CHIPS) {
+      const code = sanitizeExtracted({ moved_reason: chip }, {}).moved_reason;
+      assert.ok(code, `the chip sentence "${chip}" must pin a code`);
+      assert.equal(storedAsOption("moved_reason", code!), chip,
+        `"${chip}" must round-trip through its code`);
+    }
+  });
+
+  test("the clarifier enum offers the model exactly these codes", () => {
+    const route = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
+      "app", "api", "clarify", "route.ts"), "utf8");
+    const block = route.slice(route.indexOf("moved_reason: {"));
+    const enumLine = block.slice(0, block.indexOf("}"));
+    for (const code of CODES)
+      assert.ok(enumLine.includes(`"${code}"`),
+        `the model cannot return ${code} unless the enum offers it`);
+  });
+
+  test("the enum's description no longer contradicts the chip it maps to", () => {
+    const route = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
+      "app", "api", "clarify", "route.ts"), "utf8");
+    const block = route.slice(route.indexOf("moved_reason: {"), route.indexOf("moved_with: {"));
+    /* It used to read "'other' anything else including a spouse's or
+       family's move" while MOVED_REASON_CHIP maps transfer - not other -
+       to the spouse's-job chip, so the description steered the model at
+       the wrong chip. */
+    assert.ok(!/other'? anything else including a spouse/.test(block),
+      "the description must not send a spouse's move to 'other'");
   });
 });

@@ -544,19 +544,20 @@ function inTheirWords(s: string): string {
 const NO_ARTICLE = new Set(["Currently not working", "Retired"]);
 
 /** The move reason is stored as a CODE, never as the chip's sentence
-    (the clarifier schema's four-value union). "Why you're here: transfer."
+    (the clarifier schema's union, one code per chip). "Why you're here: transfer."
     printed the code at the person (PM 2026-12-07). */
 /* PM rule 2026-12-09: the review's answer for moved_reason, in EITHER
    form - the code or the chip sentence - to the code the store keeps.
    Closed set, defined by the app's own chips; anything else is absent
    and dropped, never guessed. */
 const MOVED_REASON_CODE: Record<string, string> = {
-  job: "job", transfer: "transfer", study: "study", other: "other",
+  job: "job", transfer: "transfer", study: "study",
+  staycation: "staycation", homemaker: "homemaker", other: "other",
   "I moved for a job": "job",
   "I moved for my spouse's job": "transfer",
   "I moved for my studies": "study",
-  "I'm here on a staycation or travelling": "other",
-  "I'm a homemaker, not working right now": "other",
+  "I'm here on a staycation or travelling": "staycation",
+  "I'm a homemaker, not working right now": "homemaker",
   "Something else": "other",
 };
 
@@ -564,6 +565,8 @@ const MOVED_REASON_LINE: Record<string, string> = {
   job: "You moved here for work.",
   transfer: "You moved here because of a transfer.",
   study: "You moved here to study.",
+  staycation: "You're here on a staycation or travelling.",
+  homemaker: "You're a homemaker, not working right now.",
 };
 
 /** The four things the move-with question offers. Anything else is the

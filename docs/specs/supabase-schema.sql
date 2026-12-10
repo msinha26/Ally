@@ -61,7 +61,10 @@ create type id_check_status      as enum ('submitted', 'passed', 'failed', 'esca
 
 -- profile
 create type answer_modality      as enum ('typed', 'spoken');
-create type moved_reason         as enum ('job', 'transfer', 'study', 'other');
+-- One value per chip on the moved_reason screen (PM report 2026-12-10): four
+-- codes for six chips left a staycation and a homemaker with no code, so the
+-- clarifier returned null and the screen preselected nothing.
+create type moved_reason         as enum ('job', 'transfer', 'study', 'staycation', 'homemaker', 'other');
 create type stay_length          as enum ('short', 'long', 'unsure');
 create type moved_with           as enum ('alone', 'family', 'family_later');
 create type learning_source      as enum ('feedback', 'review', 'checkin', 'rhythm');

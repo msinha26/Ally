@@ -150,12 +150,21 @@ function extractionSchema(areaNames: string[]) {
            reason was lost every time it was recognised. */
         moved_reason: {
           type: ["string", "null"],
-          enum: ["job", "transfer", "study", "other", null],
+          enum: ["job", "transfer", "study", "staycation", "homemaker", "other", null],
+          /* One code per chip on the screen (PM report 2026-12-10). It used
+             to offer four codes for six chips, and to describe 'other' as
+             "including a spouse's or family's move" while the chip map
+             sends a spouse's move to 'transfer' - so a staycation or a
+             homemaker had nothing to return at all and the model honestly
+             returned null, which preselects NOTHING. Each description now
+             names the chip it lights. */
           description:
             "WHY they are moving, as a code, only if the answer says: " +
-            "'job' their own job, 'transfer' their own posting moved, " +
-            "'study' studies, 'other' anything else including a spouse's or " +
-            "family's move. Null when the answer does not say.",
+            "'job' their own job (their own transfer or posting included), " +
+            "'transfer' a spouse's or partner's job moved them, " +
+            "'study' studies, 'staycation' here on a staycation or " +
+            "travelling, 'homemaker' a homemaker not working right now, " +
+            "'other' any other reason. Null when the answer does not say.",
         },
         moved_with: {
           type: ["string", "null"],

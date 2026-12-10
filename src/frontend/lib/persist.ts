@@ -156,7 +156,7 @@ export async function persistAnswerColumns(
     meetingPeople?: string | null;
     languages?: Array<{ code: string; level: string }>;
     maritalStatus?: string | null;
-    movedReason?: "job" | "transfer" | "study" | "other" | null;
+    movedReason?: "job" | "transfer" | "study" | "staycation" | "homemaker" | "other" | null;
     movedWith?: string | null;
     stayLength?: string | null;
     hasPlace?: boolean | null;

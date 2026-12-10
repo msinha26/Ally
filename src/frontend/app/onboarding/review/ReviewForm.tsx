@@ -12,7 +12,7 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
-import { buildParagraphs, buildPublic } from "@/lib/profileText";
+import { buildParagraphs, buildPublic, sentenceRows } from "@/lib/profileText";
 import { clearOnboardingDraft } from "@/lib/onboardingDraft";
 
 export function ReviewForm() {
@@ -25,8 +25,12 @@ export function ReviewForm() {
     answers = {};
   }
 
-  const [paragraphs, setParagraphs] = useState<string[]>(buildParagraphs(answers));
-  const [publicSummary, setPublicSummary] = useState(buildPublic(answers));
+  /* PM rule 2026-12-10: every sentence starts on a new row, in the
+     profile and in the summary alike - on the text the screen opens
+     with AND on whatever the writer sends back below. */
+  const [paragraphs, setParagraphs] = useState<string[]>(
+    sentenceRows(buildParagraphs(answers).join("\n\n")).split(/\n{2,}/));
+  const [publicSummary, setPublicSummary] = useState(sentenceRows(buildPublic(answers)));
   const [showPublic, setShowPublic] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -46,8 +50,8 @@ export function ReviewForm() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { summaryPrivate?: string; summaryPublic?: string } | null) => {
         if (!alive || dirty || !data?.summaryPrivate || !data.summaryPublic) return;
-        setParagraphs(data.summaryPrivate.split(/\n{2,}/));
-        setPublicSummary(data.summaryPublic);
+        setParagraphs(sentenceRows(data.summaryPrivate).split(/\n{2,}/));
+        setPublicSummary(sentenceRows(data.summaryPublic));
       })
       .catch(() => {
         /* The deterministic text is already on screen; nothing to do. */

@@ -439,3 +439,61 @@ function buildPublic(a: Record<string, string>): string {
 
 
 export { buildParagraphs, buildPublic };
+
+/* PM rule 2026-12-10: the profile screen shows "the profile data
+   information, where every sentence will start with a new row, and a
+   summary section where again every sentence will start with a new row."
+
+   Prose only. A speech transcript is NOT run through this: it usually
+   arrives with no punctuation at all, so there is nothing to split on,
+   and inventing breaks would stop it being the person's words "as is"
+   (the mic puts each burst on its own row instead). What this lays out
+   is the model-written profile and summary, which do have punctuation.
+
+   Three things must never be mistaken for the end of a sentence: a
+   decimal ("Rs. 2.5 lakh"), an abbreviation ("Pvt. Ltd."), and an
+   initial ("J. K."). A split there would cut a sentence in half, which
+   is worse than not splitting at all. */
+const NEVER_ENDS_A_SENTENCE = new Set([
+  "rs", "pvt", "ltd", "inc", "co", "mr", "mrs", "ms", "dr", "prof",
+  "st", "jr", "sr", "no", "vs", "etc", "approx", "dept", "est",
+  "e.g", "i.e", "a.m", "p.m",
+]);
+
+function rowsOf(row: string): string {
+  const out: string[] = [];
+  let start = 0;
+  for (let i = 0; i < row.length; i += 1) {
+    const c = row[i];
+    if (c !== "." && c !== "!" && c !== "?") continue;
+    /* A sentence ends only where the next one visibly begins: whitespace
+       then a capital or an opening quote. "2.5" and "a.m." fail here. */
+    const ahead = /^\s+["'“‘]?[A-Z]/.exec(row.slice(i + 1));
+    if (!ahead) continue;
+    if (c === ".") {
+      const before = row.slice(start, i);
+      const lastWord = (before.match(/([A-Za-z.]+)$/)?.[1] ?? "").toLowerCase();
+      /* An abbreviation, or a single letter, which is an initial. */
+      if (NEVER_ENDS_A_SENTENCE.has(lastWord) || /^[a-z]$/.test(lastWord)) continue;
+    }
+    out.push(row.slice(start, i + 1).trim());
+    start = i + 1 + (row.slice(i + 1).match(/^\s*/)?.[0].length ?? 0);
+    i = start - 1;
+  }
+  const tail = row.slice(start).trim();
+  if (tail) out.push(tail);
+  return out.join("\n");
+}
+
+/** The text with one sentence per row. Blank lines between paragraphs are
+ *  kept, rows already on their own line are left alone, and running it a
+ *  second time changes nothing. */
+export function sentenceRows(text: string): string {
+  if (!text.trim()) return "";
+  return text
+    .split(/\n{2,}/)
+    .map((para) =>
+      para.split("\n").map((r) => rowsOf(r.trim())).filter((r) => r !== "").join("\n"))
+    .filter((p) => p !== "")
+    .join("\n\n");
+}

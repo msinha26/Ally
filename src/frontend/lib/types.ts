@@ -206,7 +206,10 @@ export interface Profile {
   personality: { initiative: "low" | "medium" | "high"; socialEnergy: "introvert" | "ambivert" | "extrovert"; pace: "slow" | "steady" | "fast" };
   budgetDefaultMinor: number | null;
   currency: string;
-  movedReason: "job" | "transfer" | "study" | "other" | null;
+  /* One value per chip on the moved_reason screen (PM report 2026-12-10).
+     It was four for six chips, so a staycation and a homemaker had no code,
+     the clarifier could return none, and the screen preselected nothing. */
+  movedReason: "job" | "transfer" | "study" | "staycation" | "homemaker" | "other" | null;
   stayLength: "short" | "long" | "unsure" | null;
   movedWith: "alone" | "family" | "family_later" | null;
   fromAbroad: boolean;

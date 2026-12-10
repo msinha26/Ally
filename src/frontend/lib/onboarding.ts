@@ -1351,8 +1351,9 @@ export const QUESTIONS: Question[] = [
  * A chip is selected by an exact string match against the stored answer,
  * and two questions can never satisfy it:
  *
- *   moved_reason stores a CODE - "job" | "transfer" | "study" | "other"
- *   - because the clarifier's schema is a four-value union and the chips
+ *   moved_reason stores a CODE - one per chip, "job" | "transfer" |
+ *   "study" | "staycation" | "homemaker" | "other"
+ *   - because the clarifier's schema is a code union and the chips
  *   are whole sentences. "transfer" matches no chip, ever.
  *
  *   moved_with stores the person's OWN WORDS ("my husband and two
@@ -1363,8 +1364,8 @@ export const QUESTIONS: Question[] = [
  * something they have already answered, with nothing selected, which is
  * exactly what they reported.
  *
- * The code mapping below is CLOSED and documented: four codes, four
- * chips, written once here rather than guessed at the screen. Free text
+ * The code mapping below is CLOSED and documented: one code per chip,
+ * written once here rather than guessed at the screen. Free text
  * is NOT mapped - guessing that "my husband and two kids" means "With
  * family" is a deterministic read of their words (PM rule 2026-12-04),
  * and the screen shows their own words as their own chip instead. */
@@ -1372,6 +1373,8 @@ const MOVED_REASON_CHIP: Record<string, string> = {
   job: "I moved for a job",
   transfer: "I moved for my spouse's job",
   study: "I moved for my studies",
+  staycation: "I'm here on a staycation or travelling",
+  homemaker: "I'm a homemaker, not working right now",
   other: "Something else",
 };
 

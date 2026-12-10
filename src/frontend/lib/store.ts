@@ -3286,33 +3286,39 @@ export function applyOnboardingAnswers(
   const spendDigits = answers.spend_max?.replace(/[^0-9]/g, "");
   if (spendDigits) p.budgetDefaultMinor = Math.round(parseInt(spendDigits, 10) * 100);
   /* The move reason: a known option, or a "Something else — " answer. */
-  /* movedReason is a four-value union ("job" | "transfer" | "study" |
-     "other"), but the question's chips are sentences ("I moved for a
-     job"). The raw sentence was being assigned straight into the union,
+  /* movedReason is a code union, one value per chip ("job" | "transfer" |
+     "study" | "staycation" | "homemaker" | "other"), but the question's
+     chips are sentences ("I moved for a job"). The raw sentence was being assigned straight into the union,
      so the field held a value its own type forbids - harmless only
      because nothing reads it yet, and a corrupt column the moment the
      mirror gains one. Mapped here instead.
 
      The person's own wording is NOT lost: it stays verbatim in
-     onboarding_answers and in both summaries. Note "I moved for my
-     spouse's job" maps to "other" because the union has no value for
-     it - widening the union is a product decision, not a mapping one. */
-  const MOVED_REASON: Record<string, "job" | "transfer" | "study" | "other"> = {
+     onboarding_answers and in both summaries.
+
+     PM report 2026-12-10 made the product decision this comment used to
+     defer ("widening the union is a product decision, not a mapping
+     one"): the union now carries ONE VALUE PER CHIP, so a spouse's move,
+     a staycation and a homemaker each keep their own answer instead of
+     collapsing into "other". That collapse was not only lossy here - it
+     left two chips with no code at all, so the clarifier had nothing
+     honest to return and the screen preselected nothing. */
+  const MOVED_REASON: Record<string, "job" | "transfer" | "study" | "staycation" | "homemaker" | "other"> = {
     "I moved for a job": "job",
     "I moved for my studies": "study",
-    "I moved for my spouse's job": "other",
-    "I'm here on a staycation or travelling": "other",
-    "I'm a homemaker, not working right now": "other",
+    "I moved for my spouse's job": "transfer",
+    "I'm here on a staycation or travelling": "staycation",
+    "I'm a homemaker, not working right now": "homemaker",
   };
   if (answers.moved_reason && answers.moved_reason !== "Something else") {
     const said = answers.moved_reason.trim();
     /* Two shapes reach here. The CHIP sends its whole sentence ("I moved
        for a job"); the AI review sends the CODE already ("job"), because
-       the clarify schema pins moved_reason as the same four-value enum the
+       the clarify schema pins moved_reason as the same code enum the
        column uses. Without this, a pinned code missed the lookup and
        collapsed to "other" - the review would have recognised the reason
        and then stored the wrong one. */
-    const CODES = ["job", "transfer", "study", "other"] as const;
+    const CODES = ["job", "transfer", "study", "staycation", "homemaker", "other"] as const;
     p.movedReason = (CODES as readonly string[]).includes(said)
       ? (said as (typeof CODES)[number])
       : MOVED_REASON[said] ?? "other";

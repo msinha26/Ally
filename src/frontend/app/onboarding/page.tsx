@@ -1051,8 +1051,14 @@ export default function OnboardingPage() {
                     conversation. No other question offers it. */}
                 {q.key === "about_you" && (
                   <MicButton
+                    /* PM rule 2026-12-10, verbatim: "If the user adds or
+                       speaks anything new using the mic again, those texts
+                       will be added below." One row per burst: a transcript
+                       arrives with no punctuation to split on, so the break
+                       is where the person actually stopped speaking. The
+                       words themselves are never touched. */
                     onTranscript={(text) =>
-                      setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text))
+                      setDraft((d) => (d.trim() ? `${d.trim()}\n${text}` : text))
                     }
                   />
                 )}
