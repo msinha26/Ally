@@ -124,8 +124,13 @@ describe("adding to rhythm from curation", () => {
   });
 
   test("it is NOT behind a like - the PM said 'or maybe if he does not even like'", () => {
-    assert.match(TRUST, /\{placeId && <AddToRhythm placeId=\{placeId\} name=\{name\} \/>\}/);
+    /* The control gained an inRhythm prop on 2026-12-13, so that an item
+       already added reports rather than invites. What this test defends
+       is unchanged: it is offered on the PLACE alone, never gated on a
+       like. */
+    assert.match(TRUST, /\{placeId && <AddToRhythm placeId=\{placeId\} name=\{name\}/);
     assert.ok(!/liked && <AddToRhythm/.test(TRUST), "a like must not gate it");
+    assert.ok(!/saved && <AddToRhythm/.test(TRUST), "nor a bookmark");
   });
 
   test("a like and a rhythm slot stay separate signals", () => {

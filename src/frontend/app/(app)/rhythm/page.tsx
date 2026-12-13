@@ -56,7 +56,9 @@ export default async function RhythmPage({
     <div className="wrap mid">
       <div className="page-head">
         <div>
-          <h1 className="h1">Your rhythm</h1>
+          {/* PM 2026-12-13: "Rename Rythm to Rythm & Bookmark." The saved
+              places section was always here; the title now says so. */}
+          <h1 className="h1">Your rhythm &amp; bookmarks</h1>
           <p className="meta" style={{ margin: 0 }}>
             {slots.length === 0
               ? "Nothing in your week yet"

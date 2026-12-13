@@ -93,6 +93,11 @@ interface State {
   reports: Report[];
   cases: ModerationCase[];
   savedPickIds: string[];
+  /* Places the person CROSSED OUT. PM 2026-12-13: "An item which was once
+     crossed out will never be displayed to user in recommened curation
+     again." Keyed by PLACE, not by pick: a pick id is rebuilt every time
+     the list is, so hiding one would hide nothing tomorrow. */
+  hiddenPlaceIds: string[];
   likedPickIds: string[];
   /** What the person saw when they liked it, captured at that moment. The
       pick itself does not survive the refresh a like triggers, and a like
@@ -173,6 +178,7 @@ function build(): State {
     reports: [],
     cases: [],
     savedPickIds: [],
+    hiddenPlaceIds: [],
     likedPickIds: [],
     likedSnapshots: [],
     idUploads: [],
@@ -785,6 +791,14 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     candidates.map((c) => ({ ...c, name: c.displayName })),
     p.absoluteNos,
   ) as typeof candidates;
+  /* A place the person CROSSED OUT never comes back (PM 2026-12-13: "An
+     item which was once crossed out will never be displayed to user in
+     recommened curation again"). A hard filter, beside the absolute-nos
+     one and for the same reason: it is a thing the person decided, not a
+     preference to be weighed, so it is applied in code and never reaches
+     the ranker (R-13, constitution 6). */
+  const hidden = new Set(db().hiddenPlaceIds);
+  candidates = candidates.filter((c) => !hidden.has(c.id));
 
   /* Everything the client returned, so nothing outside it can be shown. */
   db().candidateIds[req.id] = candidates.map((c) => c.id);
@@ -1110,6 +1124,37 @@ export function isLiked(pickId: string): boolean {
   return db().likedPickIds.includes(pickId);
 }
 
+/** Crossing a recommendation out, for good.
+ *
+ *  PM 2026-12-13: "Provide option to user to cross out or delete the
+ *  recommended item" and "An item which was once crossed out will never
+ *  be displayed to user in recommened curation again."
+ *
+ *  By PLACE, not by pick, because a pick id is rebuilt every time the
+ *  curated list is: hiding one would hide nothing tomorrow. It also
+ *  records the crossing-out as feedback, so the Picks writer learns from
+ *  it rather than only being blocked by it - the person said no to this
+ *  place, and that is worth more than one empty slot.
+ */
+export function hidePlace(placeId: string, pickId?: string): void {
+  if (!placeId) return;
+  if (!db().hiddenPlaceIds.includes(placeId)) db().hiddenPlaceIds.push(placeId);
+  if (pickId) recordFeedback(pickId, "not_for_me", null);
+  /* The lists are rebuilt rather than filtered in place: a pick's
+     distance has to stay true to the list it was measured for. */
+  refreshForYou();
+}
+
+/** Already a rhythm entry. Matched on the PLACE, not the title: two
+ *  places can share a name and a title can be edited (PM 2026-12-08). */
+export function isInRhythm(placeId: string): boolean {
+  return !!placeId && rhythm().some((s) => s.placeId === placeId);
+}
+
+export function isHiddenPlace(placeId: string): boolean {
+  return db().hiddenPlaceIds.includes(placeId);
+}
+
 /** The other half of the same answer (PM rule 2026-12-10: a recommendation
  *  can be liked OR disliked, and once either is given it STAYS on the card).
  *  Read from the feedback ledger rather than a second list, so a dislike is
@@ -1284,6 +1329,11 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   if (action === "save") {
     if (!db().savedPickIds.includes(pickId)) db().savedPickIds.push(pickId);
     if (pk) pk.saved = true;
+  }
+  /* The bookmark is a toggle, so it can be taken back. */
+  if (action === "unsave") {
+    db().savedPickIds = db().savedPickIds.filter((x) => x !== pickId);
+    if (pk) pk.saved = false;
   }
 
   // Across requests, feedback becomes a learning the person can correct.

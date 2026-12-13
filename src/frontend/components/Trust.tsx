@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { feedbackAction, likeAction } from "@/lib/actions";
+import { feedbackAction, hidePlaceAction, likeAction } from "@/lib/actions";
 import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, formatTravel, languageLine } from "@/lib/format";
@@ -238,6 +238,68 @@ export function FeedbackButtons(
   );
 }
 
+/** The bookmark. PM 2026-12-13: "Add Bookmark option (icon only like save
+    in Twitter) next to Add to Rythm. When user clicks it, the item must be
+    displayed in the save section in the Rythm screen."
+
+    It is the SAVE that already existed - savedPickIds, and the saved
+    section the rhythm screen has always had - given the icon it was
+    missing. A toggle, so it can be taken back, and it stays filled once
+    set: "An item which was bookmarked earlier ... will appear ... with
+    Bookmark icon highlighted." */
+export function BookmarkButton(
+  { pickId, saved, back }: { pickId: string; saved: boolean; back?: string },
+) {
+  return (
+    <form action={feedbackAction} style={{ display: "inline-flex" }}>
+      <input type="hidden" name="pickId" value={pickId} />
+      <input type="hidden" name="action" value={saved ? "unsave" : "save"} />
+      {back && <input type="hidden" name="back" value={back} />}
+      <button
+        type="submit"
+        aria-pressed={saved}
+        title={saved ? "Saved. It is in Rhythm & Bookmark." : "Bookmark this"}
+        aria-label={saved ? "Saved. Remove the bookmark." : "Bookmark this, to find it in Rhythm & Bookmark"}
+        style={{
+          font: "inherit", fontSize: 13, lineHeight: 1, minHeight: 24, padding: "4px 2px",
+          border: "none", background: "none", cursor: "pointer",
+          color: saved ? "var(--lantern-ink)" : "var(--accent-deep)",
+        }}
+      >
+        {saved ? "\u{1F516}" : "\u{1F516}\u{FE0E}"}
+      </button>
+    </form>
+  );
+}
+
+/** Crossing a recommendation out, from the card's top right.
+    PM 2026-12-13: "Provide option to user to cross out or delete the
+    recommended item. cross out can be at top right", and once crossed out
+    it "will never be displayed to user in recommened curation again". */
+export function CrossOutButton(
+  { placeId, pickId, back }: { placeId: string; pickId: string; back?: string },
+) {
+  return (
+    <form action={hidePlaceAction} style={{ display: "inline-flex", marginLeft: "auto" }}>
+      <input type="hidden" name="placeId" value={placeId} />
+      <input type="hidden" name="pickId" value={pickId} />
+      {back && <input type="hidden" name="back" value={back} />}
+      <button
+        type="submit"
+        title="Not this one - don't show it again"
+        aria-label="Remove this suggestion. Ally will not show it again."
+        className="hover-reveal"
+        style={{
+          font: "inherit", fontSize: 14, lineHeight: 1, minHeight: 24, padding: "0 2px",
+          border: "none", background: "none", cursor: "pointer", color: "var(--ink-muted)",
+        }}
+      >
+        &#215;
+      </button>
+    </form>
+  );
+}
+
 /* -------------------------------------------------------------- safety flag -- */
 
 /** Renders only from verified users' flags, and never without its count. */
@@ -277,6 +339,8 @@ export interface PickCardProps {
   primary?: boolean;
   liked?: boolean;
   disliked?: boolean;
+  /** Already a rhythm entry, so the control reports instead of inviting. */
+  inRhythm?: boolean;
   /** Why this is in the list: one line per signal that lifted it. Shown so
       personalisation is visible rather than asserted (PRD 4.7). */
   whyItFits?: string[];
@@ -291,7 +355,7 @@ export interface PickCardProps {
 export function PickCard(props: PickCardProps) {
   const {
     href, pickId, name, distanceM, reason, source, travelTimeS, travelMode, safetyFlag,
-    unbacked, saved, primary, liked, disliked, back, whyItFits, travelTimeEstimated, startsAt, placeId,
+    unbacked, saved, primary, liked, disliked, inRhythm, back, whyItFits, travelTimeEstimated, startsAt, placeId,
   } = props;
 
   if (!reason.trim()) {
@@ -300,7 +364,17 @@ export function PickCard(props: PickCardProps) {
   }
 
   return (
-    <div className={`${primary ? "card" : "card flat"} hover-host`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div
+      className={`${primary ? "card" : "card flat"} hover-host`}
+      style={{ display: "flex", flexDirection: "column", gap: 6, position: "relative" }}
+    >
+      {/* Top right, and OUTSIDE the link - a form cannot sit inside an
+          anchor, and this must not navigate. */}
+      {placeId && (
+        <span style={{ position: "absolute", top: 6, right: 8, zIndex: 1 }}>
+          <CrossOutButton placeId={placeId} pickId={pickId} back={back} />
+        </span>
+      )}
       <Link href={href} style={{ textDecoration: "none", color: "var(--ink)" }}>
         <span className="row" style={{ alignItems: "flex-start", gap: 10 }}>
           <strong className="h2" style={{ fontSize: 15 }}>{name}</strong>
@@ -331,11 +405,29 @@ export function PickCard(props: PickCardProps) {
         </span>
       )}
 
+      {/* PM 2026-12-13: "Move 'Add to Rythm' next to source so that the
+          empty gap is removed. On hover the thumbs up or down should be
+          shown in a non conflicting way below at the right side of Add to
+          Rythm."
+
+          So: one row of ACTIONS - the source on the left, saving and
+          scheduling together on the right, with nothing stretched between
+          them - and the thumbs on their own line beneath, right-aligned
+          under those actions, where they cannot be mistaken for part of
+          them. The thumbs keep their hover-reveal; the save and schedule
+          controls do not, because they are the card's purpose. */}
       <span className="row" style={{ marginTop: 2 }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
-          <SourceLink source={source} />
-          <FeedbackButtons pickId={pickId} liked={Boolean(liked)} disliked={Boolean(disliked)} back={back} />
-          {placeId && <AddToRhythm placeId={placeId} name={name} />}
+        <span style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 10, width: "100%" }}>
+            <SourceLink source={source} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 10, marginLeft: "auto" }}>
+              <BookmarkButton pickId={pickId} saved={Boolean(saved)} back={back} />
+              {placeId && <AddToRhythm placeId={placeId} name={name} inRhythm={Boolean(inRhythm)} />}
+            </span>
+          </span>
+          <span style={{ display: "inline-flex", justifyContent: "flex-end" }}>
+            <FeedbackButtons pickId={pickId} liked={Boolean(liked)} disliked={Boolean(disliked)} back={back} />
+          </span>
         </span>
         {saved && <span className="pill pill-accent">Saved</span>}
       </span>
@@ -366,7 +458,24 @@ export function PickCard(props: PickCardProps) {
  * with this place already filled in, where the week is visible and a clash
  * can be seen.
  */
-function AddToRhythm({ placeId, name }: { placeId: string; name: string }) {
+/* PM 2026-12-13: "An item which was ... Added to Rythm earlier will appear
+   as 'Added to Rythm'". Already in the rhythm, the control stops inviting
+   and starts reporting - and still links there, because the thing a person
+   wants next is to see it. */
+function AddToRhythm(
+  { placeId, name, inRhythm }: { placeId: string; name: string; inRhythm?: boolean },
+) {
+  if (inRhythm) {
+    return (
+      <Link
+        href="/rhythm"
+        title="It is in your rhythm. Open Rhythm & Bookmark."
+        style={{ fontSize: 12, color: "var(--lantern-ink)", whiteSpace: "nowrap" }}
+      >
+        Added to rhythm
+      </Link>
+    );
+  }
   return (
     <Link
       href={`/rhythm?add=${encodeURIComponent(placeId)}&title=${encodeURIComponent(name)}`}

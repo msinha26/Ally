@@ -24,7 +24,7 @@ import { stamp, relative } from "@/lib/when";
 import { cityById } from "@/lib/cities";
 import Link from "next/link";
 import {
-  currentUser, dayCount, essentials, forYou, greeting, isDisliked, isLiked, likedPlaces,
+  currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
   selectedAreasFromAnchor,
   isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId,
@@ -208,6 +208,7 @@ export default async function HomePage({
                   placeId={pk.placeId}
                   liked={isLiked(pk.id)}
                   disliked={isDisliked(pk.id)}
+                  inRhythm={isInRhythm(pk.placeId ?? "")}
                   whyItFits={pickWhyItFits(pk)}
                   travelTimeEstimated={pk.travelTimeEstimated}
                   travelMode={pk.travelMode}
@@ -254,6 +255,7 @@ export default async function HomePage({
                   placeId={pk.placeId}
                   liked={isLiked(pk.id)}
                   disliked={isDisliked(pk.id)}
+                  inRhythm={isInRhythm(pk.placeId ?? "")}
                   whyItFits={pickWhyItFits(pk)}
                   travelTimeEstimated={pk.travelTimeEstimated}
                   travelMode={pk.travelMode}

@@ -302,6 +302,19 @@ export async function likeAction(formData: FormData) {
   if (back) revalidatePath(back);
 }
 
+/** Crossing a recommendation out. PM 2026-12-13: it never comes back. */
+export async function hidePlaceAction(formData: FormData) {
+  await requireUser();
+  const placeId = String(formData.get("placeId") ?? "");
+  const pickId = String(formData.get("pickId") ?? "");
+  if (!placeId) return;
+  store.hidePlace(placeId, pickId || undefined);
+  revalidatePath("/home");
+  revalidatePath("/rhythm");
+  const back = String(formData.get("back") ?? "");
+  if (back) revalidatePath(back);
+}
+
 export async function feedbackAction(formData: FormData) {
   await requireUser();
   const pickId = String(formData.get("pickId") ?? "");

@@ -21,7 +21,7 @@ const TABS = [
   { id: "home", label: "Home", href: "/home" },
   { id: "chats", label: "Chats", href: "/chats" },
   { id: "plan", label: "Plan", href: "/plan" },
-  { id: "rhythm", label: "Rhythm", href: "/rhythm" },
+  { id: "rhythm", label: "Rhythm & Bookmark", href: "/rhythm" },
   { id: "profile", label: "Profile", href: "/profile" },
   { id: "reports", label: "Reports", href: "/reports" },
   { id: "settings", label: "Settings", href: "/settings" },
