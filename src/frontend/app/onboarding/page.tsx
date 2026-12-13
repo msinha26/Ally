@@ -243,6 +243,13 @@ export default function OnboardingPage() {
      every keystroke, or it would yank the caret back from anyone who
      clicked into the middle of an earlier line to fix something. */
   const caretToEnd = useRef(false);
+  /* The first starter must be typed ONCE. React StrictMode invokes an
+     effect twice in development, and `revealed` has not flushed by the
+     second call - so both ran, two typewriters interleaved, and the box
+     opened with a stray "1" on its own line above "1. I moved or will
+     move to Mamit because ..." (PM report 2026-12-13). A ref is checked
+     and set synchronously, which state cannot be. */
+  const firstTyped = useRef(false);
   const [retryTone, setRetryTone] = useState<"warn" | "danger">("warn");
   const holdBack = (title: string | null, body: string, tone: "warn" | "danger" = "warn") => {
     setRetryTitle(title); setRetryTone(tone); setRetry(body);
@@ -408,8 +415,52 @@ export default function OnboardingPage() {
     setAddRefusal(null);
   }, [q.key]);
 
+  const guided = q.key === "about_you";
+  /* The line exactly as the PM drew it (2026-12-13, attachment):
+     "1. I moved or will move to Mamit because ..." - the number it is in
+     the sequence, the sentence Ally starts, then three dots the person
+     either types after or deletes and replaces. Built in ONE place, so
+     what is typed, what the idle check compares against, and what "no
+     response" is appended to can never disagree. */
+  const guidedLine = useCallback(
+    (index: number, seed: string) => `${index + 1}. ${aboutYouSeed(seed, answers)}...`,
+    [answers],
+  );
+  /* Only the starters this person actually gets: the conditional ones
+     (who is coming with me, where I live now) are decided here, so a
+     starter that does not apply is never typed rather than typed and
+     hidden. */
+  const starters = useMemo(
+    () => (guided ? aboutYouChipsInOrder().filter((c) => !c.onlyWhen || c.onlyWhen(answers)) : []),
+    [guided, answers],
+  );
+
+  /* The guided screen's own progress. A line counts as answered when
+     something follows its three dots - which is the same test the
+     sequence itself uses to decide whether to move on. */
+  const guidedAnswered = guided
+    ? draft.split("\n").filter((l) => {
+        const at = l.indexOf("...");
+        return at >= 0 && l.slice(at + 3).trim() !== "";
+      }).length
+    : 0;
+  /* PM 2026-12-13: "Next button must be enabled ONLY after user has
+     answered all the sentences either by typing or by speaking." */
+  const guidedComplete = guided
+    && starters.length > 0
+    && revealed >= starters.length
+    && guidedAnswered >= starters.length;
+
   const answeredCount = applicable.filter((x) => answers[x.key] !== undefined || skipped[x.key]).length;
-  const pct = Math.round((answeredCount / Math.max(1, applicable.length)) * 100);
+  /* PM report 2026-12-13: "The milestone is stuck at 6/32 while only 17
+     sentences are prompted." It was not stuck - it was counting the
+     WIRED questions, and seventeen sentences all live inside question
+     six, so the bar stood still for the whole screen. The guided screen
+     now contributes its own fraction of that one question. */
+  const pct = Math.round(
+    ((answeredCount + (guided && starters.length > 0 ? guidedAnswered / starters.length : 0))
+      / Math.max(1, applicable.length)) * 100,
+  );
 
   const options =
     q.key === "home_area"
@@ -463,7 +514,9 @@ export default function OnboardingPage() {
   const side = sideDraft !== "" ? sideDraft : (pairKey ? answers[pairKey] ?? "" : "");
   const canContinue =
     current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "") &&
-    (pairKey === null || side.trim() !== "");
+    (pairKey === null || side.trim() !== "") &&
+    /* On the guided screen every sentence must be answered first. */
+    (!guided || guidedComplete);
   /* PM rule 2026-12-09 ("SKIP button MUST NEVER BE SHOWN FOR ANY
      QUESTION") removed the Skip button, so for a NON-mandatory question
      Next is the way past an answer the person does not have: enabled
@@ -474,7 +527,8 @@ export default function OnboardingPage() {
      until it is answered: there was never a Skip on those, and there is
      no silent way around them either. */
   const canPassEmpty =
-    !q.mandatory && !ruleError && !needsDetail && (pairKey === null || side.trim() !== "");
+    !q.mandatory && !ruleError && !needsDetail && (pairKey === null || side.trim() !== "")
+    && !guided;
   const isLast = index + 1 >= applicable.length;
 
   /* The conversational voice round's helpers (recapDone,
@@ -536,31 +590,12 @@ export default function OnboardingPage() {
        nothing moves past it. The caret simply keeps blinking, which is
        how the person knows Ally is waiting for them rather than
        thinking.
-     - AN ANSWERED ONE SETTLES. Thirty seconds after the last character,
-       the next sentence arrives. Long enough to think mid-answer, which
-       three seconds never was. */
-  const SETTLE_MS = 30000;
+     - AN ANSWERED ONE SETTLES. Ten seconds after the last character, the
+       next sentence arrives (PM 2026-12-13, reduced from thirty and kept
+       configurable here - this is the one number most likely to want
+       tuning once people use it). */
+  const SETTLE_MS = 10000;
   const TYPE_MS = 14;
-
-  const guided = q.key === "about_you";
-  /* The line exactly as the PM drew it (2026-12-13, attachment):
-     "1. I moved or will move to Mamit because ..." - the number it is in
-     the sequence, the sentence Ally starts, then three dots the person
-     either types after or deletes and replaces. Built in ONE place, so
-     what is typed, what the idle check compares against, and what "no
-     response" is appended to can never disagree. */
-  const guidedLine = useCallback(
-    (index: number, seed: string) => `${index + 1}. ${aboutYouSeed(seed, answers)}...`,
-    [answers],
-  );
-  /* Only the starters this person actually gets: the conditional ones
-     (who is coming with me, where I live now) are decided here, so a
-     starter that does not apply is never typed rather than typed and
-     hidden. */
-  const starters = useMemo(
-    () => (guided ? aboutYouChipsInOrder().filter((c) => !c.onlyWhen || c.onlyWhen(answers)) : []),
-    [guided, answers],
-  );
 
   /* Types one starter into the box, character by character, appending so
      an edit the person makes while it runs is never overwritten. Honours
@@ -591,6 +626,7 @@ export default function OnboardingPage() {
      sequence again rather than showing "18 of 18" over an empty box. */
   useEffect(() => {
     guidedRun.current += 1;
+    firstTyped.current = false;
     setRevealed(0);
   }, [q.key]);
 
@@ -602,6 +638,8 @@ export default function OnboardingPage() {
        draft meant coming back here typed a starter straight over a
        finished answer. */
     if ((draft || answers[q.key] || "").trim() !== "") { setRevealed(starters.length); return; }
+    if (firstTyped.current) return;
+    firstTyped.current = true;
     setRevealed(1);
     void typeStarter(guidedLine(0, starters[0]!.seed));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -951,14 +989,18 @@ export default function OnboardingPage() {
         <div className="wrap narrow" style={{ gap: 18 }}>
           <div className="row">
             <Logo width={60} />
-            {/* Pausing is not skipping: a mandatory question can still wait. */}
-            <Link href="/home" style={{ fontSize: 13 }}>Save and finish later</Link>
+            {/* "Save and finish later" removed (PM 2026-12-13). It led to
+                /home, which a person who has not finished onboarding has
+                no business seeing half-built - and it read as an escape
+                from questions the flow then asked again anyway. */}
           </div>
 
           <div>
             <div className="bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
             <p className="label" style={{ marginTop: 8 }}>
-              {GROUP_LABEL[q.group]} · question {index + 1} of {applicable.length}
+              {guided && starters.length > 0
+                ? `${GROUP_LABEL[q.group]} · sentence ${Math.min(revealed, starters.length)} of ${starters.length}`
+                : `${GROUP_LABEL[q.group]} · question ${index + 1} of ${applicable.length}`}
             </p>
           </div>
 

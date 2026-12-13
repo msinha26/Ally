@@ -31,8 +31,8 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
   });
 
   test("an ANSWERED sentence settles, then the next arrives", () => {
-    assert.match(PAGE, /const SETTLE_MS = 30000;/,
-      "thirty seconds after the last character - three was never long enough to think");
+    assert.match(PAGE, /const SETTLE_MS = 10000;/,
+      "ten seconds after the last character (PM 2026-12-13, down from thirty)");
     assert.ok(PAGE.includes("if (quietFor < SETTLE_MS) return;"),
       "measured from the last input");
   });
@@ -57,6 +57,34 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
       "and focused, or the blink is positioned but invisible");
     assert.ok(/clicked into the middle of an earlier line/.test(PAGE),
       "placed only when a starter arrives, never on every keystroke");
+  });
+
+  test("the first starter is typed ONCE, even under StrictMode", () => {
+    /* PM report 2026-12-13: the box opened with a stray "1" on its own
+       line above "1. I moved or will move to Mamit because ...".
+       StrictMode invokes an effect twice in development and `revealed`
+       has not flushed by the second call, so both ran and two
+       typewriters interleaved. A ref is checked and set synchronously,
+       which state cannot be. */
+    assert.ok(PAGE.includes("if (firstTyped.current) return;"), "the second invocation is a no-op");
+    assert.ok(PAGE.includes("firstTyped.current = true;"), "set synchronously, before any await");
+    assert.ok(PAGE.includes("firstTyped.current = false;"), "and cleared on leaving, so it can run again");
+  });
+
+  test("Next waits until every sentence is answered (PM 2026-12-13)", () => {
+    assert.ok(PAGE.includes("const guidedComplete ="), "the screen knows when it is finished");
+    assert.ok(PAGE.includes("guidedAnswered >= starters.length"), "every sentence, not just the last");
+    assert.ok(PAGE.includes("(!guided || guidedComplete)"), "and Next is gated on it");
+    assert.ok(PAGE.includes("&& !guided;"), "the empty-pass route is closed here too");
+  });
+
+  test("the progress moves with the sentences, not the wired question", () => {
+    /* "The milestone is stuck at 6/32 while only 17 sentences are
+       prompted" - it was counting wired questions, and all seventeen
+       sentences live inside question six. */
+    assert.ok(PAGE.includes("guidedAnswered / starters.length"), "the bar gains a fraction per sentence");
+    assert.ok(PAGE.includes("sentence ${Math.min(revealed, starters.length)} of ${starters.length}"),
+      "and the caption names what is actually moving");
   });
 
   test("each line is numbered and ends in three dots (PM attachment)", () => {

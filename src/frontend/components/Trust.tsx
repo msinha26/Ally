@@ -213,7 +213,7 @@ export function FeedbackButtons(
             color: liked ? "var(--lantern-ink)" : "var(--accent-deep)",
           }}
         >
-          {liked ? "\u2665 Liked" : "\u2661 Like"}
+          {liked ? "\u{1F44D} Liked" : "\u{1F44D} Like"}
         </button>
       </form>
       <form action={feedbackAction} style={{ display: "inline-flex" }}>
@@ -231,7 +231,7 @@ export function FeedbackButtons(
             color: disliked ? "var(--ink-muted)" : "var(--accent-deep)",
           }}
         >
-          {disliked ? "\u2716 Not for me" : "\u2715 Not for me"}
+          {disliked ? "\u{1F44E} Not for me" : "\u{1F44E} Not for me"}
         </button>
       </form>
     </span>

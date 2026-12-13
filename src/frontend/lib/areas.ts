@@ -73,8 +73,31 @@ import { AREA_BASELINE } from "./areaBaseline.ts";
 /** The city whose registry the process is serving right now. Set by the
  *  store whenever the acting person is established. */
 let activeCityId = CITY_ID;
+/* Whether the active city is one the registry actually knows.
+ *
+ * PM report 2026-12-13: someone who moved to MAMIT was shown Bengaluru's
+ * areas - HBR Layout, Jayanagar, Koramangala - to pick from. The line
+ * below used to read `cityById(cityId) ? cityId : CITY_ID`, so a city the
+ * registry had never heard of silently became the default one. Mamit is
+ * in the bundled LGD list but carries no coordinates, so it is not a
+ * registry city, so every one of its residents got Bengaluru.
+ *
+ * The id still falls back, because cityBbox() may not be null - but the
+ * fact that it fell back is now recorded, and no area is served on it.
+ * Nothing is better than another city's: "DO NOT ASSUME DESTINATION CITY
+ * TO BE BENGALURU" (PM rule 2026-12-04). The real list arrives when
+ * GET /api/areas geocodes and registers the city, which it already does.
+ */
+let activeCityKnown = true;
 export function setActiveCity(cityId: string): void {
-  activeCityId = cityById(cityId) ? cityId : CITY_ID;
+  activeCityKnown = !!cityById(cityId);
+  activeCityId = activeCityKnown ? cityId : CITY_ID;
+}
+
+/** False when the person's city is not in the registry yet, in which case
+ *  no area list is honest and none is given. */
+export function activeCityIsKnown(): boolean {
+  return activeCityKnown;
 }
 
 /** Which city the registry is serving right now.
@@ -192,7 +215,7 @@ export function nameKey(name: string): string {
    areas still join the MERGED list after a live fetch (helper profiles
    keep resolving), and only for Bengaluru, whose areas they are. */
 export function areasSnapshot(): Area[] {
-  return cacheMap().get(activeCityId)?.list ?? [];
+  return activeCityKnown ? (cacheMap().get(activeCityId)?.list ?? []) : [];
 }
 
 export function areaById(id: string): Area | undefined {
@@ -210,6 +233,8 @@ export function areaByName(name: string): Area | undefined {
  *  refetches otherwise; serves the stale list rather than an empty city
  *  when the source is unreachable. */
 export async function getAreas(): Promise<Area[]> {
+  /* An unknown city has no areas Ally can honestly name. */
+  if (!activeCityKnown) return [];
   const cache = cacheMap();
   const cached = cache.get(activeCityId);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.list;
@@ -718,6 +743,7 @@ export function setAreaFetcherForTests(fn: (() => Promise<RawCityArea[] | null>)
 export function resetAreasForTests(): void {
   g.__allyAreasByCity = undefined;
   activeCityId = CITY_ID;
+  activeCityKnown = true;
   fetcherForTests = null;
   /* No baseline by default in tests, for the same reason as no Overpass and
      no Google: a test's area list is the one the test injected. */
