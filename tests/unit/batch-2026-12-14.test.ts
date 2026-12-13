@@ -1,0 +1,95 @@
+/* PM batch 2026-12-14. */
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const F = join(import.meta.dirname, "..", "..", "src", "frontend");
+const read = (p: string) => readFileSync(join(F, p), "utf8");
+const PAGE = read("app/onboarding/page.tsx");
+const RHYTHM = read("app/(app)/rhythm/page.tsx");
+const ASK = read("app/(app)/ask/page.tsx");
+
+describe("a skip is only honoured when the answer is actually there", () => {
+  test("THE REPORT: seven questions were never asked, and the profile said so", () => {
+    /* The review named them as already answered and pinned none of them;
+       the loop honoured every name it was given. */
+    assert.match(PAGE, /function applySkips\(/, "one shared rule");
+    assert.ok(PAGE.includes('if (value !== undefined && String(value).trim() !== "") into[k] = true;'),
+      "a skip without a value is not a skip");
+  });
+
+  test("it is checked against what THIS reading pinned, so a real skip still works", () => {
+    assert.ok(PAGE.includes("applySkips(r.skip, nextSkipped, nextAnswers)"),
+      "nextAnswers already holds the values just extracted");
+  });
+
+  test("both paths use it - the answer AND the follow-up reply", () => {
+    assert.equal((PAGE.match(/applySkips\(r\.skip/g) ?? []).length, 2,
+      "a rule enforced in one of two places is a rule with a way around it");
+  });
+
+  test("an ignored skip is logged, so this is visible next time", () => {
+    assert.ok(PAGE.includes("skip IGNORED for"));
+  });
+});
+
+describe("a city whose areas have not loaded", () => {
+  test("the ask form says so and will not send", () => {
+    assert.ok(ASK.includes("No areas loaded yet"));
+    assert.ok(ASK.includes("disabled={areas.areasSnapshot().length === 0}"));
+    assert.match(ASK, /couldn&apos;t load this city&apos;s areas/);
+  });
+
+  test("'Not sure yet' is never the only thing on offer", () => {
+    assert.ok(PAGE.includes('? ((runtimeAreas ?? []).length > 0 ? [...runtimeAreas!, "Not sure yet"] : [])'),
+      "with nothing loaded there is nothing to be unsure between");
+  });
+
+  test("and the empty list says which city it could not find areas for", () => {
+    assert.match(PAGE, /No areas found for \{answers\.city \?\? "this city"\} yet/);
+  });
+});
+
+describe("the guided screen's own text", () => {
+  test("the bar measures what the caption measures", () => {
+    assert.ok(PAGE.includes("? Math.round((guidedAnswered / starters.length) * 100)"),
+      "seventeen of seventeen answered must not leave the bar a quarter full");
+  });
+
+  test("nothing invites a press of a disabled button", () => {
+    assert.ok(!/keep going, or press Next whenever/.test(PAGE));
+    assert.match(PAGE, /\$\{guidedAnswered\} of \$\{starters\.length\} answered\./);
+  });
+
+  test("completeness is read from the stored answer, not the cleared draft", () => {
+    assert.ok(PAGE.includes('(draft || answers[q.key] || "").split("\\n")'),
+      "coming back to a finished answer must not disable Next");
+  });
+
+  test("an unchanged answer is not sent to the review again", () => {
+    assert.ok(PAGE.includes("const unchanged = stored !== null && answers[q.key] === stored;"),
+      "Back then Next must land on the same summary, not a fresh follow-up");
+  });
+});
+
+describe("rhythm & bookmarks", () => {
+  test("it names the city the week belongs to", () => {
+    assert.match(RHYTHM, /cityById\(currentUser\(\)\.cityId/, "live cities included");
+    assert.match(RHYTHM, /pill pill-neutral/);
+  });
+
+  test("an empty set of bookmarks says so, like an empty week does", () => {
+    assert.ok(RHYTHM.includes("No bookmarks yet"));
+    assert.ok(RHYTHM.includes("saved.length === 0 &&"));
+  });
+
+  test("a bookmark can be removed from here", () => {
+    assert.ok(RHYTHM.includes("Remove bookmark"));
+    assert.ok(RHYTHM.includes('name="action" value="unsave"'));
+    /* It leaves the place itself alone - still suggestible, just no
+       longer kept. Crossing out is the other thing, and it is elsewhere. */
+    assert.ok(!RHYTHM.includes("hidePlaceAction"), "removing a bookmark is not crossing out");
+  });
+});

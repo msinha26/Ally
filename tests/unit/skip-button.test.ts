@@ -76,8 +76,16 @@ describe("no Skip button on any question (PM rule 2026-12-09)", () => {
 
   test("the skip machinery underneath is intact, only the button is gone", () => {
     assert.match(PAGE, /if \(stored === null\) \{/, "commit(null) still holds the non-answer");
-    assert.match(PAGE, /for \(const k of r\.skip\) nextSkipped\[k\] = true;/,
+    /* The loop became applySkips on 2026-12-14, which honours a skip ONLY
+       when the answer is actually there (PM report: seven questions were
+       never asked because the review named them without pinning any of
+       them). The review's silent skip list still works - that is the rule
+       this test defends - it just cannot silence a question Ally has no
+       answer for. */
+    assert.match(PAGE, /applySkips\(r\.skip, nextSkipped, nextAnswers\)/,
       "the AI review's silent skip list still works (PM rules 2026-12-03 and 2026-12-04)");
+    assert.match(PAGE, /if \(value !== undefined && String\(value\)\.trim\(\) !== ""\) into\[k\] = true;/,
+      "and it is honoured only with a value behind it");
     assert.match(PAGE, /async function saveFollowUp\(reply: string \| null\)/,
       "saveFollowUp still accepts the null path");
   });

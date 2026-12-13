@@ -17,7 +17,9 @@
    the whole "Let Ally see when you're busy?" card. */
 
 import { requireUser } from "@/lib/session";
-import { busyBlocks, rhythm, savedPicks, seesCalendarBusy } from "@/lib/store";
+import { busyBlocks, currentUser, rhythm, savedPicks, seesCalendarBusy } from "@/lib/store";
+import { cityById } from "@/lib/cities";
+import { feedbackAction } from "@/lib/actions";
 import { busyAsWeekly } from "@/lib/rules";
 import { calendarConfigured } from "@/lib/google-calendar";
 import { AddSlot } from "./AddSlot";
@@ -36,6 +38,8 @@ export default async function RhythmPage({
 
   const { calendar, add, title } = await searchParams;
 
+  /* cityById, so a live-registered city (Kohima, Amini) is named too. */
+  const cityName = cityById(currentUser().cityId ?? "")?.name ?? "";
   const slots = rhythm().sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime));
   const saved = savedPicks();
   /* Only when the person has granted the freebusy read. Without it the
@@ -59,6 +63,18 @@ export default async function RhythmPage({
           {/* PM 2026-12-13: "Rename Rythm to Rythm & Bookmark." The saved
               places section was always here; the title now says so. */}
           <h1 className="h1">Your rhythm &amp; bookmarks</h1>
+          {/* PM 2026-12-13: "We should also display settle-in city as pin
+              on top for which rythm and ookmark is shown because user can
+              use Ally when he moves to different cities. So we should
+              clearly indicate the settle-in city for why rythm or bookmark
+              was set." A week of slots means nothing without the place it
+              belongs to, and someone who moves again needs to see at a
+              glance which city this week is for. */}
+          {cityName && (
+            <p className="meta" style={{ margin: "2px 0 0" }}>
+              <span className="pill pill-neutral">📍 {cityName}</span>
+            </p>
+          )}
           <p className="meta" style={{ margin: 0 }}>
             {slots.length === 0
               ? "Nothing in your week yet"
@@ -144,8 +160,44 @@ export default async function RhythmPage({
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <strong className="h2">Make one of your saved places regular</strong>
           {saved.filter((pk) => !!pk.placeId && !inRhythm(pk.placeId)).map((pk) => (
-            <AddSlot key={pk.id} placeId={pk.placeId ?? ""} title={pk.name} existing={slots} busy={busy} />
+            <div key={pk.id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <AddSlot placeId={pk.placeId ?? ""} title={pk.name} existing={slots} busy={busy} />
+              {/* PM 2026-12-13: "There should be option to delete bookmark
+                  too." A bookmark could be made and never taken back from
+                  this screen - the only way out was to find the card it
+                  came from. Removing it here leaves the place itself
+                  alone: it is still suggestible, just no longer kept. */}
+              <form action={feedbackAction} style={{ display: "flex", justifyContent: "flex-end" }}>
+                <input type="hidden" name="pickId" value={pk.id} />
+                <input type="hidden" name="action" value="unsave" />
+                <input type="hidden" name="back" value="/rhythm" />
+                <button
+                  type="submit"
+                  className="btn2"
+                  style={{ fontSize: 12, minHeight: 28, padding: "0 10px" }}
+                  aria-label={`Remove the bookmark on ${pk.name}`}
+                >
+                  Remove bookmark
+                </button>
+              </form>
+            </div>
           ))}
+        </div>
+      )}
+
+      {/* PM 2026-12-13: "A section stating no bookmark yet should be
+          displayed too if user had not bookmarked any recommendation."
+          The screen says what an empty WEEK looks like; it said nothing
+          at all about an empty set of bookmarks, so the half of the page
+          named in its own title was simply missing. */}
+      {saved.length === 0 && (
+        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <strong className="h2">No bookmarks yet</strong>
+          <span className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
+            Bookmark a suggestion with the 🔖 on its card and it will wait here —
+            somewhere to keep the places you want to come back to, whether or not they
+            become part of your week.
+          </span>
         </div>
       )}
 

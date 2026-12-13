@@ -715,6 +715,25 @@ export default function OnboardingPage() {
     }
   }, [draft, guided]);
 
+  /* A skip is only honoured when the answer is actually there - see the
+     call site in commit() for why. Shared, because the follow-up reply
+     applies skips too and a rule enforced in one of two places is a rule
+     with a way around it. */
+  function applySkips(
+    keys: string[] | undefined,
+    into: Record<string, boolean>,
+    answersNow: Answers,
+  ) {
+    for (const k of keys ?? []) {
+      const value = answersNow[k];
+      if (value !== undefined && String(value).trim() !== "") into[k] = true;
+      else console.warn(
+        `clarify: skip IGNORED for "${k}" - the review named it as already `
+        + "answered but pinned no value for it, so the question stays in the flow",
+      );
+    }
+  }
+
   async function commit(value: string | null) {
     /* Stop any starter still typing, synchronously. The effect below also
        bumps this token when the question changes, but that runs a frame
@@ -835,9 +854,23 @@ export default function OnboardingPage() {
          server-side). Skipped silently (PM request 2026-12-03): the flow
          is simply shorter. PM rule 2026-12-04: only the review ever
          names a skip — no keyword rule does. */
-      if (r.skip && r.skip.length > 0) {
-        for (const k of r.skip) nextSkipped[k] = true;
-      }
+      /* A SKIP IS ONLY HONOURED WHEN THE ANSWER IS ACTUALLY THERE.
+         PM report 2026-12-14: the profile's "Ally still doesn't know"
+         listed seven questions the person was never asked - the stay
+         length, what they do, what they would spend, whether Ally may
+         check in, and three more. The review had named all seven as
+         already answered and pinned not one of them, and the loop here
+         honoured every name it was given. The flow went quiet on seven
+         questions at once, and the profile then reported, correctly,
+         that Ally did not know any of them.
+
+         The prompt has said for weeks that the field goes WITH the skip
+         or the answer is lost; nothing enforced it. A skip without a
+         value is simply not a skip now, and the question keeps its
+         place. Checked against nextAnswers, which already holds what
+         this very reading pinned, so a question answered HERE is still
+         skipped. */
+      applySkips(r.skip, nextSkipped, nextAnswers);
 
       /* A non-answer does not advance the flow (PM 2026-12-07). The
          question is asked again HERE, on the screen it was typed on,
@@ -1002,9 +1035,7 @@ export default function OnboardingPage() {
       const noted = notedLines(r.extracted);
       Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
-      if (r.skip && r.skip.length > 0) {
-        for (const k of r.skip) nextSkipped[k] = true;
-      }
+      applySkips(r.skip, nextSkipped, nextAnswers);
       setAnswers(nextAnswers);
     }
     setFollowUp(null);
