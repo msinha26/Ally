@@ -2495,6 +2495,48 @@ export function setPlanStep(stepId: string, status: PlanStep["status"]): { note:
   return { note: null };
 }
 
+/** The areas the person CHOSE to live in, each with its distance from the
+ *  office or college, whether or not it is inside the 10 km they said they
+ *  wanted.
+ *
+ *  PM rule 2026-12-10: the housing panel lists the areas Ally suggests near
+ *  the anchor, "Then we should also list, after this ... the selected area
+ *  and the distance from the office address ... and then say contact local
+ *  ... it will give the user visibility into the areas that we are
+ *  suggesting within 10 kilometers and the area that they selected which is
+ *  not exactly within 10 kilometers, it could be farther, and then they can
+ *  decide whether they want to remain in that area ... or they are okay to
+ *  consider other areas which are nearer".
+ *
+ *  So a selected area is never hidden for being too far - being too far is
+ *  the thing the person needs to see. `beyond` says whether it sits outside
+ *  the preference they themselves stated, and nothing is filtered on it.
+ *
+ *  Returns [] when there is no anchor to measure from: a distance with no
+ *  reference point would be a number with no meaning, and rule 1 has no
+ *  room for one.
+ */
+export function selectedAreasFromAnchor(
+  preferredKm = 10,
+): { area: Area; metres: number; beyond: boolean }[] {
+  const me = currentUser();
+  const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
+  if (!anchor) return [];
+  const said = db().onboardingAnswers.home_area?.value ?? "";
+  const names = said.split(" | ").map((n) => n.trim()).filter(Boolean);
+  const chosen = names.length > 0
+    ? names.map((n) => areas.areaByName(n)).filter((a): a is Area => Boolean(a))
+    : (me.homeAreaId ? [areas.areaById(me.homeAreaId)].filter((a): a is Area => Boolean(a)) : []);
+  const seen = new Set<string>();
+  return chosen
+    .filter((a) => a.id !== anchor.id && !seen.has(a.id) && (seen.add(a.id), true))
+    .map((area) => {
+      const metres = rules.metresBetween(anchor.centroid, area.centroid);
+      return { area, metres, beyond: metres > preferredKm * 1000 };
+    })
+    .sort((x, y) => x.metres - y.metres);
+}
+
 /* ------------------------------------------------------------------ rhythm -- */
 
 export function rhythm(): RhythmSlot[] {

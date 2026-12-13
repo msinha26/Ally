@@ -25,6 +25,7 @@ import { cities as seedCities } from "@/lib/seed";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isDisliked, isLiked, likedPlaces,
+  selectedAreasFromAnchor,
   isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId,
 } from "@/lib/store";
@@ -308,7 +309,18 @@ export default async function HomePage({
               {(() => {
                 const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
                 const ref = anchor ?? areas.areaById(searchAreaId());
-                const near = ref ? areas.nearestAreasWithDistance(ref.id, 3) : [];
+                /* PM rule 2026-12-10, verbatim: "NEVER SHOW LOCATION
+                   GREATER THAN 10 KM IF USER NEVER MENTIONED ANY LOCATION
+                   GREATER THAN 10 KM DURING ONBOARDING". The suggestions
+                   are capped at the preference, because nearestAreas takes
+                   the three NEAREST whatever their distance - in a small
+                   city the third can sit well beyond 10 km, and suggesting
+                   it is Ally putting a far area in front of someone who
+                   asked for a near one. Only an area the person chose
+                   THEMSELVES may appear past the cap, below. */
+                const near = (ref ? areas.nearestAreasWithDistance(ref.id, 3) : [])
+                  .filter(({ metres }) => metres <= rules.ANCHOR_PREFERRED_KM * 1000);
+                const chosen = selectedAreasFromAnchor(rules.ANCHOR_PREFERRED_KM);
                 const approxKm = (m: number) =>
                   m < 950
                     ? "under 1 km"
@@ -333,7 +345,41 @@ export default async function HomePage({
                         </span>
                       </div>
                     ))}
-                    {near.length === 0 && (
+                    {/* PM rule 2026-12-10: "we should also list, after
+                        this ... the selected area and the distance from
+                        the office address ... and then say contact local
+                        ... they can decide whether they want to remain in
+                        that area ... or they are okay to consider other
+                        areas which are nearer". A selected area is never
+                        hidden for being far - being far is the thing the
+                        person needs to see. These are only ever areas the
+                        person chose themselves. */}
+                    {chosen.length > 0 && (
+                      <>
+                        <span className="meta" style={{ marginTop: 6 }}>
+                          {chosen.some((c) => c.beyond)
+                            ? "The area you chose, and how far it is from there"
+                            : "The area you chose"}
+                        </span>
+                        {chosen.map(({ area: a, metres, beyond }) => (
+                          <div key={a.id} className="row" style={{ fontSize: 14 }}>
+                            <span>
+                              {a.name}
+                              {beyond && (
+                                <span className="muted" style={{ fontSize: 12.5 }}>
+                                  {" "}— further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
+                                </span>
+                              )}
+                            </span>
+                            <span className="row" style={{ gap: 8 }}>
+                              <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(metres)}</span>
+                              <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
+                            </span>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                    {near.length === 0 && chosen.length === 0 && (
                       <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>
                         Ask locals about housing
                       </Link>

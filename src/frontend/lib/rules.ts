@@ -41,6 +41,16 @@ export const PEOPLE_RADIUS_KM = 20;
  */
 export const NEARBY_RADIUS_KM = 5;
 
+/** The commute a person is offered by default when they said they want to
+ *  live near the office or college (PM 2026-12-09: "would a max distance of
+ *  10 km be fine to commute?"), and the cap on what the housing panel may
+ *  SUGGEST (PM 2026-12-10, verbatim: "NEVER SHOW LOCATION GREATER THAN 10 KM
+ *  IF USER NEVER MENTIONED ANY LOCATION GREATER THAN 10 KM DURING
+ *  ONBOARDING"). An area the person chose themselves is shown whatever its
+ *  distance - that is the one thing they need to see - but Ally never puts
+ *  a farther area in front of someone who asked for a near one. */
+export const ANCHOR_PREFERRED_KM = 10;
+
 const EARTH_M = 6_371_008.8;
 
 export function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
