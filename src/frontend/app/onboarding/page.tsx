@@ -215,9 +215,6 @@ export default function OnboardingPage() {
   const [revealed, setRevealed] = useState(0);
   const lastInputAt = useRef<number>(Date.now());
   const typing = useRef(false);
-  /* Whether the CURRENT starter was answered by the timer rather than by
-     the person, which is what earns the longer pause before the next. */
-  const autoFilled = useRef(false);
   /* Whether the mic is live. THE BUG (PM report 2026-12-13, screenshot:
      five starters stamped "no response" while the person was in the
      middle of speaking the answer to four of them): a spoken answer
@@ -234,6 +231,18 @@ export default function OnboardingPage() {
      question's answer. Every typed character checks this token first. */
   const guidedRun = useRef(0);
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
+  /* Set when a starter has just finished typing, so the caret is put
+     after its three dots and the box takes focus. PM 2026-12-13: "Cursor
+     MUST BLINK AFTER 3 DOTS SO THAT USER KNOWS THAT HE/SHE IS SYSTEM IS
+     WAITING FOR HIS/HER RESPONSE."
+
+     A textarea's own caret does the blinking - no imitation of one - so
+     it blinks at the system rate the person already recognises, and it
+     is a real insertion point: they can type, or select the dots and
+     replace them. It is placed ONLY after a starter arrives, never on
+     every keystroke, or it would yank the caret back from anyone who
+     clicked into the middle of an earlier line to fix something. */
+  const caretToEnd = useRef(false);
   const [retryTone, setRetryTone] = useState<"warn" | "danger">("warn");
   const holdBack = (title: string | null, body: string, tone: "warn" | "danger" = "warn") => {
     setRetryTitle(title); setRetryTone(tone); setRetry(body);
@@ -512,21 +521,38 @@ export default function OnboardingPage() {
      typed into the effect, because three seconds is a guess about how
      people pause and will want tuning. */
   const IDLE_MS = 3000;
-  /* PM 2026-12-13: "is user doesn't type anything within {10} seconds,
-     then "no response" gets typed in the answer and after next {5}
-     seconds next question appears." Both braces were the PM's own, so
-     both are named constants rather than numbers in the effect.
+  /* PM 2026-12-13, superseding the ten-second "no response" rule of
+     earlier the same day: "The cursor will keep blinking and stay with
+     the same sentence unless the user types something ... If after
+     typing the last character, he has for 20 seconds or 30 seconds ...
+     not typed anything, then we will consider that okay, now let us give
+     the next sentence ... So by default, there will be no response
+     added. Remove that ... There will be no new question given to the
+     user if the user has not answered the current sentence."
 
-     This is what keeps an unanswered starter from trapping everything
-     behind it - there is no Skip button to rescue someone (PM rule
-     2026-12-09) - and it leaves an honest mark in the text rather than a
-     silent gap, so the review can tell "not answered" from "not asked". */
-  const NO_RESPONSE_MS = 10000;
-  const AFTER_NO_RESPONSE_MS = 5000;
-  const NO_RESPONSE_TEXT = "no response";
+     Two rules, and the first is the one that changed:
+
+     - AN UNANSWERED SENTENCE WAITS FOREVER. Nothing is written into it,
+       nothing moves past it. The caret simply keeps blinking, which is
+       how the person knows Ally is waiting for them rather than
+       thinking.
+     - AN ANSWERED ONE SETTLES. Thirty seconds after the last character,
+       the next sentence arrives. Long enough to think mid-answer, which
+       three seconds never was. */
+  const SETTLE_MS = 30000;
   const TYPE_MS = 14;
 
   const guided = q.key === "about_you";
+  /* The line exactly as the PM drew it (2026-12-13, attachment):
+     "1. I moved or will move to Mamit because ..." - the number it is in
+     the sequence, the sentence Ally starts, then three dots the person
+     either types after or deletes and replaces. Built in ONE place, so
+     what is typed, what the idle check compares against, and what "no
+     response" is appended to can never disagree. */
+  const guidedLine = useCallback(
+    (index: number, seed: string) => `${index + 1}. ${aboutYouSeed(seed, answers)}...`,
+    [answers],
+  );
   /* Only the starters this person actually gets: the conditional ones
      (who is coming with me, where I live now) are decided here, so a
      starter that does not apply is never typed rather than typed and
@@ -539,14 +565,12 @@ export default function OnboardingPage() {
   /* Types one starter into the box, character by character, appending so
      an edit the person makes while it runs is never overwritten. Honours
      prefers-reduced-motion by placing it at once. */
-  const typeStarter = useCallback(async (text: string, sameLine = false) => {
+  const typeStarter = useCallback(async (text: string) => {
     const run = guidedRun.current;
     typing.current = true;
     const atOnce = typeof window !== "undefined"
       && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const join = (d: string) => (sameLine
-      ? `${d.replace(/\s+$/, "")} `
-      : (d.trim() ? `${d.replace(/\s+$/, "")}\n` : ""));
+    const join = (d: string) => (d.trim() ? `${d.replace(/\s+$/, "")}\n` : "");
     if (atOnce) {
       setDraft((d) => join(d) + text);
     } else {
@@ -558,6 +582,7 @@ export default function OnboardingPage() {
       }
     }
     typing.current = false;
+    caretToEnd.current = true;
     lastInputAt.current = Date.now();
   }, []);
 
@@ -578,7 +603,7 @@ export default function OnboardingPage() {
        finished answer. */
     if ((draft || answers[q.key] || "").trim() !== "") { setRevealed(starters.length); return; }
     setRevealed(1);
-    void typeStarter(aboutYouSeed(starters[0]!.seed, answers));
+    void typeStarter(guidedLine(0, starters[0]!.seed));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guided, starters.length]);
 
@@ -587,31 +612,25 @@ export default function OnboardingPage() {
     if (!guided || revealed === 0 || revealed >= starters.length) return;
     const tick = setInterval(() => {
       if (typing.current) return;
-      /* Someone speaking is answering. Nothing advances, and above all
-         nothing is written down as a non-answer, until the mic is done. */
+      /* Someone speaking is answering: the settle clock restarts while
+         the mic is live, so a long spoken answer is never cut off by it. */
       if (micPhase.current === "recording" || micPhase.current === "transcribing") {
         lastInputAt.current = Date.now();
         return;
       }
       const quietFor = Date.now() - lastInputAt.current;
-      const seed = aboutYouSeed(starters[revealed - 1]!.seed, answers).trim();
+      const seed = guidedLine(revealed - 1, starters[revealed - 1]!.seed).trim();
       const written = draft.trimEnd();
       const answered = written.length > 0 && !written.endsWith(seed);
 
-      /* Nothing said for ten seconds: write it down as a non-answer and
-         let the next starter come after five more. The mark goes on the
-         same line, finishing the sentence Ally started. */
-      if (!answered) {
-        if (quietFor < NO_RESPONSE_MS) return;
-        autoFilled.current = true;
-        void typeStarter(NO_RESPONSE_TEXT, true);
-        return;
-      }
+      /* Not answered yet: hold here. No marker is written and the next
+         sentence does not come - the blinking caret is the whole of the
+         feedback, and it says Ally is waiting. */
+      if (!answered) return;
 
-      if (quietFor < (autoFilled.current ? AFTER_NO_RESPONSE_MS : IDLE_MS)) return;
-      autoFilled.current = false;
+      if (quietFor < SETTLE_MS) return;
       setRevealed((n) => n + 1);
-      void typeStarter(aboutYouSeed(starters[revealed]!.seed, answers));
+      void typeStarter(guidedLine(revealed, starters[revealed]!.seed));
     }, 400);
     return () => clearInterval(tick);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -625,6 +644,13 @@ export default function OnboardingPage() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 420)}px`;
     el.scrollTop = el.scrollHeight;
+    if (caretToEnd.current) {
+      caretToEnd.current = false;
+      /* The caret lands after the dots and the box takes focus, so the
+         blink is visible rather than merely positioned. */
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
   }, [draft, guided]);
 
   async function commit(value: string | null) {

@@ -30,35 +30,54 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
     assert.ok(PAGE.includes("typeStarter"), "and it is typed, not pasted");
   });
 
-  test("three seconds of quiet brings the next one, and it is configurable", () => {
-    assert.match(PAGE, /const IDLE_MS = 3000;/);
-    assert.ok(PAGE.includes("quietFor < (autoFilled.current ? AFTER_NO_RESPONSE_MS : IDLE_MS)"),
-      "the wait is measured from the last input");
+  test("an ANSWERED sentence settles, then the next arrives", () => {
+    assert.match(PAGE, /const SETTLE_MS = 30000;/,
+      "thirty seconds after the last character - three was never long enough to think");
+    assert.ok(PAGE.includes("if (quietFor < SETTLE_MS) return;"),
+      "measured from the last input");
   });
 
-  test("ten silent seconds writes 'no response', five more brings the next (PM 2026-12-13)", () => {
-    assert.match(PAGE, /const NO_RESPONSE_MS = 10000;/);
-    assert.match(PAGE, /const AFTER_NO_RESPONSE_MS = 5000;/);
-    assert.match(PAGE, /const NO_RESPONSE_TEXT = "no response";/);
-    assert.ok(PAGE.includes("if (quietFor < NO_RESPONSE_MS) return;"),
-      "nothing is written before the ten seconds are up");
-    assert.ok(PAGE.includes("void typeStarter(NO_RESPONSE_TEXT, true);"),
-      "and it finishes Ally's own sentence, on the same line");
+  test("an UNANSWERED sentence waits, forever, and nothing is written into it", () => {
+    /* PM 2026-12-13, superseding the ten-second rule of earlier that day:
+       "by default, there will be no response added. Remove that. The
+       cursor will keep blinking. There will be no new question given to
+       the user if the user has not answered the current sentence." */
+    assert.ok(PAGE.includes("if (!answered) return;"), "it holds on the same sentence");
+    const bare = PAGE.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/NO_RESPONSE_TEXT|NO_RESPONSE_MS|autoFilled/.test(bare),
+      "the auto-filled marker is gone from the code, not just unused");
+    assert.ok(!/"no response"/.test(bare), "and nothing writes that string any more");
   });
 
-  test("an unanswered starter never traps the rest behind it", () => {
-    assert.ok(/no Skip button to rescue someone/.test(PAGE),
-      "there is no Skip button, so the sequence must move on by itself");
-    assert.ok(PAGE.includes("autoFilled"),
-      "and a starter the timer answered earns the longer pause, not the short one");
+  test("the caret blinks after the three dots, so waiting is visible", () => {
+    assert.ok(PAGE.includes("caretToEnd"), "the caret is placed deliberately");
+    assert.ok(PAGE.includes("el.setSelectionRange(el.value.length, el.value.length)"),
+      "after the dots, at the end");
+    assert.ok(PAGE.includes("el.focus({ preventScroll: true })"),
+      "and focused, or the blink is positioned but invisible");
+    assert.ok(/clicked into the middle of an earlier line/.test(PAGE),
+      "placed only when a starter arrives, never on every keystroke");
+  });
+
+  test("each line is numbered and ends in three dots (PM attachment)", () => {
+    assert.ok(PAGE.includes("`${index + 1}. ${aboutYouSeed(seed, answers)}...`"),
+      "1. I moved or will move to Mamit because ...");
+    assert.ok(PAGE.includes("guidedLine("), "built in one place");
+    const uses = (PAGE.match(/guidedLine\(/g) ?? []).length;
+    assert.ok(uses >= 3,
+      `typed, compared and advanced through the same builder, found ${uses}`);
   });
 
   test("the live prompt carries the same rule", () => {
     const live = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
       "lib", "prompts", CLARIFYER_PROMPT), "utf8").replace(/\s+/g, " ");
-    assert.ok(live.includes('"NO RESPONSE" IS NOT AN ANSWER'),
-      "the review must know the marker is Ally's, not the person's");
-    assert.ok(live.includes("Pin nothing for it, say nothing about it, and never quote it back"));
+    /* The rule survives the marker's retirement, because the SHAPE it
+       guards against is still produced: a line that stops at its dots. */
+    assert.ok(live.includes("A LINE WITH NOTHING AFTER THE DOTS WAS NOT ANSWERED"),
+      "an unfilled line must not be read as an answer");
+    assert.ok(live.includes("Pin nothing for it, say nothing about it, never quote it back"));
+    assert.ok(live.includes("it no longer does (the line now simply waits)"),
+      "and the prompt must not describe behaviour the app no longer has");
   });
 
   test("THE 2026-12-13 BUG: nothing times out while the person is speaking", () => {
