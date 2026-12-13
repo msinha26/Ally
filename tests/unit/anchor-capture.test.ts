@@ -45,7 +45,12 @@ describe("the office-or-college capture is on the move branch (PM 2026-12-08)", 
     /* The branch lives in applicableFor, next to the home_area branch,
        against a closed set of the six forms moved_reason can hold. */
     assert.match(ONBOARDING, /key: "anchor_address", group: "situation"/);
-    assert.match(ONBOARDING, /if \(q\.key === "anchor_address"\) return WORK_OR_STUDY\.has\(a\.moved_reason \?\? ""\)/);
+    /* The gate GREW on 2026-12-13 - occupation opens it too, and it is
+       asked only of someone still without a place - but the move branch
+       this test was written for is still one of the ways in. */
+    assert.match(ONBOARDING, /if \(q\.key === "anchor_address"\) \{/);
+    assert.match(ONBOARDING, /WORK_OR_STUDY\.has\(a\.moved_reason \?\? ""\)/);
+    assert.match(ONBOARDING, /student\|working professional\|freelancer/);
     /* The store finds the area inside the typed name or address. */
     const STORE = F("lib", "store.ts");
     assert.match(

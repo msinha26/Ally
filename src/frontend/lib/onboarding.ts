@@ -741,9 +741,24 @@ export const ABOUT_YOU_CHIPS: {
   /* PM request 2026-12-03: the chip says "Gender" plainly now - the
      label names the thing, the question below still does the polite
      work ("How should we address you?"). */
-  { key: "gender", label: "Gender", seed: "I'd describe myself as (a man or a woman) " },
+  /* The gender starter is GONE from Tell Me About Yourself (PM
+     2026-12-13: "Remove gender question from 'tell me about yourself'").
+     The question itself remains on its own screen, where it carries the
+     notice saying what it is for and that it reaches no one - which is
+     exactly the context an open-ended "I'd describe myself as ..." in a
+     paragraph about your weekends could never give it. */
   { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet (new people for company, like shopping or advice) " },
   { key: "native_place", label: "Where I'm from", seed: "I'm originally from (my native place) " },
+  /* PM 2026-12-13: "Add another sentence starter after '3. I'm originally
+     from (my native place) ...' --> 4. What do you like most about your
+     native place and {city you moved from}".
+     Phrased as a starter rather than a question, like every other line on
+     that screen - the person finishes the sentence aloud, and the answer
+     lands already in first person. It has no wired question of its own:
+     nothing preselects from it, and the words simply enrich the Tell Me
+     About Yourself text the profile writer reads. */
+  { key: "native_place_likes", label: "What I miss about home",
+    seed: "What I like most about my native place and {movedFrom} is " },
   /* One chip, not two (PM request 2026-12-03): "My place" and "Where I'm
      staying" looked the same. One sentence answers both questions it
      feeds: "About my place: I live in a PG in Koramangala" says
@@ -920,7 +935,26 @@ export const QUESTIONS: Question[] = [
          question keeps its place. --- */
   {
     key: "has_place", group: "essential",
-    prompt: "Have you found a long term place to stay yet?", type: "choice",
+    /* PM 2026-12-13: "Mandatorily ask question to user -->>> Have you
+       found a long term place to stay in {settle_in_city_name} yet? ---
+       after 'Tell me about yourself'".
+
+       It already sat directly after Tell Me About Yourself; what it
+       lacked was the city's name and the mandatory flag. Naming the city
+       matters here more than on most screens: someone who has a flat in
+       the city they LEFT reads the unnamed version as being about that
+       one, and answers Yes.
+
+       Mandatory because the whole housing half of Ally hangs off it -
+       the areas question, the stay-near-the-office question and the
+       housing panel all branch on this answer, and a person who skips it
+       silently loses all three. */
+    prompt: "Have you found a long term place to stay yet?",
+    promptFor: (a) => (a.city?.trim()
+      ? `Have you found a long term place to stay in ${a.city.trim()} yet?`
+      : "Have you found a long term place to stay yet?"),
+    mandatory: true,
+    type: "choice",
     options: ["Yes", "Not yet", "Staying somewhere temporary"],
   },
 
@@ -935,7 +969,23 @@ export const QUESTIONS: Question[] = [
        to five areas, with "Not sure yet" as a real option. The areas
        themselves come from /api/areas at runtime. */
     key: "home_area", group: "essential",
+    /* PM 2026-12-13: "Mandatorily ask question to user -->>> What areas
+       in {settle_in_city_name} are you planning to stay at?? --- after
+       'Have you found a long term place to stay in ..' ONLY IF USER SAYS
+       THAT HE HAS NOT FOUND A LONG TERM PLACE TO STAY YET."
+
+       The gate was already there (applicableFor: has_place !== "Yes", so
+       it shows for "Not yet" and for "Staying somewhere temporary" -
+       temporary is not long term). What it lacked was the city's name
+       and the mandatory flag.
+
+       Mandatory only in the sense that matters: the question is not in
+       the flow at all for someone who HAS a place, so this cannot
+       trap them. For everyone else it is the answer every housing
+       suggestion is measured from, and skipping it leaves Ally with
+       nowhere to look. */
     prompt: "What areas are you planning to stay at?",
+    mandatory: true,
     help: "Pick up to 5 areas from the list - it holds this city's own areas. Not sure yet is a real answer: Ally works from where your day happens instead.",
     /* PM rule 2026-12-03 ("I am entering real customer data. There is no
        test data."): these options are FILLED AT RUNTIME with the active
@@ -951,7 +1001,16 @@ export const QUESTIONS: Question[] = [
        them from a default. The city question is mandatory and comes
        before this one, so the areas are always the person's own pick. */
     type: "multi", options: [],
-    promptFor: (a) => (a.has_place === "Yes" ? "Which area are you staying in?" : "What areas are you planning to stay at?"),
+    /* The city is NAMED (PM 2026-12-13). Someone who kept a flat in the
+       city they left reads the unnamed question as being about that one.
+       The has_place === "Yes" wording stays for the rare path that still
+       reaches it (the answer can change after the question was passed). */
+    promptFor: (a) => {
+      const inCity = a.city?.trim() ? ` in ${a.city.trim()}` : "";
+      return a.has_place === "Yes"
+        ? `Which area${inCity} are you staying in?`
+        : `What areas${inCity} are you planning to stay at?`;
+    },
   },
 
   /* anchor_nearer MOVED 2026-12-09: it now sits directly after
@@ -963,39 +1022,6 @@ export const QUESTIONS: Question[] = [
          shows on Home, so an empty answer there is a broken promise. The
          chips are derived from what the person just told Ally; their own
          words or voice always win over a chip. --- */
-  {
-    key: "looking_for", group: "essential", mandatory: true,
-    prompt: "What are you looking for from Ally?",
-    help: "Pick the themes that fit - you can always ask for anything specific, or type it below. This is what Ally shows you first, the moment you're done here.",
-    type: "multi", allowCustom: true,
-    // The four themes, one row each. The person's own words sit beside
-    // them, and the specific asks arrive on the ask screen.
-    optionsFor: () => LOOKING_FOR_THEMES,
-  },
-
-
-  /* --- their move, in the order a person tells it: what brought them,
-         how long they're here, who came with them — and only then where
-         their day happens. --- */
-  {
-    key: "moved_reason", group: "situation",
-    prompt: "Which of these best describes you?", type: "choice",
-    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.59.01
-       PM"), verbatim: "User had already sprcified tha she is moving
-       because her husband moved" - and this screen still asked, with no
-       chip that fit a spouse's move. Two things changed. (1) The chip:
-       "I moved for my spouse's job" is on the list, so a person moving
-       with a transferred spouse is never forced into "Something else".
-       (2) The re-ask: no deterministic rule reads the free text (PM rule
-       2026-12-04), so the recognition lives in the AI review - clarifier
-       v9 names moved_reason (and moved_with) in skip_questions when the
-       person already SAID why they are moving. Without MISTRAL_API_KEY
-       nothing is skipped and this is asked, as every rule before agreed. */
-    options: ["I moved for a job", "I moved for my spouse's job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
-    needsDetailWhen: "Something else",
-    detailPrompt: "Tell us what describes you",
-  },
-
   {
     key: "anchor_address", group: "situation",
     /* PM 2026-12-08, verbatim: "Value for Office or value for college
@@ -1027,8 +1053,26 @@ export const QUESTIONS: Question[] = [
        catalogue integrity check and is never shown (the question is not
        applicable until a move reason names work or studies). */
     prompt: "Where is your office or college?",
+    mandatory: true,
     promptFor: (a) => {
       const r = a.moved_reason ?? "";
+      /* PM 2026-12-13, two instructions of the same shape:
+         "IF USER IS STUDENT -> MANDATORILY ASK 'Since you are a student,
+         what is your college/university name and address?'" and
+         "IF USER IS WORKING PROFESSIONAL -> MANDATORILY ASK 'Since you
+         are a professional, what is your office name and address?'"
+
+         WHAT THEY DO comes before WHY THEY MOVED, because it is the more
+         direct fact: a student who moved for a spouse's job is still a
+         student, and asking them for their husband's office when they
+         need to be near a campus would be the wrong question. The
+         moved_reason wordings below still catch everyone whose
+         occupation does not say. */
+      const does = a.occupation ?? "";
+      if (/student/i.test(does))
+        return "Since you are a student, what is your college/university name and address?";
+      if (/working professional|freelancer/i.test(does))
+        return "Since you are a professional, what is your office name and address?";
       /* PM 2026-12-09, verbatim: "Since the user mentioned in
          "tell me about yourself" that she moved because her husband had
          to move for work, ask in the question - What is your husband's
@@ -1044,8 +1088,13 @@ export const QUESTIONS: Question[] = [
          review maps it to moved_reason's closed set, and the branch
          matches the structured answer - the same shape as the
          home_area branch. */
+      /* PM 2026-12-13: "Since your spouse is a professional, what is
+         your spouse's office name and address?" - which also stops the
+         screen assuming a husband. The 2026-12-09 wording said
+         "husband" because the report that prompted it was from a woman
+         whose husband had moved; it was never meant as the general case. */
       if (r === "I moved for my spouse's job" || r === "transfer")
-        return "What is your husband's office name and address?";
+        return "Since your spouse is a professional, what is your spouse's office name and address?";
       if (r === "I moved for my studies" || r === "study")
         return "What is your college name and address?";
       if (r === "I moved for a job" || r === "job")
@@ -1058,7 +1107,6 @@ export const QUESTIONS: Question[] = [
     help: "Ally keeps the areas near it in mind when suggesting where to live and what's nearby.",
     type: "long",
   },
-
   {
     key: "anchor_nearer", group: "situation",
     /* PM 2026-12-09, verbatim: "THEN THE NEXT QUESTION ON THE NEXT SCREEN
@@ -1095,6 +1143,38 @@ export const QUESTIONS: Question[] = [
     help: "Ally prefers a 10 kilometre radius - roughly 45 minutes in peak traffic - and keeps those areas in mind when suggesting where to live.",
     type: "choice",
     options: ["Yes, within 10 kilometres", "Yes, but further is fine too", "No, anywhere is fine"],
+  },
+  {
+    key: "looking_for", group: "essential", mandatory: true,
+    prompt: "What are you looking for from Ally?",
+    help: "Pick the themes that fit - you can always ask for anything specific, or type it below. This is what Ally shows you first, the moment you're done here.",
+    type: "multi", allowCustom: true,
+    // The four themes, one row each. The person's own words sit beside
+    // them, and the specific asks arrive on the ask screen.
+    optionsFor: () => LOOKING_FOR_THEMES,
+  },
+
+
+  /* --- their move, in the order a person tells it: what brought them,
+         how long they're here, who came with them — and only then where
+         their day happens. --- */
+  {
+    key: "moved_reason", group: "situation",
+    prompt: "Which of these best describes you?", type: "choice",
+    /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.59.01
+       PM"), verbatim: "User had already sprcified tha she is moving
+       because her husband moved" - and this screen still asked, with no
+       chip that fit a spouse's move. Two things changed. (1) The chip:
+       "I moved for my spouse's job" is on the list, so a person moving
+       with a transferred spouse is never forced into "Something else".
+       (2) The re-ask: no deterministic rule reads the free text (PM rule
+       2026-12-04), so the recognition lives in the AI review - clarifier
+       v9 names moved_reason (and moved_with) in skip_questions when the
+       person already SAID why they are moving. Without MISTRAL_API_KEY
+       nothing is skipped and this is asked, as every rule before agreed. */
+    options: ["I moved for a job", "I moved for my spouse's job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
+    needsDetailWhen: "Something else",
+    detailPrompt: "Tell us what describes you",
   },
 
   {
@@ -1465,7 +1545,19 @@ export function applicableFor(a: Answers): Question[] {
        The same branch as home_area: only a person still without a long
        term place is asked where they would rather live. */
     if (q.key === "anchor_nearer") return a.has_place !== "Yes";
-    if (q.key === "anchor_address") return WORK_OR_STUDY.has(a.moved_reason ?? "");
+    /* PM 2026-12-13: asked of a student or a working professional, and
+       "ONLY IF USER SAYS IN EARLIER QUESTION THAT HE/SHE HAS NOT FOUND A
+       PLACE TO STAY YET". The has_place gate now covers every path to
+       this question, not just the two new ones: the address exists to
+       measure a commute from, and someone who already has a place has
+       nothing left to measure. It is the same gate home_area and
+       anchor_nearer already use. */
+    if (q.key === "anchor_address") {
+      if (a.has_place === "Yes") return false;
+      const does = a.occupation ?? "";
+      return /student|working professional|freelancer/i.test(does)
+        || WORK_OR_STUDY.has(a.moved_reason ?? "");
+    }
     return true;
   });
 }
@@ -1614,10 +1706,11 @@ export function placeAnswer(said: string): string {
  *  A key missing from this list still appears, at the end - a new chip
  *  must never vanish from the screen because nobody added it here. */
 const ABOUT_YOU_ORDER = [
-  "moved_reason", "moved_with", "native_place", "occupation", "languages",
+  "moved_reason", "moved_with", "native_place", "native_place_likes",
+  "occupation", "languages",
   "marital_status", "housing", "weekdays", "weekends", "free_time",
   "food_veg", "food_drink", "passion", "absolute_nos", "meeting_people",
-  "open_to_meet", "hopes", "gender",
+  "open_to_meet", "hopes",
 ];
 
 /** The starters in the order they are offered. */
@@ -1637,8 +1730,14 @@ export const aboutYouChipsInOrder = (): typeof ABOUT_YOU_CHIPS =>
  *  a placeholder - and when no city is known yet it reads as plain
  *  English rather than leaving a brace on screen. */
 export function aboutYouSeed(seed: string, answers: Answers): string {
+  /* {movedFrom} is the city they came FROM, which is asked before this
+     screen, so it is known by the time the starter is typed. Their native
+     place is NOT - it is answered on the line above this one, inside the
+     same box - so that half stays generic. */
+  const from = (answers.moved_from ?? "").split(",")[0]?.trim();
   return seed
     .replace(/\{city\}/g, answers.city?.trim() || "the city")
+    .replace(/\{movedFrom\}/g, from || "where I moved from")
     .replace(/\{app\}/g, "Ally");
 }
 

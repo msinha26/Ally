@@ -29,13 +29,18 @@ function advance(ans: Answers, skip: Record<string, boolean>, fromKey: string): 
 }
 
 describe("advance never wraps to question 1", () => {
-  test("looking_for is question 9 of 32, NOT the last - so this was never an off-by-one", () => {
+  test("looking_for is question 11 of 32, NOT the last - so this was never an off-by-one", () => {
     /* 32 = 31 plus the stay-closer question, shown only when the person
        has not found a place yet. CHANGED 2026-12-09 (PM rule: the
        stay-closer question moved after anchor_address, off the essential
        run), so looking_for slides up one slot in the catalogue. */
+    /* 8 -> 10 on 2026-12-13: anchor_address and anchor_nearer moved up to
+       sit right after the areas question (PM: "Ask this question AFTER
+       'What areas are you planning to stay at?'"), so looking_for slides
+       two slots down the catalogue. The point of this test is unchanged -
+       it is NOT the last question, so advancing from it cannot wrap. */
     const keys = QUESTIONS.map((q) => q.key);
-    assert.equal(keys.indexOf("looking_for"), 8);
+    assert.equal(keys.indexOf("looking_for"), 10);
     assert.equal(screenFlow({}, {}).length, 32, "31 plus the stay-closer question (PM 2026-12-08)");
   });
 
@@ -45,9 +50,12 @@ describe("advance never wraps to question 1", () => {
     for (const q of flow.slice(0, 10)) ans[q.key] = "x";
     const got = advance(ans, {}, "looking_for");
     assert.notEqual(got, 0, "question 1 is the bug");
-    /* CHANGED 2026-12-09: the stay-closer question moved after
-       anchor_address, so the next unanswered slot is 9, not 10. */
-    assert.equal(got, 9);
+    /* 9 -> 10 on 2026-12-13: anchor_address and anchor_nearer moved up
+       to follow the areas question, so the first ten slots this test
+       fills no longer reach looking_for, and the next unanswered slot is
+       the one it sits in. The point of the test is unchanged: forward,
+       never back to question 1. */
+    assert.equal(got, 10);
   });
 
   test("when the answered question LEAVES the flow, it still goes forward", () => {

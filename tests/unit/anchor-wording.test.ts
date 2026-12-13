@@ -42,11 +42,15 @@ describe("the office-or-college question asks per move reason (PM rule 2026-12-0
       "the quote lives in comments, and comments never render");
   });
 
-  test("the husband's-office wording, for a spouse's-work move", () => {
+  test("the spouse's-office wording, for a spouse's-work move", () => {
+    /* CHANGED 2026-12-13, PM: "Since your spouse is a professional, what
+       is your spouse's office name and address?" - which also stops the
+       screen assuming a husband. The 2026-12-09 wording said "husband"
+       because the report behind it came from a woman whose husband had
+       moved; it was never meant as the general case. */
     assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }),
-      "What is your husband's office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "transfer" }),
-      "What is your husband's office name and address?");
+      "Since your spouse is a professional, what is your spouse's office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "Since your spouse is a professional, what is your spouse's office name and address?");
   });
 
   test("the your-office wording, for her own work", () => {

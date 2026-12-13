@@ -171,11 +171,49 @@ describe("the destination state and city are ASKED, on their own screen (PM rule
 /* ------------------------------------------------------------ mandatory --- */
 
 describe("the mandatory questions", () => {
-  test("exactly seven, and they are the right seven", () => {
+  test("exactly ten, and they are the right ten", () => {
+    /* GREW BY TWO on 2026-12-13, PM: "Mandatorily ask question to user
+       -->>> Have you found a long term place to stay in
+       {settle_in_city_name} yet?" and "... What areas in
+       {settle_in_city_name} are you planning to stay at?? ... ONLY IF
+       USER SAYS THAT HE HAS NOT FOUND A LONG TERM PLACE TO STAY YET."
+
+       home_area being mandatory cannot trap anyone: applicableFor keeps
+       it out of the flow entirely for someone who HAS a place, so it is
+       only ever required of the people it is asked of. */
+    /* anchor_address joined them on 2026-12-13 too: "IF USER IS STUDENT
+       -> MANDATORILY ASK ..." and the same for a working professional and
+       for a spouse's move. Like home_area, it is only ever required of
+       the people it is actually asked of - applicableFor keeps it out of
+       the flow for anyone who already has a place. */
     assert.deepEqual(
       MANDATORY_KEYS,
-      ["name", "city", "moved_from", "is_new", "arrived_on", "about_you", "looking_for"],
+      ["name", "city", "moved_from", "is_new", "arrived_on", "about_you",
+       "has_place", "home_area", "anchor_address", "looking_for"],
     );
+  });
+
+  test("the two new ones name the city, so the wrong one cannot be answered about", () => {
+    const a = { city: "Mamit", has_place: "Not yet" } as never;
+    const place = QUESTIONS.find((q) => q.key === "has_place")!;
+    const area = QUESTIONS.find((q) => q.key === "home_area")!;
+    assert.equal(place.promptFor!(a),
+      "Have you found a long term place to stay in Mamit yet?");
+    assert.equal(area.promptFor!(a),
+      "What areas in Mamit are you planning to stay at?");
+    /* Someone who kept a flat in the city they LEFT reads the unnamed
+       version as being about that one, and answers Yes. */
+    assert.equal(place.promptFor!({} as never),
+      "Have you found a long term place to stay yet?", "and it reads as English with no city");
+  });
+
+  test("the areas question is asked ONLY of someone without a place", () => {
+    const asked = (a: Record<string, string>) =>
+      applicableFor(a as never).some((q) => q.key === "home_area");
+    assert.equal(asked({ has_place: "Yes" }), false, "they already have one");
+    assert.equal(asked({ has_place: "Not yet" }), true);
+    assert.equal(asked({ has_place: "Staying somewhere temporary" }), true,
+      "temporary is not long term");
   });
 
   test("they all come before the preference questions (PM sequence 2026-12-04)", () => {
@@ -357,9 +395,14 @@ describe("which of these best describes you", () => {
 describe("the office-or-college question, back on the move branch (PM 2026-12-08)", () => {
   const q = questionByKey("anchor_address")!;
 
-  test("it exists again, and it is the FOLLOWING question after moved_reason", () => {
-    const order = keys({ moved_reason: "I moved for a job" });
-    assert.equal(order.indexOf("anchor_address"), order.indexOf("moved_reason") + 1);
+  test("it now follows the AREAS question, and keeps its own follow-up beside it", () => {
+    /* MOVED 2026-12-13, PM: "Ask this question AFTER 'What areas are you
+       planning to stay at?'" - so it no longer trails moved_reason. The
+       2026-12-09 pairing it must keep is with anchor_nearer, which still
+       comes on the very next screen. */
+    const order = keys({ moved_reason: "I moved for a job", has_place: "Not yet" });
+    assert.equal(order.indexOf("anchor_address"), order.indexOf("home_area") + 1);
+    assert.equal(order.indexOf("anchor_nearer"), order.indexOf("anchor_address") + 1);
   });
 
   test("it applies only when the move is for work (own or spouse's) or studies", () => {
@@ -391,8 +434,8 @@ describe("the office-or-college question, back on the move branch (PM 2026-12-08
        in the city, ask - "what is your college ame and adress"?" */
     assert.equal(q.promptFor!({ moved_reason: "I moved for a job" }), "What is your office name and address?");
     assert.equal(q.promptFor!({ moved_reason: "job" }), "What is your office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), "What is your husband's office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "What is your husband's office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), "Since your spouse is a professional, what is your spouse's office name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "Since your spouse is a professional, what is your spouse's office name and address?");
     assert.equal(q.promptFor!({ moved_reason: "I moved for my studies" }), "What is your college name and address?");
     assert.equal(q.promptFor!({ moved_reason: "study" }), "What is your college name and address?");
   });
@@ -567,7 +610,10 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
     for (const k of [
       "weekdays", "weekends", "free_time", "hopes", "food_veg", "food_drink", "meeting_people",
       "languages", "marital_status", "occupation", "passion", "moved_reason",
-      "absolute_nos", "gender", "open_to_meet", "native_place",
+      /* gender left this list on 2026-12-13 (PM: "Remove gender question
+         from 'tell me about yourself'"). It is still asked, on its own
+         screen, where the privacy notice can sit beside it. */
+      "absolute_nos", "open_to_meet", "native_place",
     ]) {
       assert.ok(
         ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
@@ -576,9 +622,13 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
     }
   });
 
-  test("the gender chip is labelled Gender, plainly (PM request 2026-12-03)", () => {
-    const chip = ABOUT_YOU_CHIPS.find((c) => c.key === "gender")!;
-    assert.equal(chip.label, "Gender");
+  test("gender is NOT one of the starters any more (PM 2026-12-13)", () => {
+    /* "Remove gender question from 'tell me about yourself'". The
+       question itself stays on its own screen, where the notice saying
+       what it is for and who sees it can sit beside it - context an
+       open-ended line in a paragraph about weekends could never give. */
+    assert.equal(ABOUT_YOU_CHIPS.find((c) => c.key === "gender"), undefined);
+    assert.ok(questionByKey("gender"), "the question itself is untouched");
   });
 
   test("no two chips look like the same question (PM request 2026-12-03: REMOVE DUPLICATION)", () => {
@@ -772,9 +822,13 @@ describe("what are you looking for is mandatory, and Ally suggests from what it 
 /* --------------------------------------- the whole-person topics (2026-12-03) --- */
 
 describe("the whole-person topics: coverable in the rich answer, never asked twice", () => {
+  /* gender left this list on 2026-12-13 (PM: "Remove gender question
+     from 'tell me about yourself'"): it is no longer a topic the rich
+     answer is expected to cover, and it is still asked on its own
+     screen, where the privacy notice sits beside it. */
   const TOPICS = [
     "languages", "marital_status", "occupation", "profession", "passion", "moved_reason",
-    "absolute_nos", "gender", "open_to_meet", "native_place",
+    "absolute_nos", "open_to_meet", "native_place",
   ];
 
   /* One thing a person could say, per topic, the way they'd say it in the
