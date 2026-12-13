@@ -3359,6 +3359,30 @@ export function applyOnboardingAnswers(
   if (answers.native_place) p.nativePlace = answers.native_place;
   if (answers.weekends) p.weekends = answers.weekends;
   if (answers.passion) p.passion = answers.passion;
+  /* LIKES. PM 2026-12-14: "What the user likes about native place and the
+     place he/sahe moved from can be mapped to likes and shown here" - the
+     Profile's Likes row, which read "not set yet" for everyone because
+     nothing in the app had ever written to `interests`. It was read in
+     five places, including the Picks writer's taste signals, and set in
+     none.
+
+     Split on the ordinary separators a person uses in one line, so
+     "natural beauty, the food and the quiet" becomes three likes rather
+     than one long one - the taste signals match on phrases. Their own
+     words either way; nothing is mapped onto a vocabulary. */
+  if (answers.native_place_likes) {
+    const likes = answers.native_place_likes
+      .split(/,| and | & |;/i)
+      .map((x) => x.trim().replace(/\.$/, ""))
+      .filter((x) => x.length > 1 && x.length <= 60);
+    const u = currentUser();
+    const seen = new Set(u.interests.map((x) => x.toLowerCase()));
+    for (const like of likes) {
+      if (seen.has(like.toLowerCase())) continue;
+      seen.add(like.toLowerCase());
+      u.interests.push(like);
+    }
+  }
   if (answers.hopes) p.goals = answers.hopes;
   if (answers.food_veg) p.eatingPreferences = answers.food_veg;
   if (answers.food_drink) p.food.drinks = answers.food_drink;

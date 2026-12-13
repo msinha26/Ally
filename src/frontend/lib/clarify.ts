@@ -391,7 +391,7 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
      capped. No support test runs against the answer text any more — the
      model read the answer, its reading stands. */
   const freeTextFields: [keyof Answers, number][] = [
-    ["profession", 120], ["passion", 160],
+    ["profession", 120], ["passion", 160], ["native_place_likes", 160],
     ["weekends", 160], ["hopes", 200],
   ];
   for (const [field, cap] of freeTextFields) {

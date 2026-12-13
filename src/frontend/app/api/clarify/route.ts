@@ -123,6 +123,16 @@ function extractionSchema(areaNames: string[]) {
           type: ["string", "null"],
           description: "Their work, in their own words from the answer (e.g. 'I work as a content writer'). Null if not said.",
         },
+        native_place_likes: {
+          type: ["string", "null"],
+          /* Starter 4, added 2026-12-13, had no field at all until now:
+             "What I like most about my native place and {city} is ..."
+             was asked, answered, and went nowhere (PM 2026-12-14 - the
+             Profile's Likes row read "not set yet" for everyone). */
+          description:
+            "What they say they LIKE about their native place or the city they moved "
+            + "from, in their own words (\"natural beauty\", \"the food\"). Null if not said.",
+        },
         native_place: {
           type: ["string", "null"],
           /* "As they wrote it" was the defect (PM 2026-12-10): the screen is
