@@ -702,48 +702,48 @@ export const ABOUT_YOU_CHIPS: {
    *  planning the move, so it can hide itself. */
   onlyWhen?: (a: Answers) => boolean;
 }[] = [
-  { key: "weekdays", label: "My weekdays", seed: "Weekdays, I usually " },
-  { key: "weekends", label: "Weekends", seed: "Weekends, I like to " },
+  { key: "weekdays", label: "My weekdays", seed: "On weekdays I normally " },
+  { key: "weekends", label: "Weekends", seed: "On weekends I like to " },
   { key: "free_time", label: "A free evening", seed: "A free evening for me is " },
   /* PM request 2026-12-03: "Food: I'm" -> "Food: I love" - the starter
      opens better ("Food: I love Thai food" reads like a person). */
-  { key: "food_veg", label: "Food", seed: "Food: I love " },
+  { key: "food_veg", label: "Food", seed: "When it comes to food, I love " },
   /* PM request 2026-12-03: the starter gained its person back
      ("Coffee or tea: I am a..."), the shape the answer wants. */
-  { key: "food_drink", seed: "Coffee or tea: I am a ", label: "Coffee or tea" },
-  { key: "meeting_people", label: "Meeting people", seed: "With new people, I " },
-  { key: "hopes", label: "What I want here", seed: "What I'm hoping for here: " },
+  { key: "food_drink", seed: "To drink, I'm more of a ", label: "Coffee or tea" },
+  { key: "meeting_people", label: "Meeting people", seed: "Personality wise, I am " },
+  { key: "hopes", label: "What I want here", seed: "What I'm hoping for from {app} is " },
   /* Who you are: the whole-person set (2026-12-03). Say it here and the
      AI review may pin the stored value and keep the question from being
      asked again; no deterministic read exists (PM rule 2026-12-04). */
-  { key: "languages", label: "Languages I speak", seed: "I speak " },
-  { key: "marital_status", label: "Single or married", seed: "Single or married: I'm " },
+  { key: "languages", label: "Languages I speak", seed: "I speak (languages) " },
+  { key: "marital_status", label: "Single or married", seed: "I'm (single or married) " },
   /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
      looked the same to the person answering, because they are the same
      question to them. The chip takes "What I do: I work as a product
      manager" — one sentence covers the category AND the exact work —
      and "What I do: I am a homemaker" or "I am not working right now"
      covers the category alone. */
-  { key: "occupation", also: ["profession"], label: "What I do", seed: "What I do: I " },
+  { key: "occupation", also: ["profession"], label: "What I do", seed: "For work, I (professional, student, homemaker) " },
   /* PM request 2026-12-03: "Hobby is not prompted in the textbox" - the
      chip says hobbies but the starter only asked about passion. The
      starter now opens both halves of the label, and the passion read
      pins the clause that follows it. */
-  { key: "passion", label: "Passion and hobbies", seed: "My hobbies and passions: " },
-  { key: "moved_reason", label: "Why I moved", seed: "I moved here because " },
+  { key: "passion", label: "Passion and hobbies", seed: "In my free time I'm into " },
+  { key: "moved_reason", label: "Why I moved", seed: "I moved or will move to {city} because " },
   /* PM report 2026-12-04: "Why is this question prompted? User already
      specified in a previous question that the user is moving because her
      husband shifted due to work." The same sentence answers WHO is
      coming, so the topic gets a chip and the AI review can read who is
      coming from it. The starter names no person on its own. */
-  { key: "moved_with", label: "Who's coming with me", seed: "Who's coming with me: ", onlyWhen: isNew },
-  { key: "absolute_nos", label: "What I dislike", seed: "What I strictly dislike: " },
+  { key: "moved_with", label: "Who's coming with me", seed: "Coming with me (the people accompanying me) are ", onlyWhen: isNew },
+  { key: "absolute_nos", label: "What I dislike", seed: "What I really don't like is " },
   /* PM request 2026-12-03: the chip says "Gender" plainly now - the
      label names the thing, the question below still does the polite
      work ("How should we address you?"). */
-  { key: "gender", label: "Gender", seed: "I'm a " },
-  { key: "open_to_meet", label: "Open to meeting", seed: "Meeting people through Ally (for outings, not dating): " },
-  { key: "native_place", label: "Where I'm from", seed: "I'm originally from " },
+  { key: "gender", label: "Gender", seed: "I'd describe myself as (a man or a woman) " },
+  { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet (new people for company, like shopping or advice) " },
+  { key: "native_place", label: "Where I'm from", seed: "I'm originally from (my native place) " },
   /* One chip, not two (PM request 2026-12-03): "My place" and "Where I'm
      staying" looked the same. One sentence answers both questions it
      feeds: "About my place: I live in a PG in Koramangala" says
@@ -756,7 +756,7 @@ export const ABOUT_YOU_CHIPS: {
      planning the move has no present there to describe. */
   {
     key: "housing", also: ["where_you_live"], label: "My place",
-    seed: "About my place: I live in ",
+    seed: "Right now I live in (an area in {city}) ",
     onlyWhen: (a) => !!a.arrived_on && a.arrived_on !== NOT_ARRIVED_YET,
   },
   /* Where the day happens — a different thing from where they live, and a
@@ -1600,4 +1600,44 @@ export function placeAnswer(said: string): string {
     return `${longest.city}, ${longest.state}`;
   }
   return "";
+}
+
+
+/** The order the starters are offered in, PM 2026-12-13.
+ *
+ *  Their own sequence, and it tells a story rather than listing fields:
+ *  the move first, then who they are, then their days, then their tastes,
+ *  then what they want from Ally. A chip row that reads top to bottom is
+ *  the difference between "here are eighteen boxes" and "here is what
+ *  Ally would like to know".
+ *
+ *  A key missing from this list still appears, at the end - a new chip
+ *  must never vanish from the screen because nobody added it here. */
+const ABOUT_YOU_ORDER = [
+  "moved_reason", "moved_with", "native_place", "occupation", "languages",
+  "marital_status", "housing", "weekdays", "weekends", "free_time",
+  "food_veg", "food_drink", "passion", "absolute_nos", "meeting_people",
+  "open_to_meet", "hopes", "gender",
+];
+
+/** The starters in the order they are offered. */
+export const aboutYouChipsInOrder = (): typeof ABOUT_YOU_CHIPS =>
+  [...ABOUT_YOU_CHIPS].sort((a, b) => {
+    const ia = ABOUT_YOU_ORDER.indexOf(a.key);
+    const ib = ABOUT_YOU_ORDER.indexOf(b.key);
+    return (ia === -1 ? ABOUT_YOU_ORDER.length : ia) - (ib === -1 ? ABOUT_YOU_ORDER.length : ib);
+  });
+
+/** A starter with its live values filled in.
+ *
+ *  PM 2026-12-13 wrote the city and the app name into the starters
+ *  themselves ("I moved or will move {CITY NAME} because", "What I'm
+ *  hoping for {app name} is"). They are resolved HERE rather than written
+ *  into the string, so the sentence says the person's own city instead of
+ *  a placeholder - and when no city is known yet it reads as plain
+ *  English rather than leaving a brace on screen. */
+export function aboutYouSeed(seed: string, answers: Answers): string {
+  return seed
+    .replace(/\{city\}/g, answers.city?.trim() || "the city")
+    .replace(/\{app\}/g, "Ally");
 }

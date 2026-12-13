@@ -23,7 +23,7 @@ import { Logo } from "@/components/Logo";
    STT backend did. */
 import { MicButton } from "@/components/MicButton";
 import {
-  ABOUT_YOU_CHIPS, GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP,
+  GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
   applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
@@ -1139,12 +1139,15 @@ export default function OnboardingPage() {
                     Ally won't ask again. */}
                 {q.key === "about_you" && (
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {ABOUT_YOU_CHIPS.filter((c) => !c.onlyWhen || c.onlyWhen(answers)).map((c) => (
+                    {aboutYouChipsInOrder().filter((c) => !c.onlyWhen || c.onlyWhen(answers)).map((c) => (
                       <button
                         key={c.key} type="button"
                         className="chip"
                         title={`Add "${c.label}" to your answer`}
-                        onClick={() => setDraft((d) => (d ? `${d.trim()} ${c.seed}` : c.seed))}
+                        onClick={() => {
+                          const seed = aboutYouSeed(c.seed, answers);
+                          setDraft((d) => (d ? `${d.trim()}\n${seed}` : seed));
+                        }}
                       >
                         ✎ {c.label}
                       </button>
