@@ -194,7 +194,10 @@ describe("the versioned prompt file", () => {
        "tell me about yourself". those whould be pre-selected in this
        screen"). v27's header still said v26, the quirk this pin had
        come to pin. */
-    assert.match(template, /onboarding-clarifier\.v33/);
+    /* Follows the live pointer rather than naming a version, so a bump
+       does not break a pin about the header naming ITSELF. */
+    assert.ok(template.includes(CLARIFYER_PROMPT.replace(/\.md$/, "")),
+      "the live prompt's header must name its own version");
   });
 
   test("the spouse-says-marital rule is in the live version (v11, PM report 2026-12-04)", () => {
@@ -553,9 +556,9 @@ describe("the clarifier prompt, v17", () => {
 /* v18 (PM reports 2026-12-07): the pinned-field-to-question-key mapping. */
 describe("the clarifier prompt, live version", () => {
   const ROOT18 = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOT18, "onboarding-clarifier.v33.md"), "utf8");
+  const live = readFileSync(join(ROOT18, CLARIFYER_PROMPT), "utf8");
 
-  test("v33 is the live clarifier prompt; the earlier versions are kept unedited", () => {
+  test("the live clarifier prompt, and the earlier versions kept unedited", () => {
     /* CHANGED 2026-12-09 (PM, verbatim: "User had provided answer in
     "tell me about yourself". Answer must be prepopulated here"): v30
     extends the PREPOPULATE rule to the whole free-text block; v29
@@ -571,7 +574,10 @@ describe("the clarifier prompt, live version", () => {
     screen preselect, PM: "The food and drinks were already
     specified by user in "tell me about yourself". those whould be
     pre-selected in this screen") and earlier stay unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v33.md");
+    /* The live pointer moved to v34 on 2026-12-13 (whose-preference,
+       drink-is-not-food, understand-is-not-speak). The rule THIS file
+       defends is unchanged and v34 carries it forward unedited. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v34.md");
     const v32 = readFileSync(join(ROOT18, "onboarding-clarifier.v32.md"), "utf8");
     assert.doesNotMatch(v32, /PREPOPULATE \(v33/, "v32 must not have been edited");
     const v31 = readFileSync(join(ROOT18, "onboarding-clarifier.v31.md"), "utf8");
@@ -674,7 +680,7 @@ describe("the clarifier prompt, live version", () => {
  */
 describe("the live clarifier prompt does not contradict itself", () => {
   const ROOTP = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-  const live = readFileSync(join(ROOTP, "onboarding-clarifier.v33.md"), "utf8");
+  const live = readFileSync(join(ROOTP, CLARIFYER_PROMPT), "utf8");
   const clarify = readFileSync(
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "clarify.ts"), "utf8");
   const body = live.slice(live.indexOf("## Role"));

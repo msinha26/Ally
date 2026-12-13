@@ -35,7 +35,10 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("the live clarifier prompt prepopulates the free-text screens (v30, PM rule 2026-12-09)", () => {
   test("v30 is live, and v29 stays unedited", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v33.md");
+    /* The live pointer moved to v34 on 2026-12-13 (whose-preference,
+       drink-is-not-food, understand-is-not-speak). The rule THIS file
+       defends is unchanged and v34 carries it forward unedited. */
+    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v34.md");
     assert.ok(!v30.includes("PREPOPULATE (v31"), "v30 must not have been edited in place");
     assert.ok(!v29.includes("PREPOPULATE (v30"), "v29 must not have been edited in place");
   });
