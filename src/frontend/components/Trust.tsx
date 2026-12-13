@@ -418,14 +418,20 @@ export function PickCard(props: PickCardProps) {
           controls do not, because they are the card's purpose. */}
       <span className="row" style={{ marginTop: 2 }}>
         <span style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 10, width: "100%" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            {/* PM 2026-12-13: "source, add to rythm, bookmark. remove
+                large the gaps b/w source, add to rythm and bookmark."
+                In that order, sitting together on the left. The
+                marginLeft:auto that used to push them apart is gone -
+                it was what opened the gap. */}
             <SourceLink source={source} />
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 10, marginLeft: "auto" }}>
-              <BookmarkButton pickId={pickId} saved={Boolean(saved)} back={back} />
-              {placeId && <AddToRhythm placeId={placeId} name={name} inRhythm={Boolean(inRhythm)} />}
-            </span>
+            {placeId && <AddToRhythm placeId={placeId} name={name} inRhythm={Boolean(inRhythm)} />}
+            <BookmarkButton pickId={pickId} saved={Boolean(saved)} back={back} />
           </span>
-          <span style={{ display: "inline-flex", justifyContent: "flex-end" }}>
+          {/* Under the actions, not at the far right: with the row
+              grouped on the left, a right-aligned pair would sit alone
+              across the card from the thing it belongs to. */}
+          <span style={{ display: "inline-flex", justifyContent: "flex-start" }}>
             <FeedbackButtons pickId={pickId} liked={Boolean(liked)} disliked={Boolean(disliked)} back={back} />
           </span>
         </span>

@@ -113,16 +113,19 @@ describe("the screen is renamed, and the row is tidied", () => {
     assert.match(RHYTHM, /Your rhythm &amp; bookmarks/);
   });
 
-  test("the source and the actions share one row, thumbs on their own beneath", () => {
+  test("source, add to rhythm, bookmark - in that order, with no gap between", () => {
+    /* PM 2026-12-13: "source, add to rythm, bookmark. remove large the
+       gaps b/w source, add to rythm and bookmark." */
     const card = TRUST.slice(TRUST.indexOf("export function PickCard"));
-    const row = card.indexOf("<SourceLink source={source} />");
-    const actions = card.indexOf("<BookmarkButton", row);
-    const thumbs = card.indexOf("<FeedbackButtons", row);
-    assert.ok(actions > row && thumbs > actions,
-      "source, then saving and scheduling, then the thumbs below them");
-    assert.ok(card.slice(row, thumbs).includes('marginLeft: "auto"'),
-      "the actions sit right, so there is no gap stretched between them");
-    assert.ok(card.slice(thumbs - 200, thumbs).includes('justifyContent: "flex-end"'),
-      "and the thumbs are right-aligned underneath");
+    const source = card.indexOf("<SourceLink source={source} />");
+    const rhythm = card.indexOf("<AddToRhythm", source);
+    const mark = card.indexOf("<BookmarkButton", source);
+    const thumbs = card.indexOf("<FeedbackButtons", source);
+    assert.ok(source < rhythm && rhythm < mark, "that order, left to right");
+    assert.ok(thumbs > mark, "and the thumbs on their own line beneath");
+    assert.ok(!card.slice(source, thumbs).includes('marginLeft: "auto"'),
+      "nothing may push them apart - that is what opened the gap");
+    assert.ok(card.slice(thumbs - 240, thumbs).includes('justifyContent: "flex-start"'),
+      "the thumbs tuck under the actions, not across the card from them");
   });
 });
