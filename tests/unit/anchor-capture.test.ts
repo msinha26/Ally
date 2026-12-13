@@ -50,7 +50,10 @@ describe("the office-or-college capture is on the move branch (PM 2026-12-08)", 
        this test was written for is still one of the ways in. */
     assert.match(ONBOARDING, /if \(q\.key === "anchor_address"\) \{/);
     assert.match(ONBOARDING, /WORK_OR_STUDY\.has\(a\.moved_reason \?\? ""\)/);
-    assert.match(ONBOARDING, /student\|working professional\|freelancer/);
+    /* Matched against the chips exactly since 2026-12-13, not by a loose
+       search over the text. */
+    assert.match(ONBOARDING, /does\.includes\("Student"\)/);
+    assert.match(ONBOARDING, /does\.includes\("Working professional"\)/);
     /* The store finds the area inside the typed name or address. */
     const STORE = F("lib", "store.ts");
     assert.match(

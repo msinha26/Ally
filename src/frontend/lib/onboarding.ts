@@ -1068,10 +1068,16 @@ export const QUESTIONS: Question[] = [
          need to be near a campus would be the wrong question. The
          moved_reason wordings below still catch everyone whose
          occupation does not say. */
-      const does = a.occupation ?? "";
-      if (/student/i.test(does))
+      /* Matched against the CHIPS the occupation question actually
+         offers, not by searching the text: occupation is a closed
+         six-option multi-select, and a loose /student/ would also fire
+         on a typed detail like "student counsellor". A person may pick
+         more than one, and STUDENT WINS - they need to be near a
+         campus whatever else they also do. */
+      const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+      if (does.includes("Student"))
         return "Since you are a student, what is your college/university name and address?";
-      if (/working professional|freelancer/i.test(does))
+      if (does.includes("Working professional") || does.includes("Freelancer"))
         return "Since you are a professional, what is your office name and address?";
       /* PM 2026-12-09, verbatim: "Since the user mentioned in
          "tell me about yourself" that she moved because her husband had
@@ -1554,8 +1560,9 @@ export function applicableFor(a: Answers): Question[] {
        anchor_nearer already use. */
     if (q.key === "anchor_address") {
       if (a.has_place === "Yes") return false;
-      const does = a.occupation ?? "";
-      return /student|working professional|freelancer/i.test(does)
+      const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+      return does.includes("Student") || does.includes("Working professional")
+        || does.includes("Freelancer")
         || WORK_OR_STUDY.has(a.moved_reason ?? "");
     }
     return true;
