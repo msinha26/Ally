@@ -21,7 +21,7 @@ import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import * as rules from "@/lib/rules";
 import { stamp, relative } from "@/lib/when";
-import { cities as seedCities } from "@/lib/seed";
+import { cityById } from "@/lib/cities";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isDisliked, isLiked, likedPlaces,
@@ -52,7 +52,13 @@ export default async function HomePage({
   await areas.getAreas();
   const { location } = await searchParams;
   /* The city the person is setting up in (any city, 2026-12-03). */
-  const cityName = seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
+  /* cityById, NOT the seed list (2026-12-13). A city the registry never
+   held - Kohima, Mamit, any small city - is registered LIVE when the
+   person names it, so it is not in the seed array and the lookup fell
+   through to "your city". Someone who told Ally where they moved was
+   then shown "Areas near your city" on their own Home. cityById covers
+   the registry AND the live cities. */
+  const cityName = cityById(currentUser().cityId ?? "")?.name ?? "your city";
 
   const me = currentUser();
   const p = profile();

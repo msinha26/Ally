@@ -17,7 +17,7 @@ import Link from "next/link";
 import {
   IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView, rhythmDays, rhythmProgress,
 } from "@/lib/store";
-import { cities as seedCities } from "@/lib/seed";
+import { cityById } from "@/lib/cities";
 import { RhythmCharts } from "@/components/RhythmCharts";
 import { RhythmProgress } from "@/components/RhythmProgress";
 import { LanternIcon } from "@/components/Lantern";
@@ -53,7 +53,7 @@ export default async function ReportsPage({
               name that would survive the second city by mistake. */}
           <p className="meta" style={{ margin: 0 }}>
             {currentUser().arrivedOn
-              ? `Day ${v.dayCount} in ${seedCities.find((c) => c.id === currentUser().cityId)?.name ?? "your city"}`
+              ? `Day ${v.dayCount} in ${cityById(currentUser().cityId ?? "")?.name ?? "your city"}`
               /* PM rule 2026-12-04 ("Why should user be interested in the
                  count?"): the count sentence is gone; the state is enough. */
               : "Not arrived yet"}

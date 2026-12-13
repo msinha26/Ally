@@ -289,7 +289,13 @@ describe("the public summary reads the chip-seeded answer, not the blob", () => 
    become prose that says the person is still on the way, never "you arrived
    not arrived yet". */
 describe("someone who has not arrived yet", () => {
-  const a: Record<string, string> = { name: "Meha", is_new: "Yes, I'm new here", moved_from: "Pune, Maharashtra", arrived_on: NOT_ARRIVED_YET };
+  /* The city is NAMED in this fixture since 2026-12-13. It used to be
+     absent, and these tests passed only because the profile filled the
+     gap with "Bengaluru" - so they were asserting a fabricated fact
+     about someone's own move. The question is mandatory now; an answer
+     set without it is one Ally failed to collect, and the test below
+     covers what that must look like. */
+  const a: Record<string, string> = { name: "Meha", city: "Bengaluru", is_new: "Yes, I'm new here", moved_from: "Pune, Maharashtra", arrived_on: NOT_ARRIVED_YET };
 
   test("the private summary says they are moving, not that they arrived", () => {
     const para = buildParagraphs(a as never).join(" ");
@@ -309,8 +315,23 @@ describe("someone who has not arrived yet", () => {
     assert.match(landed, /You moved here with friends\./);
   });
 
-  test("the public summary still introduces them as new to Bengaluru", () => {
+  test("the public summary still introduces them as new to their city", () => {
     const pub = buildPublic(a as never);
     assert.match(pub, /new to Bengaluru/);
+  });
+
+  test("with NO city named, no city is invented - in either summary", () => {
+    /* PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru". The private
+       summary is the screen a person is asked to check and approve; the
+       public one is what strangers read. Neither may name a place they
+       never gave. */
+    const nameless: Record<string, string> = { ...a };
+    delete nameless.city;
+    const para = buildParagraphs(nameless as never).join(" ");
+    const pub = buildPublic(nameless as never);
+    assert.ok(!/Bengaluru/.test(para), `private summary invented a city: ${para}`);
+    assert.ok(!/Bengaluru/.test(pub), `public summary invented a city: ${pub}`);
+    assert.match(para, /your new city/, "it says what it does not know");
+    assert.match(pub, /a new city/);
   });
 });

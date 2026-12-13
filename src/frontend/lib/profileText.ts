@@ -287,11 +287,18 @@ function buildParagraphs(a: Record<string, string>): string[] {
 
   /* --- who you are and your move --- */
   const move: string[] = [`You are ${name}.`];
-  /* The city the person is setting up in — asked in onboarding since the
-     product is for any city (2026-12-03). Bengaluru is the fallback for
-     answers from before the question existed, never a guess about a city
-     the person named. */
-  const to = a.city?.trim() || "Bengaluru";
+  /* The city the person is setting up in - asked in onboarding since the
+     product is for any city (2026-12-03).
+
+     IT USED TO FALL BACK TO "Bengaluru" (PM 2026-12-13: "REMOVE ALL
+     DEFAULTS TO Bengaluru"). The fallback was for answers written before
+     the city question existed, but the result was a PROFILE that told
+     someone they had moved to a city they had never named - a fabricated
+     fact about their own life, on the one screen they are asked to check
+     and approve. The question is mandatory now, so an answer without a
+     city is one Ally failed to collect, and "your new city" says exactly
+     that without inventing a place. */
+  const to = a.city?.trim() || "your new city";
   if (isNew) {
     const from = a.moved_from ? ` from ${a.moved_from}` : "";
     /* PM rule 2026-12-04 ("No need to write \"the count starts the day you
@@ -421,7 +428,12 @@ function buildPublic(a: Record<string, string>): string {
 
   const area = a.home_area && a.home_area !== "Not sure yet" ? `, staying in ${a.home_area}` : "";
   /* The person's own city, never a typed-in one. */
-  const to = a.city?.trim() || "Bengaluru";
+  /* The same removal as the private summary above, and it matters MORE
+     here: this is the text OTHER PEOPLE read. A public summary that
+     named a city the person never gave would be Ally telling strangers
+     something about them that they never said (PM 2026-12-13: "REMOVE
+     ALL DEFAULTS TO Bengaluru"). */
+  const to = a.city?.trim() || "a new city";
   bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
 
   const eating = multi(a.food_veg).filter((l) => !DRINK_LABELS.includes(l));

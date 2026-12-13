@@ -115,6 +115,14 @@ interface State {
   strikes: Array<{ userId: string; messageId: string; kind: "warning" | "under_review" }>;
   consent: { version: string; grantedAt: string } | null;
   onboardingAnswers: Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }>;
+  /* Cities registered live, because the registry never held them. They
+     lived in process memory alone until 2026-12-13, so a dev-server
+     restart lost them: the person's cityId still said
+     "city-live-kohima", nothing could resolve it, Home said "your city"
+     and the registry served NO areas - the exact population the
+     no-Bengaluru-default work exists to serve. Saved here so the
+     snapshot carries them. */
+  liveCities: cities.CityInfo[];
   seq: number;
 }
 
@@ -175,6 +183,7 @@ function build(): State {
     strikes: [],
     consent: null,
     onboardingAnswers: {},
+    liveCities: [],
     seq: 1,
   };
 }
@@ -199,6 +208,18 @@ if (!g.__allyState) {
      survives (PM 2026-12-08: login must survive a restart). */
   const loaded = loadDevState<Partial<State>>();
   g.__allyState = loaded ? hydrateLoadedState(loaded) : build();
+}
+/* Put the live cities back into the registry before anything reads one.
+   They are saved in the state above, but cities.ts keeps its own map in
+   process memory - so after a restart the snapshot knows about Kohima
+   and the registry does not, which is the same "no city" as never having
+   named one (2026-12-13). */
+for (const c of g.__allyState.liveCities ?? []) {
+  cities.registerLiveCity({
+    name: c.name, state: c.state,
+    lat: (c.bbox.north + c.bbox.south) / 2,
+    lng: (c.bbox.east + c.bbox.west) / 2,
+  });
 }
 startDevStateSnapshots(() => g.__allyState);
 export const db = (): State => g.__allyState!;
@@ -3240,6 +3261,8 @@ export async function establishCity(cityName: string): Promise<cities.CityInfo |
   if (c) {
     currentUser().cityId = c.id;
     areas.setActiveCity(c.id);
+    /* Remembered, so it survives a restart. */
+    if (c.live && !db().liveCities.some((x) => x.id === c!.id)) db().liveCities.push(c);
   }
   return c;
 }
