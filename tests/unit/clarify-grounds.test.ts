@@ -169,8 +169,12 @@ describe("a short answer is still an answer", () => {
        the cost of THIS mistake is being unable to pass a question you
        have answered. Answer again and the flow moves on. */
     assert.match(ONB, /heldOnce/);
-    assert.equal((ONB.match(/&& !heldOnce\[/g) ?? []).length, 2,
-      "both gates - the question and the follow-up reply");
+    /* THREE gates since 2026-12-10, not two. The address hold added by the
+       PM's "cannot be found on map" rule is the same kind of thing and
+       needs the same safety net: an address Ally cannot find must stop the
+       person once, never trap them on the question. */
+    assert.equal((ONB.match(/&& !heldOnce\[/g) ?? []).length, 3,
+      "three gates - the question, the follow-up reply, and the address");
     assert.match(ONB, /setHeldOnce\(\(h\) => \(\{ \.\.\.h, \[q\.key\]: true \}\)\)/);
   });
 

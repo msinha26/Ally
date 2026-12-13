@@ -204,6 +204,16 @@ export default function OnboardingPage() {
      a vague or silent answer stays where it was typed, with the model's
      own rephrasing as the prompt. Null when the answer was fine. */
   const [retry, setRetry] = useState<string | null>(null);
+  /* The notice above the box used to hard-code one heading, "That didn't
+     answer the question yet." It now says what actually happened, because
+     two of the three things that hold a person here are not that: an
+     address the map could not find, and language the platform does not
+     allow (PM rules 2026-12-10). */
+  const [retryTitle, setRetryTitle] = useState<string | null>(null);
+  const [retryTone, setRetryTone] = useState<"warn" | "danger">("warn");
+  const holdBack = (title: string | null, body: string, tone: "warn" | "danger" = "warn") => {
+    setRetryTitle(title); setRetryTone(tone); setRetry(body);
+  };
   /* Which questions have already been held once.
    *
    *  PM 2026-12-07 twice over: "I usually sleep a lot" and "I like to
@@ -510,7 +520,7 @@ export default function OnboardingPage() {
     if (justNoted.length > 0) setJustNoted([]);
     setDistress(false);
     /* A fresh attempt clears the last one's verdict before it is judged. */
-    setRetry(null);
+    setRetry(null); setRetryTitle(null); setRetryTone("warn");
 
     /* A free-text answer is also READ, not just stored: the AI review (the
        clarify route) reads it back and whatever it pins down (an area, what
@@ -526,6 +536,24 @@ export default function OnboardingPage() {
        are picks, not prose: the rules read them at once and the model has
        nothing to interpret. The NAME never goes: it is identity, not
        preference, and the privacy rule keeps it out of every model call. */
+    /* INAPPROPRIATE LANGUAGE IS REFUSED, NOT RE-ASKED (PM rule 2026-12-10,
+       verbatim): "in case he uses any sexual, derogatory, harmful, then in
+       that case we have to strictly tell the user this language is not
+       allowed on the platform. Kindly use appropriate language."
+
+       A different thing from a vague answer, and it must not be dressed as
+       one: a vague answer is invited to say more, this is told no. The
+       check is rules.abusiveLanguageCheck - the chat's own BANNED and
+       SEXUAL_INTENT lists, in CODE and never in a prompt (constitution 6),
+       but NOT its location-probe rule, which exists to stop one person
+       prying at another and would refuse an office address here - and
+       it runs BEFORE the answer is stored and before it reaches any model
+       call. Nothing is kept: the words stay in the box to be rewritten. */
+    if (stored !== null && rules.abusiveLanguageCheck(stored).decision === "block") {
+      holdBack("This language is not allowed on the platform.",
+        "Kindly use appropriate language.", "danger");
+      return;
+    }
     if (stored !== null && (q.type === "long" || (q.type === "text" && q.key !== "name"))) {
       setThinking(true);
       /* The wired questions that would come next, for the review's
@@ -560,7 +588,36 @@ export default function OnboardingPage() {
          on her profile. The person is never trapped here (PM rule
          2026-12-09 removed the Skip button, so Back, Save and finish
          later, and Next on an empty optional box are the ways on). */
-      if ((r.verdict === "vague" || r.verdict === "silent") && !heldOnce[q.key]) {
+      /* THE OFFICE OR COLLEGE IS JUDGED BY THE MAP, NEVER BY THE REVIEW
+         (PM report 2026-12-10, on a complete Kohima address being told
+         "That didn't answer the question yet"): "This is a complete VALID
+         address. The message should not be prompted. Only when company
+         name and address are incorrect i.e cannot be found on map using
+         backed search, as the user to provide nearest landmark or pin
+         code."
+
+         The review has never seen Kohima and cannot tell a real address
+         there from a vague one, so its verdict is not asked for on this
+         question. A definite "not on the map" is the only thing that
+         sends the person back, and the ask is then for the one thing that
+         would actually locate it. A lookup that fails is Ally's problem,
+         not theirs, and never holds them up. */
+      if (q.key === "anchor_address") {
+        const found = await fetch("/api/address/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: stored, city: nextAnswers.city ?? "" }),
+        })
+          .then((res) => (res.ok ? res.json() : { ok: true }))
+          .then((d: { ok?: boolean }) => d.ok !== false)
+          .catch(() => true);
+        if (!found && !heldOnce[q.key]) {
+          setHeldOnce((h) => ({ ...h, [q.key]: true }));
+          holdBack("Ally couldn't find that on the map.",
+            "Add the nearest landmark or the pin code, and Ally will try again.");
+          return;
+        }
+      } else if ((r.verdict === "vague" || r.verdict === "silent") && !heldOnce[q.key]) {
         setHeldOnce((h) => ({ ...h, [q.key]: true }));
         setRetry(
           r.followUp?.prompt
@@ -658,7 +715,7 @@ export default function OnboardingPage() {
     goes straight on: a gap costs one optional field, never a wall. */
   async function saveFollowUp(reply: string | null) {
     const entry = followUp!;
-    setRetry(null);
+    setRetry(null); setRetryTitle(null); setRetryTone("warn");
     const nextAnswers: Answers = { ...answers };
     const nextSkipped = { ...skipped };
     if (reply) {
@@ -697,7 +754,7 @@ export default function OnboardingPage() {
   }
 
   function goBack() {
-    setRetry(null);
+    setRetry(null); setRetryTitle(null); setRetryTone("warn");
     setDraft("");
     setMulti([]);
     setCustom("");
@@ -814,8 +871,8 @@ export default function OnboardingPage() {
                 {followUp.fu.help}
               </p>
               {retry && (
-                <div className="notice notice-warn" role="alert">
-                  <strong>That didn&apos;t answer the question yet.</strong>
+                <div className={`notice notice-${retryTone}`} role="alert">
+                  <strong>{retryTitle ?? "That didn't answer the question yet."}</strong>
                   <span style={{ display: "block", marginTop: 4 }}>{retry}</span>
                 </div>
               )}
@@ -1420,8 +1477,8 @@ export default function OnboardingPage() {
                 Back stay live: this stops nonsense being stored, it does
                 not trap the person. */}
             {retry && (
-              <div className="notice notice-warn" role="alert">
-                <strong>That didn&apos;t answer the question yet.</strong>
+              <div className={`notice notice-${retryTone}`} role="alert">
+                <strong>{retryTitle ?? "That didn't answer the question yet."}</strong>
                 <span style={{ display: "block", marginTop: 4 }}>{retry}</span>
               </div>
             )}

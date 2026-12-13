@@ -795,6 +795,26 @@ const LOCATION_PROBE = [
   "send your location", "which building do you live",
 ];
 
+/** The floor for something a person writes ABOUT THEMSELVES, as opposed to
+ *  something they send to someone else.
+ *
+ *  PM rule 2026-12-10, verbatim: "in case he uses any sexual, derogatory,
+ *  harmful, then in that case we have to strictly tell the user this
+ *  language is not allowed on the platform. Kindly use appropriate
+ *  language." Exactly those two lists, and deliberately NOT LOCATION_PROBE:
+ *  that one exists to stop one person prying at another's address, and
+ *  "your address" is a phrase a person may perfectly well write when the
+ *  question asked for their own office. Blocking an onboarding answer with
+ *  a chat rule would refuse the very thing the screen asked for.
+ */
+export function abusiveLanguageCheck(body: string): { decision: "allow" | "block"; reason: string } {
+  const t = body.toLowerCase();
+  if (BANNED.some((w) => t.includes(w)) || SEXUAL_INTENT.some((w) => t.includes(w))) {
+    return { decision: "block", reason: "This language is not allowed on the platform." };
+  }
+  return { decision: "allow", reason: "" };
+}
+
 export function bannedWordCheck(body: string): { decision: "allow" | "block"; reason: string } {
   const t = body.toLowerCase();
   if (BANNED.some((w) => t.includes(w))) {

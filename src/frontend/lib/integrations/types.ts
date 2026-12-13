@@ -136,3 +136,11 @@ export interface EventsClient {
     sourceName: string;
   }>;
 }
+
+
+/** Forward geocoding, for one question only: can this office or college be
+ *  found on the map? Returns NO coordinate - there is no field for one -
+ *  because nothing may persist a point (R-05, PRD 10.3). */
+export interface AddressClient {
+  find(args: { text: string; cityName: string }): Promise<{ found: boolean }>;
+}
