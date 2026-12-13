@@ -55,6 +55,12 @@ export function accountByEmail(email: string): Account | undefined {
   return db().accounts.find((a) => a.email === norm(email));
 }
 
+/** How many accounts this process holds. For the development login log
+    only - it never reaches a screen, so it cannot enumerate anyone. */
+export function accountCount(): number {
+  return db().accounts.length;
+}
+
 export function accountById(id: string): Account | undefined {
   return db().accounts.find((a) => a.id === id);
 }

@@ -55,6 +55,27 @@ export async function loginAction(formData: FormData) {
   const email = String(formData.get("email") ?? "");
   const result = auth.authenticate(email, String(formData.get("password") ?? ""));
   if ("error" in result) {
+    /* THE SCREEN still says one thing for every failure, so it cannot be
+       used to enumerate who is on Ally. The SERVER LOG, in development
+       only, says which failure it actually was - because "Those details
+       don't match" on an address you just signed up with has two very
+       different causes, and a developer cannot tell them apart from the
+       outside (PM report 2026-12-10, on exactly that confusion).
+
+       The usual cause of "no account at all" in development is the store
+       living in the process: the snapshot is written to process.cwd(), so
+       signing up under one checkout and logging in from another looks
+       exactly like a wrong password. The count makes that obvious. */
+    if (process.env.NODE_ENV !== "production") {
+      const known = auth.accountByEmail(email);
+      console.warn(
+        known
+          ? `login: WRONG PASSWORD for ${email.trim().toLowerCase()} (the account exists and is ${known.confirmedAt ? "confirmed" : "UNCONFIRMED"})`
+          : `login: NO ACCOUNT for ${email.trim().toLowerCase()} in this process - it holds ${auth.accountCount()} account(s). `
+            + `A sign-up only survives in the checkout it was made in: the dev snapshot is written to ${process.cwd()}/.ally-dev-state.json, `
+            + `so signing up under one checkout and logging in from another gives exactly this message.`,
+      );
+    }
     redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
   }
   await setSessionCookie(auth.startSession(result.account.id));

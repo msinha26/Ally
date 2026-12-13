@@ -19,7 +19,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { createAccount, confirmAccount, authenticate, authenticateGoogle } from "../../src/frontend/lib/auth.ts";
+import { createAccount, confirmAccount, authenticate, authenticateGoogle, accountCount } from "../../src/frontend/lib/auth.ts";
 import { db, resetStore } from "../../src/frontend/lib/store.ts";
 
 const LOGIN = readFileSync(
@@ -94,5 +94,51 @@ describe("the Google dead end the report landed in", () => {
       "the hint must sit in the one generic mismatch branch");
     assert.ok(!/error === "use_google"|isGoogleAccount|via === "google"/.test(LOGIN),
       "the screen must never branch on whether the address is a Google one");
+  });
+});
+
+/* PM 2026-12-13, on how the failing account was made: "create account using
+   test email" - so email and password, not Google. The whole sequence was
+   then reproduced end to end (sign up, confirm, onboarding, SAVE the
+   profile, log back in) and it passes, which means the account was simply
+   not in the process being logged in to.
+
+   That has one common cause in development, and it is invisible from the
+   outside: the dev snapshot is written to process.cwd(), so a sign-up made
+   under one checkout does not exist under another, and the screen says
+   exactly what it says for a wrong password. The SCREEN must keep saying
+   one thing - anything else enumerates who is on Ally - so the server log
+   is where the difference is told. */
+describe("the whole sequence the PM described, end to end", () => {
+  test("sign up, confirm, save the profile, log back in", async () => {
+    const { db, applyOnboardingAnswers, setActingUser, resetStore } =
+      await import("../../src/frontend/lib/store.ts");
+    resetStore();
+    const made = createAccount({ email: "test123@test.com", password: "Test-1234-abcd", via: "email" });
+    if ("error" in made) throw new Error(made.error);
+    const ok = confirmAccount(db().confirmTokens.at(-1)!.token);
+    if ("error" in ok) throw new Error(ok.error);
+    setActingUser(ok.account.userId);
+    applyOnboardingAnswers({ name: "Tanu", city: "Kohima" }, "A summary.", "Public.");
+    assert.ok(!("error" in authenticate("test123@test.com", "Test-1234-abcd")),
+      "saving the profile must not cost the person their account");
+  });
+
+  test("a sign-up shorter than the minimum never becomes an account", () => {
+    const short = createAccount({ email: "short@test.com", password: "Test-1234", via: "email" });
+    assert.deepEqual(short, { error: "weak_password" },
+      "and the screen says 'Use at least 12 characters', so this is never silent");
+  });
+
+  test("the process can say how many accounts it holds, for the dev log only", () => {
+    assert.equal(typeof accountCount(), "number");
+    const actions = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
+      "lib", "actions.ts"), "utf8");
+    assert.ok(actions.includes('process.env.NODE_ENV !== "production"'),
+      "the diagnostic never runs in production");
+    assert.ok(actions.includes("NO ACCOUNT for") && actions.includes("WRONG PASSWORD for"),
+      "the log distinguishes the two causes the screen deliberately cannot");
+    assert.ok(!LOGIN.includes("NO ACCOUNT for"),
+      "and none of it reaches the screen, which would enumerate who is on Ally");
   });
 });
