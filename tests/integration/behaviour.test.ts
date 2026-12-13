@@ -1367,8 +1367,16 @@ describe("you can always see where you are asking from (item 33)", () => {
 });
 
 describe("the rhythm graph shows what actually happened (item 41)", () => {
-  const dayKey = (back: number) =>
-    new Date(Date.now() - back * 86_400_000).toISOString().slice(0, 10);
+  /* LOCAL, not UTC. rhythmDays builds its keys from the local calendar
+     (dateKey uses getFullYear/getMonth/getDate), so a UTC slice disagreed
+     with it for the hours between UTC midnight and local midnight - every
+     night between 00:00 and 05:30 IST, which is where this test was found
+     failing on 2026-12-14. Production was always consistent; only the
+     test was reading the clock a different way. */
+  const dayKey = (back: number) => {
+    const d = new Date(Date.now() - back * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
 
   test("it covers today and the six days before it", async () => {
     const days = store.rhythmDays(0);

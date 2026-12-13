@@ -851,6 +851,36 @@ export const QUESTIONS: Question[] = [
      question's card), for every person - a newcomer and a settled local
      alike - and the areas question later shows only THIS city's areas.
      Nothing anywhere may fall back to Bengaluru as a default answer. */
+  /* PM 2026-12-13: gender and age group are asked BEFORE Tell Me About
+     Yourself, with the name, the city and the move - the seven questions
+     that open onboarding. They used to sit in the middle of the
+     preference run.
+
+     Both were already selections, which is what the instruction asked
+     for; what changed is only where they are. Nothing about how they are
+     STORED changes: they stay private attributes, never shown to anyone,
+     moderators included (constitution 3), and each keeps the notice that
+     says so - which is why they belong on screens of their own rather
+     than as a line inside the free-text answer (the gender starter was
+     removed from it the same day). */
+  {
+    key: "gender", group: "private",
+    /* PM request 2026-12-03: the prompt says "Gender" plainly, like its
+       chip; the help line does the polite work of saying what it is for. */
+    /* PM sequence 2026-12-04, list item "Gender - What is your
+       gender?": the screen asks the question in full now. */
+    prompt: "What is your gender?", type: "choice",
+    options: ["Woman", "Man", "Other", "Prefer not to say"],
+    help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
+    privateNote: true,
+  },
+  {
+    key: "age_band", group: "private",
+    prompt: "Which age group do you fall in?", type: "choice",
+    options: ["18 to 24", "25 to 34", "35 to 44", "45 or over"],
+    help: "Private, never shown to anyone.",
+    privateNote: true,
+  },
   {
     key: "city", group: "essential", mandatory: true,
     prompt: "Which city are you setting up in?",
@@ -1213,26 +1243,6 @@ export const QUESTIONS: Question[] = [
 
 
   /* --- private. Shown once, and never to anyone else. --- */
-  {
-    key: "gender", group: "private",
-    /* PM request 2026-12-03: the prompt says "Gender" plainly, like its
-       chip; the help line does the polite work of saying what it is for. */
-    /* PM sequence 2026-12-04, list item "Gender - What is your
-       gender?": the screen asks the question in full now. */
-    prompt: "What is your gender?", type: "choice",
-    options: ["Woman", "Man", "Other", "Prefer not to say"],
-    help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
-    privateNote: true,
-  },
-
-  {
-    key: "age_band", group: "private",
-    prompt: "Which age group do you fall in?", type: "choice",
-    options: ["18 to 24", "25 to 34", "35 to 44", "45 or over"],
-    help: "Private, never shown to anyone.",
-    privateNote: true,
-  },
-
   {
     key: "marital_status", group: "you",
     prompt: "Single or married?", type: "choice",

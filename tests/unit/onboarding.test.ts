@@ -33,8 +33,14 @@ describe("question order", () => {
     assert.equal(QUESTIONS[0].key, "name");
   });
 
-  test("the destination city is SECOND, right after the name (any city, 2026-12-03)", () => {
-    assert.equal(QUESTIONS[1].key, "city");
+  test("the destination city comes after the name, gender and age group", () => {
+    /* SHIFTED 2026-12-13, PM: gender and age group are asked before Tell
+       Me About Yourself now, so every index after the name moves by two.
+       The RULE this test defends is unchanged - these questions open
+       onboarding, in this order. */
+    assert.deepEqual(QUESTIONS.slice(0, 4).map((q) => q.key),
+      ["name", "gender", "age_band", "city"]);
+    assert.equal(QUESTIONS[3].key, "city");
     assert.deepEqual(questionByKey("city")!.options, CITY_OPTIONS);
   });
 
@@ -44,8 +50,8 @@ describe("question order", () => {
      question, and is_new is asked about the city the person just named:
      "Are you new to the {city name that user provided earlier}?". */
   test("the move-from card is THIRD, the new-or-settled question FOURTH (PM sequence 2026-12-04)", () => {
-    assert.equal(QUESTIONS[2].key, "moved_from");
-    assert.equal(QUESTIONS[3].key, "is_new");
+    assert.equal(QUESTIONS[4].key, "moved_from");
+    assert.equal(QUESTIONS[5].key, "is_new");
   });
 
   test("is_new says the city back, and only arrived_on still depends on it", () => {
@@ -64,7 +70,10 @@ describe("question order", () => {
     const order = keys(newcomer);
     const i = order.indexOf("about_you");
     assert.equal(order[i - 1], "arrived_on", "it follows the arrival question");
-    assert.equal(i, 5, "name, city, is_new, moved_from, arrived_on, then about_you");
+    /* +2 since 2026-12-13: gender and age group are asked before Tell Me
+       About Yourself now. */
+    assert.equal(i, 7,
+      "name, gender, age group, city, moved_from, is_new, arrived_on, then about_you");
   });
 
   test("it is asked exactly once", () => {
@@ -100,15 +109,15 @@ describe("the destination state and city are ASKED, on their own screen (PM rule
   test("every person is ASKED the destination city on its own screen, newcomer and settled alike", () => {
     for (const a of [newcomer, settled]) {
       const order = screens(a);
-      assert.equal(order.indexOf("city"), 1, "name, then the destination state and city");
-      assert.equal(order.indexOf("moved_from"), 2, "name, city, then the move-from card (PM sequence 2026-12-04)");
+      assert.equal(order.indexOf("city"), 3, "name, gender, age group, then the destination");
+      assert.equal(order.indexOf("moved_from"), 4, "then the move-from card (PM sequence 2026-12-04)");
     }
   });
 
   test("a move the AI review skipped removes only the move screen, never the city", () => {
     const order = screens(newcomer, { moved_from: true });
     assert.ok(!order.includes("moved_from"), "skipped, so no move screen");
-    assert.equal(order.indexOf("city"), 1, "the destination is still asked on its own screen");
+    assert.equal(order.indexOf("city"), 3, "the destination is still asked on its own screen");
   });
 
   test("a stored city answer hydrates its screen - the destination is asked, never assumed", () => {
@@ -228,14 +237,16 @@ describe("the mandatory questions", () => {
     }
   });
 
-  test("tell us about yourself is mandatory, and is the sixth", () => {
+  test("tell us about yourself is mandatory, and is the eighth", () => {
     assert.equal(questionByKey("about_you")!.mandatory, true);
-    assert.equal(keys(newcomer).indexOf("about_you"), 5);
+    /* +2 since 2026-12-13: gender and age group are asked before Tell Me
+       About Yourself now. */
+    assert.equal(keys(newcomer).indexOf("about_you"), 7);
   });
 
   test("it sits in the same place for everyone (no branch rules)", () => {
     /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER" */
-    assert.equal(keys(settled).indexOf("about_you"), 5, "no branch rule shifts anyone's flow");
+    assert.equal(keys(settled).indexOf("about_you"), 7, "no branch rule shifts anyone's flow");
   });
 
   test("everything else is skippable", () => {
