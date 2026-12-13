@@ -1,0 +1,169 @@
+/* AI call 5, the Picks writer (HLD section 8) — its RANKING half.
+ *
+ * PM 2026-12-10: "Ensure that the recommendation that we are providing to
+ * the user in the curation list depends upon the area that he has selected
+ * as well as the personality of the user, the preferences of the user ...
+ * it will then read the profile information or the past feedback of the
+ * user, which he liked, and then it will suggest, and then it will kind of
+ * sort and decide which recommendations to show the user."
+ *
+ * Everything but the sort already existed in store.buildPicksAsync: the
+ * area decides where Ally fetches, taste.tasteSignals already reads the
+ * personality, the interests, the learned lines and the places the person
+ * liked, and the hard filters already strip anything on their absolute-no
+ * list. What was missing is this: the model's judgement about which of the
+ * survivors this person would actually want.
+ *
+ * WHAT THIS MAY AND MAY NOT DO, because the constitution is specific:
+ *   - It only ORDERS. Every distance, hour, price and rating beside a pick
+ *     is still substituted by code from the Places payload (rule 1), and
+ *     the sentence beside it is still written by writeReason under
+ *     rejectModelFacts. Nothing the model returns reaches a screen as text.
+ *   - It cannot invent a place. Only ids from the candidate list survive;
+ *     an id that was not given is dropped, and any candidate the model
+ *     omitted is appended in the order code already ranked it, so a
+ *     forgetful reply can never make a place disappear.
+ *   - The hard filters are NOT its business and never travel to it (rule
+ *     6: fixed rules live in code). It never sees the absolute-no list, and
+ *     it is given no chance to put back something those removed.
+ *   - Without a key, or on any failure, the deterministic taste.fitFor
+ *     order stands exactly as before. There is no silent degradation: the
+ *     fallback IS the previous behaviour.
+ *   - It is started by the app server at a fixed step, and starts nothing
+ *     itself (rule 9, ADR-0004).
+ */
+
+import { composeSystemPrompt, PICKS_WRITER_PROMPT } from "./prompts/compose.ts";
+
+const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
+const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
+const TIMEOUT_MS = 8000;
+
+export interface RankCandidate {
+  id: string;
+  name: string;
+  categories: string[];
+  qualities: string[];
+}
+
+export interface RankPerson {
+  question: string;
+  personality: string | null;
+  interests: string[];
+  learnings: string[];
+  likedQualities: string[];
+}
+
+/** The candidate list as the model sees it: an id and the describable
+ *  qualities, never a number. A rating or a price in the prompt is a fact
+ *  the model could echo back into a sentence, and rule 1 keeps every fact
+ *  on the code side of the line. */
+function userMessage(candidates: RankCandidate[], person: RankPerson): string {
+  const lines = [
+    `They asked: ${person.question || "(nothing in particular)"}`,
+    person.personality ? `Their personality: ${person.personality}` : "",
+    person.interests.length ? `What they are interested in: ${person.interests.join(", ")}` : "",
+    person.likedQualities.length
+      ? `What they have liked before: ${person.likedQualities.join(", ")}` : "",
+    person.learnings.length ? `What Ally has learned about them: ${person.learnings.join("; ")}` : "",
+    "",
+    "CANDIDATES, already filtered and already in Ally's own order:",
+    ...candidates.map((c) => {
+      const about = [c.categories.join(", "), c.qualities.join(", ")].filter(Boolean).join(" — ");
+      return `- ${c.id}: ${c.name}${about ? ` (${about})` : ""}`;
+    }),
+  ];
+  return lines.filter((l) => l !== "").join("\n");
+}
+
+function orderSchema() {
+  return {
+    name: "picks_order",
+    strict: true,
+    schema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["order"],
+      properties: {
+        order: {
+          type: "array",
+          items: { type: "string" },
+          description: "Every candidate id given, once each, best first.",
+        },
+      },
+    },
+  };
+}
+
+async function callMistral(candidates: RankCandidate[], person: RankPerson): Promise<unknown> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        temperature: 0,
+        max_tokens: 800,
+        messages: [
+          { role: "system", content: composeSystemPrompt(PICKS_WRITER_PROMPT) },
+          { role: "user", content: userMessage(candidates, person) },
+        ],
+        response_format: { type: "json_schema", json_schema: orderSchema() },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`mistral ${res.status}`);
+    const data = await res.json();
+    const choice = data?.choices?.[0];
+    if (choice?.stop_reason === "refusal" || !choice?.message?.content) throw new Error("no content");
+    return JSON.parse(choice.message.content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The model's order, made safe: ids it was never given are dropped, a
+ *  repeat is ignored, and everything it left out is appended in the order
+ *  code had already put them in. The result is always exactly the ids that
+ *  went in, which is what stops a reply from inventing or losing a place. */
+export function applyOrder(candidateIds: string[], returned: unknown): string[] {
+  const allowed = new Set(candidateIds);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const list = Array.isArray((returned as { order?: unknown })?.order)
+    ? ((returned as { order: unknown[] }).order)
+    : [];
+  for (const raw of list) {
+    if (typeof raw !== "string" || !allowed.has(raw) || seen.has(raw)) continue;
+    seen.add(raw);
+    out.push(raw);
+  }
+  for (const id of candidateIds) if (!seen.has(id)) out.push(id);
+  return out;
+}
+
+/** The ids best first. Falls back to the order it was given - the
+ *  deterministic taste.fitFor ranking - whenever there is no key, too
+ *  little to rank, or anything at all goes wrong. */
+export async function rankPicks(
+  candidates: RankCandidate[],
+  person: RankPerson,
+): Promise<string[]> {
+  const ids = candidates.map((c) => c.id);
+  if (!API_KEY || candidates.length < 2) return ids;
+  try {
+    return applyOrder(ids, await callMistral(candidates, person));
+  } catch (e) {
+    console.warn(
+      `picks writer: ranking failed, Ally's own order stands - ${
+        e instanceof Error ? `${e.name}: ${e.message}` : String(e)
+      }`,
+    );
+    return ids;
+  }
+}

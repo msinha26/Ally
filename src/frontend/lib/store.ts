@@ -27,6 +27,7 @@ import * as stateCities from "./stateCities.ts";
 import * as cities from "./cities.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
+import { rankPicks } from "./picksWriter.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
 import * as persist from "./persist.ts";
 import { assessReply } from "./replyAssess.ts";
@@ -830,7 +831,38 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       b.fit - a.fit ||
       travelRank(a.result.id, a.distanceM) - travelRank(b.result.id, b.distanceM),
   );
-  const top = scored.slice(0, 5);
+  /* AI call 5, the Picks writer (HLD section 8), at its fixed step: the
+     app server starts it here and it starts nothing itself (rule 9). The
+     list it receives is ALREADY fetched, filtered and measured by code -
+     the area decided where to look, the hard filters have run, and
+     taste.fitFor has put them in Ally's own order. The model only decides
+     which of the survivors this person would actually want first (PM
+     2026-12-10). Every number beside a pick is still substituted below
+     from the payload, and the reason is still written by writeReason
+     under rejectModelFacts. Without a key, or on any failure, the order
+     it was handed stands, so this can only ever reorder. */
+  const ranked = await rankPicks(
+    scored.map((k) => ({
+      id: k.result.id,
+      name: k.result.displayName,
+      categories: k.result.categories,
+      qualities: k.qualities,
+    })),
+    {
+      question: req.questionText,
+      /* The stored personality is three axes, not a sentence; it is named
+         rather than stringified so the prompt reads as English. */
+      personality: p.personality
+        ? `${p.personality.socialEnergy}, ${p.personality.pace} paced, ${p.personality.initiative} initiative`
+        : null,
+      interests: currentUser().interests,
+      learnings: learned,
+      likedQualities: Object.keys(signals.qualities).filter((q) => (signals.qualities[q] ?? 0) > 0),
+    },
+  );
+  const byId = new Map(scored.map((k) => [k.result.id, k]));
+  const inModelOrder = ranked.map((id) => byId.get(id)!).filter(Boolean);
+  const top = inModelOrder.slice(0, 5);
 
   /* 5. Build each pick. The reason is the only thing the writer produces;
         every number comes from the payload, substituted here in code. */
