@@ -87,6 +87,17 @@ export function AreaSelect({
               background: "var(--surface)", width: "auto",
             }}
           >
+            {/* NOTHING CHOSEN YET needs an option of its own (PM report
+                2026-12-13: the control showed "Abbigere" - the first
+                Bengaluru area alphabetically - to someone who had never
+                picked an area). A <select> whose value matches no option
+                displays the FIRST one, so an empty searchAreaId read on
+                screen as a real choice: Ally said "near Abbigere" while
+                it had no area at all, built the curated list for nowhere,
+                and showed an empty rail underneath. A placeholder makes
+                the empty state say what it is, and makes the person's own
+                pick visibly replace it. */}
+            {chosen === "" && <option value="">Choose an area</option>}
             {homeAreaId && <option value="home">Use my home area</option>}
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             {areas.length === 0 && !homeAreaId && (
