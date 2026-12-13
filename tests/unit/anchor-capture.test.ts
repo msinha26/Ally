@@ -79,13 +79,20 @@ describe("the stay-closer question, asked only of someone still hunting (PM 2026
   });
 
   test("its prompt names the typed office or college, with the 10 km ask", () => {
+    /* CHANGED 2026-12-10. The prompt used to paste the WHOLE address in,
+       and name it with "the". PM, verbatim: "You don't need to write the
+       full address because it looks very clumsy. You just have to write
+       the company or the office name and slash and dash the pin code in
+       the question so that it looks cleaner." The 2026-12-09 rule this
+       test defends - the question names the anchor, on the next screen,
+       with the 10 km ask - is unchanged; only how much of it is said. */
     /* PM 2026-12-09, verbatim: "WOULD YOU PREFER STAYING NEAR THE
        {OFFICE NAME/COLLEGE NAME}. If yes, would a max distance of
        10 km be fine to commute?" */
     const q2 = questionByKey("anchor_nearer")!;
     assert.equal(
       q2.promptFor!({ anchor_address: "Infosys, Electronic City" }),
-      "Would you prefer staying near the Infosys, Electronic City? If yes, would a max distance of 10 km be fine to commute?",
+      "Would you prefer staying near Infosys? If yes, would a max distance of 10 km be fine to commute?",
     );
     assert.match(
       q2.promptFor!({}),

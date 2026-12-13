@@ -1036,9 +1036,12 @@ export const QUESTIONS: Question[] = [
        ANCHOR_QUESTIONS): one answer, whichever way it was given. */
     prompt: "Would you prefer staying near your office or college? If yes, would a max distance of 10 km be fine to commute?",
     promptFor: (a) => {
-      const name = (a.anchor_address ?? "").trim();
+      /* The NAME and PIN only, never the whole address (PM 2026-12-10) -
+         anchorShortName picks the part, and drops "the", which reads
+         oddly in front of a company name. */
+      const name = anchorShortName(a.anchor_address ?? "");
       if (name)
-        return `Would you prefer staying near the ${name}? If yes, would a max distance of 10 km be fine to commute?`;
+        return `Would you prefer staying near ${name}? If yes, would a max distance of 10 km be fine to commute?`;
       return "Would you prefer staying near your office or college? If yes, would a max distance of 10 km be fine to commute?";
     },
     help: "Ally prefers a 10 kilometre radius - roughly 45 minutes in peak traffic - and keeps those areas in mind when suggesting where to live.",
@@ -1473,4 +1476,35 @@ export const GROUP_LABEL: Record<Question["group"], string> = {
  */
 export function chipsOf(key: string): string[] {
   return questionByKey(key)?.options ?? [];
+}
+
+/** The office or college as a QUESTION should name it: the place's name and
+ *  its PIN code, nothing else.
+ *
+ *  PM 2026-12-10, verbatim: "You don't need to write the full address
+ *  because it looks very clumsy. You just have to write the company or the
+ *  office name and slash and dash the pin code in the question so that it
+ *  looks cleaner." The whole anchor_address answer used to be pasted into
+ *  the prompt, so the screen asked "Would you prefer staying near the
+ *  Excellogics Tech Solutions Pvt Ltd STPI Kohima Centre, Directorate of
+ *  IT& C Building, Thizama, Road, Kohima, Nagaland 797001?".
+ *
+ *  The answer is the person's own words and is NOT rewritten - this only
+ *  chooses which part of it the question says back. The name is the first
+ *  line, or what precedes the first comma; the PIN is the six-digit number
+ *  an Indian address ends with. Either may be absent, and then only the
+ *  other is used.
+ */
+export function anchorShortName(address: string): string {
+  const text = address.trim();
+  if (!text) return "";
+  const pin = /\b(\d{6})\b/.exec(text)?.[1] ?? "";
+  const firstLine = text.split("\n").map((l) => l.trim()).find((l) => l !== "") ?? "";
+  let name = (firstLine.split(",")[0] ?? "").trim();
+  /* A first line that is only the PIN, or nothing but punctuation, names
+     nothing - fall back to the PIN alone rather than printing a fragment. */
+  if (name === pin || !/[A-Za-z]/.test(name)) name = "";
+  if (name.length > 60) name = `${name.slice(0, 57).trimEnd()}...`;
+  if (name && pin) return `${name} - ${pin}`;
+  return name || pin;
 }

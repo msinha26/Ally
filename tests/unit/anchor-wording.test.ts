@@ -76,13 +76,20 @@ describe("the stay-nearer question names the anchor, on the next screen (PM rule
   });
 
   test("the prompt names the typed office or college, with the 10 km ask", () => {
+    /* CHANGED 2026-12-10. The prompt used to paste the WHOLE address in,
+       and name it with "the". PM, verbatim: "You don't need to write the
+       full address because it looks very clumsy. You just have to write
+       the company or the office name and slash and dash the pin code in
+       the question so that it looks cleaner." The 2026-12-09 rule this
+       test defends - the question names the anchor, on the next screen,
+       with the 10 km ask - is unchanged; only how much of it is said. */
     assert.equal(
       q.promptFor!({ anchor_address: "TCS, Whitefield" }),
-      "Would you prefer staying near the TCS, Whitefield? If yes, would a max distance of 10 km be fine to commute?",
+      "Would you prefer staying near TCS? If yes, would a max distance of 10 km be fine to commute?",
     );
     assert.equal(
       q.promptFor!({ anchor_address: "St. Xavier's College" }),
-      "Would you prefer staying near the St. Xavier's College? If yes, would a max distance of 10 km be fine to commute?",
+      "Would you prefer staying near St. Xavier's College? If yes, would a max distance of 10 km be fine to commute?",
     );
   });
 
