@@ -77,13 +77,37 @@ function extractionSchema(areaNames: string[]) {
         },
         food_veg: {
           type: "array",
-          items: { type: "string", enum: EATING_PREFERENCES },
-          description: "Eating preferences the answer states. Empty if none stated.",
+          /* NO enum (PM report 2026-12-14). It used to be the chip list,
+             so the model could return NOTHING ELSE - and a person who
+             named dishes ("Biryani, khichri, aalu paratha") had them
+             forced onto the nearest chips, which is how "North Indian"
+             appeared on a profile that never said it. The v38 rule to
+             keep her words was impossible to obey against a schema with
+             no room for them. The chips are named in the description
+             instead, so they are still preferred where they fit. */
+          items: { type: "string" },
+          description:
+            "What the answer says they eat, in THEIR words. Use one of these "
+            + "exact labels only when the answer states it that way: "
+            + EATING_PREFERENCES.join("; ")
+            + ". A DISH or a cuisine they name goes in verbatim instead - never "
+            + "translate dishes into a diet or a cuisine label. Empty if none stated.",
         },
         languages: {
           type: "array",
-          items: { type: "string", enum: LANGUAGES },
-          description: "Languages the person says they speak. Empty if none named.",
+          /* NO enum (PM report 2026-12-14): "Hindi, Rajasthani, Tulu and
+             English" came back as "English and Hindi" because the schema
+             offered twelve languages and India has hundreds. The screen's
+             own help says "type anything else you speak - Ally keeps your
+             words", so the list was never the whole set. */
+          items: { type: "string" },
+          description:
+            "Languages the person says they SPEAK, in their own words - any language, "
+            + "not only these common ones: " + LANGUAGES.join("; ")
+            + ". EVERY language they name goes in, including ones not on that list: "
+            + "told \"Hindi, Rajasthani, Tulu and English\" you return all FOUR, not the "
+            + "two you recognise. A language they only understand is NOT one they speak. "
+            + "Empty if none named.",
         },
         food_drink: {
           type: ["string", "null"],
@@ -404,7 +428,14 @@ async function callMistral(
       body: JSON.stringify({
         model: MODEL,
         temperature: 0,
-        max_tokens: 400,
+        /* 400 was enough while every list field was a closed enum and the
+           reply was a handful of short labels. With the person's OWN words
+           coming back for food and languages (2026-12-14) a full answer
+           overran it, and a truncated reply is not a reply: JSON.parse
+           threw and EVERY field was lost at once, silently, for the whole
+           answer. Raised with room to spare - the cost of a few hundred
+           tokens is nothing against losing a person's entire profile. */
+        max_tokens: 1200,
         messages: [
           { role: "system", content: systemPrompt() },
           {

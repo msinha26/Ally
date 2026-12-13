@@ -404,18 +404,47 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
      the chips the screen itself offers - chipsOf, the same list the schema
      was built from - so a value outside the closed set is dropped, never
      guessed, and the two lists cannot drift apart. */
+  /* The chip a value MEANS, matched tolerantly. PM report 2026-12-14:
+     she answered "yes preferably women" and the chip reads "Yes,
+     preferably women" - an exact match dropped it, and open_to_meet was
+     lost from her profile. The model is asked for the exact label and
+     mostly gives it; when it echoes her words instead, case and
+     punctuation are not a reason to throw the answer away. Still a CLOSED
+     set: anything that does not reduce to one of the screen's own chips
+     is dropped, never guessed. */
+  const chipKey = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const asChip = (v: unknown, allowed: string[], within = false): string | null => {
+    if (typeof v !== "string") return null;
+    const want = chipKey(v);
+    const exact = allowed.find((a) => chipKey(a) === want);
+    if (exact || !within) return exact ?? null;
+    /* `within` is for the fields where the model answers in a SENTENCE -
+       "i am a homemaker" for a question worded "For work, I ...". The
+       chip has to appear as whole words, so "homemaker" matches and a
+       chip that merely shares a fragment does not. Only used where the
+       alternative is losing the answer outright. */
+    return allowed.find((a) => new RegExp(`(^| )${chipKey(a)}( |$)`).test(want)) ?? null;
+  };
+
   const CHOICE_KEYS = [
     "is_new", "has_place", "stay_length", "anchor_nearer",
     "open_to_meet", "checkin_ok", "helper_role",
   ] as const;
   for (const key of CHOICE_KEYS) {
     if (answers[key]) continue;
-    const v = r[key];
-    if (typeof v === "string" && chipsOf(key).includes(v)) out[key] = v;
+    const chip = asChip(r[key], chipsOf(key));
+    if (chip) out[key] = chip;
   }
   if (!answers.occupation) {
-    const jobs = pick("occupation", chipsOf("occupation"));
-    if (jobs.length > 0) out.occupation = joinedMulti(jobs);
+    /* Tolerant, and it also accepts a bare string: the schema asks for an
+       array, and a model that answers "Homemaker" to "For work, I ... i am
+       a homemaker" should not lose her the answer over a pair of brackets. */
+    const raw = r.occupation;
+    const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+    const jobs = list
+      .map((x) => asChip(x, chipsOf("occupation"), true))
+      .filter((x): x is string => x !== null);
+    if (jobs.length > 0) out.occupation = joinedMulti([...new Set(jobs)]);
   }
   /* The office or college, and the spend ceiling: their own words and their
      own number. The store already strips spend_max to digits. */
