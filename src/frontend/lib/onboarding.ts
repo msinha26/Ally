@@ -1641,3 +1641,29 @@ export function aboutYouSeed(seed: string, answers: Answers): string {
     .replace(/\{city\}/g, answers.city?.trim() || "the city")
     .replace(/\{app\}/g, "Ally");
 }
+
+
+/** The questions Tell Me About Yourself did NOT answer.
+ *
+ *  PM 2026-12-13: "LIST DOWN THE QUESTIONS HERE WHICH ARE NOT ANSWERED BY
+ *  USER IN 'TELL ME ABOUT YOURSELF'. E.G. --> HAVE YOU MOVED IN ETC."
+ *
+ *  The profile screen shows what Ally understood; this is its other half -
+ *  what it still does not know. A person reading their profile cannot tell
+ *  the difference between a thing Ally got wrong and a thing it was never
+ *  told, and the second is the easier of the two to put right.
+ *
+ *  Only questions that APPLY to them, so someone who is not moving for work
+ *  is never shown the office question as a gap. The prompt is the screen's
+ *  own wording, so what is listed is exactly what they will be asked.
+ */
+export function unansweredQuestions(a: Answers): { key: string; prompt: string }[] {
+  return applicableFor(a)
+    .filter((q) => {
+      if (q.key === "about_you") return false;      // the source, not a gap
+      const v = a[q.key];
+      return v === undefined || String(v).trim() === "";
+    })
+    .map((q) => ({ key: q.key, prompt: (q.promptFor?.(a) ?? q.prompt ?? "").trim() }))
+    .filter((q) => q.prompt !== "");
+}

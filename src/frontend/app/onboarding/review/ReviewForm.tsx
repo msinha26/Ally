@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Logo } from "@/components/Logo";
 import { buildParagraphs, buildPublic, sentenceRows } from "@/lib/profileText";
+import { unansweredQuestions } from "@/lib/onboarding";
 import { clearOnboardingDraft } from "@/lib/onboardingDraft";
 
 export function ReviewForm() {
@@ -122,6 +123,35 @@ export function ReviewForm() {
               aria-label="Your profile in Ally's words, editable"
             />
           </div>
+
+          {/* PM 2026-12-13: "LIST DOWN THE QUESTIONS HERE WHICH ARE NOT
+              ANSWERED BY USER IN 'TELL ME ABOUT YOURSELF'. E.G. --> HAVE
+              YOU MOVED IN ETC."
+
+              The other half of the profile. What Ally understood is
+              above; this is what it still does not know, and a person
+              cannot tell those apart by reading the profile alone. Only
+              questions that APPLY to them, worded exactly as the screens
+              will ask, so the list is a promise of what is coming rather
+              than a scolding about what is missing. */}
+          {(() => {
+            const gaps = unansweredQuestions(answers as never);
+            if (gaps.length === 0) return null;
+            return (
+              <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <strong className="h2">Ally still doesn&apos;t know</strong>
+                <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }} className="muted">
+                  You didn&apos;t cover these in your own words. Ally will ask them next —
+                  nothing here is missing from your profile by mistake.
+                </p>
+                <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
+                  {gaps.map((g) => (
+                    <li key={g.key} style={{ fontSize: 14, lineHeight: 1.5 }}>{g.prompt}</li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
 
           {/* The public summary is a SEPARATE agreement. Off until taken. */}
           <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
