@@ -838,7 +838,24 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.ok(q.validate!("Lucknow"), "a city without a state does not pass");
     assert.ok(q.validate!("Narnia, Narnia"), "a made-up place does not pass");
     assert.ok(MOVE_FROM_STATES.includes("Uttar Pradesh"), "the state dropdown's data");
-    assert.deepEqual(citiesInState("Uttar Pradesh"), ["Noida", "Greater Noida", "Lucknow", "Kanpur", "Varanasi", "Agra", "Meerut", "Ghaziabad", "Prayagraj", "Bareilly", "Aligarh", "Moradabad", "Saharanpur", "Gorakhpur", "Firozabad", "Jhansi", "Muzaffarnagar", "Mathura", "Rampur", "Shahjahanpur", "Farrukhabad", "Hapur", "Etawah", "Mirzapur", "Bulandshahr", "Sambhal", "Amroha", "Raebareli", "Orai", "Sitapur", "Banda", "Jaunpur", "Azamgarh", "Badaun", "Gonda", "Unnao", "Khurja", "Modinagar", "Vrindavan"]);
+    /* CHANGED 2026-12-13. This froze the hand-written 39-city list for
+       Uttar Pradesh, which WAS the defect the PM reported: the dropdown
+       read that array and offered Manipur exactly one city under the
+       words "Every city and town in Manipur is listed". The bundled LGD
+       baseline is merged in now, so the list is the state's municipalities
+       rather than a shortlist. Pinning the new list by value would freeze
+       the next shortlist just as firmly, so this asserts the PROPERTIES
+       that have to hold. */
+    const up = citiesInState("Uttar Pradesh");
+    for (const city of ["Lucknow", "Kanpur", "Varanasi", "Agra", "Noida", "Vrindavan"])
+      assert.ok(up.includes(city), `the registry's own ${city} must survive the merge`);
+    assert.ok(up.length > 200, `the whole state, not a shortlist - got ${up.length}`);
+    assert.deepEqual(up, [...up].sort((a, b) => a.localeCompare(b)), "A to Z, as the hint says");
+    assert.equal(new Set(up.map((c) => c.toLowerCase())).size, up.length, "no duplicates");
+    /* No state may be left with a near-empty dropdown again. */
+    for (const st of ["Manipur", "Mizoram", "Nagaland", "Bihar"])
+      assert.ok(citiesInState(st).length >= 20,
+        `${st} has ${citiesInState(st).length} cities - the thin-list defect is back`);
     assert.notEqual(q.mandatory, true, "the R-03 mandatory set is still six");
     assert.ok(!MANDATORY_KEYS.includes("native_place"));
     assert.ok(keys(settled).includes("native_place"), "a settled person has one too");

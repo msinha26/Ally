@@ -28,6 +28,7 @@
    =========================================================================== */
 
 import { CITY_OPTIONS } from "./cities.ts";
+import { BASELINE_STATE_CITIES, baselineStateCities } from "./stateCitiesBaseline.ts";
 
 export type QType =
   | "text" | "long" | "choice" | "boolean" | "money" | "tags"
@@ -595,11 +596,58 @@ export const MOVE_FROM_OPTIONS = MOVE_FROM_CITIES.map(cityState);
 
 /** The states in that list, in the list's order, never twice — the first
     dropdown of a place question. */
-export const MOVE_FROM_STATES = [...new Set(MOVE_FROM_CITIES.map((c) => c.state))];
+/* PM report 2026-12-13 (the move-from screen with Manipur chosen and
+   exactly one city under it, below the words "Every city and town in
+   Manipur is listed"): the dropdown was reading the hand-written
+   MOVE_FROM_CITIES array - 417 cities for the whole country, ONE for
+   Manipur, one for Delhi, one for Mizoram - while the LGD baseline
+   generated for precisely this job sat beside it unused, with 5,129
+   cities and 32 of them in Manipur.
 
-/** The cities of one state, for the second dropdown. */
-export const citiesInState = (state: string): string[] =>
-  MOVE_FROM_CITIES.filter((c) => c.state === state).map((c) => c.city);
+   Both are merged now, the registry's own spelling winning a collision so
+   a checked city keeps its curated bounding box and content. The states
+   list is merged the same way: a state is offered if either source has
+   it, and the registry's spelling is preferred for the label. */
+const stateKey = (s: string) => s.toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ").trim();
+
+export const MOVE_FROM_STATES = (() => {
+  const out = [...new Set(MOVE_FROM_CITIES.map((c) => c.state))];
+  const seen = new Set(out.map(stateKey));
+  for (const name of Object.keys(BASELINE_STATE_CITIES)) {
+    if (seen.has(stateKey(name))) continue;
+    seen.add(stateKey(name));
+    /* The baseline spells one of these "The Dadra And ...". A label is
+       for reading, so the leading article goes. */
+    out.push(name.replace(/^The\s+/, ""));
+  }
+  return out.sort((a, b) => a.localeCompare(b));
+})();
+
+/** The cities of one state, for the second dropdown: the checked registry
+ *  and the bundled LGD baseline together, deduplicated, A to Z. */
+export const citiesInState = (state: string): string[] => {
+  const registry = MOVE_FROM_CITIES.filter((c) => c.state === state).map((c) => c.city);
+  const seen = new Set(registry.map((c) => c.toLowerCase()));
+  /* The LGD names a municipality "Phek Town" where the registry already
+     has "Phek". Offering both reads as two places and makes the person
+     choose between spellings of their own home town, so the bare name
+     wins and the " Town" duplicate is dropped. A name whose base is NOT
+     in the list stays exactly as the LGD spells it - "Chumukedima Town"
+     is how that one is written, and inventing a shorter form would be
+     Ally renaming a real place. */
+  const baseline = baselineStateCities(state).map((c) => c.name).filter(Boolean);
+  const bare = new Set(
+    [...registry, ...baseline].map((n) => n.toLowerCase()).filter((n) => !n.endsWith(" town")),
+  );
+  const extra = baseline.filter((n) => {
+    const low = n.toLowerCase();
+    if (seen.has(low)) return false;
+    if (low.endsWith(" town") && bare.has(low.slice(0, -5))) return false;
+    seen.add(low);
+    return true;
+  });
+  return [...registry, ...extra].sort((a, b) => a.localeCompare(b));
+};
 
 export const MOVE_FROM_ERROR = "Pick your state, then your city — or type your city if it isn't listed.";
 

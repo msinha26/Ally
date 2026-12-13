@@ -1064,8 +1064,17 @@ export default function OnboardingPage() {
                     no longer falls short is just a third box to read past.
                     The hint below replaces it. */}
                 <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+                  {/* PM report 2026-12-13: this said "Every city and town
+                      in Manipur is listed" above a list holding one city.
+                      The list is 32 for Manipur now, but the claim stays
+                      retired either way: the bundled source is India's
+                      LGD, which holds MUNICIPALITIES, so a census town
+                      like Calangute is genuinely not in it. Saying
+                      "every" was a promise Ally could not keep, and
+                      honesty about a source outranks a confident
+                      sentence. */}
                   {placeStateOf(current)
-                    ? `Every city and town in ${placeStateOf(current)} is listed.`
+                    ? `Cities and towns in ${placeStateOf(current)}, A to Z.`
                     : "Select a state first, then pick your city."}
                 </span>
               </>
