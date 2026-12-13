@@ -341,7 +341,17 @@ function buildParagraphs(a: Record<string, string>): string[] {
   /* Re-voiced, never raw: no "I" in "How Ally sees you" (PM request
       2026-12-03). */
   const revoiced = a.about_you ? revoiceAboutYou(a.about_you) : "";
-  if (revoiced) own.push(sentence(revoiced));
+  /* A PLACEHOLDER, filled at the end. The whole Tell Me About Yourself
+     answer used to be re-voiced straight in here, which is what the PM
+     reported on 2026-12-10 ("ENSURE THAT THERE IS NO DUPLICATION IN THE
+     PROFILE OR SUMMARY"): every fact appeared twice, once as a clean
+     structured line and again inside the transcript dump, along with the
+     things a person says out loud and never writes ("Okay.", "You're a
+     house... Homemaker"). It cannot be deduplicated here, because half
+     the structured lines are built BELOW this point - so the whole
+     paragraph list is built first and the duplicates removed last. */
+  const REVOICED_SLOT = "[[revoiced]]";
+  if (revoiced) own.push(REVOICED_SLOT);
   /* No duplicates: if the re-voiced text already says it, the field
       line stays out. */
   const saidAlready = (v: string) =>
@@ -399,7 +409,8 @@ function buildParagraphs(a: Record<string, string>): string[] {
   /* PM rule 2026-12-09, verbatim: "Every sentence in the profile must
      start in a new row". Each sentence is its own row: a paragraph is a
      block of rows, not a run-on line. */
-  return paragraphs.filter((p) => p.length).map((p) => p.join("\n"));
+  return fillRevoiced(paragraphs, REVOICED_SLOT, revoiced)
+    .filter((p) => p.length).map((p) => p.join("\n"));
 }
 
 /** The public summary: the person's own voice, "I am…", complete sentences. */
@@ -496,4 +507,43 @@ export function sentenceRows(text: string): string {
       para.split("\n").map((r) => rowsOf(r.trim())).filter((r) => r !== "").join("\n"))
     .filter((p) => p !== "")
     .join("\n\n");
+}
+
+
+/* The content words of a line, for deciding whether two lines say the same
+   thing. Short words and the second-person scaffolding carry no meaning
+   here, so they are not evidence of a repeat. */
+const FILLER = new Set([
+  "you", "your", "yours", "the", "and", "for", "with", "that", "this", "here",
+  "are", "was", "were", "have", "has", "had", "its", "from", "into", "about",
+  "been", "being", "they", "them", "their", "what", "when", "where", "which",
+  "would", "could", "will", "not", "但", "yeah", "okay", "well", "mean", "like",
+]);
+const contentWords = (line: string): string[] =>
+  (line.toLowerCase().match(/[a-z]{3,}/g) ?? []).filter((w) => !FILLER.has(w));
+
+/** Replaces the re-voiced placeholder with only those of its sentences that
+ *  the structured lines have not already said.
+ *
+ *  A sentence counts as already said when most of its content words appear
+ *  among the structured lines. The bar is deliberately high: dropping a
+ *  sentence the person meant is worse than leaving one near-repeat, so a
+ *  sentence with nothing distinctive in it is the only kind removed. When
+ *  nothing survives, the paragraph goes entirely - and when there are no
+ *  structured lines at all (no key, nothing extracted), everything
+ *  survives, because then their own words are all the profile has. */
+export function fillRevoiced(
+  paragraphs: string[][], slot: string, revoiced: string,
+): string[][] {
+  if (!revoiced) return paragraphs.map((p) => p.filter((l) => l !== slot));
+  const structured = paragraphs.flat().filter((l) => l !== slot);
+  const known = new Set(structured.flatMap(contentWords));
+  const kept = sentenceRows(sentence(revoiced)).split("\n").filter((line) => {
+    const words = contentWords(line);
+    if (words.length === 0) return false;           // "Okay." and friends
+    const seen = words.filter((w) => known.has(w)).length;
+    return seen / words.length < 0.6;
+  });
+  return paragraphs.map((p) =>
+    p.flatMap((l) => (l === slot ? kept : [l])));
 }

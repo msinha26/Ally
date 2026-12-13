@@ -53,7 +53,7 @@ export const CLARIFYER_PROMPT = "onboarding-clarifier.v33.md";
    run together into flowing paragraphs - every sentence starts on its
    own row, a blank line between themes. The public summary stays one
    flowing paragraph. v2 stays beside it, unedited (PRD 12.8). */
-export const PROFILE_WRITER_PROMPT = "profile-writer.v3.md";
+export const PROFILE_WRITER_PROMPT = "profile-writer.v4.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken
