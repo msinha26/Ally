@@ -74,6 +74,18 @@ export default async function LoginPage({
           {error === "mismatch" && (
             <div role="alert" className="notice notice-danger">
               Those details don&apos;t match. Check the address and the password and try again.
+              {" "}
+              {/* The dead end behind the PM's 2026-12-10 report: an account
+                  created through Google has NO password by design, so every
+                  password attempt on it lands here with nothing to try next.
+                  Said for EVERY mismatch, never only when the address is a
+                  Google one - which would reveal that the address exists and
+                  turn this screen into a way to enumerate who is on Ally,
+                  the very thing auth.authenticate returns one answer to
+                  prevent. Generic, so it leaks nothing and still unsticks
+                  the person who is stuck. */}
+              If you signed up with Google, use <strong>Continue with Google</strong> below:
+              that account has no password.
             </div>
           )}
 
