@@ -12,7 +12,7 @@
    suggester of follow-ups and skips. When it cannot answer, the answer
    is stored as written and nothing else happens. */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -210,6 +210,12 @@ export default function OnboardingPage() {
      address the map could not find, and language the platform does not
      allow (PM rules 2026-12-10). */
   const [retryTitle, setRetryTitle] = useState<string | null>(null);
+  /* The guided Tell Me About Yourself sequence (PM 2026-12-13). `revealed`
+     counts the starters already in the box; the rest is timing. */
+  const [revealed, setRevealed] = useState(0);
+  const lastInputAt = useRef<number>(Date.now());
+  const typing = useRef(false);
+  const boxRef = useRef<HTMLTextAreaElement | null>(null);
   const [retryTone, setRetryTone] = useState<"warn" | "danger">("warn");
   const holdBack = (title: string | null, body: string, tone: "warn" | "danger" = "warn") => {
     setRetryTitle(title); setRetryTone(tone); setRetry(body);
@@ -481,6 +487,84 @@ export default function OnboardingPage() {
       return none;
     }
   }
+
+  /* How long the person must be quiet before the next starter appears.
+     PM 2026-12-13: "after the user has stopped typing or the user has
+     stopped speaking for say 3 seconds". Configurable here rather than
+     typed into the effect, because three seconds is a guess about how
+     people pause and will want tuning. */
+  const IDLE_MS = 3000;
+  /* A person who has written nothing has not "stopped typing", so the
+     sequence does not march on over someone still thinking. It does move
+     eventually, or an unanswered starter would trap the rest behind it -
+     there is no Skip button to rescue them (PM rule 2026-12-09). */
+  const IDLE_UNANSWERED_MS = IDLE_MS * 3;
+  const TYPE_MS = 14;
+
+  const guided = q.key === "about_you";
+  /* Only the starters this person actually gets: the conditional ones
+     (who is coming with me, where I live now) are decided here, so a
+     starter that does not apply is never typed rather than typed and
+     hidden. */
+  const starters = useMemo(
+    () => (guided ? aboutYouChipsInOrder().filter((c) => !c.onlyWhen || c.onlyWhen(answers)) : []),
+    [guided, answers],
+  );
+
+  /* Types one starter into the box, character by character, appending so
+     an edit the person makes while it runs is never overwritten. Honours
+     prefers-reduced-motion by placing it at once. */
+  const typeStarter = useCallback(async (text: string) => {
+    typing.current = true;
+    const atOnce = typeof window !== "undefined"
+      && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (atOnce) {
+      setDraft((d) => (d.trim() ? `${d.replace(/\s+$/, "")}\n${text}` : text));
+    } else {
+      setDraft((d) => (d.trim() ? `${d.replace(/\s+$/, "")}\n` : ""));
+      for (const ch of text) {
+        setDraft((d) => d + ch);
+        await new Promise((r) => setTimeout(r, TYPE_MS));
+      }
+    }
+    typing.current = false;
+    lastInputAt.current = Date.now();
+  }, []);
+
+  /* The first starter, the moment they land. */
+  useEffect(() => {
+    if (!guided || revealed !== 0 || starters.length === 0) return;
+    if (draft.trim() !== "") { setRevealed(starters.length); return; } // coming back to a written answer
+    setRevealed(1);
+    void typeStarter(starters[0]!.seed === undefined ? "" : aboutYouSeed(starters[0]!.seed, answers));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guided, starters.length]);
+
+  /* Each next starter, once they have gone quiet. */
+  useEffect(() => {
+    if (!guided || revealed === 0 || revealed >= starters.length) return;
+    const tick = setInterval(() => {
+      if (typing.current) return;
+      const quietFor = Date.now() - lastInputAt.current;
+      const answered = draft.trimEnd().length > 0
+        && !draft.trimEnd().endsWith(aboutYouSeed(starters[revealed - 1]!.seed, answers).trim());
+      if (quietFor < (answered ? IDLE_MS : IDLE_UNANSWERED_MS)) return;
+      setRevealed((n) => n + 1);
+      void typeStarter(aboutYouSeed(starters[revealed]!.seed, answers));
+    }, 400);
+    return () => clearInterval(tick);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guided, revealed, starters.length, draft]);
+
+  /* The box grows with what is in it, and stays scrolled to the line
+     being written - the "gently scroll up" of the PM's description. */
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || !guided) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 420)}px`;
+    el.scrollTop = el.scrollHeight;
+  }, [draft, guided]);
 
   async function commit(value: string | null) {
     /* The detail either merges into the answer (" — ") or, when the
@@ -1095,16 +1179,46 @@ export default function OnboardingPage() {
               />
             )}
 
+            {/* TELL ME ABOUT YOURSELF IS GUIDED, ONE STARTER AT A TIME
+                (PM 2026-12-13): "we should not have those chips because
+                they occupy a lot of space ... the moment user lands on
+                this page, the first question should be typed in a good
+                font, and the cursor should keep blinking in the next line
+                for the user to either type or the user to speak ... after
+                the user has stopped typing or the user has stopped
+                speaking for say 3 seconds, the next question should
+                appear ... the screen should kind of gently scroll up".
+
+                The starters go INTO the box, which is what the chips did
+                too - so what is stored is unchanged, a single answer in
+                the person's own words with Ally's sentence openers in it.
+                Nothing here reads that text or decides anything from it. */}
             {q.type === "long" && (
               <>
                 <textarea
+                  ref={boxRef}
                   className="textarea"
-                  style={{ minHeight: q.key === "about_you" ? 150 : 96 }}
+                  style={{
+                    minHeight: guided ? 180 : 96,
+                    fontSize: guided ? 15.5 : undefined,
+                    lineHeight: guided ? 1.7 : undefined,
+                  }}
                   value={current}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => { lastInputAt.current = Date.now(); setDraft(e.target.value); }}
                   aria-label={prompt}
-                  placeholder="Type your answer"
+                  placeholder={guided ? "" : "Type your answer"}
                 />
+                {/* How much is left. A guided sequence hides what a chip
+                    row showed for free - how many things Ally still wants
+                    - and a person cannot judge "should I keep going?"
+                    without it. */}
+                {guided && revealed > 0 && (
+                  <span className="muted" style={{ fontSize: 12 }} aria-live="polite">
+                    {revealed >= starters.length
+                      ? "That's everything Ally wanted to ask. Edit anything above, then press Next."
+                      : `${revealed} of ${starters.length} — keep going, or press Next whenever you're done.`}
+                  </span>
+                )}
                 {/* PM 2026-12-09, verbatim: "Only in Tell Me About
                     Yourself, we will have the mic option. And when the
                     user speaks in mic, his text will be converted to
@@ -1123,36 +1237,19 @@ export default function OnboardingPage() {
                        arrives with no punctuation to split on, so the break
                        is where the person actually stopped speaking. The
                        words themselves are never touched. */
-                    onTranscript={(text) =>
-                      setDraft((d) => (d.trim() ? `${d.trim()}\n${text}` : text))
-                    }
+                    onTranscript={(text) => {
+                      /* Speaking is input too. Without this the idle timer
+                         keeps running while they talk and the next starter
+                         lands in the middle of their sentence. */
+                      lastInputAt.current = Date.now();
+                      setDraft((d) => (d.trim() ? `${d.trim()}\n${text}` : text));
+                    }}
                   />
                 )}
                 {draft !== "" && (
                   <span className="muted" style={{ fontSize: 12 }}>
                     Check this reads right before you continue. You can edit it.
                   </span>
-                )}
-                {/* Topic chips on question 3: the subtext's asks, as prompts
-                    a person taps instead of a paragraph they skip. Each chip
-                    drops a starter into the answer box; whatever it covers,
-                    Ally won't ask again. */}
-                {q.key === "about_you" && (
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {aboutYouChipsInOrder().filter((c) => !c.onlyWhen || c.onlyWhen(answers)).map((c) => (
-                      <button
-                        key={c.key} type="button"
-                        className="chip"
-                        title={`Add "${c.label}" to your answer`}
-                        onClick={() => {
-                          const seed = aboutYouSeed(c.seed, answers);
-                          setDraft((d) => (d ? `${d.trim()}\n${seed}` : seed));
-                        }}
-                      >
-                        ✎ {c.label}
-                      </button>
-                    ))}
-                  </div>
                 )}
               </>
             )}
