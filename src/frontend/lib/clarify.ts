@@ -38,7 +38,7 @@
    earlier the same day.
    =========================================================================== */
 
-import { LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, joinedMulti, type Answers } from "./onboarding.ts";
+import { LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, type Answers } from "./onboarding.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
@@ -286,10 +286,10 @@ const EATING_ALLOWED = [
 /** The whole-person labels a model may name, exactly as the questions
     store them. Anything else is dropped, never "corrected" into a near
     match. */
-const MARITAL_ALLOWED = ["Single", "Married", "Prefer not to say"];
+const MARITAL_ALLOWED = chipsOf("marital_status");
 /* Every chip the gender screen offers. It held three of the four until
    2026-12-10, so "Other" was dropped on arrival and never preselected. */
-const GENDER_ALLOWED = ["Woman", "Man", "Other", "Prefer not to say"];
+const GENDER_ALLOWED = chipsOf("gender");
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE
     RULE (PM 2026-12-04): the model's reading is the reading — no
@@ -381,6 +381,34 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (answers[field]) continue;
     const claim = clean(r[field as string], cap);
     if (claim) out[field] = claim;
+  }
+  /* The ten fields added 2026-12-10 (PM: "pre-select every answer that the
+     user has already given"). Each single-choice value is checked against
+     the chips the screen itself offers - chipsOf, the same list the schema
+     was built from - so a value outside the closed set is dropped, never
+     guessed, and the two lists cannot drift apart. */
+  const CHOICE_KEYS = [
+    "is_new", "has_place", "stay_length", "anchor_nearer",
+    "open_to_meet", "checkin_ok", "helper_role",
+  ] as const;
+  for (const key of CHOICE_KEYS) {
+    if (answers[key]) continue;
+    const v = r[key];
+    if (typeof v === "string" && chipsOf(key).includes(v)) out[key] = v;
+  }
+  if (!answers.occupation) {
+    const jobs = pick("occupation", chipsOf("occupation"));
+    if (jobs.length > 0) out.occupation = joinedMulti(jobs);
+  }
+  /* The office or college, and the spend ceiling: their own words and their
+     own number. The store already strips spend_max to digits. */
+  if (!answers.anchor_address) {
+    const addr = clean(r.anchor_address, 200);
+    if (addr) out.anchor_address = addr;
+  }
+  if (!answers.spend_max) {
+    const digits = (typeof r.spend_max === "string" ? r.spend_max : "").replace(/[^0-9]/g, "");
+    if (digits) out.spend_max = digits;
   }
   if (!answers.marital_status && typeof r.marital_status === "string") {
     if (MARITAL_ALLOWED.includes(r.marital_status)) out.marital_status = r.marital_status;

@@ -27,7 +27,8 @@
 
 import { requireUser } from "@/lib/session";
 import {
-  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, type Answers,
+  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, chipsOf,
+  type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
 import * as areas from "@/lib/areas";
@@ -116,8 +117,54 @@ function extractionSchema(areaNames: string[]) {
         },
         marital_status: {
           type: ["string", "null"],
-          enum: ["Single", "Married", "Prefer not to say", null],
+          enum: [...chipsOf("marital_status"), null],
           description: "Only if the answer states it. Null otherwise.",
+        },
+        /* These ten were absent entirely until 2026-12-10, so the model had
+           nowhere to pin them and the screens could NEVER come back filled
+           in - the bulk of the PM's "pre-select every answer the user has
+           already given". Every enum is read from the question catalogue
+           with chipsOf(), so a chip added to a screen is extractable the
+           same day and the two can no longer drift apart. */
+        is_new: {
+          type: ["string", "null"], enum: [...chipsOf("is_new"), null],
+          description: "Whether they are new to the city, only if the answer says. Null otherwise.",
+        },
+        has_place: {
+          type: ["string", "null"], enum: [...chipsOf("has_place"), null],
+          description: "Whether they have found a long term place to stay, only if the answer says. Null otherwise.",
+        },
+        stay_length: {
+          type: ["string", "null"], enum: [...chipsOf("stay_length"), null],
+          description: "Whether the stay is long or short term, only if the answer says. Null otherwise.",
+        },
+        anchor_nearer: {
+          type: ["string", "null"], enum: [...chipsOf("anchor_nearer"), null],
+          description: "Whether they want to live near the office or college, only if the answer says. Null otherwise.",
+        },
+        anchor_address: {
+          type: ["string", "null"],
+          description: "The office or college NAME and address, in their own words, only if the answer gives one. Null otherwise.",
+        },
+        occupation: {
+          type: "array", items: { type: "string", enum: chipsOf("occupation") },
+          description: "What they do, from the list, only what the answer states. Empty if none.",
+        },
+        spend_max: {
+          type: ["string", "null"],
+          description: "The most they would spend at a time on food or coffee, digits only, only if the answer says an amount. Null otherwise.",
+        },
+        open_to_meet: {
+          type: ["string", "null"], enum: [...chipsOf("open_to_meet"), null],
+          description: "Whether they are open to finding company, only if the answer says. Null otherwise.",
+        },
+        checkin_ok: {
+          type: ["string", "null"], enum: [...chipsOf("checkin_ok"), null],
+          description: "Whether Ally may check in, and how, only if the answer says. Null otherwise.",
+        },
+        helper_role: {
+          type: ["string", "null"], enum: [...chipsOf("helper_role"), null],
+          description: "Whether they would help newcomers, only if the answer says. Null otherwise.",
         },
         gender: {
           type: ["string", "null"],
@@ -125,7 +172,7 @@ function extractionSchema(areaNames: string[]) {
              has always offered it (PM report 2026-12-10) - the same defect
              as moved_reason: a chip the extraction could never produce, so
              anyone it fits was asked again for what they had already said. */
-          enum: ["Woman", "Man", "Other", "Prefer not to say", null],
+          enum: [...chipsOf("gender"), null],
           description: "How they'd like to be addressed, only if the answer states it. Null otherwise.",
         },
         /* The questions the model could NOT pin until 2026-12-07, so the

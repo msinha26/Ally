@@ -1460,3 +1460,17 @@ export const GROUP_LABEL: Record<Question["group"], string> = {
    forbids. The real transcript lands in the answer box, editable
    before it is saved, and the /api/clarify review reads it like any
    typed answer. */
+
+/** The chips a question actually offers, read from this catalogue.
+ *
+ *  The clarify schema and sanitizeExtracted both build their closed sets
+ *  from THIS, rather than from a hand-copied list. Twice in 2026-12 a
+ *  hand-copied list drifted from the screen - moved_reason lost
+ *  "staycation" and "homemaker", gender lost "Other" - and each time the
+ *  person had already answered, the model had no allowed value that fitted,
+ *  and the screen came up blank. Reading the chips from the one place that
+ *  defines them makes that drift impossible rather than merely tested for.
+ */
+export function chipsOf(key: string): string[] {
+  return questionByKey(key)?.options ?? [];
+}
