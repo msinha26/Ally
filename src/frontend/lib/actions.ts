@@ -121,14 +121,27 @@ export async function askAction(formData: FormData) {
     : String(Math.round(Number(rupeesRaw) * 100));
   const audience = String(formData.get("audience") ?? "anyone") as "anyone" | "women_only" | "custom";
 
-  const { request } = await store.createRequest({
-    questionText,
-    kindOverride,
-    areaId,
-    budgetMinor: budgetRaw ? Number(budgetRaw) : undefined,
-    audience,
-    includeBrokers: formData.get("includeBrokers") === "on",
-  });
+  /* PM report 2026-12-14: with no area loaded, this threw "createRequest:
+     no area chosen" straight at the person as an unhandled runtime error.
+     The throw is right - a question with no place to be about cannot be
+     answered, and inventing one would be the seeded default this codebase
+     keeps removing - but it is a message for a log, not a red screen. The
+     form says so in its own words and refuses to send; this is the floor
+     under that, for a submission that got past it. */
+  let request;
+  try {
+    ({ request } = await store.createRequest({
+      questionText,
+      kindOverride,
+      areaId,
+      budgetMinor: budgetRaw ? Number(budgetRaw) : undefined,
+      audience,
+      includeBrokers: formData.get("includeBrokers") === "on",
+    }));
+  } catch (e) {
+    console.warn(`ask: ${e instanceof Error ? e.message : String(e)}`);
+    redirect("/ask?noarea=1");
+  }
 
   revalidatePath("/home");
   revalidatePath("/chats");

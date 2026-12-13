@@ -55,11 +55,33 @@ export default async function AskEntryPage({
           Where should Ally look?
           {/* The person's chosen area — the one Home curates for — is
               what the question is about. Never a hard-coded default. */}
-          <select name="areaId" className="select" defaultValue={area ?? searchAreaId()}>
-            {areas.areasSnapshot().map((a) => (
-              <option key={a.id} value={a.id}>{a.name}</option>
-            ))}
+          {/* PM report 2026-12-14: this dropdown was EMPTY, and asking
+              anyway threw "createRequest: no area chosen" at the person
+              as an unhandled runtime error. The dropdown is empty for a
+              real reason - a small city whose areas have not loaded yet
+              (Amini, Mamit) - and the honest answer is to say so and not
+              take the question, never a crash and never a borrowed area
+              from somewhere else. */}
+          <select
+            name="areaId"
+            className="select"
+            defaultValue={area ?? searchAreaId()}
+            disabled={areas.areasSnapshot().length === 0}
+          >
+            {areas.areasSnapshot().length === 0 ? (
+              <option value="">No areas loaded yet</option>
+            ) : (
+              areas.areasSnapshot().map((a) => (
+                <option key={a.id} value={a.id}>{a.name}</option>
+              ))
+            )}
           </select>
+          {areas.areasSnapshot().length === 0 && (
+            <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
+              Ally couldn&apos;t load this city&apos;s areas just now, so it has nowhere to look
+              yet. Try again in a moment — a question needs a place to be about.
+            </span>
+          )}
         </label>
 
         {/* PM 2026-12-07: "Why is budget by default populated here? There

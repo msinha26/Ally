@@ -103,9 +103,17 @@ describe("sanitizeExtracted: storage hygiene, never a second reading", () => {
     assert.equal(out.food_veg, "Punjabi");
   });
 
-  test("a language outside the list is dropped; the kept ones join in order", () => {
-    const out = sanitizeExtracted({ languages: ["Hindi", "Klingon", "Tamil"] }, {});
-    assert.equal(out.languages, joinedMulti(["Hindi", "Tamil"]));
+  test("a language off the list is KEPT, chips first, then their own words", () => {
+    /* CHANGED 2026-12-14. This asserted that anything not among the twelve
+       chips was dropped - and that rule is what threw away Rajasthani and
+       Tulu from a person who speaks them, leaving her profile saying "You
+       speak English and Hindi" (PM report). The screen's own help says
+       "type anything else you speak - Ally keeps your words", so the chips
+       were never the whole set, and a language someone speaks is not
+       Ally's to delete because a list of twelve does not have it. */
+    const out = sanitizeExtracted({ languages: ["Hindi", "Rajasthani", "Tamil"] }, {});
+    assert.equal(out.languages, joinedMulti(["Hindi", "Tamil", "Rajasthani"]),
+      "the chips keep their order, and what she typed follows them");
   });
 
   test("the model's reading stands: no own-words check re-judges it", () => {

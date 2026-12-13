@@ -612,9 +612,14 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
     assert.ok(ks.includes("hopes"), "an unnamed question keeps its place");
   });
 
-  test("the prompt still tells the person what to cover, and the chips ask for it", () => {
+  test("the prompt still tells the person what to cover, one line at a time", () => {
     const help = questionByKey("about_you")!.help!;
-    assert.match(help, /chip/i, "it points at the chips, not a paragraph");
+    /* CHANGED 2026-12-14, PM: "there is no chip anymore". The chips were
+       replaced by the guided sequence on 2026-12-13 and this line still
+       told the person to tap one. The promise it defends - that anything
+       covered here is not asked again - is unchanged. */
+    assert.match(help, /one line at a time/i, "it describes the guided sequence");
+    assert.ok(!/chip/i.test(help), "and never points at a control that is gone");
     assert.match(help, /won't ask again/i, "and it promises not to ask twice (the AI review keeps that promise)");
     assert.match(help, /more detailed and accurate/i, "it asks for detail");
     assert.match(help, /personalised for your needs/i, "and promises personalisation back");

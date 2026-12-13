@@ -373,7 +373,14 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     if (eating.length > 0) out.food_veg = joinedMulti(eating);
   }
   if (!answers.languages) {
-    const langs = pick("languages", LANGUAGES);
+    /* pickOpen, not pick (PM report 2026-12-14). She said "Hindi,
+       Rajasthani, Tulu and English" and her profile came back "You speak
+       English and Hindi": the closed-set match kept the two chips and
+       threw the other two away. The screen itself says "type anything
+       else you speak - Ally keeps your words", so the chips were never
+       the whole set - and a language someone speaks is not Ally's to
+       drop because it is not on a list of twelve. */
+    const langs = pickOpen("languages", LANGUAGES);
     if (langs.length > 0) out.languages = joinedMulti(langs);
   }
   if (!answers.food_drink) {

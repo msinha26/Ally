@@ -438,8 +438,17 @@ export default function OnboardingPage() {
   /* The guided screen's own progress. A line counts as answered when
      something follows its three dots - which is the same test the
      sequence itself uses to decide whether to move on. */
+  /* PM 2026-12-14: "iF USER GOES BACK TO TELL ME ABOUT YOURSELF, NEXT
+     MUST BE DISABLED ONLY IF USER DELETED ANY ANSWER AND HENCE ALL 17 ARE
+     NO LONGER COMPLETE. ELSE NEXT MUST NOT BE DISABLED."
+
+     Counted from the EFFECTIVE text, not the draft. `draft` is cleared on
+     every move between questions, so coming back to a finished answer
+     counted zero sentences and disabled Next on seventeen answers that
+     were all still there. The stored answer is the thing to count; the
+     draft only wins while they are editing. */
   const guidedAnswered = guided
-    ? draft.split("\n").filter((l) => {
+    ? (draft || answers[q.key] || "").split("\n").filter((l) => {
         const at = l.indexOf("...");
         return at >= 0 && l.slice(at + 3).trim() !== "";
       }).length
@@ -457,14 +466,29 @@ export default function OnboardingPage() {
      WIRED questions, and seventeen sentences all live inside question
      six, so the bar stood still for the whole screen. The guided screen
      now contributes its own fraction of that one question. */
-  const pct = Math.round(
-    ((answeredCount + (guided && starters.length > 0 ? guidedAnswered / starters.length : 0))
-      / Math.max(1, applicable.length)) * 100,
-  );
+  /* PM report 2026-12-14: "Alll 17 answered, yet the milestone didn't
+     complete", with the caption reading "sentence 17 of 17".
+
+     The bar was measuring the WHOLE of onboarding while the caption
+     beside it counted sentences, so the two said different things about
+     the same screen - seventeen of seventeen answered, and a bar a
+     quarter full. On the guided screen the bar now measures what the
+     caption measures. It drops back when the next wired question opens,
+     which is honest: that is a different thing being counted, and the
+     caption says so. */
+  const pct = guided && starters.length > 0
+    ? Math.round((guidedAnswered / starters.length) * 100)
+    : Math.round((answeredCount / Math.max(1, applicable.length)) * 100);
 
   const options =
     q.key === "home_area"
-      ? [...(runtimeAreas ?? []), "Not sure yet"]
+      /* "Not sure yet" is an ESCAPE HATCH among the city's areas, never the
+         only thing on offer (PM report 2026-12-14: it was the single option
+         in the list, because Amini's areas had not loaded - so Ally asked
+         which areas she was considering and offered her only the answer
+         "I don't know"). With nothing loaded there is nothing to be unsure
+         BETWEEN, and the screen says that instead, below. */
+      ? ((runtimeAreas ?? []).length > 0 ? [...runtimeAreas!, "Not sure yet"] : [])
       : q.optionsFor
         ? q.optionsFor(answers)
         : q.options;
@@ -766,6 +790,27 @@ export default function OnboardingPage() {
     if (stored !== null && rules.abusiveLanguageCheck(stored).decision === "block") {
       holdBack("This language is not allowed on the platform.",
         "Kindly use appropriate language.", "danger");
+      return;
+    }
+    /* PM 2026-12-14: "After the user goes BACK TO TELL ME ABOUT YOURSELF
+       AND THEN PRESSES NEXT, THE SAME SUMMARY SCREEN MUST APPEAR."
+
+       An answer that has not CHANGED has already been read. Sending it to
+       the review again costs a call, and worse, the review may raise a
+       follow-up this time that it did not raise last time - so pressing
+       Back and then Next could land the person on a question instead of
+       the summary they left. Unchanged means already understood: move on. */
+    const unchanged = stored !== null && answers[q.key] === stored;
+    if (unchanged) {
+      setAnswers(nextAnswers);
+      setSkipped(nextSkipped);
+      setDraft("");
+      setMulti([]);
+      setCustom("");
+      setDetail("");
+      setSideDraft("");
+      setCityState("");
+      advance(nextAnswers, nextSkipped, q.key);
       return;
     }
     if (stored !== null && (q.type === "long" || (q.type === "text" && q.key !== "name"))) {
@@ -1347,11 +1392,18 @@ export default function OnboardingPage() {
                     row showed for free - how many things Ally still wants
                     - and a person cannot judge "should I keep going?"
                     without it. */}
+                {/* PM 2026-12-14: "remove this because next is disabled
+                    unless all questions are answered". The line invited
+                    the person to "press Next whenever you're done" while
+                    Next was disabled until every sentence was answered -
+                    two instructions that contradicted each other. The
+                    count stays, because a guided flow otherwise hides how
+                    much is left; the invitation goes. */}
                 {guided && revealed > 0 && (
                   <span className="muted" style={{ fontSize: 12 }} aria-live="polite">
-                    {revealed >= starters.length
+                    {revealed >= starters.length && guidedComplete
                       ? "That's everything Ally wanted to ask. Edit anything above, then press Next."
-                      : `${revealed} of ${starters.length} — keep going, or press Next whenever you're done.`}
+                      : `${guidedAnswered} of ${starters.length} answered.`}
                   </span>
                 )}
                 {/* PM 2026-12-09, verbatim: "Only in Tell Me About
@@ -1543,6 +1595,16 @@ export default function OnboardingPage() {
                 >
                   {runtimeAreas === null && (
                     <option disabled value="">Loading {answers.city}'s areas…</option>
+                  )}
+                  {/* LOADED, and genuinely empty - a small city whose areas
+                      no source could give us yet (PM report 2026-12-14:
+                      Amini). An empty box with no explanation reads as a
+                      broken control; this says what happened, and the
+                      type-your-own box below is still the way through. */}
+                  {runtimeAreas !== null && runtimeAreas.length === 0 && (
+                    <option disabled value="">
+                      No areas found for {answers.city ?? "this city"} yet
+                    </option>
                   )}
                   {(runtimeAreas ?? []).map((o) => (
                     <option key={o} value={o}>{o}</option>

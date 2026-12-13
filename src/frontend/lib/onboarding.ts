@@ -823,8 +823,12 @@ export const LANGUAGES = [
 ];
 
 export const ABOUT_YOU_HELP =
-  "Whatever you'd tell someone you just met. Tap a chip below if you're stuck — " +
-  "anything you cover here, Ally won't ask again. " +
+  /* PM 2026-12-14: "there is no chip anymore". The chips were replaced by
+     the guided sequence on 2026-12-13 and this line still pointed at
+     them - telling a person to tap something that is not on the screen. */
+  "Whatever you'd tell someone you just met. Ally asks one line at a time — " +
+  "finish each one in your own words, by typing or by speaking. " +
+  "Anything you cover here, Ally won't ask again. " +
   /* PM request 2026-12-04: say why detail is worth the person's time —
      the richness of this one answer is what personalises everything
      Ally recommends after it. */
