@@ -122,9 +122,19 @@ describe("sanitizeExtracted: storage hygiene, never a second reading", () => {
   });
 
   test("a label the questions never store is dropped", () => {
-    const out = sanitizeExtracted({ marital_status: "It's complicated", gender: "Other" }, {});
+    /* CHANGED 2026-12-10. This used to assert gender "Other" was dropped as
+       a label "the questions never store" - but the gender screen has
+       always offered Other as one of its four chips, so dropping it was
+       the defect the PM reported: a person it fits was asked again for
+       what they had already said. A value that really is not a chip is
+       still dropped, which is what this test is for. */
+    const out = sanitizeExtracted({ marital_status: "It's complicated", gender: "Alien" }, {});
     assert.equal(out.marital_status, undefined);
     assert.equal(out.gender, undefined);
+  });
+
+  test("a chip the screen DOES offer is kept (gender Other, PM report 2026-12-10)", () => {
+    assert.equal(sanitizeExtracted({ gender: "Other" }, {}).gender, "Other");
   });
 
   test("free text is capped and stripped of markup", () => {

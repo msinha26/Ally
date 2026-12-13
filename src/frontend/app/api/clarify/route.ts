@@ -121,7 +121,11 @@ function extractionSchema(areaNames: string[]) {
         },
         gender: {
           type: ["string", "null"],
-          enum: ["Woman", "Man", "Prefer not to say", null],
+          /* "Other" was missing here and in GENDER_ALLOWED while the screen
+             has always offered it (PM report 2026-12-10) - the same defect
+             as moved_reason: a chip the extraction could never produce, so
+             anyone it fits was asked again for what they had already said. */
+          enum: ["Woman", "Man", "Other", "Prefer not to say", null],
           description: "How they'd like to be addressed, only if the answer states it. Null otherwise.",
         },
         /* The questions the model could NOT pin until 2026-12-07, so the

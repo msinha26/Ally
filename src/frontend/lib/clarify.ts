@@ -287,7 +287,9 @@ const EATING_ALLOWED = [
     store them. Anything else is dropped, never "corrected" into a near
     match. */
 const MARITAL_ALLOWED = ["Single", "Married", "Prefer not to say"];
-const GENDER_ALLOWED = ["Woman", "Man", "Prefer not to say"];
+/* Every chip the gender screen offers. It held three of the four until
+   2026-12-10, so "Other" was dropped on arrival and never preselected. */
+const GENDER_ALLOWED = ["Woman", "Man", "Other", "Prefer not to say"];
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE
     RULE (PM 2026-12-04): the model's reading is the reading — no
