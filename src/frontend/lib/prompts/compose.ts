@@ -60,7 +60,7 @@ export const PROFILE_WRITER_PROMPT = "profile-writer.v4.md";
    personality and the preferences, and read what the person liked
    before). Every fact beside a pick is still substituted by code from
    the Places payload; the model only decides the ORDER. */
-export const PICKS_WRITER_PROMPT = "picks-writer.v1.md";
+export const PICKS_WRITER_PROMPT = "picks-writer.v2.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken

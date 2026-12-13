@@ -44,6 +44,16 @@ export interface RankCandidate {
   name: string;
   categories: string[];
   qualities: string[];
+  /* The values the Places payload actually returned. The model may WEIGH
+     these - a closer, cheaper, better-reviewed place is a better answer -
+     but it may never emit one: the reply schema holds ids and nothing
+     else, and every number beside a pick is substituted by code from this
+     same payload (rule 1). Seeing a fact and stating one are different
+     things, and only the second is forbidden. */
+  distanceM: number;
+  rating: number | null;
+  reviewCount: number | null;
+  priceMinor: number | null;
 }
 
 export interface RankPerson {
@@ -52,6 +62,17 @@ export interface RankPerson {
   interests: string[];
   learnings: string[];
   likedQualities: string[];
+  /* The rest of the profile that bears on where someone wants to be.
+     NOT here, deliberately: gender and age, which no suggestion may ever
+     turn on (constitution 3); the absolute-no list, which is a hard
+     filter already applied in code and never a ranking penalty (R-13);
+     and the private summary, which is the whole profile in prose and
+     would carry the first two in through the back door. */
+  vegetarian: boolean | null;
+  drinks: string;
+  budgetMinor: number | null;
+  movedWith: string | null;
+  stayLength: string | null;
 }
 
 /** The candidate list as the model sees it: an id and the describable
@@ -59,6 +80,8 @@ export interface RankPerson {
  *  the model could echo back into a sentence, and rule 1 keeps every fact
  *  on the code side of the line. */
 function userMessage(candidates: RankCandidate[], person: RankPerson): string {
+  const rupees = (minor: number | null) => (minor === null ? "" : `about Rs ${Math.round(minor / 100)}`);
+  const km = (m: number) => (m < 950 ? "under 1 km" : `${Math.round(m / 100) / 10} km`);
   const lines = [
     `They asked: ${person.question || "(nothing in particular)"}`,
     person.personality ? `Their personality: ${person.personality}` : "",
@@ -66,11 +89,22 @@ function userMessage(candidates: RankCandidate[], person: RankPerson): string {
     person.likedQualities.length
       ? `What they have liked before: ${person.likedQualities.join(", ")}` : "",
     person.learnings.length ? `What Ally has learned about them: ${person.learnings.join("; ")}` : "",
+    person.vegetarian === null ? "" : `They are ${person.vegetarian ? "vegetarian" : "not vegetarian"}.`,
+    person.drinks ? `What they drink: ${person.drinks}` : "",
+    person.budgetMinor ? `What they usually spend at a time: ${rupees(person.budgetMinor)}` : "",
+    person.movedWith ? `Who they moved with: ${person.movedWith}` : "",
+    person.stayLength ? `How long they are staying: ${person.stayLength}` : "",
     "",
-    "CANDIDATES, already filtered and already in Ally's own order:",
+    "CANDIDATES, already filtered and already in Ally's own order.",
+    "The figures are what the places API returned. Weigh them; never repeat them.",
     ...candidates.map((c) => {
       const about = [c.categories.join(", "), c.qualities.join(", ")].filter(Boolean).join(" — ");
-      return `- ${c.id}: ${c.name}${about ? ` (${about})` : ""}`;
+      const facts = [
+        km(c.distanceM),
+        c.rating === null ? "" : `rated ${c.rating}${c.reviewCount ? ` by ${c.reviewCount}` : ""}`,
+        rupees(c.priceMinor),
+      ].filter(Boolean).join(", ");
+      return `- ${c.id}: ${c.name}${about ? ` (${about})` : ""}${facts ? ` [${facts}]` : ""}`;
     }),
   ];
   return lines.filter((l) => l !== "").join("\n");

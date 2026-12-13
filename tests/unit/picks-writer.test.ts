@@ -106,3 +106,62 @@ describe("where it sits, and what happens when it cannot run", () => {
     assert.match(tail, /return ids;[\s\S]*\}/, "the fallback returns the full list");
   });
 });
+
+/* PM 2026-12-13: "ensure that the curation recommendation is done by AI
+   after reading user's profile and API values returned."
+
+   v1 showed the model only the kind of place and how it was described.
+   It could not tell a 400 m walk from a 3 km one, a well-reviewed place
+   from an unrated one, or a cheap cup from an expensive one - so it was
+   ranking on taste alone while code did the rest. It now sees what the
+   places API returned, and more of the profile, and the line it may not
+   cross is unchanged: weigh the figures, never repeat them. */
+describe("the ranker reads the profile AND the API values", () => {
+  const WRITER = readFileSync(join(F, "lib/picksWriter.ts"), "utf8");
+  /* Comments are stripped before the never-see checks: this module
+     DOCUMENTS why gender, age and the absolute-no list are excluded, and
+     the words in that explanation must not read as the thing itself. */
+  const CODE = WRITER.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const STORE2 = readFileSync(join(F, "lib/store.ts"), "utf8");
+  const V2 = readFileSync(join(F, "lib/prompts", PICKS_WRITER_PROMPT), "utf8").replace(/\s+/g, " ");
+
+  test("the candidate carries what the payload returned", () => {
+    for (const field of ["distanceM", "rating", "reviewCount", "priceMinor"])
+      assert.ok(new RegExp(`${field}:`).test(WRITER), `a candidate must carry ${field}`);
+  });
+
+  test("the person carries the rest of the profile that bears on a place", () => {
+    for (const field of ["vegetarian", "drinks", "budgetMinor", "movedWith", "stayLength"])
+      assert.ok(new RegExp(`${field}:`).test(WRITER), `the profile must include ${field}`);
+  });
+
+  test("the pick builder passes both, from the same payload it substitutes from", () => {
+    const build = STORE2.slice(STORE2.indexOf("async function buildPicksAsync"));
+    assert.ok(build.includes("distanceM: k.distanceM"), "the distance it already measured");
+    assert.ok(build.includes("rating: k.result.rating"), "the rating the API returned");
+    assert.ok(build.includes("vegetarian: p.food?.vegetarian"), "and the profile");
+  });
+
+  test("the three things it must never see, stay unseen", () => {
+    assert.ok(!/absoluteNos|absolute_nos/.test(CODE),
+      "a hard filter handed to a ranker becomes a preference (R-13)");
+    assert.ok(!/\bgender\b|\bageBand\b/.test(CODE),
+      "no suggestion may ever turn on gender or age (constitution 3)");
+    assert.ok(!/summaryPrivate/.test(CODE),
+      "the private summary is the whole profile in prose, and carries both in");
+  });
+
+  test("the prompt says weigh them, never repeat them", () => {
+    assert.ok(V2.includes("WEIGH THE FIGURES, NEVER REPEAT THEM"));
+    assert.ok(V2.includes("your reply holds ids and nothing else"));
+    assert.ok(V2.includes('after reading user\'s profile and API values returned'),
+      "the PM instruction is quoted at the changed site");
+  });
+
+  test("the reply schema still admits nothing but ids", () => {
+    const schema = WRITER.slice(WRITER.indexOf("function orderSchema"), WRITER.indexOf("async function callMistral"));
+    assert.ok(schema.includes('required: ["order"]'));
+    assert.ok(!/rating|distance|price|reason/.test(schema),
+      "a field for a number is a way for one to reach the screen");
+  });
+});

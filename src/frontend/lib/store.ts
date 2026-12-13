@@ -847,6 +847,12 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       name: k.result.displayName,
       categories: k.result.categories,
       qualities: k.qualities,
+      /* Straight from the Places payload - the same values taste.fitFor
+         scores on, and the same ones substituted into the pick below. */
+      distanceM: k.distanceM,
+      rating: k.result.rating,
+      reviewCount: k.result.userRatingCount,
+      priceMinor: k.result.priceLevelMinor,
     })),
     {
       question: req.questionText,
@@ -858,6 +864,16 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       interests: currentUser().interests,
       learnings: learned,
       likedQualities: Object.keys(signals.qualities).filter((q) => (signals.qualities[q] ?? 0) > 0),
+      /* The rest of the profile that bears on where someone wants to be.
+         absoluteNos is NOT passed: it is a hard filter that has already
+         run above (R-13), and handing it to a ranker would turn a rule
+         into a preference. Gender and age are not passed either, and
+         never will be (constitution 3). */
+      vegetarian: p.food?.vegetarian ?? null,
+      drinks: p.food?.drinks ?? "",
+      budgetMinor: req.budgetMinor ?? p.budgetDefaultMinor,
+      movedWith: p.movedWith,
+      stayLength: p.stayLength,
     },
   );
   const byId = new Map(scored.map((k) => [k.result.id, k]));
