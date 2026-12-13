@@ -101,7 +101,14 @@ function extractionSchema(areaNames: string[]) {
         },
         native_place: {
           type: ["string", "null"],
-          description: "Where they are originally from, as they wrote it ('Lucknow'). Null if not said.",
+          /* "As they wrote it" was the defect (PM 2026-12-10): the screen is
+             two dropdowns that hydrate by parsing "City, State", so a bare
+             "Lucknow" or an "I'm from Kollam" left them with nothing to
+             select. Asked for in that shape now, and normalised against the
+             app's own lists on the way in either way. */
+          description:
+            "Where they are originally FROM, as \"City, State\" (e.g. \"Kollam, Kerala\"), "
+            + "only if the answer says. Null otherwise.",
         },
         passion: {
           type: ["string", "null"],
@@ -126,6 +133,12 @@ function extractionSchema(areaNames: string[]) {
            already given". Every enum is read from the question catalogue
            with chipsOf(), so a chip added to a screen is extractable the
            same day and the two can no longer drift apart. */
+        moved_from: {
+          type: ["string", "null"],
+          description:
+            "Where they moved FROM, as \"City, State\" (e.g. \"Ambala, Haryana\"), "
+            + "only if the answer says. Null otherwise.",
+        },
         is_new: {
           type: ["string", "null"], enum: [...chipsOf("is_new"), null],
           description: "Whether they are new to the city, only if the answer says. Null otherwise.",

@@ -38,7 +38,7 @@
    earlier the same day.
    =========================================================================== */
 
-import { LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, type Answers } from "./onboarding.ts";
+import { LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, placeAnswer, type Answers } from "./onboarding.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
@@ -374,7 +374,7 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
      capped. No support test runs against the answer text any more — the
      model read the answer, its reading stands. */
   const freeTextFields: [keyof Answers, number][] = [
-    ["profession", 120], ["native_place", 80], ["passion", 160],
+    ["profession", 120], ["passion", 160],
     ["weekends", 160], ["hopes", 200],
   ];
   for (const [field, cap] of freeTextFields) {
@@ -409,6 +409,17 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
   if (!answers.spend_max) {
     const digits = (typeof r.spend_max === "string" ? r.spend_max : "").replace(/[^0-9]/g, "");
     if (digits) out.spend_max = digits;
+  }
+  /* The place-shaped answers. Their screens are two dropdowns that hydrate
+     by parsing "City, State", so a free-text pin ("Kollam in Kerala") left
+     them with nothing to select - the PM's 2026-12-10 report. placeAnswer
+     matches the app's own state and city lists and returns that one shape,
+     or "" when it cannot tell, which is dropped rather than guessed. */
+  for (const key of ["native_place", "moved_from"] as const) {
+    if (answers[key]) continue;
+    const said = typeof r[key] === "string" ? (r[key] as string) : "";
+    const place = placeAnswer(said);
+    if (place) out[key] = place;
   }
   if (!answers.marital_status && typeof r.marital_status === "string") {
     if (MARITAL_ALLOWED.includes(r.marital_status)) out.marital_status = r.marital_status;

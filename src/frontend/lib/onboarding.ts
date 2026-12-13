@@ -1508,3 +1508,48 @@ export function anchorShortName(address: string): string {
   if (name && pin) return `${name} - ${pin}`;
   return name || pin;
 }
+
+
+/** A place answer in the ONE shape the place screens can show: "City, State".
+ *
+ *  PM report 2026-12-10, on the native-place screen coming up empty for an
+ *  answer already given: that screen is two dropdowns, and they hydrate by
+ *  parsing "City, State" out of the stored value. native_place was pinned
+ *  as FREE TEXT, so the review could store "Kollam in Kerala" or "I'm from
+ *  Kollam" - true to her words, and unparseable, so neither dropdown had
+ *  anything to select and the question was asked again.
+ *
+ *  This is a closed-set match against the app's own state and city lists,
+ *  the same discipline as the moved_reason codes - never a reading of free
+ *  text. A state the list does not have, or a city that is not in that
+ *  state, is NOT guessed at: the state alone is kept when only the state
+ *  can be identified (the first dropdown then fills and the second waits),
+ *  and nothing at all is kept when neither can be. Returns "" for that
+ *  case, so the caller drops it.
+ */
+export function placeAnswer(said: string): string {
+  const text = (said ?? "").trim();
+  if (!text) return "";
+  const hay = text.toLowerCase();
+  /* The longest matching state wins, so "West Bengal" is not read as the
+     "Bengal" inside it, and neither is a city's name mistaken for a state. */
+  const state = [...MOVE_FROM_STATES]
+    .sort((a, b) => b.length - a.length)
+    .find((st) => hay.includes(st.toLowerCase())) ?? "";
+  if (state) {
+    const city = [...citiesInState(state)]
+      .sort((a, b) => b.length - a.length)
+      .find((c) => hay.includes(c.toLowerCase())) ?? "";
+    return city ? `${city}, ${state}` : state;
+  }
+  /* No state named. A city can still identify one, when it belongs to
+     exactly one state - two states with a town of the same name is a
+     genuine ambiguity, and guessing between them is what rule 1 forbids. */
+  const hits = MOVE_FROM_CITIES.filter((c) => hay.includes(c.city.toLowerCase()));
+  const states = new Set(hits.map((c) => c.state));
+  if (hits.length > 0 && states.size === 1) {
+    const longest = hits.sort((a, b) => b.city.length - a.city.length)[0];
+    return `${longest.city}, ${longest.state}`;
+  }
+  return "";
+}
