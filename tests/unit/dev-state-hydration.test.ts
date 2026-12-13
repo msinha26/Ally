@@ -67,7 +67,11 @@ describe("a stale dev snapshot can never break a boot (PM 2026-12-10)", () => {
 
 describe("the GET /plan crash shape cannot 500 the plan (dev log 2026-12-10)", () => {
   test("ensureCityPlanContent, a fact answer and planView survive a missing key", async () => {
-    await areas.getAreas(); /* offline: the registry degrades to its continuity areas */
+    /* The registry serves no areas until it knows the city (2026-12-13:
+       no Bengaluru default). The test hook marks it, which is what the
+       suites that are ABOUT Bengaluru's registry use. */
+    areas.setAreaFetcherForTests(async () => []);
+    await areas.getAreas();
     store.applyOnboardingAnswers({ home_area: "HSR Layout" }, "");
     /* The exact stale shape from the dev-server log: the key is gone. */
     delete (store.db() as unknown as Record<string, unknown>).cityPlanContent;

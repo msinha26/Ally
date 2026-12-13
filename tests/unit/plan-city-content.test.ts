@@ -182,7 +182,12 @@ describe("a fact answer names the person's city, never a seeded other city", () 
      city (or "your city" until onboarding names it), with today's
      checked date. */
   test("the answer's source is the person's own city, checked today", async () => {
-    await areas.getAreas(); /* offline: the registry degrades to its continuity areas */
+    /* The REGISTRY needs a city to serve areas from; the PERSON still has
+       none, which is what this test is about. The test hook marks the
+       registry without touching the account, so the source line below
+       still has to say "your city". */
+    areas.setAreaFetcherForTests(async () => []);
+    await areas.getAreas();
     store.applyOnboardingAnswers({ home_area: "HSR Layout" }, "");
     const { request } = await store.createRequest({ questionText: "how do I open an electricity account", areaId: "area-kora" });
     assert.equal(request.status, "answered");

@@ -13,7 +13,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireUser } from "@/lib/session";
-import { applyOnboardingAnswers, setHomeAreaIfUnset } from "@/lib/store";
+import { applyOnboardingAnswers, establishCity as applyCity, setHomeAreaIfUnset } from "@/lib/store";
 import * as areas from "@/lib/areas";
 
 /** A cap on the summary, for the same reason every text field has one: a
@@ -22,9 +22,6 @@ const MAX_SUMMARY = 4000;
 
 export async function POST(request: NextRequest) {
   await requireUser();
-  /* The answers name areas; the city's own list is fetched at run time,
-     so a name the chips never had can still become a pin. */
-  await areas.getAreas();
 
   let body: unknown;
   try {
@@ -39,6 +36,23 @@ export async function POST(request: NextRequest) {
   const summaryPublic = (body as { summaryPublic?: string })?.summaryPublic;
   if (!answers || typeof answers !== "object" || Array.isArray(answers))
     return NextResponse.json({ ok: false, error: "no answers" }, { status: 400 });
+
+  /* THE CITY FIRST, THEN ITS AREAS, THEN THE ANSWERS (2026-12-13).
+     This used to warm the areas before reading the body at all, which
+     fetched for whatever city was already active - the default - and
+     settled the person's OWN city halfway through applyOnboardingAnswers,
+     against a cache nobody had filled for it. Every name-validated lookup
+     after that (their home area, above all) was asking the wrong city's
+     list, or an empty one once the default was removed.
+
+     establishCity is async, so unlike the synchronous path inside
+     applyOnboardingAnswers it can geocode a city the bundled LGD list
+     knows by name but not by position - which is every small city, and
+     the reason Mamit never became a registry city at all. */
+  if (typeof (answers as Record<string, string>).city === "string") {
+    await applyCity((answers as Record<string, string>).city);
+  }
+  await areas.getAreas();
 
   applyOnboardingAnswers(
     answers,

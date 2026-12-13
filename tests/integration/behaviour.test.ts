@@ -37,24 +37,29 @@ setEventsClientForTests(seedBackedEventsStubForTests);
    it: one fetch, and the merge keeps the continuity areas (real
    Bengaluru names, real positions) that the helper profiles live in. */
 areas.setAreaFetcherForTests(async () => []);
-await areas.getAreas();
 
-
-beforeEach(() => {
+beforeEach(async () => {
   store.resetStore();
   /* PM rule 2026-12-03 ("real customer data, no test data"): the store
      boots EMPTY now - no demo login, no acting persona. Every test acts
      as a REAL signed-up person, the same way the app establishes one. */
-  asSomebody();
+  await asSomebody();
 });
 
 /* A confirmed account, created through the real signup flow, so the
    acting person exists before any store read. asNewcomer() stays for the
    tests that need a SECOND, newcomer identity. */
-function asSomebody(): void {
+async function asSomebody(): Promise<void> {
   const r = auth.createAccount({ email: "you@example.in", password: "ally-demo-password", via: "email" });
   auth.confirmAccount(r.token);
   store.setActingUser(r.account.userId);
+  /* THE SAME ORDER THE ROUTE USES (2026-12-13): settle the city, warm
+     ITS areas, then apply the answers. The registry has no default city
+     any more ("REMOVE ALL DEFAULTS TO Bengaluru"), so a warm-up before
+     the city is known fetches for nobody - which is exactly the bug this
+     order fixes, and the reason the module-level warm-up moved in here. */
+  await store.establishCity("Bengaluru");
+  await areas.getAreas();
   /* The onboarding basics a real person enters before Home or Ask: with
      no home area there is no area to curate for, and createRequest now
      says so instead of inventing a seeded one (PM rule 2026-12-03). */
@@ -78,10 +83,16 @@ async function openThread(): Promise<{ threadId: string; helperId: string; asker
 /* A newcomer exists only through a real signup (PM request 2026-12-03) —
    the seed has none. The settle-in plan is a newcomer's artefact, so the
    plan tests sign one up rather than lean on a persona that is gone. */
-function asNewcomer(): void {
+async function asNewcomer(): Promise<void> {
   const r = auth.createAccount({ email: "newbie@example.in", password: "ally-demo-password", via: "email" });
   auth.confirmAccount(r.token);
   store.setActingUser(r.account.userId);
+  /* A second identity needs a city of their own: with no default any
+     more, switching to a person whose city is unset empties the registry
+     for the rest of the test. A real newcomer answers "Which city are
+     you setting up in?" before anything else, and this is that answer. */
+  await store.establishCity("Bengaluru");
+  await areas.getAreas();
 }
 
 /* --------------------------------------------------------- the ask router -- */
@@ -269,7 +280,7 @@ describe("matching: hard filters, with a reason for each rejection", () => {
     assert.ok(outA.filteredOut.some((f) => f.name.startsWith("Rahul") && /broker/.test(f.reason)));
 
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     const b = (await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr", includeBrokers: true })).request;
     const outB = store.matchHelpers(b);
     assert.ok(outB.notified.some((n) => n.person.displayName.startsWith("Rahul")), "opted in, so included");
@@ -540,7 +551,7 @@ describe("moderation (R-29, PRD 9.4)", () => {
 
 describe("the settle-in plan (R-20)", () => {
   test("every step has a checked-content source", async () => {
-    asNewcomer();
+    await asNewcomer();
     for (const g of store.planView().groups) {
       for (const s of g.steps) {
         assert.ok(s.source.name.length > 0);
@@ -550,14 +561,14 @@ describe("the settle-in plan (R-20)", () => {
   });
 
   test("steps are grouped and ordered by urgency inside a group", async () => {
-    asNewcomer();
+    await asNewcomer();
     for (const g of store.planView().groups) {
       assert.ok(g.steps.length > 0);
     }
   });
 
   test("content from an earlier day is flagged rather than hidden", async () => {
-    asNewcomer();
+    await asNewcomer();
     /* PM rule 2026-12-09, verbatim: "Remove seeded data - Bangalore.
        Always inform about the city the user has moved to. Fetch data
        about the city from latest credible sources only considering
@@ -573,13 +584,13 @@ describe("the settle-in plan (R-20)", () => {
   });
 
   test("the formalities step is absent for someone not from abroad", async () => {
-    asNewcomer();
+    await asNewcomer();
     const titles = store.planView().groups.flatMap((g) => g.steps).map((s) => s.title);
     assert.ok(!titles.some((t) => /FRRO/.test(t)), "Aarav did not move from abroad");
   });
 
   test("marking a step done changes the progress count", async () => {
-    asNewcomer();
+    await asNewcomer();
     /* PM feedback 2026-12-07: while there is no place, the only step is
        choosing one; everything else depends on where the person will live.
        Completing it records a place was found (PRD 7.2 S13 re-rank included)
@@ -596,7 +607,7 @@ describe("the settle-in plan (R-20)", () => {
   });
 
   test("every step shows a named owner", async () => {
-    asNewcomer();
+    await asNewcomer();
     for (const g of store.planView().groups) {
       for (const s of g.steps) assert.ok(s.ownerName.length > 0);
     }
@@ -869,6 +880,12 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
     auth.confirmAccount(r.token);
     store.setActingUser(r.account.userId);
     assert.equal(store.searchAreaId(), "", "a fresh signup with no home area has no default area");
+    /* Their city, then its areas, then the answer - the order the route
+       uses since 2026-12-13. Switching to a person whose city is unset
+       empties the registry now that nothing defaults to Bengaluru, so a
+       home area could not be resolved by name without this. */
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
     store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
     assert.equal(store.searchAreaId(), store.currentUser().homeAreaId);
   });
@@ -917,7 +934,11 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
   test("a runtime area from the live source curates without crashing (no seed data)", async () => {
     /* The suite's warm-up cached Bengaluru's list; this test needs ITS
        own live fetch, so the cache goes first. */
+    /* resetAreasForTests clears the ACTIVE CITY too, now that there is no
+       default to fall back on - so the city is established again before
+       the fetch, exactly as a request would. */
     areas.resetAreasForTests();
+    await store.establishCity("Bengaluru");
     areas.setAreaFetcherForTests(async () => [
       { osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 },
     ]);
@@ -1432,12 +1453,12 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("an introvert and an extrovert are not shown the same order", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     store.profile().personality.socialEnergy = "introvert";
     const quiet = (await store.forYou()).map((p) => p.name);
 
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     store.profile().personality.socialEnergy = "extrovert";
     const loud = (await store.forYou()).map((p) => p.name);
 
@@ -1446,7 +1467,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("liking a place changes what is suggested next", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     const before = (await store.forYou()).map((p) => p.name);
     const liked = (await store.forYou()).find((p) => p.placeId === "gp-reading-cafe");
     assert.ok(liked, "the seeded reading cafe should be in range");
@@ -1462,7 +1483,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("a pick says why it fits, and never cites anything unfetched", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     for (const p of await store.forYou()) {
       assert.ok(p.reason.trim().length > 0);
       /* The line the card shows. Since 2026-12-07 it is computed at render
@@ -1474,7 +1495,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("an absolute no is still a hard filter, not a ranking penalty (R-13)", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     const target = (await store.forYou())[0];
     store.profile().absoluteNos = [target.name.toLowerCase()];
     store.refreshForYou();
@@ -1483,7 +1504,7 @@ describe("curation runs on location, personality and likes (item 43)", () => {
 
   test("personality never empties the list", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     store.profile().personality = { initiative: "low", socialEnergy: "introvert", pace: "slow" };
     assert.ok((await store.forYou()).length > 0);
   });
@@ -1701,7 +1722,7 @@ describe("the app consumes API results, not the seed (item 46)", () => {
 
   test("likes are read back from fetched picks, not from the seed table", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     const pick = (await store.forYou())[0];
     store.recordFeedback(pick.id, "like", null);
     const liked = store.likedPlaces();
@@ -1834,9 +1855,9 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
   /* The arrival answer ("Ally counts your first 90 days from here") used to
      be dropped on the floor, so a fresh signup kept arrivedOn null and
      Reports said "Day 0 in Bengaluru" forever. */
-  test("the arrival answer becomes the counted-from date, never a downgrade", () => {
+  test("the arrival answer becomes the counted-from date, never a downgrade", async () => {
     store.resetStore();
-    asSomebody();
+    await asSomebody();
     const me = store.currentUser();
     /* The seeded demo account is a settled local with no arrival date to
        count from; the answer under test is the newcomer's. */

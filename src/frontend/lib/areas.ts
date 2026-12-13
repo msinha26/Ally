@@ -82,13 +82,17 @@ let activeCityId = CITY_ID;
  * in the bundled LGD list but carries no coordinates, so it is not a
  * registry city, so every one of its residents got Bengaluru.
  *
+ * PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru". It starts FALSE as
+ * well, so a process that has not been told whose city it is serving does
+ * not quietly serve Bengaluru's until somebody notices.
+ *
  * The id still falls back, because cityBbox() may not be null - but the
  * fact that it fell back is now recorded, and no area is served on it.
  * Nothing is better than another city's: "DO NOT ASSUME DESTINATION CITY
  * TO BE BENGALURU" (PM rule 2026-12-04). The real list arrives when
  * GET /api/areas geocodes and registers the city, which it already does.
  */
-let activeCityKnown = true;
+let activeCityKnown = false;
 export function setActiveCity(cityId: string): void {
   activeCityKnown = !!cityById(cityId);
   activeCityId = activeCityKnown ? cityId : CITY_ID;
@@ -737,12 +741,22 @@ export function nearestAreas(areaId: string, count: number): Area[] {
 /** Pinned by tests/unit/areas.test.ts. Not for app code. */
 export function setAreaFetcherForTests(fn: (() => Promise<RawCityArea[] | null>) | null): void {
   fetcherForTests = fn;
+  /* TEST-ONLY, like resetAreasForTests below: injecting a fetcher means a
+     suite is about to warm a registry, and these suites are about
+     Bengaluru's. Production never calls this, which is what lets the
+     production default go (PM 2026-12-13: "REMOVE ALL DEFAULTS TO
+     Bengaluru"). */
+  activeCityKnown = true;
 }
 
 /** Pinned by tests/unit/areas.test.ts. Not for app code. */
 export function resetAreasForTests(): void {
   g.__allyAreasByCity = undefined;
   activeCityId = CITY_ID;
+  /* TEST-ONLY, and the only place a Bengaluru default survives. These
+     suites are ABOUT Bengaluru's registry and call this directly; no
+     production path does. Keeping it here is what lets the production
+     default go (PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru"). */
   activeCityKnown = true;
   fetcherForTests = null;
   /* No baseline by default in tests, for the same reason as no Overpass and

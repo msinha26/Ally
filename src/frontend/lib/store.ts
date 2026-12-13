@@ -244,7 +244,11 @@ export function setActingUser(userId: string): void {
   /* Any city (PM scope 2026-12-03): the areas registry, the map and the
      curation serve the city the ACTING PERSON is setting up in — one
      process, one registry per city, switched here, never a constant. */
-  areas.setActiveCity(db().users.find((x) => x.id === userId)?.cityId ?? cities.CITIES[0].id);
+  /* PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru". Someone whose
+     city is not set has NO city, and the registry says so rather than
+     falling through to the first one in the list - which is how a person
+     who moved to Mamit came to be offered Jayanagar and Koramangala. */
+  areas.setActiveCity(db().users.find((x) => x.id === userId)?.cityId ?? "");
 }
 
 /** Newest first, for /dev/mail. */
@@ -3194,6 +3198,50 @@ export function setHomeAreaIfUnset(areaId: string): void {
   if (u.homeAreaId) return;
   if (!areas.areaById(areaId)) return;
   u.homeAreaId = areaId;
+}
+
+/** Settles WHICH CITY this person is in, before anything is measured.
+ *
+ *  PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru". Removing them is
+ *  only safe once the city is known EARLY enough, and it was not:
+ *  getAreas() runs at the start of a request, while applyOnboardingAnswers
+ *  settles the city halfway through it. So the warm-up fetched for
+ *  whatever city was active - the default - and a person's own city was
+ *  established afterwards, against a cache nobody had filled for it. With
+ *  the default removed that becomes an empty list and their home area
+ *  cannot be resolved by name at all. The order is the bug, not the
+ *  default.
+ *
+ *  This runs FIRST, and being async it can do the one thing the
+ *  synchronous path never could: GEOCODE a city that the bundled LGD list
+ *  knows by name but not by position. Mamit is such a city, which is why
+ *  it never became a registry city and why its residents were handed
+ *  Bengaluru's areas.
+ *
+ *  Returns the city, or undefined when the name is one nothing can place -
+ *  and then no city is set at all, rather than someone else's.
+ */
+export async function establishCity(cityName: string): Promise<cities.CityInfo | undefined> {
+  const name = (cityName ?? "").trim();
+  if (!name) return undefined;
+  let c = cities.cityByName(name);
+  if (!c) {
+    let live = stateCities.liveCoordsFor(name);
+    if (live && (live.lat === null || live.lng === null)) {
+      const at = await stateCities.geocodeCity(live.name, live.state);
+      if (at) live = { ...live, lat: at.lat, lng: at.lng };
+    }
+    if (live && live.lat !== null && live.lng !== null) {
+      c = cities.registerLiveCity({
+        name: live.name, state: live.state, lat: live.lat, lng: live.lng,
+      });
+    }
+  }
+  if (c) {
+    currentUser().cityId = c.id;
+    areas.setActiveCity(c.id);
+  }
+  return c;
 }
 
 export function applyOnboardingAnswers(
