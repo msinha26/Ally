@@ -673,3 +673,34 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 @media (max-width: 520px) {
   .state-head { flex-direction: column; align-items: flex-start; gap: 10px; }
 }
+
+/* ---- feedback that appears on hover (PM rule 2026-12-10) ----------------
+   "ENURE THAT USER CAN LIKE OR DISLIKE CURATED RECOMMENDATION AND CHAT WITH
+   LOCALS ONLY WHEN HE HOVERS OVER THE RECOMMENDATION OR CHAT AND THEN THE
+   LIKE AND DISLIKE OPTION AS PRESENT IN SCREENSHOT APPEARS. ONCE LIKES OR
+   DISLIKED, THE LIKE DISLIKE STAYS THERE."
+
+   Three things make that safe to do with hover:
+
+   - :focus-within, so the controls appear when they are TABBED to. Hover
+     alone would hide them from anyone navigating by keyboard, which is the
+     usual way a hover-reveal quietly becomes inaccessible.
+   - @media (hover: hover), so this whole rule only applies to pointers that
+     can actually hover. On a phone there is no hover and the controls are
+     simply always there, rather than unreachable.
+   - .is-answered, which opts a card out entirely once the person has liked
+     or disliked it - "ONCE LIKES OR DISLIKED, THE LIKE DISLIKE STAYS
+     THERE". */
+.hover-reveal { transition: opacity 120ms ease; }
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-reveal:not(.is-answered) { opacity: 0; }
+  .hover-host:hover .hover-reveal,
+  .hover-host:focus-within .hover-reveal,
+  .hover-reveal:focus-within { opacity: 1; }
+}
+
+/* Reduced motion keeps the appearance, drops the fade. */
+@media (prefers-reduced-motion: reduce) {
+  .hover-reveal { transition: none; }
+}

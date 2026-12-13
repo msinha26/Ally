@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { likeAction } from "@/lib/actions";
+import { feedbackAction, likeAction } from "@/lib/actions";
 import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, formatTravel, languageLine } from "@/lib/format";
@@ -172,26 +172,69 @@ function MapLink({ href, standalone }: { href: string; standalone?: boolean }) {
 /* ------------------------------------------------------------------- like -- */
 
 /** Item 6. Ordinary feedback, and it says what it does: a like becomes a line
-    on the Settings screen that the person can remove (R-07). */
+    on the Settings screen that the person can remove (R-07).
+
+    PM rule 2026-12-10: a recommendation can be liked OR disliked, the pair
+    appears only on hover, and "ONCE LIKES OR DISLIKED, THE LIKE DISLIKE
+    STAYS THERE". The hiding is CSS (.hover-reveal in globals.css), not
+    state, so it costs no render and cannot get out of step with the
+    pointer; and once either has been given, .is-answered opts the card out
+    of hiding for good. Keyboard and touch are handled there too - this is
+    never the only way to reach the action. */
 export function LikeButton({ pickId, liked, back }: { pickId: string; liked: boolean; back?: string }) {
+  return <FeedbackButtons pickId={pickId} liked={liked} disliked={false} back={back} />;
+}
+
+export function FeedbackButtons(
+  { pickId, liked, disliked, back }:
+  { pickId: string; liked: boolean; disliked: boolean; back?: string },
+) {
+  const answered = liked || disliked;
+  const base = {
+    font: "inherit" as const, fontSize: 12, minHeight: 24, padding: "4px 0",
+    border: "none", background: "none",
+  };
   return (
-    <form action={likeAction} style={{ display: "inline-flex" }}>
-      <input type="hidden" name="pickId" value={pickId} />
-      {back && <input type="hidden" name="back" value={back} />}
-      <button
-        type="submit"
-        aria-pressed={liked}
-        aria-label={liked ? "Liked. Ally is using this." : "Like this, so Ally suggests more like it"}
-        disabled={liked}
-        style={{
-          font: "inherit", fontSize: 12, minHeight: 24, padding: "4px 0", cursor: liked ? "default" : "pointer",
-          border: "none", background: "none",
-          color: liked ? "var(--lantern-ink)" : "var(--accent-deep)",
-        }}
-      >
-        {liked ? "♥ Liked" : "♡ Like"}
-      </button>
-    </form>
+    <span
+      className={`hover-reveal${answered ? " is-answered" : ""}`}
+      style={{ display: "inline-flex", gap: 12, alignItems: "center" }}
+    >
+      <form action={likeAction} style={{ display: "inline-flex" }}>
+        <input type="hidden" name="pickId" value={pickId} />
+        {back && <input type="hidden" name="back" value={back} />}
+        <button
+          type="submit"
+          aria-pressed={liked}
+          aria-label={liked ? "Liked. Ally is using this." : "Like this, so Ally suggests more like it"}
+          disabled={answered}
+          style={{
+            ...base,
+            cursor: answered ? "default" : "pointer",
+            color: liked ? "var(--lantern-ink)" : "var(--accent-deep)",
+          }}
+        >
+          {liked ? "\u2665 Liked" : "\u2661 Like"}
+        </button>
+      </form>
+      <form action={feedbackAction} style={{ display: "inline-flex" }}>
+        <input type="hidden" name="pickId" value={pickId} />
+        <input type="hidden" name="action" value="not_for_me" />
+        {back && <input type="hidden" name="back" value={back} />}
+        <button
+          type="submit"
+          aria-pressed={disliked}
+          aria-label={disliked ? "Not for you. Ally will suggest fewer like it." : "Not for me, so Ally suggests fewer like it"}
+          disabled={answered}
+          style={{
+            ...base,
+            cursor: answered ? "default" : "pointer",
+            color: disliked ? "var(--ink-muted)" : "var(--accent-deep)",
+          }}
+        >
+          {disliked ? "\u2716 Not for me" : "\u2715 Not for me"}
+        </button>
+      </form>
+    </span>
   );
 }
 
@@ -233,6 +276,7 @@ export interface PickCardProps {
   saved?: boolean;
   primary?: boolean;
   liked?: boolean;
+  disliked?: boolean;
   /** Why this is in the list: one line per signal that lifted it. Shown so
       personalisation is visible rather than asserted (PRD 4.7). */
   whyItFits?: string[];
@@ -247,7 +291,7 @@ export interface PickCardProps {
 export function PickCard(props: PickCardProps) {
   const {
     href, pickId, name, distanceM, reason, source, travelTimeS, travelMode, safetyFlag,
-    unbacked, saved, primary, liked, back, whyItFits, travelTimeEstimated, startsAt, placeId,
+    unbacked, saved, primary, liked, disliked, back, whyItFits, travelTimeEstimated, startsAt, placeId,
   } = props;
 
   if (!reason.trim()) {
@@ -256,7 +300,7 @@ export function PickCard(props: PickCardProps) {
   }
 
   return (
-    <div className={primary ? "card" : "card flat"} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+    <div className={`${primary ? "card" : "card flat"} hover-host`} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <Link href={href} style={{ textDecoration: "none", color: "var(--ink)" }}>
         <span className="row" style={{ alignItems: "flex-start", gap: 10 }}>
           <strong className="h2" style={{ fontSize: 15 }}>{name}</strong>
@@ -290,7 +334,7 @@ export function PickCard(props: PickCardProps) {
       <span className="row" style={{ marginTop: 2 }}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: 14 }}>
           <SourceLink source={source} />
-          <LikeButton pickId={pickId} liked={Boolean(liked)} back={back} />
+          <FeedbackButtons pickId={pickId} liked={Boolean(liked)} disliked={Boolean(disliked)} back={back} />
           {placeId && <AddToRhythm placeId={placeId} name={name} />}
         </span>
         {saved && <span className="pill pill-accent">Saved</span>}

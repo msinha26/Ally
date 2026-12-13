@@ -1069,6 +1069,14 @@ export function isLiked(pickId: string): boolean {
   return db().likedPickIds.includes(pickId);
 }
 
+/** The other half of the same answer (PM rule 2026-12-10: a recommendation
+ *  can be liked OR disliked, and once either is given it STAYS on the card).
+ *  Read from the feedback ledger rather than a second list, so a dislike is
+ *  the same recorded event the Picks writer already learns from. */
+export function isDisliked(pickId: string): boolean {
+  return db().feedback.some((f) => f.pickId === pickId && f.action === "not_for_me");
+}
+
 /** The lines a pick card shows under its name. The taste signals first;
     when there are none, the "what this place is" line - computed HERE, at
     render time, from the pick's own API-sourced categories, never from a
