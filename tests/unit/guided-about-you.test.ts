@@ -14,6 +14,7 @@ import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { CLARIFYER_PROMPT } from "../../src/frontend/lib/prompts/compose.ts";
 
 const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
   "app", "onboarding", "page.tsx"), "utf8");
@@ -31,14 +32,41 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
 
   test("three seconds of quiet brings the next one, and it is configurable", () => {
     assert.match(PAGE, /const IDLE_MS = 3000;/);
-    assert.ok(PAGE.includes("quietFor < (answered ? IDLE_MS : IDLE_UNANSWERED_MS)"),
+    assert.ok(PAGE.includes("quietFor < (autoFilled.current ? AFTER_NO_RESPONSE_MS : IDLE_MS)"),
       "the wait is measured from the last input");
   });
 
-  test("someone still thinking is not marched past", () => {
-    assert.match(PAGE, /IDLE_UNANSWERED_MS = IDLE_MS \* 3/);
-    assert.ok(/no Skip button to rescue them/.test(PAGE),
-      "and it DOES move eventually, or an unanswered starter traps the rest");
+  test("ten silent seconds writes 'no response', five more brings the next (PM 2026-12-13)", () => {
+    assert.match(PAGE, /const NO_RESPONSE_MS = 10000;/);
+    assert.match(PAGE, /const AFTER_NO_RESPONSE_MS = 5000;/);
+    assert.match(PAGE, /const NO_RESPONSE_TEXT = "no response";/);
+    assert.ok(PAGE.includes("if (quietFor < NO_RESPONSE_MS) return;"),
+      "nothing is written before the ten seconds are up");
+    assert.ok(PAGE.includes("void typeStarter(NO_RESPONSE_TEXT, true);"),
+      "and it finishes Ally's own sentence, on the same line");
+  });
+
+  test("an unanswered starter never traps the rest behind it", () => {
+    assert.ok(/no Skip button to rescue someone/.test(PAGE),
+      "there is no Skip button, so the sequence must move on by itself");
+    assert.ok(PAGE.includes("autoFilled"),
+      "and a starter the timer answered earns the longer pause, not the short one");
+  });
+
+  test("the live prompt carries the same rule", () => {
+    const live = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
+      "lib", "prompts", CLARIFYER_PROMPT), "utf8").replace(/\s+/g, " ");
+    assert.ok(live.includes('"NO RESPONSE" IS NOT AN ANSWER'),
+      "the review must know the marker is Ally's, not the person's");
+    assert.ok(live.includes("Pin nothing for it, say nothing about it, and never quote it back"));
+  });
+
+  test("the marker is not treated as something the person said", () => {
+    const clarify = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
+      "lib", "clarify.ts"), "utf8");
+    assert.ok(clarify.includes('const NO_RESPONSE = "no response";'),
+      "a field holding it would put 'no response' on their profile");
+    assert.ok(clarify.includes("out.toLowerCase() === NO_RESPONSE"), "so it is dropped");
   });
 
   test("speaking counts as input, so a starter never lands mid-sentence", () => {

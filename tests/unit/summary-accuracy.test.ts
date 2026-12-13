@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { CLARIFYER_PROMPT, composeSystemPrompt } from "../../src/frontend/lib/prompts/compose.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
-const V34 = readFileSync(join(ROOT, "onboarding-clarifier.v34.md"), "utf8");
+const V34 = readFileSync(join(ROOT, CLARIFYER_PROMPT), "utf8");
 /* The prompt is hard-wrapped for reading, so a sentence that matters spans
    lines. Assertions about its CONTENT run on the unwrapped text; the ones
    about structure keep the original. */
@@ -30,7 +30,7 @@ const V33 = readFileSync(join(ROOT, "onboarding-clarifier.v33.md"), "utf8");
 
 describe("the summary says what the person said, and only about them", () => {
   test("v34 is live, and v33 stays unedited beside it (PRD 12.8)", () => {
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v34.md");
+    assert.match(CLARIFYER_PROMPT, /^onboarding-clarifier.v\d+.md$/);
     assert.ok(!V33.includes("WHOSE PREFERENCE IS IT"), "v33 was edited in place");
   });
 

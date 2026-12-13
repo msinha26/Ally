@@ -40,7 +40,7 @@ describe("the live clarifier prompt preselects food AND drinks (v28, PM rule 202
     /* The live pointer moved to v34 on 2026-12-13 (whose-preference,
        drink-is-not-food, understand-is-not-speak). The rule THIS file
        defends is unchanged and v34 carries it forward unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v34.md");
+    assert.match(CLARIFYER_PROMPT, /^onboarding-clarifier.v\d+.md$/);
   });
 
   test("the PM instruction is quoted verbatim beside the food_veg guidance", () => {

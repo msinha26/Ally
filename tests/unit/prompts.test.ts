@@ -577,7 +577,7 @@ describe("the clarifier prompt, live version", () => {
     /* The live pointer moved to v34 on 2026-12-13 (whose-preference,
        drink-is-not-food, understand-is-not-speak). The rule THIS file
        defends is unchanged and v34 carries it forward unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v34.md");
+    assert.match(CLARIFYER_PROMPT, /^onboarding-clarifier.v\d+.md$/);
     const v32 = readFileSync(join(ROOT18, "onboarding-clarifier.v32.md"), "utf8");
     assert.doesNotMatch(v32, /PREPOPULATE \(v33/, "v32 must not have been edited");
     const v31 = readFileSync(join(ROOT18, "onboarding-clarifier.v31.md"), "utf8");

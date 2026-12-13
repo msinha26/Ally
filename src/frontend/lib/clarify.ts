@@ -348,9 +348,19 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     }
     return [...onList, ...custom].slice(0, 12);
   };
+  /* Ally's OWN marker for a starter the person let time out (PM rule
+     2026-12-13: after ten silent seconds "no response" is typed into the
+     answer). It is in the text, so the review can see it and read the
+     rest honestly - but it is not something the person SAID, and a field
+     holding it would put "no response" on their profile. Recognising a
+     string Ally itself wrote is not a deterministic reading of their
+     words (PM rule 2026-12-04); the prompt carries the same rule, and
+     this is the floor under it. */
+  const NO_RESPONSE = "no response";
   const clean = (v: unknown, cap: number): string => {
     if (typeof v !== "string") return "";
-    return v.replace(/[<>`*_]/g, "").replace(/\s+/g, " ").trim().slice(0, cap);
+    const out = v.replace(/[<>`*_]/g, "").replace(/\s+/g, " ").trim().slice(0, cap);
+    return out.toLowerCase() === NO_RESPONSE ? "" : out;
   };
 
   if (!answers.home_area) {

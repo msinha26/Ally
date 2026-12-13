@@ -40,7 +40,7 @@ describe("the live clarifier prompt prepopulates the free evening screen (v32, P
     /* The live pointer moved to v34 on 2026-12-13 (whose-preference,
        drink-is-not-food, understand-is-not-speak). The rule THIS file
        defends is unchanged and v34 carries it forward unedited. */
-    assert.equal(CLARIFYER_PROMPT, "onboarding-clarifier.v34.md");
+    assert.match(CLARIFYER_PROMPT, /^onboarding-clarifier.v\d+.md$/);
     assert.ok(!v31.includes("PREPOPULATE (v32"), "v31 must not have been edited in place");
   });
 

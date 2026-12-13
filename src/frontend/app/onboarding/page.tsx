@@ -215,6 +215,14 @@ export default function OnboardingPage() {
   const [revealed, setRevealed] = useState(0);
   const lastInputAt = useRef<number>(Date.now());
   const typing = useRef(false);
+  /* Whether the CURRENT starter was answered by the timer rather than by
+     the person, which is what earns the longer pause before the next. */
+  const autoFilled = useRef(false);
+  /* Which screen the in-flight typing belongs to. `draft` is ONE piece of
+     state shared by every question, so a starter still being typed when
+     the person presses Next would go on appending itself into the NEXT
+     question's answer. Every typed character checks this token first. */
+  const guidedRun = useRef(0);
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
   const [retryTone, setRetryTone] = useState<"warn" | "danger">("warn");
   const holdBack = (title: string | null, body: string, tone: "warn" | "danger" = "warn") => {
@@ -494,11 +502,18 @@ export default function OnboardingPage() {
      typed into the effect, because three seconds is a guess about how
      people pause and will want tuning. */
   const IDLE_MS = 3000;
-  /* A person who has written nothing has not "stopped typing", so the
-     sequence does not march on over someone still thinking. It does move
-     eventually, or an unanswered starter would trap the rest behind it -
-     there is no Skip button to rescue them (PM rule 2026-12-09). */
-  const IDLE_UNANSWERED_MS = IDLE_MS * 3;
+  /* PM 2026-12-13: "is user doesn't type anything within {10} seconds,
+     then "no response" gets typed in the answer and after next {5}
+     seconds next question appears." Both braces were the PM's own, so
+     both are named constants rather than numbers in the effect.
+
+     This is what keeps an unanswered starter from trapping everything
+     behind it - there is no Skip button to rescue someone (PM rule
+     2026-12-09) - and it leaves an honest mark in the text rather than a
+     silent gap, so the review can tell "not answered" from "not asked". */
+  const NO_RESPONSE_MS = 10000;
+  const AFTER_NO_RESPONSE_MS = 5000;
+  const NO_RESPONSE_TEXT = "no response";
   const TYPE_MS = 14;
 
   const guided = q.key === "about_you";
@@ -514,15 +529,20 @@ export default function OnboardingPage() {
   /* Types one starter into the box, character by character, appending so
      an edit the person makes while it runs is never overwritten. Honours
      prefers-reduced-motion by placing it at once. */
-  const typeStarter = useCallback(async (text: string) => {
+  const typeStarter = useCallback(async (text: string, sameLine = false) => {
+    const run = guidedRun.current;
     typing.current = true;
     const atOnce = typeof window !== "undefined"
       && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const join = (d: string) => (sameLine
+      ? `${d.replace(/\s+$/, "")} `
+      : (d.trim() ? `${d.replace(/\s+$/, "")}\n` : ""));
     if (atOnce) {
-      setDraft((d) => (d.trim() ? `${d.replace(/\s+$/, "")}\n${text}` : text));
+      setDraft((d) => join(d) + text);
     } else {
-      setDraft((d) => (d.trim() ? `${d.replace(/\s+$/, "")}\n` : ""));
+      setDraft(join);
       for (const ch of text) {
+        if (guidedRun.current !== run) { typing.current = false; return; }
         setDraft((d) => d + ch);
         await new Promise((r) => setTimeout(r, TYPE_MS));
       }
@@ -531,12 +551,24 @@ export default function OnboardingPage() {
     lastInputAt.current = Date.now();
   }, []);
 
+  /* Leaving the question ends its sequence: the token moves, so any typing
+     still in flight stops, and the count resets so coming BACK starts the
+     sequence again rather than showing "18 of 18" over an empty box. */
+  useEffect(() => {
+    guidedRun.current += 1;
+    setRevealed(0);
+  }, [q.key]);
+
   /* The first starter, the moment they land. */
   useEffect(() => {
     if (!guided || revealed !== 0 || starters.length === 0) return;
-    if (draft.trim() !== "") { setRevealed(starters.length); return; } // coming back to a written answer
+    /* An answer they already wrote lives in `answers`, NOT in `draft` -
+       draft is cleared on every move between questions. Checking only the
+       draft meant coming back here typed a starter straight over a
+       finished answer. */
+    if ((draft || answers[q.key] || "").trim() !== "") { setRevealed(starters.length); return; }
     setRevealed(1);
-    void typeStarter(starters[0]!.seed === undefined ? "" : aboutYouSeed(starters[0]!.seed, answers));
+    void typeStarter(aboutYouSeed(starters[0]!.seed, answers));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guided, starters.length]);
 
@@ -546,9 +578,22 @@ export default function OnboardingPage() {
     const tick = setInterval(() => {
       if (typing.current) return;
       const quietFor = Date.now() - lastInputAt.current;
-      const answered = draft.trimEnd().length > 0
-        && !draft.trimEnd().endsWith(aboutYouSeed(starters[revealed - 1]!.seed, answers).trim());
-      if (quietFor < (answered ? IDLE_MS : IDLE_UNANSWERED_MS)) return;
+      const seed = aboutYouSeed(starters[revealed - 1]!.seed, answers).trim();
+      const written = draft.trimEnd();
+      const answered = written.length > 0 && !written.endsWith(seed);
+
+      /* Nothing said for ten seconds: write it down as a non-answer and
+         let the next starter come after five more. The mark goes on the
+         same line, finishing the sentence Ally started. */
+      if (!answered) {
+        if (quietFor < NO_RESPONSE_MS) return;
+        autoFilled.current = true;
+        void typeStarter(NO_RESPONSE_TEXT, true);
+        return;
+      }
+
+      if (quietFor < (autoFilled.current ? AFTER_NO_RESPONSE_MS : IDLE_MS)) return;
+      autoFilled.current = false;
       setRevealed((n) => n + 1);
       void typeStarter(aboutYouSeed(starters[revealed]!.seed, answers));
     }, 400);
@@ -567,6 +612,11 @@ export default function OnboardingPage() {
   }, [draft, guided]);
 
   async function commit(value: string | null) {
+    /* Stop any starter still typing, synchronously. The effect below also
+       bumps this token when the question changes, but that runs a frame
+       later - long enough for a character or two to land in the next
+       question's answer, since `draft` is shared by all of them. */
+    guidedRun.current += 1;
     /* The detail either merges into the answer (" — ") or, when the
        question names a detailKey (occupation's exact-work detail is the
        profession field), is stored under that key and the answer stays
@@ -838,6 +888,7 @@ export default function OnboardingPage() {
   }
 
   function goBack() {
+    guidedRun.current += 1;
     setRetry(null); setRetryTitle(null); setRetryTone("warn");
     setDraft("");
     setMulti([]);
