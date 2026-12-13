@@ -218,6 +218,16 @@ export default function OnboardingPage() {
   /* Whether the CURRENT starter was answered by the timer rather than by
      the person, which is what earns the longer pause before the next. */
   const autoFilled = useRef(false);
+  /* Whether the mic is live. THE BUG (PM report 2026-12-13, screenshot:
+     five starters stamped "no response" while the person was in the
+     middle of speaking the answer to four of them): a spoken answer
+     produces NO onChange at all. Nothing touches the box between tapping
+     the mic and the transcript arriving, so the idle clock ran right
+     through the speech and the ten-second timer fired again and again.
+
+     MicButton has always reported its phase; no screen had ever asked
+     for it. The sequence now holds still while the mic is live. */
+  const micPhase = useRef<"idle" | "recording" | "transcribing" | "error">("idle");
   /* Which screen the in-flight typing belongs to. `draft` is ONE piece of
      state shared by every question, so a starter still being typed when
      the person presses Next would go on appending itself into the NEXT
@@ -577,6 +587,12 @@ export default function OnboardingPage() {
     if (!guided || revealed === 0 || revealed >= starters.length) return;
     const tick = setInterval(() => {
       if (typing.current) return;
+      /* Someone speaking is answering. Nothing advances, and above all
+         nothing is written down as a non-answer, until the mic is done. */
+      if (micPhase.current === "recording" || micPhase.current === "transcribing") {
+        lastInputAt.current = Date.now();
+        return;
+      }
       const quietFor = Date.now() - lastInputAt.current;
       const seed = aboutYouSeed(starters[revealed - 1]!.seed, answers).trim();
       const written = draft.trimEnd();
@@ -1282,6 +1298,12 @@ export default function OnboardingPage() {
                     conversation. No other question offers it. */}
                 {q.key === "about_you" && (
                   <MicButton
+                    onPhaseChange={(phase) => {
+                      micPhase.current = phase;
+                      /* Tapping the mic is itself a sign of life: restart
+                         the clock then, not only when the words land. */
+                      lastInputAt.current = Date.now();
+                    }}
                     /* PM rule 2026-12-10, verbatim: "If the user adds or
                        speaks anything new using the mic again, those texts
                        will be added below." One row per burst: a transcript

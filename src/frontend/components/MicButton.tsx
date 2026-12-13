@@ -33,6 +33,15 @@ export function MicButton({ onTranscript, onPhaseChange }: Props) {
   const [phase, setPhase] = useState<MicPhase>("idle");
   const [error, setError] = useState("");
   const recorder = useRef<MediaRecorder | null>(null);
+  /* Every phase change is reported, from ONE place.
+     Before 2026-12-13 only "recording" and "transcribing" called back:
+     the return to "idle" and all four error paths did not. A caller that
+     paused itself while the mic was live would therefore have waited for
+     an "idle" that never came. Driving it from the phase itself means a
+     transition cannot be added later without being reported. */
+  const notify = useRef(onPhaseChange);
+  notify.current = onPhaseChange;
+  useEffect(() => { notify.current?.(phase); }, [phase]);
   const chunks = useRef<Blob[]>([]);
 
   /* If the question advances while the mic is live (Next pressed mid-
@@ -63,7 +72,6 @@ export function MicButton({ onTranscript, onPhaseChange }: Props) {
       rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setPhase("transcribing");
-        onPhaseChange?.("transcribing");
         try {
           const blob = new Blob(chunks.current, { type: rec.mimeType || "audio/webm" });
           const res = await fetch("/api/stt", {
@@ -91,7 +99,6 @@ export function MicButton({ onTranscript, onPhaseChange }: Props) {
       rec.start();
       recorder.current = rec;
       setPhase("recording");
-      onPhaseChange?.("recording");
     } catch {
       setPhase("error");
       setError("Microphone access was blocked - allow the mic, or type your answer.");

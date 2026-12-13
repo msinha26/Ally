@@ -61,6 +61,39 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
     assert.ok(live.includes("Pin nothing for it, say nothing about it, and never quote it back"));
   });
 
+  test("THE 2026-12-13 BUG: nothing times out while the person is speaking", () => {
+    /* The screenshot: five starters stamped "no response" while she was
+       mid-sentence on four of them. A spoken answer produces NO onChange
+       at all - nothing touches the box between tapping the mic and the
+       transcript landing - so the idle clock ran straight through the
+       speech and the ten-second timer fired again and again. */
+    assert.ok(PAGE.includes('micPhase.current === "recording" || micPhase.current === "transcribing"'),
+      "the sequence must hold still while the mic is live");
+    const at = PAGE.indexOf('micPhase.current === "recording"');
+    const block = PAGE.slice(at, at + 220);
+    assert.ok(block.includes("lastInputAt.current = Date.now()"),
+      "and the clock must restart, not merely pause");
+    assert.ok(block.includes("return;"), "nothing is written down as a non-answer meanwhile");
+  });
+
+  test("the screen actually asks the mic for its phase", () => {
+    assert.ok(PAGE.includes("onPhaseChange={(phase) => {"),
+      "MicButton always reported this; no screen had ever asked");
+    assert.ok(PAGE.includes("micPhase.current = phase;"));
+  });
+
+  test("every mic phase is reported, or the sequence would freeze", () => {
+    const mic = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
+      "components", "MicButton.tsx"), "utf8");
+    assert.ok(mic.includes("useEffect(() => { notify.current?.(phase); }, [phase]);"),
+      "driven from the phase itself, so a new transition cannot go unreported");
+    const bare = mic.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/onPhaseChange\?\.\("/.test(bare),
+      "no hand-written call may survive beside it - that is how idle and the "
+      + "four error paths came to be missed, which would strand a caller "
+      + "waiting for an idle that never arrives");
+  });
+
   test("the marker is not treated as something the person said", () => {
     const clarify = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
       "lib", "clarify.ts"), "utf8");
