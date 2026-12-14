@@ -117,12 +117,38 @@ function orderSchema() {
     schema: {
       type: "object",
       additionalProperties: false,
-      required: ["order"],
+      required: ["order", "why"],
       properties: {
         order: {
           type: "array",
           items: { type: "string" },
           description: "Every candidate id given, once each, best first.",
+        },
+        why: {
+          /* PM 2026-12-14: "AI model needs to provide reasoning because
+             AI model decides on recommendation." It chooses the order,
+             so it says why - the constitution's own division of labour
+             (rule 1): code fills the figures, the model writes the
+             words around them. A fixed sentence in code still answers
+             when there is no key, or when the model says nothing it
+             can back. */
+          type: "array",
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["id", "because"],
+            properties: {
+              id: { type: "string", description: "One of the candidate ids." },
+              because: {
+                type: "string",
+                description:
+                  "Why THIS person, in under 60 characters, grounded in something they "
+                  + "told Ally - \"you sketch and paint\", \"you moved with a pet\". NO "
+                  + "NUMBERS of any kind: no distance, no time, no rating, no price. "
+                  + "Never a fact about the place that was not given to you.",
+              },
+            },
+          },
         },
       },
     },
@@ -165,6 +191,31 @@ async function callMistral(candidates: RankCandidate[], person: RankPerson): Pro
  *  repeat is ignored, and everything it left out is appended in the order
  *  code had already put them in. The result is always exactly the ids that
  *  went in, which is what stops a reply from inventing or losing a place. */
+/** The model's own reason per candidate, kept only when it is usable.
+ *
+ *  A reason carrying a FIGURE is dropped, not repaired: the places API
+ *  owns every number on the card (constitution 1), and a model that
+ *  restates one has invented a fact as far as the grounding ledger is
+ *  concerned. Over-long reasons are dropped too - this sits in a small
+ *  card - and an id that was never a candidate is ignored. */
+export function reasonsFrom(candidateIds: string[], returned: unknown): Map<string, string> {
+  const allowed = new Set(candidateIds);
+  const out = new Map<string, string>();
+  const list = Array.isArray((returned as { why?: unknown })?.why)
+    ? ((returned as { why: unknown[] }).why)
+    : [];
+  for (const raw of list) {
+    const row = raw as { id?: unknown; because?: unknown };
+    if (typeof row?.id !== "string" || typeof row?.because !== "string") continue;
+    if (!allowed.has(row.id) || out.has(row.id)) continue;
+    const text = row.because.trim().replace(/\s+/g, " ").replace(/[.]+$/, "");
+    if (!text || text.length > 60) continue;
+    if (/\d/.test(text)) continue;
+    out.set(row.id, text);
+  }
+  return out;
+}
+
 export function applyOrder(candidateIds: string[], returned: unknown): string[] {
   const allowed = new Set(candidateIds);
   const seen = new Set<string>();
@@ -187,17 +238,18 @@ export function applyOrder(candidateIds: string[], returned: unknown): string[] 
 export async function rankPicks(
   candidates: RankCandidate[],
   person: RankPerson,
-): Promise<string[]> {
+): Promise<{ order: string[]; why: Map<string, string> }> {
   const ids = candidates.map((c) => c.id);
-  if (!API_KEY || candidates.length < 2) return ids;
+  if (!API_KEY || candidates.length < 2) return { order: ids, why: new Map() };
   try {
-    return applyOrder(ids, await callMistral(candidates, person));
+    const raw = await callMistral(candidates, person);
+    return { order: applyOrder(ids, raw), why: reasonsFrom(ids, raw) };
   } catch (e) {
     console.warn(
       `picks writer: ranking failed, Ally's own order stands - ${
         e instanceof Error ? `${e.name}: ${e.message}` : String(e)
       }`,
     );
-    return ids;
+    return { order: ids, why: new Map() };
   }
 }

@@ -1004,7 +1004,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     },
   );
   const byId = new Map(scored.map((k) => [k.result.id, k]));
-  const inModelOrder = ranked.map((id) => byId.get(id)!).filter(Boolean);
+  const inModelOrder = ranked.order.map((id) => byId.get(id)!).filter(Boolean);
   let top = inModelOrder.slice(0, 5);
 
   /* A HOUSEHOLD NEED IS KEPT, not left to the ranking.
@@ -1057,7 +1057,12 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
          nothing to say (PM 2026-12-14: "we should mention the reason
          ... not just only a partial match, because that doesn't give
          any value"). */
-      whyAsked: k.whyAsked,
+      /* THE MODEL'S OWN REASON FIRST. PM 2026-12-14: "AI model needs to
+         provide reasoning because AI model decides on recommendation."
+         It chose the order, so its sentence is the one shown; the fixed
+         line in rules.ts answers when there is no key, or when what it
+         wrote carried a figure and was dropped. */
+      whyAsked: ranked.why.get(k.result.id) ?? k.whyAsked,
     });
 
     const reason = writeReason({ name: k.result.displayName, qualities: k.qualities }, wantsQuiet);

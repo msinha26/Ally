@@ -97,13 +97,18 @@ describe("where it sits, and what happens when it cannot run", () => {
   });
 
   test("with no key it returns the order it was given, which is the old behaviour", () => {
-    assert.match(WRITER, /if \(!API_KEY \|\| candidates\.length < 2\) return ids;/);
+    assert.match(WRITER, /if \(!API_KEY \|\| candidates\.length < 2\) return \{ order: ids, why: new Map\(\) \};/);
   });
 
   test("a failure falls back rather than dropping the list", () => {
     const tail = WRITER.slice(WRITER.indexOf("export async function rankPicks"));
     assert.match(tail, /catch/, "a throw must not reach the caller");
-    assert.match(tail, /return ids;[\s\S]*\}/, "the fallback returns the full list");
+    /* CHANGED 2026-12-14: rankPicks returns the order AND the model's
+       own reason per pick ("AI model needs to provide reasoning because
+       AI model decides on recommendation"), so the fallback hands back
+       the full list with no reasons rather than a bare array. */
+    assert.match(tail, /return \{ order: ids, why: new Map\(\) \};[\s\S]*\}/,
+      "the fallback returns the full list");
   });
 });
 
@@ -153,15 +158,35 @@ describe("the ranker reads the profile AND the API values", () => {
 
   test("the prompt says weigh them, never repeat them", () => {
     assert.ok(V2.includes("WEIGH THE FIGURES, NEVER REPEAT THEM"));
-    assert.ok(V2.includes("your reply holds ids and nothing else"));
+    /* CHANGED 2026-12-14: the reply holds ids AND a short reason for
+       each, because the model decides the order and so says why. The
+       rule this pins is the one that matters and is unchanged - no
+       FIGURE appears in either. */
+    assert.ok(V2.includes("your reply holds ids and the short reason for each"));
+    assert.ok(V2.includes("NO FIGURE appears in either"));
     assert.ok(V2.includes('after reading user\'s profile and API values returned'),
       "the PM instruction is quoted at the changed site");
   });
 
-  test("the reply schema still admits nothing but ids", () => {
+  test("the reply schema admits ids and a reason, and no figure", () => {
+    /* CHANGED 2026-12-14: the model decides the order, so it says why
+       ("AI model needs to provide reasoning because AI model decides on
+       recommendation"). What this pins is unchanged and is the point of
+       it: there is no field a NUMBER can arrive in, and a reason that
+       carries a digit is dropped by reasonsFrom rather than repaired. */
     const schema = WRITER.slice(WRITER.indexOf("function orderSchema"), WRITER.indexOf("async function callMistral"));
-    assert.ok(schema.includes('required: ["order"]'));
-    assert.ok(!/rating|distance|price|reason/.test(schema),
-      "a field for a number is a way for one to reach the screen");
+    assert.ok(schema.includes('required: ["order", "why"]'));
+    /* FIELD NAMES, not prose: the `because` description names the very
+       figures it forbids, which is the point of it. */
+    const fields = [...schema.matchAll(/^\s{8,}([a-z_]+): \{/gm)].map((m) => m[1]);
+    for (const f of fields)
+      assert.ok(!/rating|distance|price|duration|count/.test(f),
+        `a field a number can arrive in: ${f}`);
+    /* The two the model actually fills, and nothing shaped like a
+       figure. (The rest - items, properties - are JSON Schema's own.) */
+    assert.ok(fields.includes("order") && fields.includes("why"));
+    assert.ok(fields.includes("because") && fields.includes("id"));
+    assert.match(WRITER, /if \(\/\\d\/\.test\(text\)\) continue;/,
+      "a reason with a digit in it never reaches the card");
   });
 });
