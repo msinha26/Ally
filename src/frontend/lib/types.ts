@@ -392,6 +392,16 @@ export interface AllyRequest {
    *  for "You might like to explore these", false for the essentials -
    *  a hospital is a hospital whatever anyone likes. */
   widenByTaste?: boolean;
+  /** Kinds that must get their OWN Places call.
+   *
+   *  A single searchNearby with many types returns the most PROMINENT
+   *  places across all of them, so a niche kind - a vet, a dance hall,
+   *  an art studio - never outranks a supermarket or a teaching
+   *  hospital and is simply absent from the candidates. Measured live
+   *  2026-12-14. These are fetched separately so they are judged on
+   *  their own merits; only kinds NOT already in the rail's own list
+   *  belong here, or the same prominence contest happens again. */
+  nicheCategories?: string[];
 }
 
 export interface RequestNotification {

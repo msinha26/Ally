@@ -114,6 +114,52 @@ export const HOUSEHOLD_EXPLORE: Record<string, string[]> = {
   children: ["playground", "park", "kids outing", "toy store", "ice cream", "bookshop"],
 };
 
+/**
+ * WHAT SOMEBODY SAID THEY LIKE, turned into kinds of place to look for.
+ *
+ * PM 2026-12-14, verbatim: "When the user specifies in tell me about
+ * yourself, about what she likes, what she does, try to find whether
+ * there could be recommendation based on that ... if the user said that
+ * I like to paint, then we can suggest painting schools. If the user
+ * likes dancing, we can suggest dancing centers. If the user says that
+ * she's religious or she's spiritual or she does meditation, then maybe
+ * we can recommend Shri Shri Art of Living Center ... if the user says,
+ * I like coffee, I like green tea, then ... cafes where she can find
+ * matcha ... AI MUST INTELLIGENTLY RECOMMEND."
+ *
+ * The READING is the model's - it has her sentences, and no keyword rule
+ * may touch them (PM 2026-12-04). It returns closed tags; this table
+ * says what each one means, in code and never in a prompt (constitution
+ * 6). Whether any such place EXISTS nearby is the Places call's answer,
+ * and the ranker then decides what is worth showing her.
+ */
+export const INTEREST_CATEGORIES: Record<string, string[]> = {
+  art: ["art", "cultural centre"],
+  crafts: ["art", "store"],
+  dance: ["dance", "cultural centre"],
+  music: ["music", "cultural centre"],
+  films: ["cinema"],
+  reading: ["bookshop", "library"],
+  /* A meditation or spirituality answer. Art of Living and its like are
+     typed as a yoga studio or a community centre on the map; a place of
+     worship is offered only when the answer actually says faith. */
+  yoga_meditation: ["yoga or meditation", "cultural centre"],
+  faith: ["place of worship"],
+  fitness: ["gym", "sport"],
+  swimming: ["swimming"],
+  outdoors: ["outdoors", "park"],
+  sports: ["sport"],
+  /* "I like coffee", "I like green tea": somewhere to drink it and
+     somewhere to buy it. */
+  coffee_tea: ["cafe", "tea house", "grocery"],
+  cooking: ["grocery", "store"],
+};
+
+/** Every category an interest's tags ask for, de-duplicated. */
+export function interestCategories(tags: string[]): string[] {
+  return [...new Set(tags.flatMap((t) => INTEREST_CATEGORIES[t] ?? []))];
+}
+
 /** Every category a household's tags ask for, de-duplicated. */
 export function householdCategories(
   tags: string[], table: Record<string, string[]>,

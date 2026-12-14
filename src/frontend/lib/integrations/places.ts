@@ -81,6 +81,25 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   "kids outing": ["amusement_park", "zoo"],
   "toy store": ["toy_store"],
   "ice cream": ["ice_cream_shop"],
+  /* PM 2026-12-14: "if the user said that I like to paint, then we can
+     suggest painting schools. If the user likes dancing, we can suggest
+     dancing centers. If the user says that she's religious or she's
+     spiritual or she does meditation, then maybe we can recommend Shri
+     Shri Art of Living Center ... if the user says, I like coffee, I
+     like green tea, then ... cafes where she can find matcha."
+     Checked live: gurdwara, meditation_center and music_school are NOT
+     in Google's table and would fail the whole call. */
+  art: ["art_gallery", "art_studio"],
+  dance: ["dance_hall", "performing_arts_theater"],
+  music: ["performing_arts_theater", "cultural_center"],
+  "yoga or meditation": ["yoga_studio", "community_center"],
+  "place of worship": ["hindu_temple", "church", "mosque"],
+  "tea house": ["tea_house"],
+  swimming: ["swimming_pool"],
+  outdoors: ["hiking_area", "garden"],
+  sport: ["sports_complex", "athletic_field"],
+  cinema: ["movie_theater"],
+  "cultural centre": ["cultural_center"],
 };
 
 export function toGoogleTypes(categories: string[]): string[] {

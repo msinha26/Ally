@@ -812,9 +812,13 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
      came back. The household's own kinds are fetched separately, so
      they are judged on their own merits and "if they exist" stays the
      Places call's answer rather than Ally's promise. */
-  const householdCats = req.categories
-    ? wantedCats.filter((c) => HOUSEHOLD_ALL.has(c))
-    : [];
+  /* ONLY WHAT THE RAIL DOES NOT ALREADY ASK FOR. The first cut of this
+     filtered against every household category, which includes pharmacy,
+     hospital, clinic, park and school - all of them general essentials
+     too - so the "own" call asked for seven kinds and the vet lost the
+     same prominence contest a second time. The request now carries
+     exactly the niche kinds. */
+  const householdCats = req.nicheCategories ?? [];
   if (householdCats.length > 0) {
     const theirs = await placesClient().searchNearby({
       centre: area.centroid,
@@ -1250,6 +1254,19 @@ const HOUSEHOLD_ALL = new Set([
   ...Object.values(rules.HOUSEHOLD_EXPLORE).flat(),
 ]);
 
+/** The kinds an added list asks for that the rail's own list does not -
+ *  the only ones worth a separate call. */
+function nicheOf(base: string[], added: string[]): string[] {
+  const have = new Set(base);
+  return [...new Set(added.filter((c) => !have.has(c)))];
+}
+
+/** The interest tags the review read from what she said she likes. */
+function interestTags(): string[] {
+  const raw = db().onboardingAnswers?.interest_places?.value ?? "";
+  return raw.split(" | ").map((t) => t.trim()).filter(Boolean);
+}
+
 /** The household tags the review read from their own words. */
 function householdTags(): string[] {
   const raw = db().onboardingAnswers?.household_needs?.value ?? "";
@@ -1416,10 +1433,18 @@ export async function forYou(): Promise<Pick[]> {
     /* ...and whatever the household asks for: a dog park with a pet, a
        playground with children, somewhere to sit with older family
        (PM 2026-12-14). */
-    categories: [...new Set([
-      ...rules.NON_ESSENTIAL_CATEGORIES,
+    /* The rail's OWN list stays its own. Adding the niche kinds here as
+       well diluted the general call - it asks for the most prominent
+       places across every type it is given, so twenty-odd types left
+       five picks looking like one. The niche kinds get their own call
+       below instead, which is the whole point of having one. */
+    categories: rules.NON_ESSENTIAL_CATEGORIES,
+    /* What she said she LIKES, and who came with her - neither of which
+       a general search would surface (PM 2026-12-14). */
+    nicheCategories: nicheOf(rules.NON_ESSENTIAL_CATEGORIES, [
       ...rules.householdCategories(householdTags(), rules.HOUSEHOLD_EXPLORE),
-    ])],
+      ...rules.interestCategories(interestTags()),
+    ]),
     widenByTaste: true,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
@@ -1445,10 +1470,9 @@ export async function essentials(): Promise<Pick[]> {
     /* ...plus what this household cannot do without: a vet and a pet
        store with an animal, a physio with older family (PM
        2026-12-14). "If they exist" is the Places call's own answer. */
-    categories: [...new Set([
-      ...rules.ESSENTIAL_CATEGORIES,
-      ...rules.householdCategories(householdTags(), rules.HOUSEHOLD_ESSENTIALS),
-    ])],
+    categories: rules.ESSENTIAL_CATEGORIES,
+    nicheCategories: nicheOf(rules.ESSENTIAL_CATEGORIES,
+      rules.householdCategories(householdTags(), rules.HOUSEHOLD_ESSENTIALS)),
     budgetMinor: null, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),

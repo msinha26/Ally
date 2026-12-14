@@ -551,6 +551,14 @@ export function sanitizeExtracted(
     const code = MOVED_REASON_CODE[v];
     if (code) out.moved_reason = code;
   }
+  if (!answers.interest_places) {
+    const raw = r.interest_places;
+    const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+    const tags = list
+      .map((x) => String(x).trim().toLowerCase())
+      .filter((x) => INTEREST_TAGS.includes(x));
+    if (tags.length > 0) out.interest_places = joinedMulti([...new Set(tags)]);
+  }
   if (!answers.household_needs) {
     /* A closed set, so the same chip discipline as every other list. */
     const raw = r.household_needs;
@@ -692,6 +700,14 @@ const NO_ARTICLE = new Set(["Currently not working", "Retired"]);
    form - the code or the chip sentence - to the code the store keeps.
    Closed set, defined by the app's own chips; anything else is absent
    and dropped, never guessed. */
+/** The closed set of things-you-like tags (PM 2026-12-14). Kept beside
+ *  the other closed sets, so the schema and the sanitizer cannot drift. */
+const INTEREST_TAGS = [
+  "art", "crafts", "dance", "music", "films", "reading",
+  "yoga_meditation", "faith", "fitness", "swimming", "outdoors",
+  "sports", "coffee_tea", "cooking",
+];
+
 const MOVED_REASON_CODE: Record<string, string> = {
   job: "job", transfer: "transfer", study: "study",
   staycation: "staycation", homemaker: "homemaker", other: "other",

@@ -240,12 +240,18 @@ describe("the three sections, and what each one fetches", () => {
        MOVED WITH GRAND PARENTS ...", "EVEN IF THEY HAVE MOVED WITH
        KIDS"). What this pins is unchanged: the essentials never widen
        by TASTE, the explore rail does. */
-    assert.match(bare, /\.\.\.rules\.ESSENTIAL_CATEGORIES,/);
-    assert.match(bare, /\.\.\.rules\.NON_ESSENTIAL_CATEGORIES,/);
-    assert.match(bare, /rules\.householdCategories\(householdTags\(\), rules\.HOUSEHOLD_ESSENTIALS\)/);
-    assert.match(bare, /rules\.householdCategories\(householdTags\(\), rules\.HOUSEHOLD_EXPLORE\)/);
-    const essBlock = /categories: \[\.\.\.new Set\(\[\s*\.\.\.rules\.ESSENTIAL_CATEGORIES[\s\S]*?\]\)\],/.exec(bare)?.[0] ?? "";
-    assert.ok(essBlock && !/widenByTaste/.test(essBlock),
+    /* CHANGED 2026-12-14 (again): each rail keeps its OWN list as its
+       main search, and the kinds a household or an interest adds are
+       fetched SEPARATELY - putting them in the same call diluted it,
+       because Google returns the most prominent places across every
+       type it is given. What this pins is unchanged: the essentials
+       never widen by TASTE, the explore rail does. */
+    assert.match(bare, /categories: rules\.ESSENTIAL_CATEGORIES,/);
+    assert.match(bare, /categories: rules\.NON_ESSENTIAL_CATEGORIES,/);
+    assert.match(bare, /nicheCategories: nicheOf\(rules\.ESSENTIAL_CATEGORIES,/);
+    assert.match(bare, /nicheCategories: nicheOf\(rules\.NON_ESSENTIAL_CATEGORIES,/);
+    const essLine = /categories: rules\.ESSENTIAL_CATEGORIES,[\s\S]{0,200}?\n/.exec(bare)?.[0] ?? "";
+    assert.ok(essLine && !/widenByTaste/.test(essLine),
       "a hospital is a hospital whatever anyone likes");
     assert.match(bare, /widenByTaste: true,/);
   });

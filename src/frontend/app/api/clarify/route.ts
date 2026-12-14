@@ -133,6 +133,31 @@ function extractionSchema(areaNames: string[]) {
           type: ["string", "null"],
           description: "Their work, in their own words from the answer (e.g. 'I work as a content writer'). Null if not said.",
         },
+        interest_places: {
+          type: "array",
+          items: { type: "string", enum: [
+            "art", "crafts", "dance", "music", "films", "reading",
+            "yoga_meditation", "faith", "fitness", "swimming", "outdoors",
+            "sports", "coffee_tea", "cooking",
+          ] },
+          /* PM 2026-12-14: "try to understand what the user said and map
+             it with, do we find something similar in nearby areas ... AI
+             MUST INTELLIGENTLY RECOMMEND." The reading is yours - you
+             have her sentences, and no keyword rule may touch them (PM
+             2026-12-04). What each tag then FETCHES is fixed in
+             lib/rules.ts. */
+          description:
+            "What they said they LIKE or DO, as tags from this closed list, read from "
+            + "anything in the answer - what they are passionate about, their weekends, "
+            + "a free evening, what they drink. 'art' painting, sketching, drawing; "
+            + "'crafts' stitching, knitting, pottery; 'dance'; 'music' singing or playing; "
+            + "'films'; 'reading' books; 'yoga_meditation' yoga, meditation, 'spiritual'; "
+            + "'faith' they say they are religious or name their religion; 'fitness' gym or "
+            + "working out; 'swimming'; 'outdoors' walking, trekking, nature; 'sports' any "
+            + "sport they play or follow; 'coffee_tea' coffee, chai, green tea, matcha; "
+            + "'cooking'. Several are fine. Empty when the answer says none - never a "
+            + "guess, and never from a question that only ASKED about a topic.",
+        },
         household_needs: {
           type: "array",
           items: { type: "string", enum: ["pet", "older_adults", "children"] },
@@ -452,7 +477,7 @@ function extractionSchema(areaNames: string[]) {
            schema fields": the field exists, the sanitizer handles it,
            the notice has a line for it, and the model simply never
            emits it. Every property is required; "not said" is null. */
-        "moved_for_who", "occupation_grounds", "household_needs",
+        "moved_for_who", "occupation_grounds", "household_needs", "interest_places",
         "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
         "anchor_nearer", "anchor_address", "occupation", "spend_max",
         "open_to_meet", "checkin_ok", "helper_role",
