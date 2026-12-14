@@ -38,7 +38,7 @@
    earlier the same day.
    =========================================================================== */
 
-import { LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, placeAnswer, type Answers } from "./onboarding.ts";
+import { ABOUT_YOU_ORDER, LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, placeAnswer, type Answers } from "./onboarding.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
@@ -677,13 +677,39 @@ const MOVED_WITH_LINE: Record<string, string> = {
  *  a fragment with no frame at all ("housewife."). A stored CODE reached
  *  the screen ("Why you're here: transfer.") and so did a raw MULTI_SEP
  *  ("hate rude people | hate spicy food"). */
+/* PM 2026-12-14: "Arrange sentences in summary in the order in which
+   user answered."
+
+   The notice was built in whatever order the code happened to check the
+   fields, so she read her drink before her move, and what she likes
+   about home after her hobbies. ABOUT_YOU_ORDER is the order the
+   starters are offered in - which IS the order she answered in - so
+   each line is tagged with the field it came from and sorted by it.
+   Importing that list rather than restating it is the point: a starter
+   reordered there reorders the notice with it, and cannot drift.
+
+   Three fields have a line here but no starter of their own. Each is
+   anchored to the starter it belongs beside, and the sort is stable, so
+   a shared anchor keeps the order the code adds them in (the listed
+   occupation before the free-text profession). */
+const NOTICE_ANCHOR: Record<string, string> = {
+  home_area: "housing",
+  profession: "occupation",
+  gender: "marital_status",
+};
+
 export function notedLines(extracted: Partial<Answers>): string[] {
-  const lines: string[] = [];
+  const out: Array<{ at: number; line: string }> = [];
+  const add = (key: string, line: string) => {
+    const anchor = NOTICE_ANCHOR[key] ?? key;
+    const at = ABOUT_YOU_ORDER.indexOf(anchor);
+    out.push({ at: at === -1 ? ABOUT_YOU_ORDER.length : at, line });
+  };
   const list = (v: string) => proseList(v.split(MULTI_SEP));
 
   if (extracted.home_area) {
     const areas = extracted.home_area.split(MULTI_SEP).filter(Boolean);
-    lines.push(areas.length > 1
+    add("home_area", areas.length > 1
       ? `You're considering ${proseList(areas)}.`
       : `You're staying in ${areas[0]}.`);
   }
@@ -692,15 +718,9 @@ export function notedLines(extracted: Partial<Answers>): string[] {
      there is no eating line at all. */
   if (extracted.food_veg) {
     const eaten = extracted.food_veg.split(MULTI_SEP).filter((l) => !DRINK_LABELS.includes(l));
-    if (eaten.length > 0) lines.push(`You eat ${proseList(eaten)}.`);
+    if (eaten.length > 0) add("food_veg", `You eat ${proseList(eaten)}.`);
   }
   if (extracted.food_drink) {
-    /* QUOTED, not poured into a sentence frame (PM report 2026-12-14).
-       She wrote "health drink person. I drink carrot juice, amla juice
-       etc." and the frame produced "To drink, you have health drink
-       person. i drink carrot juice, amla juice etc." - ungrammatical,
-       and it lower-cased her own "I". A free-text answer is read back
-       the way every other free-text answer here is: in her words. */
     const d = extracted.food_drink;
     /* A bare noun phrase ("filter coffee", "chai, no sugar") reads well
        in the frame and always did. A SENTENCE of hers does not: she
@@ -712,46 +732,46 @@ export function notedLines(extracted: Partial<Answers>): string[] {
        sentence break, or simply too long to be a phrase - is quoted,
        the way every other free-text answer here is. */
     const herVoice = /\b(i|i'm|my|me)\b/i.test(d) || /[.!?]\s+\S/.test(d) || d.length > 45;
-    lines.push(d === "None"
+    add("food_drink", d === "None"
       ? "You don't drink coffee or tea."
       : herVoice
         ? `On what you drink, you said ${inTheirWords(d)}.`
         : `To drink, you have ${d.toLowerCase().replace(/\.$/, "")}.`);
   }
-  if (extracted.languages) lines.push(`You speak ${list(extracted.languages)}.`);
+  if (extracted.languages) add("languages", `You speak ${list(extracted.languages)}.`);
   /* "Prefer not to say" is a choice, not a fact to read back. */
   if (extracted.marital_status && extracted.marital_status !== "Prefer not to say")
-    lines.push(`You're ${extracted.marital_status.toLowerCase()}.`);
+    add("marital_status", `You're ${extracted.marital_status.toLowerCase()}.`);
   if (extracted.occupation) {
     const roles = extracted.occupation.split(MULTI_SEP).filter(Boolean)
       .map((r) => (NO_ARTICLE.has(r) ? r.toLowerCase() : `a ${r.toLowerCase()}`));
-    if (roles.length > 0) lines.push(`You're ${proseList(roles)}.`);
+    if (roles.length > 0) add("occupation", `You're ${proseList(roles)}.`);
   }
   if (extracted.gender === "Woman" || extracted.gender === "Man")
-    lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"}.`);
+    add("gender", `You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"}.`);
   if (extracted.open_to_meet && extracted.open_to_meet !== "Not right now") {
     /* The chip says who, and the generic line threw that away - she
        answered "women preferably" and was read back a sentence that
        could have been anybody's (PM report 2026-12-14). */
     const who = /women/i.test(extracted.open_to_meet) ? ", preferably women"
       : /men/i.test(extracted.open_to_meet) ? ", preferably men" : "";
-    lines.push(`You're open to finding company for everyday things${who}.`);
+    add("open_to_meet", `You're open to finding company for everyday things${who}.`);
   }
   if (extracted.moved_reason) {
     /* "other" says nothing worth reading back, so it says nothing. */
     const line = MOVED_REASON_LINE[extracted.moved_reason];
-    if (line) lines.push(line);
+    if (line) add("moved_reason", line);
   }
   if (extracted.moved_with) {
-    lines.push(MOVED_WITH_LINE[extracted.moved_with]
+    add("moved_with", MOVED_WITH_LINE[extracted.moved_with]
       ?? `On who is coming with you, you said ${inTheirWords(extracted.moved_with)}.`);
   }
   if (extracted.profession)
-    lines.push(`On what you do, you said ${inTheirWords(extracted.profession)}.`);
+    add("profession", `On what you do, you said ${inTheirWords(extracted.profession)}.`);
   if (extracted.native_place)
-    lines.push(`Your native place is ${correctSpelling(extracted.native_place)}.`);
+    add("native_place", `Your native place is ${correctSpelling(extracted.native_place)}.`);
   if (extracted.passion)
-    lines.push(`On what you're passionate about, you said ${inTheirWords(extracted.passion)}.`);
+    add("passion", `On what you're passionate about, you said ${inTheirWords(extracted.passion)}.`);
   /* PM 2026-12-14: "ESNURE THAT EVERYTHING THAT THE USER SAID IN 'TELL ME
      ABOUT YOURSELF' IS CORRECTLY SUMMARISED IN THE SCREEN ATTACHED."
 
@@ -760,13 +780,13 @@ export function notedLines(extracted: Partial<Answers>): string[] {
      personality and what she wants from Ally. A notice that shows nine
      of seventeen reads as though the rest went unheard. */
   if (extracted.native_place_likes)
-    lines.push(`On what you like about home, you said ${inTheirWords(extracted.native_place_likes)}.`);
+    add("native_place_likes", `On what you like about home, you said ${inTheirWords(extracted.native_place_likes)}.`);
   if (extracted.weekdays)
-    lines.push(`On your weekdays, you said ${inTheirWords(extracted.weekdays)}.`);
+    add("weekdays", `On your weekdays, you said ${inTheirWords(extracted.weekdays)}.`);
   if (extracted.weekends)
-    lines.push(`On your weekends, you said ${inTheirWords(extracted.weekends)}.`);
+    add("weekends", `On your weekends, you said ${inTheirWords(extracted.weekends)}.`);
   if (extracted.free_time)
-    lines.push(`On a free evening, you said ${inTheirWords(extracted.free_time)}.`);
+    add("free_time", `On a free evening, you said ${inTheirWords(extracted.free_time)}.`);
   if (extracted.meeting_people) {
     /* The personality chips are long self-descriptions; the notice shows
        the half before the dash, which is the label itself. */
@@ -774,14 +794,17 @@ export function notedLines(extracted: Partial<Answers>): string[] {
       .map((l) => l.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase());
     if (labels.length > 0) {
       const art = (w: string) => (/^[aeiou]/i.test(w) ? "an " : "a ") + w;
-      lines.push(`You'd describe yourself as ${proseList(labels.map(art))}.`);
+      add("meeting_people", `You'd describe yourself as ${proseList(labels.map(art))}.`);
     }
   }
   if (extracted.hopes)
-    lines.push(`On what you're hoping for, you said ${inTheirWords(extracted.hopes)}.`);
+    add("hopes", `On what you're hoping for, you said ${inTheirWords(extracted.hopes)}.`);
   if (extracted.absolute_nos) {
     const nos = extracted.absolute_nos.split(MULTI_SEP).filter(Boolean).map(inTheirWords);
-    if (nos.length > 0) lines.push(`Ally will keep away from ${proseList(nos)}.`);
+    if (nos.length > 0) add("absolute_nos", `Ally will keep away from ${proseList(nos)}.`);
   }
-  return lines;
+  /* Stable: two lines sharing an anchor keep the order they were added. */
+  return out.map((o, i) => ({ ...o, i }))
+    .sort((a, b) => a.at - b.at || a.i - b.i)
+    .map((o) => o.line);
 }

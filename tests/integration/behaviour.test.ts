@@ -10,6 +10,7 @@
  */
 
 import { test, describe, beforeEach } from "node:test";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import assert from "node:assert/strict";
 
 import * as store from "../../src/frontend/lib/store.ts";
@@ -37,6 +38,15 @@ setEventsClientForTests(seedBackedEventsStubForTests);
    it: one fetch, and the merge keeps the continuity areas (real
    Bengaluru names, real positions) that the helper profiles live in. */
 areas.setAreaFetcherForTests(async () => []);
+/* The continuity areas are no longer merged in by production code (PM
+   2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR LOCATION
+   / AREA/ CITY"), so the suite that needs them installs them itself.
+   This whole file's helper profiles live in HSR Layout, Koramangala and
+   the rest, and the matching, distance and messaging tests are about
+   those people - not about where the names came from. */
+areas.setContinuityForTests(fixtureAreas);
+/* There is no default city any more, so the suite names its own. */
+areas.setActiveCity("city-blr");
 
 beforeEach(async () => {
   store.resetStore();
@@ -937,7 +947,7 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
     /* resetAreasForTests clears the ACTIVE CITY too, now that there is no
        default to fall back on - so the city is established again before
        the fetch, exactly as a request would. */
-    areas.resetAreasForTests();
+    areas.resetAreasForTests("city-blr", fixtureAreas);
     await store.establishCity("Bengaluru");
     areas.setAreaFetcherForTests(async () => [
       { osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 },
@@ -970,7 +980,7 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
       /* Hand the file back a WARM Bengaluru list: a cold cache is empty
          now (PM rule 2026-12-03), and the suites after this one resolve
          area ids through the runtime list. */
-      areas.resetAreasForTests();
+      areas.resetAreasForTests("city-blr", fixtureAreas);
       areas.setAreaFetcherForTests(async () => []);
       await areas.getAreas();
     }

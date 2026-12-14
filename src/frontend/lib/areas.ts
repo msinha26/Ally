@@ -50,7 +50,6 @@
 
 import type { Area } from "./types.ts";
 import { metresBetween } from "./rules.ts";
-import { areas as continuityAreas, CITY_ID } from "./seed.ts";
 import { cityById } from "./cities.ts";
 import { AREA_BASELINE } from "./areaBaseline.ts";
 
@@ -72,7 +71,13 @@ import { AREA_BASELINE } from "./areaBaseline.ts";
 
 /** The city whose registry the process is serving right now. Set by the
  *  store whenever the acting person is established. */
-let activeCityId = CITY_ID;
+/* NO DEFAULT CITY. PM 2026-12-14: "REMOVE ALL BANGALORE . BENGALURU
+   SEED DATA FOR LOCATION / AREA/ CITY". This was CITY_ID, so a process
+   that had not yet been told whose city it is serving was serving
+   Bengaluru's - and every drift back to it (the area route's finally,
+   a concurrent render) landed here. An empty id belongs to no city, so
+   cityById misses and nothing is served on it. */
+let activeCityId = "";
 /* Whether the active city is one the registry actually knows.
  *
  * PM report 2026-12-13: someone who moved to MAMIT was shown Bengaluru's
@@ -95,7 +100,8 @@ let activeCityId = CITY_ID;
 let activeCityKnown = false;
 export function setActiveCity(cityId: string): void {
   activeCityKnown = !!cityById(cityId);
-  activeCityId = activeCityKnown ? cityId : CITY_ID;
+  /* An unknown city does not become Bengaluru. It becomes NO city. */
+  activeCityId = activeCityKnown ? cityId : "";
 }
 
 /** False when the person's city is not in the registry yet, in which case
@@ -118,21 +124,24 @@ export function activeCity(): string {
 }
 
 /** The active city's bounding box, from the registry. */
-function cityBbox() {
-  return cityById(activeCityId)!.bbox;
+function cityBbox(cityId: string) {
+  return cityById(cityId)!.bbox;
 }
 
-/** The continuity areas are Bengaluru's alone. */
-function continuityFor(cityId: string) {
-  return cityId === CITY_ID ? continuityAreas : [];
-}
+/* The eight hand-written Bengaluru areas in seed.ts used to be merged
+   into Bengaluru's list here, with invented map positions. PM
+   2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR LOCATION
+   / AREA/ CITY". They are gone: the committed baseline is real
+   OpenStreetMap data for the city, and Bengaluru has 298 of its own, so
+   nothing is lost by dropping eight seeded duplicates of them. No city
+   gets areas from a hand-written list any more. */
 
 /** suburb = a named locality (Koramangala, Indiranagar); quarter = a large
  *  named division of one. neighbourhood is skipped on purpose: on OSM it
  *  includes single streets and complexes, which is not "an area" to a
  *  person choosing from a dropdown. */
-function overpassQuery() {
-  const b = cityBbox();
+function overpassQuery(cityId: string) {
+  const b = cityBbox(cityId);
   return (
     `[out:json][timeout:25];` +
     `(node["place"="suburb"](${b.south},${b.west},${b.north},${b.east});` +
@@ -218,7 +227,8 @@ export function nameKey(name: string): string {
    areas aren't loaded yet and the next render retries. The continuity
    areas still join the MERGED list after a live fetch (helper profiles
    keep resolving), and only for Bengaluru, whose areas they are. */
-export function areasSnapshot(): Area[] {
+export function areasSnapshot(forCity?: string): Area[] {
+  if (forCity) return cityById(forCity) ? (cacheMap().get(forCity)?.list ?? []) : [];
   return activeCityKnown ? (cacheMap().get(activeCityId)?.list ?? []) : [];
 }
 
@@ -236,22 +246,38 @@ export function areaByName(name: string): Area | undefined {
 /** The city's areas, at run time. Serves the cache while it is fresh;
  *  refetches otherwise; serves the stale list rather than an empty city
  *  when the source is unreachable. */
-export async function getAreas(): Promise<Area[]> {
+export async function getAreas(forCity?: string): Promise<Area[]> {
+  /* THE CITY IS CAPTURED ONCE, HERE, AND NEVER RE-READ.
+     PM report 2026-12-14: "AREAS OF BANGALORE ARE DISPLAYED FOR URI."
+
+     activeCityId is process-wide mutable state and this function awaits
+     the network for up to 25 seconds. Every line below used to re-read
+     it AFTER those awaits, so a second request landing mid-flight - the
+     area route's own finally restoring its borrowed city is enough -
+     moved this call's city out from under it, and the caller was handed
+     whatever city the process had drifted to. On a cold start that is
+     Bengaluru, which is why Uri was served Bengaluru's 298 areas.
+     Reproduced in tests/unit/areas-city-race.test.ts.
+
+     A caller may also name the city outright, which is what the area
+     route does: then no ambient state is involved at all. */
+  const cityId = forCity ?? activeCityId;
+  const known = forCity ? !!cityById(forCity) : activeCityKnown;
   /* An unknown city has no areas Ally can honestly name. */
-  if (!activeCityKnown) return [];
+  if (!known) return [];
   const cache = cacheMap();
-  const cached = cache.get(activeCityId);
+  const cached = cache.get(cityId);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.list;
 
-  const raw = await fetchCityAreas();
+  const raw = await fetchCityAreas(cityId);
   if (raw) {
     /* The baseline joins the live answer rather than being replaced by it:
        a live fetch can come back thin (one throttled mirror, one Google
        Text Search page) and a person must never see a SHORTER list than
        the one already known to be real. Live names win on a collision,
        because they carry the current centroid. */
-    const merged = mergeCityAreas(withBaseline(raw));
-    cache.set(activeCityId, { at: Date.now(), list: merged });
+    const merged = mergeCityAreas(withBaseline(raw, cityId), cityId);
+    cache.set(cityId, { at: Date.now(), list: merged });
     return merged;
   }
 
@@ -267,22 +293,22 @@ export async function getAreas(): Promise<Area[]> {
      Cached SHORT, not for six hours: the baseline is a floor, and the
      next render still tries the live source so a real fetch can enrich
      it. */
-  const base = baselineRaw(activeCityId);
+  const base = baselineRaw(cityId);
   if (base.length > 0) {
-    const merged = mergeCityAreas(base);
-    cache.set(activeCityId, { at: Date.now() - CACHE_TTL_MS + 60_000, list: merged });
+    const merged = mergeCityAreas(base, cityId);
+    cache.set(cityId, { at: Date.now() - CACHE_TTL_MS + 60_000, list: merged });
     return merged;
   }
 
   /* No baseline for this city either (a city added since the last
      generation run): the honest empty state, retried a minute later. */
   if (!cached) {
-    cache.set(activeCityId, {
+    cache.set(cityId, {
       at: Date.now() - CACHE_TTL_MS + 60_000,
       list: [],
     });
   }
-  return cache.get(activeCityId)!.list;
+  return cache.get(cityId)!.list;
 }
 
 /** The committed baseline for a city, in the live source's own shape.
@@ -314,14 +340,14 @@ function baselineRaw(cityId: string): RawCityArea[] {
 
 /** The live answer, with any baseline area it did not mention added to it.
  *  Live wins a name collision: its centroid is the current one. */
-function withBaseline(live: RawCityArea[]): RawCityArea[] {
-  const base = baselineRaw(activeCityId);
+function withBaseline(live: RawCityArea[], cityId: string): RawCityArea[] {
+  const base = baselineRaw(cityId);
   if (base.length === 0) return live;
   const seen = new Set(live.map((a) => nameKey(a.name)));
   return [...live, ...base.filter((a) => !seen.has(nameKey(a.name)))];
 }
 
-async function fetchCityAreas(): Promise<RawCityArea[] | null> {
+async function fetchCityAreas(cityId: string): Promise<RawCityArea[] | null> {
   /* A test's fetcher replaces the whole live chain, so tests stay
      deterministic: no Overpass, and no Google either. */
   if (fetcherForTests) {
@@ -331,7 +357,7 @@ async function fetchCityAreas(): Promise<RawCityArea[] | null> {
       return null;
     }
   }
-  const osm = await overpassFetch();
+  const osm = await overpassFetch(cityId);
   if (osm && osm.length >= MIN_CREDIBLE_AREAS) return osm;
   /* OpenStreetMap first, Google second (PM, 2026-12-03) - but a THIN
      OpenStreetMap answer is real data and is never thrown away. Google
@@ -339,12 +365,12 @@ async function fetchCityAreas(): Promise<RawCityArea[] | null> {
      "residential areas in Jaipur" it returns a handful of colonies ranked
      by wording. It may ADD to a real list; it may not replace one. */
   if (osm && osm.length > 0) {
-    const extra = await googleFetch();
+    const extra = await googleFetch(cityId);
     if (!extra) return osm;
     const seen = new Set(osm.map((a) => nameKey(a.name)));
     return [...osm, ...extra.filter((a) => !seen.has(nameKey(a.name)))];
   }
-  return googleFetch();
+  return googleFetch(cityId);
 }
 
 /* --------------------------------------------------- google, as fallback -- */
@@ -375,7 +401,7 @@ const GOOGLE_AREA_TYPES = new Set([
  *  residential area kind and named it something that isn't the city
  *  itself. Returns null without a key, so nothing changes for anyone
  *  who hasn't set one. */
-async function googleFetch(): Promise<RawCityArea[] | null> {
+async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
   const key = googleApiKey();
   /* PM rule 2026-12-04, verbatim: "i already said to use google API in
      case these free API fail". OpenStreetMap first, Google second - but
@@ -393,7 +419,7 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
     }
     return null;
   }
-  const city = cityById(activeCityId)!;
+  const city = cityById(cityId)!;
   const b = city.bbox;
   const out: RawCityArea[] = [];
   /* Two phrasings, because Text Search answers the WORDS, not the type
@@ -482,11 +508,12 @@ async function googleFetch(): Promise<RawCityArea[] | null> {
  *    before parsing and the status says `throttled (html)` instead. */
 async function overpassAttempt(
   endpoint: string,
+  cityId: string,
 ): Promise<{ areas: RawCityArea[] } | { status: string }> {
   try {
     const res = await fetch(endpoint, {
       method: "POST",
-      body: overpassQuery(),
+      body: overpassQuery(cityId),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: { "User-Agent": OVERPASS_USER_AGENT, "Content-Type": "text/plain" },
     });
@@ -513,7 +540,7 @@ async function overpassAttempt(
   }
 }
 
-async function overpassFetch(): Promise<RawCityArea[] | null> {
+async function overpassFetch(cityId: string): Promise<RawCityArea[] | null> {
   const statuses: string[] = [];
   /* The mirrors throttle per IP and recover in seconds, so the list is
      walked more than once before Google is asked. The best result across
@@ -522,7 +549,7 @@ async function overpassFetch(): Promise<RawCityArea[] | null> {
   let best: RawCityArea[] | null = null as RawCityArea[] | null;
   for (let pass = 1; pass <= OVERPASS_PASSES; pass++) {
     for (const endpoint of OVERPASS_ENDPOINTS) {
-      const r = await overpassAttempt(endpoint);
+      const r = await overpassAttempt(endpoint, cityId);
       if ("areas" in r) {
         if (!best || r.areas.length > best.length) best = r.areas;
         /* Credible enough to stop paying for more requests. */
@@ -583,8 +610,17 @@ export function looksLikeAnArea(name: string): boolean {
   return !NOT_AN_AREA.test(n);
 }
 
-export function mergeCityAreas(raw: RawCityArea[]): Area[] {
-  const continuity = continuityFor(activeCityId);
+export function mergeCityAreas(raw: RawCityArea[], forCity?: string): Area[] {
+  const cityId = forCity ?? activeCityId;
+  /* TEST-ONLY, and empty in production. The eight hand-written
+     Bengaluru areas in seed.ts (HSR Layout, Koramangala, ... with
+     invented map positions) used to be merged in HERE for Bengaluru,
+     so real Bengaluru users saw seeded areas among their real ones.
+     PM 2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR
+     LOCATION / AREA/ CITY". Nothing in production injects them now;
+     the integration suites' fixture graph is built on those ids, so a
+     suite installs them itself and says so. */
+  const continuity = continuityForTests.filter((a) => a.cityId === cityId);
   const seen = new Set(continuity.map((a) => nameKey(a.name)));
   const list: Area[] = [...continuity];
   for (const r of raw) {
@@ -595,10 +631,10 @@ export function mergeCityAreas(raw: RawCityArea[]): Area[] {
       id: r.osmId == null
         ? `area-g-${key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`
         : `area-osm-${r.osmId}`,
-      cityId: activeCityId,
+      cityId,
       name: r.name,
       centroid: { lat: r.lat, lng: r.lng },
-      plot: plotFor(r.lat, r.lng),
+      plot: plotFor(r.lat, r.lng, cityId),
     });
   }
   list.sort((a, b) => a.name.localeCompare(b.name));
@@ -607,8 +643,8 @@ export function mergeCityAreas(raw: RawCityArea[]): Area[] {
 
 /** A runtime area's percentage position on the schematic map surface, from
  *  its real coordinates. Clamped, so a border node never falls off the map. */
-function plotFor(lat: number, lng: number): { x: number; y: number } {
-  const b = cityBbox();
+function plotFor(lat: number, lng: number, cityId: string): { x: number; y: number } {
+  const b = cityBbox(cityId);
   const x = ((lng - b.west) / (b.east - b.west)) * 100;
   const y = ((b.north - lat) / (b.north - b.south)) * 100;
   const clamp = (v: number) => Math.min(96, Math.max(4, Math.round(v)));
@@ -655,7 +691,11 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
   const key = googleApiKey();
   if (!key) return null;
 
-  const city = cityById(activeCityId);
+  /* Captured once, like getAreas: this awaits Google and every line
+     after the await used to re-read the process-wide active city (PM
+     report 2026-12-14, the Uri defect). */
+  const cityId = activeCityId;
+  const city = cityById(cityId);
   if (!city) return null;
   const b = city.bbox;
 
@@ -693,16 +733,16 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
        screens should say back to them. */
     const area: Area = {
       id: `area-typed-${nameKey(clean).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
-      cityId: activeCityId,
+      cityId,
       name: clean,
       centroid: { lat: loc.latitude, lng: loc.longitude },
-      plot: plotFor(loc.latitude, loc.longitude),
+      plot: plotFor(loc.latitude, loc.longitude, cityId),
     };
-    const cached = cacheMap().get(activeCityId);
+    const cached = cacheMap().get(cityId);
     if (cached) {
       cached.list = [...cached.list, area].sort((x, y) => x.name.localeCompare(y.name));
     } else {
-      cacheMap().set(activeCityId, { at: Date.now(), list: [area] });
+      cacheMap().set(cityId, { at: Date.now(), list: [area] });
     }
     return area;
   } catch {
@@ -749,14 +789,24 @@ export function setAreaFetcherForTests(fn: (() => Promise<RawCityArea[] | null>)
   activeCityKnown = true;
 }
 
+/** TEST-ONLY. The seeded areas a suite's fixture graph is built on.
+ *  Empty in production - no hand-written area reaches a real list. */
+let continuityForTests: Area[] = [];
+
+export function setContinuityForTests(list: Area[]): void {
+  continuityForTests = list;
+}
+
 /** Pinned by tests/unit/areas.test.ts. Not for app code. */
-export function resetAreasForTests(): void {
+export function resetAreasForTests(cityId: string, continuity: Area[] = []): void {
+  continuityForTests = continuity;
   g.__allyAreasByCity = undefined;
-  activeCityId = CITY_ID;
-  /* TEST-ONLY, and the only place a Bengaluru default survives. These
-     suites are ABOUT Bengaluru's registry and call this directly; no
-     production path does. Keeping it here is what lets the production
-     default go (PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru"). */
+  /* The city is REQUIRED, with no default. It defaulted to Bengaluru,
+     which was the last Bengaluru default left anywhere in this file
+     (PM 2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR
+     LOCATION / AREA/ CITY"). A suite that is about a city now says
+     which one, rather than inheriting it. */
+  activeCityId = cityId;
   activeCityKnown = true;
   fetcherForTests = null;
   /* No baseline by default in tests, for the same reason as no Overpass and

@@ -14,7 +14,7 @@ import {
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
-beforeEach(() => resetAreasForTests());
+beforeEach(() => resetAreasForTests("city-blr", continuityAreas));
 
 describe("the merge: the city's live list plus the checked-content areas", () => {
   test("a live area with a content area's name keeps that area's id", () => {

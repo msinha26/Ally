@@ -40,27 +40,36 @@ export async function GET(request: Request) {
   const city = new URL(request.url).searchParams.get("city") ?? "";
   if (!city.trim()) return Response.json({ areas: [] });
 
-  /* This route SWITCHES the process-wide registry to the city it was
-     asked about, which is how the onboarding picker loads a city's
-     areas. It never put it back, so one person picking a city moved
-     every other person's area list to it (PM 2026-12-07: "Barapeta"
-     appeared in a dropdown for someone nowhere near Assam).
-
-     Borrowed and returned now, in a finally, so a throw cannot leave
-     the registry pointing somewhere nobody asked for. */
-  const borrowedFrom = areas.activeCity();
-  try {
-    return await serve(city);
-  } finally {
-    areas.setActiveCity(borrowedFrom);
-  }
+  /* This route no longer TOUCHES the process-wide registry at all.
+     It used to switch it to the city asked about and restore it in a
+     finally - the fix for PM 2026-12-07 ("Barapeta" appeared in a
+     dropdown for someone nowhere near Assam). Borrowing was still
+     mutation: the restore fired while OTHER requests were mid-await, so
+     it became a cause of the same class of defect it was meant to stop
+     (PM 2026-12-14, Uri served Bengaluru's areas). Nothing is borrowed
+     because nothing is shared: the city is passed down as an argument. */
+  return serve(city);
 }
 
 async function serve(city: string) {
 
+  /* THE CITY IS NAMED, NOT ASSUMED. PM report 2026-12-14: "AREAS OF
+     BANGALORE ARE DISPLAYED FOR URI."
+
+     This used to set the process-wide active city, await the network,
+     and then read areasSnapshot() - the process-wide list. Between the
+     await and the read, any other request could move that global: this
+     route's own finally, restoring a borrowed city, is enough. The
+     reader then got whatever city the process had drifted to, which on
+     a cold start was Bengaluru, so Uri was served Bengaluru's 298
+     areas. Reproduced in tests/unit/areas-city-race.test.ts.
+
+     getAreas(id) now takes the city as an argument and returns that
+     city's list, so the answer cannot be anything but the city asked
+     for, whatever else the process is doing. */
   const known = cities.cityByName(city);
   if (known) {
-    areas.setActiveCity(known.id);
+    return serveFor(known.id);
   } else {
     /* A baseline or live city picked from the state's dropdown: the
        onboarding flow already warmed the state's cache (GET /api/cities
@@ -82,12 +91,15 @@ async function serve(city: string) {
       lat = at.lat;
       lng = at.lng;
     }
-    areas.setActiveCity(
+    return serveFor(
       cities.registerLiveCity({ name: live.name, state: live.state, lat, lng }).id,
     );
   }
-  await areas.getAreas();
-  return Response.json({
-    areas: areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name })),
-  });
+}
+
+/** One city's areas, by id. Nothing here reads the process-wide active
+ *  city, so a concurrent request cannot change the answer. */
+async function serveFor(cityId: string) {
+  const list = await areas.getAreas(cityId);
+  return Response.json({ areas: list.map((a) => ({ id: a.id, name: a.name })) });
 }

@@ -23,6 +23,7 @@
       reaching the screen. */
 
 import { test, describe, beforeEach } from "node:test";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -186,7 +187,14 @@ describe("a fact answer names the person's city, never a seeded other city", () 
        none, which is what this test is about. The test hook marks the
        registry without touching the account, so the source line below
        still has to say "your city". */
-    areas.setAreaFetcherForTests(async () => []);
+    /* The continuity areas are no longer merged in by production code (PM
+   2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR LOCATION /
+   AREA/ CITY"). This suite's fixture lives in those Bengaluru areas, so
+   it installs them itself rather than inheriting them from the app. */
+areas.setContinuityForTests(fixtureAreas);
+/* There is no default city any more, so the suite names its own. */
+areas.setActiveCity("city-blr");
+areas.setAreaFetcherForTests(async () => []);
     await areas.getAreas();
     store.applyOnboardingAnswers({ home_area: "HSR Layout" }, "");
     const { request } = await store.createRequest({ questionText: "how do I open an electricity account", areaId: "area-kora" });

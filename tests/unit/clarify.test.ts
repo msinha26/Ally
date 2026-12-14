@@ -16,6 +16,7 @@
  */
 
 import { test, describe } from "node:test";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,12 +28,19 @@ const ROOT_FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
 import { joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import * as clarify from "../../src/frontend/lib/clarify.ts";
 import { LIST_QUESTIONS, notedLines, sanitizeExtracted, validSkips, verdictOf, type UpcomingQuestion } from "../../src/frontend/lib/clarify.ts";
-import { getAreas, setAreaFetcherForTests } from "../../src/frontend/lib/areas.ts";
+import { getAreas, setAreaFetcherForTests, setContinuityForTests, setActiveCity } from "../../src/frontend/lib/areas.ts";
 
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no
    test data."): the area names the model may pin are the ACTIVE city's
    RUNTIME list, warmed here the same way the app warms it. The merge
    keeps the continuity areas, which are real names. */
+/* The continuity areas are no longer merged in by production code (PM
+   2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR LOCATION /
+   AREA/ CITY"). This suite's fixture lives in those Bengaluru areas, so
+   it installs them itself rather than inheriting them from the app. */
+setContinuityForTests(fixtureAreas);
+/* There is no default city any more, so the suite names its own. */
+setActiveCity("city-blr");
 setAreaFetcherForTests(async () => []);
 await getAreas();
 

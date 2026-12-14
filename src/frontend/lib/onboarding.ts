@@ -1752,7 +1752,7 @@ export function placeAnswer(said: string): string {
  *
  *  A key missing from this list still appears, at the end - a new chip
  *  must never vanish from the screen because nobody added it here. */
-const ABOUT_YOU_ORDER = [
+export const ABOUT_YOU_ORDER = [
   "moved_reason", "moved_with", "native_place", "native_place_likes",
   "occupation", "languages",
   "marital_status", "housing", "weekdays", "weekends", "free_time",

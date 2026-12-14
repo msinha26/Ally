@@ -13,6 +13,7 @@
  */
 
 import { test, describe } from "node:test";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import assert from "node:assert/strict";
 
 import {
@@ -24,6 +25,13 @@ import * as seed from "../../src/frontend/lib/seed.ts";
    areaForPosition resolves against the city's runtime areas, so
    Bengaluru's list is warmed here the same way the app warms it. */
 import * as areas from "../../src/frontend/lib/areas.ts";
+/* The continuity areas are no longer merged in by production code (PM
+   2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR LOCATION /
+   AREA/ CITY"). This suite's fixture lives in those Bengaluru areas, so
+   it installs them itself rather than inheriting them from the app. */
+areas.setContinuityForTests(fixtureAreas);
+/* There is no default city any more, so the suite names its own. */
+areas.setActiveCity("city-blr");
 areas.setAreaFetcherForTests(async () => []);
 await areas.getAreas();
 

@@ -12,7 +12,7 @@
    suggester of follow-ups and skips. When it cannot answer, the answer
    is stored as written and nothing else happens. */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -1110,7 +1110,20 @@ export default function OnboardingPage() {
             <div className="notice notice-info" role="status">
               <strong>Ally noted a few things from what you said.</strong>
               <span style={{ display: "block", marginTop: 4 }}>
-                {justNoted.join(" ")}
+                {/* PM 2026-12-14: "Make the 1st character of every sence
+                    bold here so that user can easily read and know where
+                    the next stentence starts." Seventeen sentences run
+                    together as one block of prose, so the eye has no
+                    landmark for where one ends and the next begins. The
+                    sentences stay in one flowing paragraph - a list
+                    would change what this notice is - and the first
+                    letter of each is the landmark. */}
+                {justNoted.map((l, i) => (
+                  <Fragment key={l}>
+                    {i > 0 && " "}
+                    <strong>{l.slice(0, 1)}</strong>{l.slice(1)}
+                  </Fragment>
+                ))}
               </span>
             </div>
           )}

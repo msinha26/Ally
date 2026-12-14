@@ -22,6 +22,7 @@
       throwing, and the key is an array again afterwards. */
 
 import { test, describe, beforeEach } from "node:test";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -70,7 +71,14 @@ describe("the GET /plan crash shape cannot 500 the plan (dev log 2026-12-10)", (
     /* The registry serves no areas until it knows the city (2026-12-13:
        no Bengaluru default). The test hook marks it, which is what the
        suites that are ABOUT Bengaluru's registry use. */
-    areas.setAreaFetcherForTests(async () => []);
+    /* The continuity areas are no longer merged in by production code (PM
+   2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR LOCATION /
+   AREA/ CITY"). This suite's fixture lives in those Bengaluru areas, so
+   it installs them itself rather than inheriting them from the app. */
+areas.setContinuityForTests(fixtureAreas);
+/* There is no default city any more, so the suite names its own. */
+areas.setActiveCity("city-blr");
+areas.setAreaFetcherForTests(async () => []);
     await areas.getAreas();
     store.applyOnboardingAnswers({ home_area: "HSR Layout" }, "");
     /* The exact stale shape from the dev-server log: the key is gone. */

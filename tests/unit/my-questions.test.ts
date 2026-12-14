@@ -146,24 +146,35 @@ describe("the Home list cache", () => {
  * PM 2026-12-07: "Why is area not populated in the dropdown?" — the dropdown
  * showed Barapeta, in Assam, to someone nowhere near it.
  */
-describe("the area registry is borrowed, not taken", () => {
+describe("the area registry is not borrowed - it is not touched at all", () => {
   const AREAS = F("lib", "areas.ts");
   const ROUTE = F("app", "api", "areas", "route.ts");
 
+  /* SUPERSEDED 2026-12-14, and by something stronger. This block used to
+     pin the borrow-and-restore-in-a-finally fix for the Barapeta defect
+     (PM 2026-12-07). Borrowing was still mutation of process-wide state,
+     and the restore fired while OTHER requests were mid-await - so it
+     became a cause of the same class of defect it was meant to stop:
+     "AREAS OF BANGALORE ARE DISPLAYED FOR URI" (PM 2026-12-14). What is
+     pinned now is that the route shares nothing, which makes both
+     defects impossible rather than one of them narrower. */
+
   test("THE BUG: /api/areas switched the whole process from a query param", () => {
-    /* It is how the onboarding picker loads a city's areas, and it never
-       put the registry back - so one person choosing a city moved every
-       other person's area list to it. */
-    assert.match(ROUTE, /const borrowedFrom = areas\.activeCity\(\);/);
-    assert.match(ROUTE, /finally \{\s*\n\s*areas\.setActiveCity\(borrowedFrom\);/);
+    const bare = ROUTE.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/setActiveCity/.test(bare),
+      "the route must not set the process-wide city, not even to put it back");
+    assert.ok(!/areasSnapshot/.test(bare),
+      "nor read the process-wide list, which another request can move mid-await");
   });
 
-  test("restored in a FINALLY, so a throw cannot leave it pointing away", () => {
-    const body = /try \{[\s\S]*?\n  \}/.exec(ROUTE)?.[0] ?? "";
-    assert.match(body, /return await serve\(city\)/);
+  test("the city travels as an argument, so a concurrent request cannot change it", () => {
+    assert.match(ROUTE, /getAreas\(cityId\)/);
+    assert.match(AREAS, /export async function getAreas\(forCity\?: string\)/);
+    /* Captured once at entry, never re-read after an await. */
+    assert.match(AREAS, /const cityId = forCity \?\? activeCityId;/);
   });
 
-  test("the current city is readable, which is what makes restoring possible", () => {
+  test("the current city is still readable, for callers that legitimately have one", () => {
     assert.match(AREAS, /export function activeCity\(\): string/);
   });
 });
