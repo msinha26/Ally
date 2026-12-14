@@ -498,7 +498,8 @@ export default function OnboardingPage() {
          which areas she was considering and offered her only the answer
          "I don't know"). With nothing loaded there is nothing to be unsure
          BETWEEN, and the screen says that instead, below. */
-      ? ((runtimeAreas ?? []).length > 0 ? [...runtimeAreas!, "Not sure yet"] : [])
+      /* First, not last - PM 2026-12-14. */
+      ? ((runtimeAreas ?? []).length > 0 ? ["Not sure yet", ...runtimeAreas!] : [])
       : q.optionsFor
         ? q.optionsFor(answers)
         : q.options;
@@ -1647,6 +1648,13 @@ export default function OnboardingPage() {
                       No areas found for {answers.city ?? "this city"} yet
                     </option>
                   )}
+                  {/* PM 2026-12-14: "Keep not decided yet as the 1st value
+                      in the multiselect dropdown to be shown to the user."
+                      It sat last, under every area in the city, so on a
+                      long list it was below the fold - the one answer a
+                      person who does not know yet is looking for was the
+                      one they had to scroll to find. */}
+                  <option value="Not sure yet">Not sure yet</option>
                   {(runtimeAreas ?? []).map((o) => (
                     <option key={o} value={o}>{o}</option>
                   ))}
@@ -1664,7 +1672,6 @@ export default function OnboardingPage() {
                     .map((v) => (
                       <option key={v} value={v}>{v} — your own</option>
                     ))}
-                  <option value="Not sure yet">Not sure yet</option>
                 </select>
                 <span className="muted" style={{ fontSize: 12 }}>
                   {runtimeAreas === null

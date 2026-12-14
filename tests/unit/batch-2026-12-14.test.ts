@@ -43,7 +43,12 @@ describe("a city whose areas have not loaded", () => {
   });
 
   test("'Not sure yet' is never the only thing on offer", () => {
-    assert.ok(PAGE.includes('? ((runtimeAreas ?? []).length > 0 ? [...runtimeAreas!, "Not sure yet"] : [])'),
+    /* ORDER CHANGED 2026-12-14, PM: "Keep not decided yet as the 1st
+       value in the multiselect dropdown to be shown to the user." What
+       this pin defends is unchanged and is not the order: with no areas
+       loaded there is nothing to be unsure BETWEEN, so the list is
+       empty rather than that one option on its own. */
+    assert.ok(PAGE.includes('? ((runtimeAreas ?? []).length > 0 ? ["Not sure yet", ...runtimeAreas!] : [])'),
       "with nothing loaded there is nothing to be unsure between");
   });
 

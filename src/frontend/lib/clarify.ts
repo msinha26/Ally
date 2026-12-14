@@ -650,7 +650,10 @@ const MOVED_REASON_CODE: Record<string, string> = {
 
 const MOVED_REASON_LINE: Record<string, string> = {
   job: "You moved here for work.",
-  transfer: "You moved here because of a transfer.",
+  /* transfer is the SPOUSE'S-JOB code (widened 2026-12-10), so the line
+     says that rather than "a transfer", which told her nothing she had
+     said - her words were "my husband got a job here". */
+  transfer: "You moved here for your spouse's job.",
   study: "You moved here to study.",
   staycation: "You're here on a staycation or travelling.",
   homemaker: "You're a homemaker, not working right now.",
@@ -692,9 +695,28 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     if (eaten.length > 0) lines.push(`You eat ${proseList(eaten)}.`);
   }
   if (extracted.food_drink) {
-    lines.push(extracted.food_drink === "None"
+    /* QUOTED, not poured into a sentence frame (PM report 2026-12-14).
+       She wrote "health drink person. I drink carrot juice, amla juice
+       etc." and the frame produced "To drink, you have health drink
+       person. i drink carrot juice, amla juice etc." - ungrammatical,
+       and it lower-cased her own "I". A free-text answer is read back
+       the way every other free-text answer here is: in her words. */
+    const d = extracted.food_drink;
+    /* A bare noun phrase ("filter coffee", "chai, no sugar") reads well
+       in the frame and always did. A SENTENCE of hers does not: she
+       wrote "health drink person. I drink carrot juice, amla juice
+       etc." and the frame produced "To drink, you have health drink
+       person. i drink carrot juice..." - ungrammatical, and it
+       lower-cased her own "I". So the frame holds for a phrase, and
+       anything carrying her own voice - a first-person pronoun, a
+       sentence break, or simply too long to be a phrase - is quoted,
+       the way every other free-text answer here is. */
+    const herVoice = /\b(i|i'm|my|me)\b/i.test(d) || /[.!?]\s+\S/.test(d) || d.length > 45;
+    lines.push(d === "None"
       ? "You don't drink coffee or tea."
-      : `To drink, you have ${extracted.food_drink.toLowerCase().replace(/\.$/, "")}.`);
+      : herVoice
+        ? `On what you drink, you said ${inTheirWords(d)}.`
+        : `To drink, you have ${d.toLowerCase().replace(/\.$/, "")}.`);
   }
   if (extracted.languages) lines.push(`You speak ${list(extracted.languages)}.`);
   /* "Prefer not to say" is a choice, not a fact to read back. */
@@ -707,8 +729,14 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   }
   if (extracted.gender === "Woman" || extracted.gender === "Man")
     lines.push(`You'd like to be addressed as ${extracted.gender === "Woman" ? "a woman" : "a man"}.`);
-  if (extracted.open_to_meet)
-    lines.push("You're open to finding company for everyday things.");
+  if (extracted.open_to_meet && extracted.open_to_meet !== "Not right now") {
+    /* The chip says who, and the generic line threw that away - she
+       answered "women preferably" and was read back a sentence that
+       could have been anybody's (PM report 2026-12-14). */
+    const who = /women/i.test(extracted.open_to_meet) ? ", preferably women"
+      : /men/i.test(extracted.open_to_meet) ? ", preferably men" : "";
+    lines.push(`You're open to finding company for everyday things${who}.`);
+  }
   if (extracted.moved_reason) {
     /* "other" says nothing worth reading back, so it says nothing. */
     const line = MOVED_REASON_LINE[extracted.moved_reason];
@@ -724,6 +752,33 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     lines.push(`Your native place is ${correctSpelling(extracted.native_place)}.`);
   if (extracted.passion)
     lines.push(`On what you're passionate about, you said ${inTheirWords(extracted.passion)}.`);
+  /* PM 2026-12-14: "ESNURE THAT EVERYTHING THAT THE USER SAID IN 'TELL ME
+     ABOUT YOURSELF' IS CORRECTLY SUMMARISED IN THE SCREEN ATTACHED."
+
+     Six answers were pinned and then never read back: what she likes
+     about home, her weekdays, her weekends, a free evening, her
+     personality and what she wants from Ally. A notice that shows nine
+     of seventeen reads as though the rest went unheard. */
+  if (extracted.native_place_likes)
+    lines.push(`On what you like about home, you said ${inTheirWords(extracted.native_place_likes)}.`);
+  if (extracted.weekdays)
+    lines.push(`On your weekdays, you said ${inTheirWords(extracted.weekdays)}.`);
+  if (extracted.weekends)
+    lines.push(`On your weekends, you said ${inTheirWords(extracted.weekends)}.`);
+  if (extracted.free_time)
+    lines.push(`On a free evening, you said ${inTheirWords(extracted.free_time)}.`);
+  if (extracted.meeting_people) {
+    /* The personality chips are long self-descriptions; the notice shows
+       the half before the dash, which is the label itself. */
+    const labels = extracted.meeting_people.split(MULTI_SEP).filter(Boolean)
+      .map((l) => l.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase());
+    if (labels.length > 0) {
+      const art = (w: string) => (/^[aeiou]/i.test(w) ? "an " : "a ") + w;
+      lines.push(`You'd describe yourself as ${proseList(labels.map(art))}.`);
+    }
+  }
+  if (extracted.hopes)
+    lines.push(`On what you're hoping for, you said ${inTheirWords(extracted.hopes)}.`);
   if (extracted.absolute_nos) {
     const nos = extracted.absolute_nos.split(MULTI_SEP).filter(Boolean).map(inTheirWords);
     if (nos.length > 0) lines.push(`Ally will keep away from ${proseList(nos)}.`);

@@ -366,6 +366,16 @@ function extractionSchema(areaNames: string[]) {
         "profession", "native_place", "passion", "weekends", "hopes",
         "marital_status", "gender",
         "weekdays", "free_time", "moved_reason", "moved_with", "absolute_nos", "looking_for", "meeting_people",
+        /* The twelve fields added 2026-12-11 were declared as properties
+           but never listed here, and a non-required field is one the
+           model is free to leave out altogether rather than send as
+           null. That is the SAME defect the PM reported as "16 missing
+           schema fields": the field exists, the sanitizer handles it,
+           the notice has a line for it, and the model simply never
+           emits it. Every property is required; "not said" is null. */
+        "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
+        "anchor_nearer", "anchor_address", "occupation", "spend_max",
+        "open_to_meet", "checkin_ok", "helper_role",
         "distress", "verdict", "learned", "follow_up", "follow_up_grounds", "skip_questions",
       ],
       additionalProperties: false,
