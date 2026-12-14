@@ -29,7 +29,7 @@ import {
 } from "@/lib/onboarding";
 import { notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import * as rules from "@/lib/rules";
-import { ALL_STATES, registryCitiesInState, stateOfCity } from "@/lib/cities";
+import { STATES_ONLY, UNION_TERRITORIES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
 /* A place answer is "City, State" once complete, or just the state while
    the city is still to be picked. These two read the draft either way, so
@@ -93,7 +93,12 @@ function StateCityPicker({ value, onValue, state, onState }: {
        kept. What is stored is still the city name alone. */
     <div style={{ display: "flex", flexDirection: "column", gap: 10, maxWidth: 320 }}>
       <label className="field" style={{ margin: 0 }}>
-        State
+        {/* PM 2026-12-14: "Chandigarh isnt a state. yet it is sownn in
+            state dropdown." It is a union territory, and so are seven
+            others on this list. They stay - a person in Chandigarh has to
+            be able to say so - and the control says what it actually
+            offers, with the two kinds grouped. */}
+        State or union territory
         <select
           className="select"
           value={activeState}
@@ -103,8 +108,13 @@ function StateCityPicker({ value, onValue, state, onState }: {
             if (value && stateOfCity(value) !== e.target.value) onValue("");
           }}
         >
-          <option value="" disabled>Select your state</option>
-          {ALL_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+          <option value="" disabled>Select your state or union territory</option>
+          <optgroup label="States">
+            {STATES_ONLY.map((st) => <option key={st} value={st}>{st}</option>)}
+          </optgroup>
+          <optgroup label="Union territories">
+            {UNION_TERRITORIES.map((st) => <option key={st} value={st}>{st}</option>)}
+          </optgroup>
         </select>
       </label>
       {activeState && (

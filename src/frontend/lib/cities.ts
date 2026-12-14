@@ -141,6 +141,32 @@ export const STATES_COVERED: string[] = [...new Set(CITIES.map((c) => c.state))]
    (lib/stateCities.ts) and no longer depends on a city being in the
    registry first. The registry's own states stay deduplicated above for
    anything that asks "where has Ally checked content yet". */
+/* India has 28 states and 8 union territories. Chandigarh, Delhi,
+   Puducherry, Ladakh, Lakshadweep, Jammu and Kashmir, Andaman and Nicobar
+   Islands and Dadra and Nagar Haveli and Daman and Diu are UNION
+   TERRITORIES, not states (PM report 2026-12-14: "Chandigarh isnt a
+   state. yet it is sownn in state dropdown").
+
+   They stay on the list - people live in them and move to them, and
+   dropping Chandigarh would leave a person in Chandigarh unable to say
+   where they are. What was wrong is that a control labelled "State"
+   offered them without distinction. They are named separately now, so
+   the screen can group them and label itself honestly. */
+export const STATES_ONLY: string[] = [
+  "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
+  "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand",
+  "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur",
+  "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab",
+  "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura",
+  "Uttar Pradesh", "Uttarakhand", "West Bengal",
+];
+
+export const UNION_TERRITORIES: string[] = [
+  "Andaman and Nicobar Islands", "Chandigarh",
+  "Dadra and Nagar Haveli and Daman and Diu", "Delhi",
+  "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry",
+];
+
 export const ALL_STATES: string[] = [
   "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh",
   "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand",

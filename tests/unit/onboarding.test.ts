@@ -692,10 +692,14 @@ describe("catalogue integrity", () => {
       const q = questionByKey(k)!;
       assert.equal(q.group, "private");
     }
-    /* Gender may now reach a summary when the person's own words say it,
-       so its help no longer promises "never shown" — but it still promises
-       matching-only, and the age band's help still does. */
-    assert.match(questionByKey("gender")!.help!, /matching only/i);
+    /* CHANGED 2026-12-14: the PM removed gender's help line ("Ally keeps
+       this for matching only..."), so there is no sentence left to assert
+       on. What still has to hold is the thing the line only described:
+       both questions are in the PRIVATE group and carry privateNote, and
+       the age band keeps its own promise. */
+    assert.equal(questionByKey("gender")!.help, undefined, "the line is gone, as asked");
+    assert.equal(questionByKey("gender")!.privateNote, true, "the treatment is not");
+    assert.equal(questionByKey("age_band")!.privateNote, true);
     assert.match(questionByKey("age_band")!.help!, /never shown/i);
   });
 

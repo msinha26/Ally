@@ -875,7 +875,11 @@ export const QUESTIONS: Question[] = [
        gender?": the screen asks the question in full now. */
     prompt: "What is your gender?", type: "choice",
     options: ["Woman", "Man", "Other", "Prefer not to say"],
-    help: "Ally keeps this for matching only. It reaches your summaries only if your own words say it.",
+    /* The help line is REMOVED (PM 2026-12-14). It read "Ally keeps this
+       for matching only. It reaches your summaries only if your own words
+       say it." privateNote stays true, so the screen still carries the
+       private-question treatment the other private question has; what
+       goes is only this sentence. */
     privateNote: true,
   },
   {
