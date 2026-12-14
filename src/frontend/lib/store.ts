@@ -963,7 +963,16 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       personality: p.personality
         ? `${p.personality.socialEnergy}, ${p.personality.pace} paced, ${p.personality.initiative} initiative`
         : null,
-      interests: currentUser().interests,
+      /* HER OWN WORDS ABOUT WHAT SHE LIKES, not only what she likes
+         about her home town. PM 2026-12-14: "AI MUST READ PROFILE AND
+         DECIDE WHAT TO RECOMMEND FROM THE RESULTS RETURNED FROM API."
+         users.interests is filled from native_place_likes alone, so the
+         ranker was told she liked "greenery and the quiet" and never
+         that she paints, dances or drinks green tea - the very answers
+         the PM asked it to read. The closed interest tags steer WHAT IS
+         FETCHED; these are the sentences that steer WHICH of them is
+         worth showing her. */
+      interests: [...new Set([...currentUser().interests, ...statedLikes()])],
       learnings: learned,
       likedQualities: Object.keys(signals.qualities).filter((q) => (signals.qualities[q] ?? 0) > 0),
       /* The rest of the profile that bears on where someone wants to be.
@@ -1259,6 +1268,22 @@ const HOUSEHOLD_ALL = new Set([
 function nicheOf(base: string[], added: string[]): string[] {
   const have = new Set(base);
   return [...new Set(added.filter((c) => !have.has(c)))];
+}
+
+/** What she SAID she likes or does, in her own words: what she is
+ *  passionate about, how she spends a weekend, a free evening. Split the
+ *  way native_place_likes is, so "sketching, painting and stitching"
+ *  reads as three things rather than one long phrase. */
+function statedLikes(): string[] {
+  const a = db().onboardingAnswers ?? {};
+  const raw = ["passion", "free_time", "weekends"]
+    .map((k) => a[k]?.value ?? "")
+    .filter(Boolean)
+    .join(", ");
+  return raw
+    .split(/,| and | & |;|\|/i)
+    .map((x) => x.trim().replace(/\.$/, ""))
+    .filter((x) => x.length > 1 && x.length <= 60);
 }
 
 /** The interest tags the review read from what she said she likes. */

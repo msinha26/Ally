@@ -93,3 +93,32 @@ test("the live prompt tells the model what to tag, and what not to", () => {
   assert.ok(flat.includes("NEVER FROM THE QUESTION"),
     "a question that asks about music is not somebody saying they like music");
 });
+
+/* PM 2026-12-14: "AI MUST READ PROFILE AND DECIDE WHAT TO RECOMMEND FROM
+   THE RESULTS RETURNED FROM API." The ranker is the AI call that does
+   it - it is handed the person and the candidates the places API
+   returned, and chooses the order. These pin that it is actually told
+   who she is. */
+test("the ranker is given the profile, and the candidates from the API", () => {
+  const pw = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/picksWriter.ts"), "utf8");
+  for (const told of [
+    "Their personality", "What they are interested in", "What they have liked before",
+    "What Ally has learned about them", "Who they moved with",
+  ]) assert.ok(pw.includes(told), `the ranker must be told: ${told}`);
+  assert.match(pw, /CANDIDATES, already filtered/, "and the API's own results");
+  assert.match(pw, /The figures are what the places API returned/);
+});
+
+test("what she SAID she likes reaches the ranker, not only her home-town likes", () => {
+  /* users.interests is filled from native_place_likes alone, so the
+     ranker was told she liked "greenery" and never that she paints. */
+  const store = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  const bare = store.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(bare, /interests: \[\.\.\.new Set\(\[\.\.\.currentUser\(\)\.interests, \.\.\.statedLikes\(\)\]\)\]/);
+  assert.match(bare, /function statedLikes\(\)/);
+  /* Her passion, a free evening and her weekends are all her own words. */
+  for (const k of ["passion", "free_time", "weekends"])
+    assert.ok(new RegExp(`"${k}"`).test(bare), `statedLikes must read ${k}`);
+});
