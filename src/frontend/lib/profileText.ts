@@ -455,7 +455,13 @@ function buildPublic(a: Record<string, string>): string {
   if (a.passion) bits.push(`I'm passionate about ${lc(a.passion)}.`);
 
   const personality = multi(a.meeting_people).map(shortLabel);
-  if (personality.length) bits.push(`I'd say I'm ${personality.slice(0, 2).map(lc).join(", ")}.`);
+  /* EVERY pick, like the eating line above. The slice(0, 2) here was the
+     same defect the PM reported for food on 2026-12-04 ("Neither profile
+     nor how others see captures all the food preferences"), left behind
+     on this line: a person who picked three descriptions was shown two,
+     joined by a comma as though that were all of them (PM 2026-12-14,
+     on profile-vs-summary consistency). */
+  if (personality.length) bits.push(`I'd say I'm ${personality.map(lc).join(", ")}.`);
 
   return bits.filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }

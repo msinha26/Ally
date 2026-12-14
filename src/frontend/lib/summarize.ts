@@ -119,6 +119,50 @@ function sentenceRows(text: string): string {
     .join("\n");
 }
 
+
+/** The answers that hold a LIST of things the person picked or wrote.
+ *  Naming some of one and not the rest is the defect this catches. */
+/* looking_for is deliberately NOT here. Its four themes are sentences
+   meant to be reworded - "Meeting people" is honestly summarised as
+   "company" - so a literal check would refuse every faithful paraphrase
+   and push every summary back to the deterministic text. The lists
+   below are concrete things the person named, which a summary should
+   say back in their own words or not raise at all. */
+const LIST_ANSWERS = [
+  "food_veg", "languages", "meeting_people", "absolute_nos", "passion",
+] as const;
+
+/** The items of one list answer. Multi-selects are stored " | "-joined;
+ *  a free-text answer like "sketching, painting, stitching" is a list to
+ *  a reader even though nothing joined it, so commas count too. */
+function itemsOf(value: string): string[] {
+  const parts = value.includes(" | ") ? value.split(" | ") : value.split(/,| and /i);
+  return parts
+    .map((p) => p.replace(/^(and|or)\s+/i, "").trim())
+    /* A fragment too short to recognise would match anything. */
+    .filter((p) => p.length >= 3);
+}
+
+/** The chip as a summary would say it. The personality picks are long
+ *  self-descriptions ("Social and outgoing - crowds give me energy") and
+ *  no summary repeats the half after the dash, so the label is what
+ *  counts as having named it. */
+function sayable(item: string): string {
+  return item.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase();
+}
+
+/** True when the text names SOME of a stored list and not the rest. */
+function namesPartOfAList(text: string, answers: Record<string, string>): boolean {
+  const lower = text.toLowerCase();
+  for (const key of LIST_ANSWERS) {
+    const items = itemsOf(answers[key] ?? "");
+    if (items.length < 2) continue;
+    const named = items.filter((i) => lower.includes(sayable(i)));
+    if (named.length > 0 && named.length < items.length) return true;
+  }
+  return false;
+}
+
 /** Judge a model reply. Returns the sanitized texts when every rule
     holds, or null when anything is off-spec — the caller then uses the
     deterministic composition. No repair, no partial credit. */
@@ -160,6 +204,34 @@ export function sanitizeSummaries(
       const line = `Food-wise, you're ${missing.map((l) => l.toLowerCase()).slice(0, -1).join(", ")}${missing.length > 1 ? " and " : ""}${missing[missing.length - 1].toLowerCase()}.`;
       privOut = `${privOut}\n\n${line}`.slice(0, MAX_PRIVATE);
     }
+  }
+
+  /* A LIST IS NAMED IN FULL, OR NOT NAMED AT ALL.
+     PM report 2026-12-14: the profile said "you enjoy pani puri,
+     biryani, chhat, pizza and masala dosa" and the summary said "I
+     enjoy pani puri, biryani and masala dosa" - "e.g. pizza missing
+     from summary". The same summary dropped stitching from sketching,
+     painting and stitching.
+
+     A summary is SHORTER than a profile, and leaving a topic out
+     entirely is fine. What is not fine is naming three of five and
+     joining them with "and", which reads as the whole list: the person
+     is told Ally heard something narrower than what they said.
+
+     The guard above did this for food, but only for the PRIVATE text -
+     the public one, which is what OTHER PEOPLE read, was returned
+     unchecked - and for no other list. Every stored list is checked
+     now, in both texts. The public text REFUSES rather than repairs
+     (appending would break the 300 cap, and the deterministic
+     composition already names every one), which is this file's rule:
+     no repair, no partial credit. */
+  /* privOut, not priv: the food repair above has already run, so a
+     private summary whose only gap was food has been completed rather
+     than thrown away (PM 2026-12-04, and repairing is cheap there
+     because the private text has 4000 characters to spare). Every
+     other gap, and every gap at all in the public text, is a refusal. */
+  for (const text of [privOut, pub]) {
+    if (namesPartOfAList(text, answers)) return null;
   }
 
   return { summaryPrivate: privOut, summaryPublic: pub, source: "mistral" };
