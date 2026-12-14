@@ -1,5 +1,5 @@
 import { correctSpelling } from "./spelling.ts";
-import { EATING_PREFERENCES } from "./onboarding.ts";
+import { EATING_PREFERENCES, possessiveOther } from "./onboarding.ts";
 
 /* The profile text: the answers, turned into the two summaries the review
    screen shows (and only ever natural sentences — see the note below).
@@ -281,6 +281,15 @@ const shortLabel = (o: string): string => o.split(" — ")[0];
 
 function anchorLine(a: Record<string, string>): string {
   if (!a.anchor_address) return "";
+  /* WHOSE PLACE IT IS. PM 2026-12-14, on a profile that read "You're
+     currently not working." and then "Your days usually happen around
+     MyBranch, SN Towers...": the address she gave is her FIANCE'S
+     office - the question asked for it by name - and calling it where
+     HER day happens is a claim about her she never made. The six
+     wordings below each name an owner; this one names the person she
+     told Ally about. */
+  const who = a.moved_for_who?.trim();
+  if (who) return `${possessiveOther(who)[0]!.toUpperCase()}${possessiveOther(who).slice(1)} work is at ${a.anchor_address}.`;
   if (a.moved_reason === "I moved for my studies") return `Your college is in ${a.anchor_address}.`;
   if (a.moved_reason === "I'm a homemaker, not working right now")
     return `Your spouse's or family's work or college is in ${a.anchor_address}.`;
@@ -479,8 +488,20 @@ function buildPublic(a: Record<string, string>): string {
      separator and all. The profile said it properly two lines up; only
      this one printed the raw field. */
   const areasPicked = multi(a.home_area).filter((x) => x !== "Not sure yet");
-  const area = areasPicked.length > 0
-    ? `, staying in ${proseList(areasPicked.join(" | "))}`
+  /* PM 2026-12-14: "USER CAN'T STAY IN SO MANY PLACES. USER ONLY
+     SPECIFIED PREFERRED AREA" - the summary read "staying in
+     Chanakyapuri, Dhaula Kuan, Hauz Khas, Sarojini Nagar and Vasant
+     Kunj". The question asks which areas someone is CONSIDERING, and
+     up to five answers are allowed; saying they live in all five is
+     a claim they never made. One area is where they are; several are
+     where they are looking. */
+  /* ONE area is a clause - "new to Gurugram, staying in Hauz Khas".
+     SEVERAL need a sentence of their own: dropped into the middle it
+     read "I've been in Gurugram, looking at A, B, C, D and E a while
+     now." */
+  const area = areasPicked.length === 1 ? `, staying in ${areasPicked[0]}` : "";
+  const areaSentence = areasPicked.length > 1
+    ? `I'm looking at ${proseList(areasPicked.join(" | "))}.`
     : "";
   /* The person's own city, never a typed-in one. */
   /* The same removal as the private summary above, and it matters MORE
@@ -490,6 +511,7 @@ function buildPublic(a: Record<string, string>): string {
      ALL DEFAULTS TO Bengaluru"). */
   const to = a.city?.trim() || "a new city";
   bits.push(isNew ? `I'm ${name}, new to ${to}${area}.` : `I'm ${name}, I've been in ${to}${area} a while now.`);
+  if (areaSentence) bits.push(areaSentence);
 
   const eating = multi(a.food_veg).filter((l) => !DRINK_LABELS.includes(l));
   /* PM rule 2026-12-04 ("In what others see 'I eat south indian and
@@ -497,7 +519,21 @@ function buildPublic(a: Record<string, string>): string {
      the food preferences. PLS FIX IT"): EVERY picked option is said, in
      the stored order - the old slice(0, 2) silently dropped the rest of
      what the person chose on the eating question. */
-  if (eating.length) bits.push(`I eat ${proseList(eating.join(" | ")).toLowerCase()}.`);
+  if (eating.length) {
+    /* PM 2026-12-14: "IN SUMMARY WE DON'T NEED TO SHOW LIST OF ALL
+       FAVORITE FOOD/ DRINK ITEMS. Just 2 food ueams is sufficient."
+       Ten dishes read as an inventory, not an introduction - and this
+       is the text OTHER PEOPLE see. The PROFILE still names every one;
+       a summary is meant to be shorter.
+
+       Saying "and more" matters: three of ten joined by "and" would
+       read as the whole list, which is the inconsistency the PM
+       reported on 2026-12-14 about pizza. */
+    const shown = eating.slice(0, 2);
+    const rest = eating.length - shown.length;
+    const list = proseList(shown.join(" | ")).toLowerCase();
+    bits.push(rest > 0 ? `I eat ${list}, and more besides.` : `I eat ${list}.`);
+  }
 
   const leisure = a.weekends || a.free_time || (a.about_you ? leisureFromAbout(a.about_you) : "");
   if (leisure) {

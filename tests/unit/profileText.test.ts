@@ -140,13 +140,22 @@ describe("the drink is said once, never twice", () => {
      thai. ' is written. Neither profile nor how others see captures all
      the food preferences. PLS FIX IT"): the old slice(0, 2) capped the
      public eating line at two options and silently dropped the rest. */
-  test("the public summary says EVERY eating preference the person picked", () => {
+  test("the public summary names two, and SAYS there are more", () => {
+    /* SUPERSEDED 2026-12-14: "IN SUMMARY WE DON'T NEED TO SHOW LIST OF
+       ALL FAVORITE FOOD/ DRINK ITEMS. Just 2 food ueams is sufficient."
+       Ten dishes read as an inventory in the text other people see.
+
+       The 2026-12-04 rule this replaces was about a SILENT cut - the
+       old slice(0, 2) dropped the rest with nothing to show for it, so
+       two of ten read as the whole list. "and more besides" is what
+       settles the two instructions: shorter, and still not a claim
+       that this is everything. The PROFILE still names every one. */
     const a = {
       name: "Meha", is_new: "Yes, I'm new here",
       food_veg: "South Indian | North Indian | Thai | Continental",
     };
     const pub = buildPublic(a as never);
-    assert.ok(pub.endsWith("I eat south indian, north indian, thai and continental."), pub);
+    assert.ok(pub.endsWith("I eat south indian and north indian, and more besides."), pub);
   });
 
   test("the public summary's eating line carries no drink either", () => {

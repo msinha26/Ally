@@ -576,6 +576,14 @@ export function sanitizeExtracted(
     const code = MOVED_REASON_CODE[v];
     if (code) out.moved_reason = code;
   }
+  if (!answers.open_to_meet_note) {
+    const v = clean(r.open_to_meet_note, 120);
+    if (v) out.open_to_meet_note = v;
+  }
+  if (!answers.marital_note) {
+    const v = clean(r.marital_note, 80);
+    if (v) out.marital_note = v;
+  }
   if (!answers.interest_places) {
     const raw = r.interest_places;
     const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
@@ -870,7 +878,11 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   }
   if (extracted.languages) add("languages", `You speak ${list(extracted.languages)}.`);
   /* "Prefer not to say" is a choice, not a fact to read back. */
-  if (extracted.marital_status && extracted.marital_status !== "Prefer not to say")
+  if (extracted.marital_note)
+    /* Her own words win over the chip: "single but committed" is not
+       "single" (PM 2026-12-14). */
+    add("marital_status", `On being single or married, you said ${inTheirWords(extracted.marital_note)}.`);
+  else if (extracted.marital_status && extracted.marital_status !== "Prefer not to say")
     add("marital_status", `You're ${extracted.marital_status.toLowerCase()}.`);
   if (extracted.occupation) {
     const roles = extracted.occupation.split(MULTI_SEP).filter(Boolean)
@@ -885,7 +897,11 @@ export function notedLines(extracted: Partial<Answers>): string[] {
        could have been anybody's (PM report 2026-12-14). */
     const who = /women/i.test(extracted.open_to_meet) ? ", preferably women"
       : /men/i.test(extracted.open_to_meet) ? ", preferably men" : "";
-    add("open_to_meet", `You're open to finding company for everyday things${who}.`);
+    /* What she ASKED FOR, when she asked for something: the chips only
+       ever carried the yes (PM 2026-12-14). */
+    add("open_to_meet", extracted.open_to_meet_note
+      ? `On who you'd like to meet, you said ${inTheirWords(extracted.open_to_meet_note)}.`
+      : `You're open to finding company for everyday things${who}.`);
   }
   if (extracted.moved_reason && !extracted.moved_for_who) {
     /* "other" says nothing worth reading back, so it says nothing.

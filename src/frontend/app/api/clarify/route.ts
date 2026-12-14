@@ -301,6 +301,29 @@ function extractionSchema(areaNames: string[]) {
           type: ["string", "null"],
           description: "The most they would spend at a time on food or coffee, digits only, only if the answer says an amount. Null otherwise.",
         },
+        open_to_meet_note: {
+          type: ["string", "null"],
+          /* PM 2026-12-14, twice: "User had said she is open to meeting
+             someone who can help her find job. BUT summary shows an
+             incorrect info." The chips answer WHETHER and (sometimes)
+             which gender; what she actually asked for - someone mature,
+             someone who can help with interviews - had nowhere to go,
+             so the only part of her answer Ally kept was the yes. */
+          description:
+            "WHO they would like to meet, in their own words, when the answer says more "
+            + "than yes or no (\"someone who can guide me through interviews\", \"people "
+            + "my age\"). Null when the answer is a plain yes or no.",
+        },
+        marital_note: {
+          type: ["string", "null"],
+          /* PM 2026-12-14: "User said she is single but committed. BUT
+             summary says you are single." Three chips, and hers was
+             two-thirds of one. */
+          description:
+            "What they said about being single or married, in their own words, when it is "
+            + "more than the bare status (\"single but committed\", \"married, long "
+            + "distance\"). Null when the answer is just single or married.",
+        },
         open_to_meet: {
           type: ["string", "null"], enum: [...chipsOf("open_to_meet"), null],
           description:
@@ -493,6 +516,7 @@ function extractionSchema(areaNames: string[]) {
            the notice has a line for it, and the model simply never
            emits it. Every property is required; "not said" is null. */
         "moved_for_who", "occupation_grounds", "household_needs", "interest_places",
+        "open_to_meet_note", "marital_note",
         "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
         "anchor_nearer", "anchor_address", "occupation", "spend_max",
         "open_to_meet", "checkin_ok", "helper_role",

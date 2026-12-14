@@ -1431,7 +1431,18 @@ export default function OnboardingPage() {
                   className="input"
                   inputMode={q.type === "money" ? "numeric" : "text"}
                   value={current}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(e) => {
+                    /* PM 2026-12-14: "ONLY DIGITS MUST BE ALLOWED. NO
+                       ALBPHABET AND NO SPECIAL CHARACTER SHOULD BE
+                       ALLOWED WHEN USER IS TYPING." The box took
+                       anything and told them off afterwards -
+                       "8880mmmmmmmmmmmm777@$$$" sat there under a
+                       warning. A rule that can only be broken and then
+                       reported is worse than one that cannot be broken:
+                       the letters never land. */
+                    const v = e.target.value;
+                    setDraft(q.type === "money" ? v.replace(/[^0-9]/g, "") : v);
+                  }}
                   aria-label={q.type === "money" ? `${prompt} — in rupees` : prompt}
                   style={q.type === "money" ? { paddingLeft: 26 } : undefined}
                 />

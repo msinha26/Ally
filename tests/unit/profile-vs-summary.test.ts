@@ -34,7 +34,10 @@ const summary = () => buildPublic(HERS);
 test("the summary does not print the stored separator", () => {
   /* It read "staying in Dawrpui Vengthar | Mission Veng". */
   assert.ok(!summary().includes(" | "), summary());
-  assert.match(summary(), /staying in Dawrpui Vengthar and Mission Veng/);
+  /* CHANGED 2026-12-14: several areas are where someone is LOOKING,
+     not where they live - "USER CAN'T STAY IN SO MANY PLACES. USER ONLY
+     SPECIFIED PREFERRED AREA". One area still reads "staying in". */
+  assert.match(summary(), /I'm looking at Dawrpui Vengthar and Mission Veng\./);
 });
 
 test("an activity is not a job title - no stray article", () => {
