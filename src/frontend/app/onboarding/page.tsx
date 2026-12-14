@@ -446,6 +446,53 @@ export default function OnboardingPage() {
     [guided, answers],
   );
 
+  /* THE STARTERS ARE ALLY'S WORDS, NOT THE PERSON'S.
+     PM 2026-12-14, verbatim: "ENSURE THAT USER CANT DELETE / EDIT ANY OF
+     THE SENTENCE STARTERS GIVEN MY SYSTEM. HE CAN ONLY DELETE OR EDIT
+     TEXT THAT HE ENTERED AFTER 3 DOTS ..."
+
+     The box is one plain textarea, so until now every character in it was
+     the person's to change - the number, Ally's sentence and the three
+     dots included. A starter edited away is a question the review can no
+     longer recognise, and a number deleted silently renumbers the rest.
+
+     NOTE this also supersedes the earlier reading of the three dots
+     ("the person either types after or deletes and replaces", 2026-12-13):
+     the dots are part of the starter now, and are protected with it.
+
+     Each revealed line must still begin with its own starter, exactly.
+     Everything after it is the person's, to write, edit or delete
+     freely - as is any line past the last one revealed. */
+  const guidedPrefixes = useCallback(
+    () => starters.slice(0, revealed).map((c, i) => guidedLine(i, c.seed)),
+    [starters, revealed, guidedLine],
+  );
+
+  const keepsStarters = useCallback((next: string) => {
+    const want = guidedPrefixes();
+    const lines = next.split("\n");
+    if (lines.length < want.length) return false;
+    return want.every((pre, i) => lines[i]!.startsWith(pre));
+  }, [guidedPrefixes]);
+
+  /* Where the caret may sit on a refused edit: never inside a starter,
+     so a held-down backspace rests at the first character the person
+     owns instead of fighting the guard. */
+  const clampCaret = useCallback((text: string, pos: number) => {
+    const want = guidedPrefixes();
+    const lines = text.split("\n");
+    let at = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      const end = at + lines[i]!.length;
+      if (pos <= end) {
+        const floor = i < want.length ? Math.min(at + want[i]!.length, end) : at;
+        return Math.max(pos, floor);
+      }
+      at = end + 1;
+    }
+    return text.length;
+  }, [guidedPrefixes]);
+
   /* The guided screen's own progress. A line counts as answered when
      something follows its three dots - which is the same test the
      sequence itself uses to decide whether to move on. */
@@ -1458,7 +1505,28 @@ export default function OnboardingPage() {
                     lineHeight: guided ? 1.7 : undefined,
                   }}
                   value={current}
-                  onChange={(e) => { lastInputAt.current = Date.now(); setDraft(e.target.value); }}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    /* An edit that would change one of Ally's starters is
+                       refused outright (PM 2026-12-14). The animation is
+                       exempt: typing.current is true only while Ally is
+                       writing the next starter itself. */
+                    if (guided && !typing.current && !keepsStarters(next)) {
+                      /* The textarea is controlled, so refusing by simply
+                         not calling setDraft would leave the DOM holding
+                         the edit - React re-renders nothing when state
+                         does not change. The node is put back by hand,
+                         and the caret lands on the first character the
+                         person actually owns. */
+                      const el = e.currentTarget;
+                      const want = clampCaret(current, el.selectionStart);
+                      el.value = current;
+                      el.setSelectionRange(want, want);
+                      return;
+                    }
+                    lastInputAt.current = Date.now();
+                    setDraft(next);
+                  }}
                   aria-label={prompt}
                   placeholder={guided ? "" : "Type your answer"}
                 />

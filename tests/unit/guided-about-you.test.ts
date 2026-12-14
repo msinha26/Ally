@@ -157,7 +157,18 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
   });
 
   test("typing into the box also resets the wait", () => {
-    assert.ok(PAGE.includes("onChange={(e) => { lastInputAt.current = Date.now(); setDraft(e.target.value); }}"));
+    /* Pinned as BEHAVIOUR, not as one spelling: the handler grew a guard
+       on 2026-12-14 ("USER CANT DELETE / EDIT ANY OF THE SENTENCE
+       STARTERS"), so the old single-line form no longer exists. What
+       must hold is that an accepted edit stamps the idle clock and
+       stores the text. */
+    /* The GUIDED box specifically - the page has more than one textarea,
+       and only this one carries the starter guard. */
+    const handler = /onChange=\{\(e\) => \{(?:(?!onChange)[\s\S])*?keepsStarters[\s\S]*?\n                  \}\}/.exec(PAGE)?.[0] ?? "";
+    assert.ok(handler, "the guided box's change handler must be findable");
+    assert.ok(handler.includes("lastInputAt.current = Date.now()"),
+      "typing must reset the wait before the next sentence appears");
+    assert.ok(handler.includes("setDraft(next)"), "and the text must be stored");
   });
 
   test("the box grows and keeps the newest line in view", () => {

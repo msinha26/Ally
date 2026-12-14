@@ -104,6 +104,26 @@ export function check(src: string): string | null {
         if (ch === "{") {
           let d = 1; let e = k + 1;
           while (e < n && d) {
+            /* COMMENTS FIRST. Found 2026-12-14: a block comment inside an
+               attribute expression containing an apostrophe ("Ally's")
+               made the scanner below treat that apostrophe as the start
+               of a string, swallow the rest of the expression looking for
+               its close, and report a bogus "close ')' but inside JSX
+               tag". The real TypeScript parser said the file was clean,
+               so this was a FALSE POSITIVE that still failed the build -
+               the one failure mode a predev guard must not have. The tag
+               scanner above already skipped comments; this one did not. */
+            if (src[e] === "/" && src[e + 1] === "*") {
+              const close = src.indexOf("*/", e + 2);
+              if (close === -1) { e = n; break; }
+              line += src.slice(e, close).split("\n").length - 1;
+              e = close + 2; continue;
+            }
+            if (src[e] === "/" && src[e + 1] === "/") {
+              const nl = src.indexOf("\n", e);
+              if (nl === -1) { e = n; break; }
+              e = nl; continue;
+            }
             if (src[e] === "{") d += 1;
             else if (src[e] === "}") d -= 1;
             else if (src[e] === "\n") line += 1;
