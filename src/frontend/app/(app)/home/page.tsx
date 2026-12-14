@@ -27,8 +27,7 @@ import {
   currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
   selectedAreasFromAnchor,
   isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
-  searchAreaId,
-} from "@/lib/store";
+  searchAreaId, selectedAreaId } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
@@ -149,9 +148,14 @@ export default async function HomePage({
               <span style={{ paddingTop: 9 }}>near</span>
               <AreaSelect
                 areas={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
-                current={searchAreaId()}
+                /* The DROPDOWN's own value, not the curation area: a
+                   landmark or a shared position sets an area to curate
+                   on, but neither was chosen in this control, and
+                   showing one here would claim it was (PM 2026-12-14). */
+                current={selectedAreaId()}
                 homeAreaId={me.homeAreaId}
                 landmark={me.searchLandmark}
+                landmarkPlaced={!me.searchLandmark || !!me.searchAreaId}
                 cityName={cityName}
               />
             </span>

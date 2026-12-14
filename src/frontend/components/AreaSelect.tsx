@@ -24,16 +24,22 @@ import {
 } from "@/lib/actions";
 
 export function AreaSelect({
-  areas, current, homeAreaId, landmark, cityName,
+  areas, current, homeAreaId, landmark, landmarkPlaced = true, cityName,
 }: {
   areas: Array<{ id: string; name: string }>;
   current: string;
   homeAreaId: string | null;
   landmark: string | null;
+  /** Whether that landmark could be placed on the map. A landmark Ally
+   *  cannot place curates nothing, and the screen has to say which of
+   *  the two happened - "nothing nearby fits" and "we could not find
+   *  that place" are different answers (PM 2026-12-14). */
+  landmarkPlaced?: boolean;
   /** The active city, so an empty area list can be named, not hidden. */
   cityName?: string;
 }) {
   const areaFormRef = useRef<HTMLFormElement>(null);
+  const landmarkRef = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -49,6 +55,11 @@ export function AreaSelect({
 
   function useMyLocation() {
     setProblem(null);
+    /* PM 2026-12-14: "If user selects current location ... the landmark
+       value entered must be removed from the textbox." Cleared here as
+       well as on the server, so the box empties the moment the person
+       asks rather than after the round trip. */
+    if (landmarkRef.current) landmarkRef.current.value = "";
     if (!("geolocation" in navigator)) {
       setProblem("This browser can't share a location.");
       return;
@@ -97,7 +108,13 @@ export function AreaSelect({
                 and showed an empty rail underneath. A placeholder makes
                 the empty state say what it is, and makes the person's own
                 pick visibly replace it. */}
-            {chosen === "" && <option value="">Choose an area</option>}
+            {/* Always present, and selectable: the person must be able to
+                go BACK to nothing chosen, and after a landmark or a
+                position this is what the control shows (PM 2026-12-14:
+                "if user enters landmark, or tabs to ... fetch current
+                location, then area selection in dropdown must default to
+                'not selected'"). */}
+            <option value="">Choose an area</option>
             {homeAreaId && <option value="home">Use my home area</option>}
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             {areas.length === 0 && !homeAreaId && (
@@ -119,6 +136,7 @@ export function AreaSelect({
           <input
             id="search-landmark"
             name="landmark"
+            ref={landmarkRef}
             className="input"
             list="landmark-options"
             key={landmark ?? ""}
@@ -131,6 +149,12 @@ export function AreaSelect({
             onBlur={(e) => {
               if (e.target.value !== (landmark ?? "")) e.currentTarget.form?.requestSubmit();
             }}
+            /* PM 2026-12-14: "If user selects landmark, then current
+               location (if fetched) should be reset." Typing here makes
+               the landmark the live origin, so the dropdown goes back to
+               nothing chosen straight away - the server does the same
+               when the label saves. */
+            onInput={() => { if (chosen !== "") setChosen(""); }}
             style={{
               minHeight: 36, width: 200, fontSize: 12, borderRadius: 999,
               padding: "0 12px", borderColor: "var(--border)",
@@ -167,6 +191,11 @@ export function AreaSelect({
       ) : problem ? (
         <span role="alert" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
           {problem} Pick an area above instead.
+        </span>
+      ) : landmark && !landmarkPlaced ? (
+        <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
+          Ally couldn&apos;t find {landmark} on the map, so there&apos;s nothing to curate
+          around it yet. Pick an area above, or try a nearby landmark.
         </span>
       ) : landmark ? (
         <span className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>

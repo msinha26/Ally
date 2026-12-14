@@ -59,6 +59,7 @@ const base = {
   /** Nobody has moved their search area yet, so everyone searches from home. */
   searchAreaId: null as string | null,
   searchLandmark: null as string | null,
+  searchOrigin: null as "area" | "landmark" | "position" | null,
 };
 
 /* The demo credentials. Shown on the login screen, because a build whose

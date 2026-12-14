@@ -286,17 +286,47 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number) 
   await requireUser();
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   const { areaId, outsideCity } = await store.resolvePosition({ lat, lng });
-  /* Ally is in Bengaluru only. Quietly snapping a Mumbai position to the
-     nearest Bengaluru neighbourhood would curate the wrong city. */
+  /* Quietly snapping a position in another city to the nearest
+     neighbourhood here would curate the wrong city. */
   if (outsideCity || !areaId) redirect("/home?location=outside");
-  store.setSearchArea(areaId);
+  /* PM 2026-12-14: "If user selects current location ... then area
+     dropdown must default to not selected, and landmark value entered
+     must be removed from the textbox." setSearchFromPosition does both,
+     and curates from the resolved area. */
+  store.setSearchFromPosition(areaId);
   revalidatePath("/home");
 }
 
-/** Item 45. A label, capped and trimmed in the store. */
+/** Item 45, and no longer only a label.
+ *
+ *  PM 2026-12-14: "When user entered landmark - tibet road, AI must
+ *  display the curated recommendation by analysing user information
+ *  (profile, likes, etc) and list of AREAS, events etc fetched by the
+ *  API for the landmark. Currently, no curation is fetched when user
+ *  enters landmark."
+ *
+ *  It was a caption: it moved nothing, so a person who typed a landmark
+ *  and had picked no area was curated for nowhere and shown an empty
+ *  rail. The landmark is resolved to one of the city's areas now - the
+ *  same resolution a shared position gets, and with the same control:
+ *  the point is used once to find the area and dropped, never returned
+ *  and never stored (PRD 10.3, R-08). Curation then runs on that area
+ *  with the person's profile and feedback, as it does for any area.
+ *
+ *  A landmark nothing can place keeps the words (they are the person's)
+ *  and curates nothing, and the screen says it could not place it -
+ *  rather than silently curating somewhere they did not ask about. */
 export async function setSearchLandmarkAction(formData: FormData) {
   await requireUser();
-  store.setSearchLandmark(String(formData.get("landmark") ?? ""));
+  const text = String(formData.get("landmark") ?? "").trim();
+  if (!text) {
+    /* Cleared the box: back to no origin at all, not to a stale area. */
+    store.setSearchFromLandmark("", null);
+    revalidatePath("/home");
+    return;
+  }
+  const { areaId } = await store.resolveLandmark(text);
+  store.setSearchFromLandmark(text, areaId);
   revalidatePath("/home");
 }
 

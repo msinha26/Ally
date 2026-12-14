@@ -110,10 +110,19 @@ export interface User {
   /** The area Curated for you, Essentials and the next question all search.
       null means fall back to the home area (item 5). */
   searchAreaId: string | null;
-  /** The nearest landmark, as the person typed it (item 45). A LABEL, not a
-      position: Ally has no coordinate for free text, so this never moves a
-      stated distance. Capped so it cannot become an address field. */
+  /** The nearest landmark, as the person typed it (item 45). Capped so it
+      cannot become an address field, and still never a stored position:
+      it is resolved to an AREA once (geocoding.forwardToArea) and the
+      point is dropped, exactly as a shared location is. */
   searchLandmark: string | null;
+  /** WHICH of the three controls set the search, so the other two can show
+      as unset. PM 2026-12-14: "At any time, user do any of the 3 - select
+      area from dropdown or enter landmark or select so that browser
+      fetches current location", and each one clears the others. The
+      resolved area still lives in searchAreaId and still drives curation;
+      this only says where it came from, so the dropdown reads "Choose an
+      area" when the person chose a landmark or their position instead. */
+  searchOrigin: "area" | "landmark" | "position" | null;
   status: UserStatus;
   memberKind: MemberKind;
   staffRole: StaffRole | null;

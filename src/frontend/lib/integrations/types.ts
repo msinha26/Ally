@@ -91,6 +91,29 @@ export interface GeocodingClient {
         Mumbai without mentioning it. */
     outsideCity: boolean;
   }>;
+
+  /**
+   * GET maps/api/geocode/json?address=…
+   *
+   * A LANDMARK the person typed ("Tibet Road"), resolved to an area the
+   * same way a position is. PM 2026-12-14: "When user entered landmark -
+   * tibet road, AI must display the curated recommendation ... Currently,
+   * no curation is fetched when user enters landmark." The landmark was a
+   * caption and nothing else, so it moved nothing.
+   *
+   * Returns an AREA, and the same shape reverseToArea does: the point
+   * Google answers with is used once, to find the area, and dropped. The
+   * return type has no coordinate in it, which is the control (PRD 10.3,
+   * R-08) - a typed landmark must not become a stored position any more
+   * than a shared one does.
+   */
+  forwardToArea(text: string, cityName: string): Promise<{
+    areaId: string | null;
+    areaName: string | null;
+    /** Nothing on the map answered to that name. */
+    notFound: boolean;
+    outsideCity: boolean;
+  }>;
 }
 
 /* ------------------------------------------------------------------ routes -- */

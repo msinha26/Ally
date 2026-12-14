@@ -1088,6 +1088,14 @@ export function searchAreaId(): string {
      who has not set one has none, and the surfaces say so; onboarding sets
      a home area before Home ever renders. */
   const me = currentUser();
+  /* A landmark or a shared position that could NOT be placed falls back
+     to nothing, never to the home area. Falling back would curate the
+     home area while the screen still said "Tibet Road" - Ally answering
+     a question the person did not ask and labelling it with the one
+     they did (PM 2026-12-14). The screen says it could not place it
+     instead. */
+  if ((me.searchOrigin === "landmark" || me.searchOrigin === "position") && !me.searchAreaId)
+    return "";
   return me.searchAreaId ?? me.homeAreaId ?? "";
 }
 
@@ -1108,11 +1116,64 @@ export function setSearchLandmark(text: string | null): void {
   currentUser().searchLandmark = t.length > 0 ? t : null;
 }
 
+/* THE THREE WAYS TO SAY WHERE, AND ONLY ONE AT A TIME.
+   PM 2026-12-14: "At any time, user do any of the 3 - select area from
+   dropdown or enter landmark or select so that browser fetches current
+   location. If user selects landmark, then current location (if
+   fetched) should be reset. If user selects current location then area
+   dropdown must default to not selected, and landmark value entered
+   must be removed from the textbox."
+
+   All three end in the same place - an area id that curation runs on -
+   so what has to be tracked is which one the person used, and the other
+   two are cleared. */
+
+/** A typed landmark, already resolved to one of the city's areas. The
+ *  area drives curation; the dropdown still shows nothing chosen,
+ *  because the person did not choose from it. */
+export function setSearchFromLandmark(text: string, areaId: string | null): void {
+  const me = currentUser();
+  const t = text.trim().slice(0, SEARCH_LANDMARK_MAX);
+  me.searchLandmark = t.length > 0 ? t : null;
+  me.searchOrigin = t.length > 0 ? "landmark" : null;
+  me.searchAreaId = areaId;
+  refreshForYou();
+}
+
+/** The browser's position, resolved to an area. Clears the landmark box
+ *  and leaves the dropdown unset. */
+export function setSearchFromPosition(areaId: string | null): void {
+  const me = currentUser();
+  me.searchLandmark = null;
+  me.searchOrigin = areaId ? "position" : null;
+  me.searchAreaId = areaId;
+  refreshForYou();
+}
+
+/** What the AREA DROPDOWN shows. Empty unless the person actually picked
+ *  from it - a landmark or a position sets an area to curate on, but
+ *  neither is a choice made in that control, and showing one there would
+ *  claim they had picked it. */
+export function selectedAreaId(): string {
+  const me = currentUser();
+  if (me.searchOrigin === "landmark" || me.searchOrigin === "position") return "";
+  return me.searchAreaId ?? me.homeAreaId ?? "";
+}
+
+/** Which control set the search, for the screen to label honestly. */
+export function searchOrigin(): "area" | "landmark" | "position" | null {
+  return currentUser().searchOrigin ?? null;
+}
+
 /** null means "use my home area". */
 export function setSearchArea(areaId: string | null): void {
   /* A landmark belongs to the area it was typed for. Keeping it across a
-     change would caption the new area with the old one's landmark. */
-  if (currentUser().searchAreaId !== areaId) currentUser().searchLandmark = null;
+     change would caption the new area with the old one's landmark.
+     PM 2026-12-14: picking from the dropdown is one of the three ways to
+     say where, so it clears the other two outright - not only when the
+     area id happens to differ. */
+  currentUser().searchLandmark = null;
+  currentUser().searchOrigin = areaId ? "area" : null;
   currentUser().searchAreaId = areaId;
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
@@ -1397,6 +1458,16 @@ export function savedPicks(): Pick[] {
  * is Google's reverse geocode, matched against Ally's own areas; without one
  * it is the nearest seeded centroid. Either way only an area id is kept.
  */
+/** A typed landmark, resolved to one of the city's areas. The point the
+ *  map answers with is used once, inside the client, and dropped - this
+ *  returns an area, never a coordinate (PRD 10.3, R-08). */
+export async function resolveLandmark(
+  text: string,
+): Promise<{ areaId: string | null; areaName: string | null; notFound: boolean; outsideCity: boolean }> {
+  const city = cities.cityById(areas.activeCity())?.name ?? "";
+  return geocodingClient().forwardToArea(text, city);
+}
+
 export async function resolvePosition(
   point: { lat: number; lng: number },
 ): Promise<{ areaId: string | null; areaName: string | null; outsideCity: boolean }> {

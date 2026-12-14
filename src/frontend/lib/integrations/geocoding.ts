@@ -62,9 +62,58 @@ function resolve(point: { lat: number; lng: number }): {
   return { areaId: r.area.id, areaName: r.area.name, outsideCity: false };
 }
 
+
+/* A LANDMARK the person typed, resolved to one of the city's areas.
+   PM 2026-12-14: "When user entered landmark - tibet road, AI must
+   display the curated recommendation by analysing user information
+   (profile, likes, etc) and list of AREAS, events etc fetched by the
+   API for the landmark. Currently, no curation is fetched when user
+   enters landmark."
+
+   WITHOUT A KEY there is still an honest answer, and it is not a
+   coordinate: the typed text is matched against the city's own runtime
+   area names. "Tibet Road, Gangtok" does not name an area, so it
+   resolves to nothing and the screen says so - which is the truth, not
+   a silent empty rail. With a key, Google places the landmark and the
+   point is used once to find the area and then dropped. */
+function byName(text: string): { areaId: string; areaName: string } | null {
+  const t = text.trim().toLowerCase();
+  if (t.length < 3) return null;
+  const list = areas.areasSnapshot();
+  /* The longest area name contained in the text wins, so "near HSR
+     Layout 5th sector" resolves to HSR Layout rather than to a shorter
+     name that happens to appear inside it. */
+  let best: { areaId: string; areaName: string; len: number } | null = null;
+  for (const a of list) {
+    const n = a.name.trim().toLowerCase();
+    if (n.length >= 3 && t.includes(n) && (!best || n.length > best.len))
+      best = { areaId: a.id, areaName: a.name, len: n.length };
+  }
+  return best ? { areaId: best.areaId, areaName: best.areaName } : null;
+}
+
+/** The point Google answers with, used once and dropped. */
+function pointOf(body: unknown): { lat: number; lng: number } | null {
+  const loc = (body as { results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } } }> })
+    ?.results?.[0]?.geometry?.location;
+  return typeof loc?.lat === "number" && typeof loc?.lng === "number"
+    ? { lat: loc.lat, lng: loc.lng }
+    : null;
+}
+
+function forwardWithoutKey(text: string) {
+  const hit = byName(text);
+  return hit
+    ? { areaId: hit.areaId, areaName: hit.areaName, notFound: false, outsideCity: false }
+    : { areaId: null, areaName: null, notFound: true, outsideCity: false };
+}
+
 const stub: GeocodingClient = {
   async reverseToArea(point) {
     return resolve(point);
+  },
+  async forwardToArea(text) {
+    return forwardWithoutKey(text);
   },
 };
 
@@ -90,6 +139,38 @@ function live(key: string): GeocodingClient {
       if (a) return { areaId: a.id, areaName: a.name, outsideCity: false };
       return resolve(point);
     },
+
+    async forwardToArea(text, cityName) {
+      const q = [text, cityName, "India"].filter(Boolean).join(", ");
+      const url = "https://maps.googleapis.com/maps/api/geocode/json"
+        + `?address=${encodeURIComponent(q)}&region=in&key=${encodeURIComponent(key)}`;
+      let body: unknown;
+      try {
+        const res = await fetch(url);
+        /* Google down, key refused, quota: not the person's fault, so the
+           name match answers rather than telling them their landmark does
+           not exist. */
+        if (!res.ok) return forwardWithoutKey(text);
+        body = await res.json();
+      } catch {
+        return forwardWithoutKey(text);
+      }
+      const status = (body as { status?: string }).status;
+      if (status === "ZERO_RESULTS") return { areaId: null, areaName: null, notFound: true, outsideCity: false };
+      if (status !== "OK") return forwardWithoutKey(text);
+
+      /* Google's own named area first, when Ally covers it. */
+      const name = matchAreaName(body);
+      const a = name ? areas.areaByName(name) : undefined;
+      if (a) return { areaId: a.id, areaName: a.name, notFound: false, outsideCity: false };
+
+      /* Otherwise the point, used once to find the nearest area Ally
+         covers, and then dropped - it is never returned or stored. */
+      const point = pointOf(body);
+      if (!point) return forwardWithoutKey(text);
+      const r = resolve(point);
+      return { areaId: r.areaId, areaName: r.areaName, notFound: false, outsideCity: r.outsideCity };
+    },
   };
 }
 
@@ -109,6 +190,9 @@ export const seedBackedGeocodingStubForTests: GeocodingClient = stub;
 const notConfigured: GeocodingClient = {
   async reverseToArea(point) {
     return resolve(point);
+  },
+  async forwardToArea(text) {
+    return forwardWithoutKey(text);
   },
 };
 
