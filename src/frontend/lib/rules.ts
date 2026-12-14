@@ -59,6 +59,25 @@ export const NEARBY_RADIUS_KM = 5;
  */
 export const LANDMARK_RADIUS_KM = 10;
 
+/**
+ * THE TWO LISTS, as the PM named them (2026-12-14, verbatim): essentials
+ * are "STORS, HOSPITALS, CLINICS, PARK, SCHOOLS, COLLEGES, SALON" and
+ * non-essentials "MALLS, CAFES, EATERIES ETS".
+ *
+ * Fixed rules, in code, never in a prompt (constitution 6): WHAT IS
+ * FETCHED is decided here, and the model only ever chooses among what
+ * came back. Groceries, pharmacy and transport stay in the essential
+ * list - they were already there and are plainly essential; the PM's
+ * list adds to it rather than cutting it down.
+ */
+export const ESSENTIAL_CATEGORIES = [
+  "store", "grocery", "pharmacy", "hospital", "clinic",
+  "park", "school", "college", "salon", "transport",
+];
+
+/** "ETS" is the PM's et cetera: the taste-led categories join these. */
+export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant"];
+
 /** The commute a person is offered by default when they said they want to
  *  live near the office or college (PM 2026-12-09: "would a max distance of
  *  10 km be fine to commute?"), and the cap on what the housing panel may

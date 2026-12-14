@@ -52,6 +52,18 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   pharmacy: ["pharmacy"],
   salon: ["hair_salon", "beauty_salon"],
   transport: ["transit_station"],
+  /* PM 2026-12-14, naming the two lists outright: essentials are
+     "STORS, HOSPITALS, CLINICS, PARK, SCHOOLS, COLLEGES, SALON" and
+     non-essentials "MALLS, CAFES, EATERIES ETS". Six of those had no
+     word in Ally's vocabulary at all, so they could never be asked
+     for however the question was phrased. */
+  store: ["store", "department_store", "convenience_store"],
+  hospital: ["hospital"],
+  clinic: ["doctor", "medical_lab"],
+  school: ["primary_school", "school", "secondary_school"],
+  college: ["university"],
+  mall: ["shopping_mall"],
+  eatery: ["restaurant", "meal_takeaway"],
 };
 
 export function toGoogleTypes(categories: string[]): string[] {

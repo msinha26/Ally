@@ -378,6 +378,20 @@ export interface AllyRequest {
   answer: Array<{ text: string; source: Source }> | null;
   picks: Pick[];
   createdAt: string;
+  /** WHAT TO FETCH, stated outright rather than guessed from the wording.
+   *  Home's rails set this (rules.ESSENTIAL_CATEGORIES /
+   *  NON_ESSENTIAL_CATEGORIES); a typed question leaves it unset and the
+   *  kinds are read from the words, as before. */
+  categories?: string[];
+  /** Whether to search for events as well. Also stated rather than
+   *  guessed: it used to be a keyword test on questionText, so Home's
+   *  own rails - whose wording nobody chose with that regex in mind -
+   *  never fetched an event at all (PM 2026-12-14). */
+  wantsEvents?: boolean;
+  /** Whether the person's own taste may ADD kinds to `categories`. True
+   *  for "You might like to explore these", false for the essentials -
+   *  a hospital is a hospital whatever anyone likes. */
+  widenByTaste?: boolean;
 }
 
 export interface RequestNotification {

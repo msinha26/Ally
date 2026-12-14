@@ -184,7 +184,9 @@ describe("Home does not offer the same thing three times", () => {
     /* PM 2026-12-07: "Ask locals at the bottom should not be shown because
        we are already showing 2 ask locals, 1 per section above." An empty
        rail's own empty state carries "Ask locals instead". */
-    assert.match(HOME, /\{\(basics\.length > 0 \|\| picks\.length > 0\) && \(/);
+    /* THREE rails since 2026-12-14 (Essentials, "You might like to
+       explore these", Events), so the stand-down reads all three. */
+    assert.match(HOME, /\{\(basics\.length > 0 \|\| picks\.length > 0 \|\| events\.length > 0\) && \(/);
   });
 
   test("but it survives when there are picks, or Home cannot ask at all", () => {

@@ -49,12 +49,16 @@ test("the CTA still carries the recommended-items question and the consent note"
 });
 
 test("the empty rails still offer Ask locals instead, and the CTA still stands down when they do", () => {
+  /* THREE rails since 2026-12-14, not two: the PM named Essentials,
+     "You might like to explore these" and Events. Each keeps its own
+     empty-state offer, and the CTA still stands down when they are all
+     empty so the offer is never stacked on top of them. */
   const empties = (homePage.match(/label: "Ask locals instead"/g) ?? []).length;
-  if (empties !== 2)
+  if (empties !== 3)
     throw new Error(
-      `expected the two curated rails to keep their empty-state offers, found ${empties}`,
+      `expected the three curated rails to keep their empty-state offers, found ${empties}`,
     );
-  if (!homePage.includes("(basics.length > 0 || picks.length > 0) && ("))
+  if (!homePage.includes("(basics.length > 0 || picks.length > 0 || events.length > 0) && ("))
     throw new Error("the CTA condition was removed: it must not stack on the empty-state offers");
 });
 

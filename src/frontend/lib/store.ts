@@ -744,8 +744,19 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     likedPlaces: likedPlaces(),
   });
 
-  const asked = categoriesFor(req.questionText);
-  const wantedCats = asked.length > 0 ? asked : taste.defaultCategories(signals);
+  /* STATED first, read from the words second. Home's rails name the two
+     lists the PM named (2026-12-14); a typed question still has its
+     kinds read from its wording, and a question that names none falls
+     to the person's own taste. */
+  const asked = req.categories ?? categoriesFor(req.questionText);
+  const wantedCats = asked.length === 0
+    ? taste.defaultCategories(signals)
+    : req.widenByTaste
+      /* The fixed list, plus whatever this person's own taste, likes and
+         learned lines point at. The essentials never widen: a hospital is
+         a hospital whatever anyone likes. */
+      ? [...new Set([...asked, ...taste.defaultCategories(signals)])]
+      : asked;
 
   /* 1. Fetch, and record every source BEFORE anything is written. */
   const sources = collectSources(req.id, [
@@ -759,8 +770,14 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
      somewhere to be. A separate source, recorded separately, and dropped
      entirely when the provider has no key — the product runs with places
      only, which is the PRD's own fallback (PRD 5.7). */
-  const wantsEvents = /\b(event|gig|show|concert|this weekend|happening|to do)\b/
-    .test(req.questionText.toLowerCase());
+  /* Stated, or read from the words. The keyword test alone meant Home's
+     own rails never fetched an event: their wording ("places near me
+     that suit how I like to spend time") was never written with this
+     regex in mind, so the Events the PM asked for could not appear
+     however the data looked (PM 2026-12-14). */
+  const wantsEvents = req.wantsEvents
+    ?? /\b(event|gig|show|concert|this weekend|happening|to do)\b/
+      .test(req.questionText.toLowerCase());
   let eventPicks: Array<{ title: string; startsAt: string; bookingUrl: string }> = [];
   if (wantsEvents) {
     const found = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
@@ -1313,6 +1330,11 @@ export async function forYou(): Promise<Pick[]> {
        and 10 km when the person said where by landmark or by sharing
        their position (PM 2026-12-14). */
     areaId: searchAreaId(), radiusKm: searchRadiusKm(),
+    /* "You might like to explore these": the non-essential list the PM
+       named - malls, cafes, eateries - widened by what this person's own
+       taste, likes and learned lines point at. The fixed part is in
+       code; the personal part is theirs. */
+    categories: rules.NON_ESSENTIAL_CATEGORIES, widenByTaste: true,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -1329,8 +1351,12 @@ export async function essentials(): Promise<Pick[]> {
 
   const req: AllyRequest = {
     id, userId: actingUserId(), kind: "places",
-    questionText: "groceries, pharmacy, salon and transport near me",
+    questionText: "the essentials near me",
     areaId: searchAreaId(), radiusKm: searchRadiusKm(),
+    /* PM 2026-12-14: "STORS, HOSPITALS, CLINICS, PARK, SCHOOLS,
+       COLLEGES, SALON". Six of those could not be asked for at all
+       before - they had no word in the category vocabulary. */
+    categories: rules.ESSENTIAL_CATEGORIES,
     budgetMinor: null, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -1627,6 +1653,35 @@ export async function eventsNear(areaId: string): Promise<
   const area = areas.areaById(areaId);
   if (!area) return [];
   const { events } = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
+  return events;
+}
+
+/** Home's own Events rail.
+ *
+ *  PM 2026-12-14: events for the AREA when an area was picked, and
+ *  "EVENTS WITHIN 10 KM OF landmark or geo coordinates" when the person
+ *  said where that way instead.
+ *
+ *  HONEST LIMIT, stated rather than papered over: events come from a WEB
+ *  SEARCH and an EventResult carries a title, a date, a place name and a
+ *  booking link - no coordinate. There is nothing to measure a 10 km
+ *  radius against, so what varies is WHERE IS SEARCHED FOR: the landmark
+ *  by name when there is one, otherwise the area. Places, which do carry
+ *  coordinates, are bounded by the real 10 km (rules.LANDMARK_RADIUS_KM).
+ */
+export async function eventsForHome(): Promise<
+  Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>
+> {
+  const me = currentUser();
+  const area = areas.areaById(searchAreaId());
+  /* The landmark names the spot better than its area does - "near Tibet
+     Road" finds what "Upper Sichey" would miss - so it leads, with the
+     area behind it for context. */
+  const where = me.searchOrigin === "landmark" && me.searchLandmark
+    ? (area ? `${me.searchLandmark}, ${area.name}` : me.searchLandmark)
+    : area?.name ?? "";
+  if (!where) return [];
+  const { events } = await eventsClient().search({ areaName: where, lookaheadDays: 7 });
   return events;
 }
 

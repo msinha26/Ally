@@ -26,7 +26,7 @@ import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
   selectedAreasFromAnchor,
-  isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  eventsForHome, isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -90,6 +90,12 @@ export default async function HomePage({
 
   const picks = await forYou();
   const basics = await essentials();
+  /* The third rail (PM 2026-12-14). */
+  const events = await eventsForHome();
+  const eventsWhere = me.searchLandmark
+    ?? areas.areaById(searchAreaId())?.name
+    ?? cityName
+    ?? "you";
 
   const areaName = areas.areaById(searchAreaId())?.name ?? "your area";
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
@@ -184,7 +190,7 @@ export default async function HomePage({
               from Home. It appears when at least one rail has something,
               and stands down when the sections are already asking. */}
 
-          {(basics.length > 0 || picks.length > 0) && (
+          {(basics.length > 0 || picks.length > 0 || events.length > 0) && (
             <AskLocalsCta
               question="I have questions about what Ally suggested near here"
               note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
@@ -233,7 +239,10 @@ export default async function HomePage({
           {/* ---- pane 2: the personalised half, and it says why ---- */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="row" style={{ alignItems: "baseline" }}>
-              <strong className="h2" style={{ fontSize: 15 }}>Based on what you told us</strong>
+              {/* PM 2026-12-14 named the three sections outright:
+                  ESSENTIALS, "You might like to explore these" and
+                  "Events". */}
+              <strong className="h2" style={{ fontSize: 15 }}>You might like to explore these</strong>
               <Link href="/settings" style={{ fontSize: 12 }}>What Ally knows</Link>
             </div>
 
@@ -273,6 +282,41 @@ export default async function HomePage({
                   safetyFlag={pk.safetyFlag}
                   saved={pk.saved}
                 />
+              ))
+            )}
+          </div>
+
+          {/* ---- pane 3: Events ----
+              PM 2026-12-14: the third of the three sections. Events are
+              searched for the AREA when an area was picked, and for the
+              LANDMARK when the person said where that way - see
+              store.eventsForHome for why the 10 km bound applies to
+              places and not to these. */}
+          <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <strong className="h2" style={{ fontSize: 15 }}>Events</strong>
+            {events.length === 0 ? (
+              <Empty
+                title="Nothing on just yet"
+                body={`Ally couldn't find anything happening near ${eventsWhere} in the week ahead.`}
+                action={{ label: "Ask locals instead", href: "/ask?mode=ask_locals" }}
+              />
+            ) : (
+              events.map((e) => (
+                <a
+                  key={`${e.title}-${e.startsAt}`}
+                  href={e.bookingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="card"
+                  style={{ display: "flex", flexDirection: "column", gap: 2, padding: "10px 12px" }}
+                >
+                  <strong style={{ fontSize: 14 }}>{e.title}</strong>
+                  <span className="muted" style={{ fontSize: 12 }}>
+                    {stamp(e.startsAt)}{e.placeName ? ` · ${e.placeName}` : ""}
+                  </span>
+                  {/* Ally never copies a listing (PRD 6.4): this links out. */}
+                  <span className="muted" style={{ fontSize: 11 }}>Opens the organiser&apos;s page</span>
+                </a>
               ))
             )}
           </div>

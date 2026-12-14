@@ -7,6 +7,7 @@ import * as areas from "../../src/frontend/lib/areas.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as rules from "../../src/frontend/lib/rules.ts";
 import { isRealLandmark } from "../../src/frontend/lib/integrations/geocoding.ts";
+import { toGoogleTypes } from "../../src/frontend/lib/integrations/places.ts";
 import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import {
   setPlacesClientForTests, seedBackedPlacesStubForTests,
@@ -194,5 +195,82 @@ describe("a landmark Google cannot place is refused, not rounded to the city", (
   test("no results at all is not a landmark", () => {
     assert.equal(isRealLandmark({ results: [] }), false);
     assert.equal(isRealLandmark({}), false);
+  });
+});
+
+describe("the three sections, and what each one fetches", () => {
+  /* PM 2026-12-14, verbatim: "If area is selected from dropdown --> find
+     essentials (STORS, HOSPITALS, CLINICS, PARK, SCHOOLS, COLLEGES,
+     SALON) and non essentials(MALLS, CAFES, EATERIES ETS), AND events
+     for the area. If landmark or geo coordinates are selected --> find
+     essentials ... AND EVENTS WITHIN 10 KM OF landmark or geo
+     coordinates. Then AI WIL EVALUATE THESE VALUES AND EVALUATE USER
+     PROFILE AND PRFERENCES AND DECIDE THE FINAL LIST OF
+     RECOMMENDATIONS - ESSENTIALS, 'You might like to explore these' and
+     'Events' TO DISPLAY TO THE USER" */
+
+  test("every kind the PM named has a word Ally can ask for", () => {
+    /* Six of them had none, so they could not be requested however the
+       question was phrased - an unknown category is dropped before the
+       call. */
+    for (const c of ["store", "hospital", "clinic", "park", "school", "college", "salon",
+                     "mall", "cafe", "eatery"])
+      assert.ok(toGoogleTypes([c]).length > 0, `"${c}" must map to a Google type`);
+  });
+
+  test("the essentials list is the PM's list", () => {
+    for (const c of ["store", "hospital", "clinic", "park", "school", "college", "salon"])
+      assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `essentials must include ${c}`);
+    /* Already there, and plainly essential - the new list adds, never cuts. */
+    for (const kept of ["grocery", "pharmacy", "transport"])
+      assert.ok(rules.ESSENTIAL_CATEGORIES.includes(kept), `${kept} must not be dropped`);
+  });
+
+  test("the explore list is the PM's non-essentials", () => {
+    for (const c of ["mall", "cafe", "eatery"])
+      assert.ok(rules.NON_ESSENTIAL_CATEGORIES.includes(c));
+  });
+
+  test("essentials never widen by taste; the explore rail does", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.match(bare, /categories: rules\.ESSENTIAL_CATEGORIES,/);
+    assert.ok(!/categories: rules\.ESSENTIAL_CATEGORIES, widenByTaste/.test(bare),
+      "a hospital is a hospital whatever anyone likes");
+    assert.match(bare, /categories: rules\.NON_ESSENTIAL_CATEGORIES, widenByTaste: true,/);
+  });
+
+  test("events are fetched for Home at all - they were gated behind a keyword", () => {
+    /* wantsEvents was a regex over questionText, and Home's own rails
+       were worded without it in mind, so no event could ever appear. */
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.match(src, /export async function eventsForHome/);
+    assert.match(src, /req\.wantsEvents\s*\n?\s*\?\?/, "the flag must be stated, not only guessed");
+  });
+
+  test("events follow the LANDMARK when there is one, and the area otherwise", async () => {
+    const area = areas.areaByName("Koramangala")!;
+
+    store.setSearchArea(area.id);
+    let asked = "";
+    setEventsClientForTests({
+      async search({ areaName }) { asked = areaName; return { events: [], sourceName: "test" }; },
+    });
+    await store.eventsForHome();
+    assert.equal(asked, "Koramangala", "an area search names the area");
+
+    store.setSearchFromLandmark("Tibet Road", area.id);
+    await store.eventsForHome();
+    assert.ok(asked.includes("Tibet Road"),
+      `a landmark search must name the landmark, got "${asked}"`);
+
+    setEventsClientForTests(seedBackedEventsStubForTests);
+  });
+
+  test("the AI decides the final list from what was fetched", () => {
+    /* The fetch is a fixed rule in code; the choosing is the model's, over
+       the candidates and the person's profile (constitution 1 and 6). */
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.match(src, /rankPicks\(/, "the picks writer ranks the candidates");
   });
 });
