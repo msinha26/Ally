@@ -298,7 +298,7 @@ function extractionSchema(areaNames: string[]) {
            reason was lost every time it was recognised. */
         moved_reason: {
           type: ["string", "null"],
-          enum: ["job", "transfer", "study", "staycation", "homemaker", "other", null],
+          enum: ["job", "transfer", "close_other", "study", "staycation", "homemaker", "other", null],
           /* One code per chip on the screen (PM report 2026-12-10). It used
              to offer four codes for six chips, and to describe 'other' as
              "including a spouse's or family's move" while the chip map
@@ -309,7 +309,15 @@ function extractionSchema(areaNames: string[]) {
           description:
             "WHY they are moving, as a code, only if the answer says: " +
             "'job' their own job (their own transfer or posting included), " +
-            "'transfer' a spouse's or partner's job moved them, " +
+            "'transfer' a SPOUSE's job moved them, " +
+            /* PM 2026-12-14: "User had specified that she moved because
+               her boyfriend found a job. That user input MUST BE SAVED."
+               There were six codes for six chips and no code for a
+               boyfriend, a parent or an uncle, so her answer mapped to
+               nothing and the screen asked her again. */
+            "'close_other' SOMEONE ELSE close to them moved for work - a " +
+            "boyfriend, a girlfriend, a parent, a sibling, an uncle: anyone " +
+            "but a spouse (put WHO in moved_for_who), " +
             "'study' studies, 'staycation' here on a staycation or " +
             "travelling, 'homemaker' a homemaker not working right now, " +
             "'other' any other reason. Null when the answer does not say.",

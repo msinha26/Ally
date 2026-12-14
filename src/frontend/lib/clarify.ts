@@ -688,6 +688,10 @@ const MOVED_REASON_CODE: Record<string, string> = {
   staycation: "staycation", homemaker: "homemaker", other: "other",
   "I moved for a job": "job",
   "I moved for my spouse's job": "transfer",
+  /* Anyone close who is not a spouse - a boyfriend, a parent, an uncle
+     (PM 2026-12-14). moved_for_who names them. */
+  close_other: "close_other",
+  "I moved because someone close to me moved for work": "close_other",
   "I moved for my studies": "study",
   "I'm here on a staycation or travelling": "staycation",
   "I'm a homemaker, not working right now": "homemaker",
@@ -700,6 +704,7 @@ const MOVED_REASON_LINE: Record<string, string> = {
      says that rather than "a transfer", which told her nothing she had
      said - her words were "my husband got a job here". */
   transfer: "You moved here for your spouse's job.",
+  close_other: "You moved here because someone close to you moved for work.",
   study: "You moved here to study.",
   staycation: "You're here on a staycation or travelling.",
   homemaker: "You're a homemaker, not working right now.",
@@ -814,8 +819,12 @@ export function notedLines(extracted: Partial<Answers>): string[] {
       : /men/i.test(extracted.open_to_meet) ? ", preferably men" : "";
     add("open_to_meet", `You're open to finding company for everyday things${who}.`);
   }
-  if (extracted.moved_reason) {
-    /* "other" says nothing worth reading back, so it says nothing. */
+  if (extracted.moved_reason && !extracted.moved_for_who) {
+    /* "other" says nothing worth reading back, so it says nothing.
+       And when the person NAMED whoever moved, that line says the same
+       thing better - "You moved for your boyfriend's work or studies"
+       beats "someone close to you" - so only one of the two is read
+       back (PM 2026-12-14). */
     const line = MOVED_REASON_LINE[extracted.moved_reason];
     if (line) add("moved_reason", line);
   }

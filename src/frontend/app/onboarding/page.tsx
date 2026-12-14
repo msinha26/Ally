@@ -28,7 +28,7 @@ import {
   applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
-import { notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import { LIST_QUESTIONS, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import * as rules from "@/lib/rules";
 import { STATES_ONLY, UNION_TERRITORIES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
@@ -1074,6 +1074,30 @@ export default function OnboardingPage() {
        thing still unanswered is the honest move: it can never land on a
        question the person already did, and it can never wrap. */
     let next = here === -1 ? nextApplicable.findIndex((x) => !answered(x)) : here + 1;
+    /* AN ANSWER ALREADY GIVEN IS NOT A QUESTION.
+       PM 2026-12-14, three reports of one shape: "User had specified
+       that she moved because her boyfriend found a job. That user input
+       MUST BE SAVED. And this question should not be prompted UNLESS
+       USER GAVE UNCLEAR ANSWER BEFORE"; and "USER HAD MENTIONED SHE IS
+       MOVING WITH HER BOYFRIEND AND DOG. THUS, THIS SCREEN MUST NOT
+       HAVE BEEN SHOWN TO USER."
+
+       Walking to here + 1 showed the next question whatever was in it,
+       so a question the review had already filled from Tell Me About
+       Yourself was asked again anyway. Skipping it depended entirely on
+       the model ALSO naming it in skip_questions - and a stored answer
+       is a fact, not something to be inferred a second time.
+
+       THE FIVE LIST QUESTIONS ARE THE EXCEPTION, and deliberately: a
+       list answer is rarely finished, so those screens come back with
+       what was said already highlighted, for the person to add to (PM
+       rule 2026-12-04, "it can happen that the user likes biryani
+       also, and chicken also"). */
+    const listQuestion = (x: Question) => LIST_QUESTIONS.includes(x.key);
+    while (
+      next >= 0 && next < nextApplicable.length
+      && answered(nextApplicable[next]!) && !listQuestion(nextApplicable[next]!)
+    ) next += 1;
     if (next >= nextApplicable.length) {
       /* Off the end with something still unanswered behind - a question
          the person reached by going Back. Return to it rather than to

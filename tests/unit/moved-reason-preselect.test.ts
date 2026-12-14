@@ -113,7 +113,10 @@ describe("a move reason she already gave comes back selected (PM rule 2026-12-09
    every code did light a real chip. These walk CHIPS TO CODES, the
    direction that catches a chip no answer can ever reach. */
 describe("every chip on the screen can be preselected (PM report 2026-12-10)", () => {
-  const CODES = ["job", "transfer", "study", "staycation", "homemaker", "other"];
+  /* close_other added 2026-12-14, for a boyfriend's, a parent's or an
+     uncle's move - the chip list and this list must stay the same
+     length, which is what the round-trip test below enforces. */
+  const CODES = ["job", "transfer", "close_other", "study", "staycation", "homemaker", "other"];
 
   test("every chip is reachable from some code", () => {
     const unreachable = CHIPS.filter(

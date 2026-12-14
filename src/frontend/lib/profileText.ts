@@ -35,6 +35,11 @@ const NOT_ARRIVED_YET = "Not arrived yet";
 const REASON_LINE: Record<string, string> = {
   "I moved for a job": "You're here for a job.",
   "I moved for my spouse's job": "You're here for your spouse's job.",
+  /* The chip added 2026-12-14 for a boyfriend's, a parent's or an
+     uncle's move. Without a line here it was a chip that stored an
+     answer the profile never said back. */
+  "I moved because someone close to me moved for work":
+    "You're here because someone close to you moved for work.",
   "I moved for my studies": "You're here for your studies.",
   "I'm here on a staycation or travelling": "You're here on a staycation, travelling through.",
   "I'm a homemaker, not working right now": "You're a homemaker, not working right now.",
@@ -320,11 +325,39 @@ function buildParagraphs(a: Record<string, string>): string[] {
     if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
       move.push(sentence(a.moved_reason.slice("Something else — ".length)));
     const withLine = a.arrived_on === NOT_ARRIVED_YET ? WITH_LINE_PLANNED : WITH_LINE_ARRIVED;
-    if (a.moved_with && withLine[a.moved_with]) move.push(withLine[a.moved_with]);
+    if (a.moved_with) {
+      /* THEIR OWN WORDS WHEN NO CHIP FITS. PM 2026-12-14: "USER HAD
+         MENTIONED SHE IS MOVING WITH HER BOYFRIEND AND DOG." The four
+         chips are On my own / With family / With friends / Family
+         joining later, and the field is free text, so "my boyfriend and
+         my dog" matched none of them and the profile said nothing about
+         who was coming - having been told. */
+      const planned = a.arrived_on === NOT_ARRIVED_YET;
+      /* EVERY "my", not just the first: "my boyfriend and my dog" read
+         back as "your boyfriend and my dog". A leading "with" goes too,
+         since the sentence supplies its own. */
+      const company = lc(a.moved_with)
+        .replace(/^with\s+/i, "")
+        .replace(/\bmy\b/gi, "your")
+        .replace(/[.!?]+$/, "");
+      move.push(withLine[a.moved_with]
+        ?? (planned
+          ? `You're moving here with ${company}.`
+          : `You moved here with ${company}.`));
+    }
     if (a.stay_length && STAY_LINE[a.stay_length]) move.push(STAY_LINE[a.stay_length]);
   } else {
     const when = a.arrived_on ? ` You've been here ${a.arrived_on.toLowerCase()}.` : "";
     move.push(`You've been living in ${to} a while.${when}`);
+    /* WHY THEY CAME is theirs whether they arrived last week or five
+       years ago. These two lines existed only in the new-arrival branch,
+       so someone who said "No, I've been living here a while" had their
+       reason - and anything they typed under "Something else" - dropped
+       from the profile entirely (found 2026-12-14 while checking that a
+       typed answer is saved: it was saved, and then not shown). */
+    if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
+    if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
+      move.push(sentence(a.moved_reason.slice("Something else — ".length)));
   }
   paragraphs.push(move);
 

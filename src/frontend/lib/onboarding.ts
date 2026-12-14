@@ -1172,6 +1172,8 @@ export const QUESTIONS: Question[] = [
       if (who)
         return `Since you moved for ${possessiveOther(who)} work, what is `
           + `${possessiveOther(who)} office name and address?`;
+      if (r === "I moved because someone close to me moved for work" || r === "close_other")
+        return "Whose move brought you here, and what is their office name and address?";
       if (r === "I moved for my spouse's job" || r === "transfer")
         return "Since your spouse is a professional, what is your spouse's office name and address?";
       if (r === "I moved for my studies" || r === "study")
@@ -1264,7 +1266,14 @@ export const QUESTIONS: Question[] = [
        v9 names moved_reason (and moved_with) in skip_questions when the
        person already SAID why they are moving. Without MISTRAL_API_KEY
        nothing is skipped and this is asked, as every rule before agreed. */
-    options: ["I moved for a job", "I moved for my spouse's job", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
+    /* PM 2026-12-14: "User had specified that she moved because her
+       boyfriend found a job. That user input MUST BE SAVED." It could
+       not be. The only someone-else chip said SPOUSE, so a boyfriend's
+       job - or a parent's, or an uncle's - mapped to nothing, nothing
+       was pinned, and the screen asked a question she had already
+       answered. The chip below covers all of them; moved_for_who
+       carries WHO, in her own words. */
+    options: ["I moved for a job", "I moved for my spouse's job", "I moved because someone close to me moved for work", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
   },
@@ -1575,6 +1584,10 @@ export const QUESTIONS: Question[] = [
 const MOVED_REASON_CHIP: Record<string, string> = {
   job: "I moved for a job",
   transfer: "I moved for my spouse's job",
+  /* Without this the new chip pins a code that lights nothing, so the
+     screen came back blank on an answer she had given (the round-trip
+     test caught it). */
+  close_other: "I moved because someone close to me moved for work",
   study: "I moved for my studies",
   staycation: "I'm here on a staycation or travelling",
   homemaker: "I'm a homemaker, not working right now",
@@ -1607,6 +1620,10 @@ export function applicableFor(a: Answers): Question[] {
   const WORK_OR_STUDY = new Set([
     "I moved for a job", "job",
     "I moved for my spouse's job", "transfer",
+    /* Someone close who is not a spouse - a boyfriend, a parent, an
+       uncle (PM 2026-12-14). Their workplace anchors the day exactly as
+       a spouse's does. */
+    "I moved because someone close to me moved for work", "close_other",
     "I moved for my studies", "study",
   ]);
   /** A place of their OWN that anchors the day: study, or work. */
