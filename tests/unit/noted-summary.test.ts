@@ -137,3 +137,17 @@ test("the moved-from split keeps every entry and misplaces none", async () => {
   for (const s of ["Bihar", "Kerala", "Punjab"])
     assert.ok(st.includes(s), `${s} is a state`);
 });
+
+test("the city dropdown appears only after a state or UT is picked", () => {
+  /* PM 2026-12-14: "SHOW CITY DROPDOWN ONLY AFTER STATE OR UT IS
+     SELECTED" - it rendered disabled and empty from the start, which
+     reads as a broken control rather than one that is not ready. */
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  const bare = page.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(/\{placeStateOf\(current\) && \(\s*<select/.test(bare),
+    "the moved-from city field must be withheld until a state is chosen");
+  assert.ok(!/disabled=\{!placeStateOf\(current\)\}/.test(bare),
+    "a disabled-but-visible city field is what this replaced");
+  /* Both screens behave alike: settle-in already gated its city field. */
+  assert.ok(/\{activeState && \(/.test(bare), "the settle-in screen keeps its own gate");
+});

@@ -1370,18 +1370,26 @@ export default function OnboardingPage() {
                     {MOVE_FROM_UNION_TERRITORIES.map((st) => <option key={st} value={st}>{st}</option>)}
                   </optgroup>
                 </select>
-                <select
-                  className="input"
-                  value={placeCityOf(current) || ""}
-                  onChange={(e) => setDraft(e.target.value ? `${e.target.value}, ${placeStateOf(current) ?? ""}` : (placeStateOf(current) ?? ""))}
-                  disabled={!placeStateOf(current)}
-                  aria-label={`${prompt} — city`}
-                >
-                  <option value="">Select a city</option>
-                  {((st) => st
-                    ? citiesInState(st).map((c) => <option key={c} value={c}>{c}</option>)
-                    : null)(placeStateOf(current))}
-                </select>
+                {/* PM 2026-12-14: "SHOW CITY DROPDOWN ONLY AFTER STATE OR
+                    UT IS SELECTED". It rendered from the start, disabled
+                    and empty - a dead control the eye reads as broken
+                    before it reads it as "not yet". The settle-in screen
+                    already withheld its city field until a state was
+                    picked; this one matches it, and the line below still
+                    says what to do first. */}
+                {placeStateOf(current) && (
+                  <select
+                    className="input"
+                    value={placeCityOf(current) || ""}
+                    onChange={(e) => setDraft(e.target.value ? `${e.target.value}, ${placeStateOf(current) ?? ""}` : (placeStateOf(current) ?? ""))}
+                    aria-label={`${prompt} — city`}
+                  >
+                    <option value="">Select a city in {placeStateOf(current)}</option>
+                    {citiesInState(placeStateOf(current)!).map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                )}
                 {/* The free-text "City not listed? Type it here" box that
                     used to sit here is GONE (PM 2026-12-07: "pls remove this
                     section. Select state first can be a subtext").
