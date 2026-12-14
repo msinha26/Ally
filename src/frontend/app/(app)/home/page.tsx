@@ -200,7 +200,11 @@ export default async function HomePage({
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="row" style={{ alignItems: "baseline" }}>
               <strong className="h2" style={{ fontSize: 15 }}>Essentials</strong>
-              <span className="muted" style={{ fontSize: 12 }}>what you need to function here</span>
+              {/* PM 2026-12-14: "Verify whether these places belong to the
+                  attached area..." - the rail names the attached area, and
+                  every pick in it is verified to belong to that area (the
+                  store drops anything whose nearest area is another one). */}
+              <span className="muted" style={{ fontSize: 12 }}>what you need to function here, in {areaName}</span>
             </div>
 
             {basics.length === 0 ? (
@@ -242,6 +246,7 @@ export default async function HomePage({
                   ESSENTIALS, "You might like to explore these" and
                   "Events". */}
               <strong className="h2" style={{ fontSize: 15 }}>You might like to explore these</strong>
+              <span className="muted" style={{ fontSize: 12 }}>in {areaName}</span>
               <Link href="/settings" style={{ fontSize: 12 }}>What Ally knows</Link>
             </div>
 

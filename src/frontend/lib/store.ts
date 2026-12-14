@@ -841,10 +841,23 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     });
   }
 
+  /* PM 2026-12-14, verbatim: "Verify whether these places belong to the
+     attached area in Sairang >>>>>". The 5 km radius around an area's
+     centroid reaches into neighbouring localities, and those must not be
+     shown as picks OF this area. A place belongs to the attached area when
+     the nearest area to the place's OWN coordinates is that area
+     (areaNearest, the same resolver the map pin uses). When the area
+     registry is too thin to verify anybody, areaNearest answers null for
+     every candidate and the radius-based list stands, so a sparse
+     registry never empties the rail. */
+  const attachedAreaId = req.areaId ?? "";
+  const members = kept.filter((k) => areaNearest(k.result.location)?.id === attachedAreaId);
+  const verified = members.length > 0 ? members : kept;
+
   /* 3. Travel time from the area being searched, one batched call. */
   const travel = await routesClient().travelTimes({
     origin: area.centroid,
-    destinations: kept.map((k) => ({
+    destinations: verified.map((k) => ({
       id: k.result.id,
       lat: k.result.location.lat,
       lng: k.result.location.lng,
@@ -853,7 +866,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   });
   const secondsFor = new Map(travel.results.map((r) => [r.id, r.seconds]));
   /* 4. Rank on who this person is and what they have liked. */
-  const scored = kept.map((k) => {
+  const scored = verified.map((k) => {
     const fit = taste.fitFor(
       {
         name: k.result.displayName,

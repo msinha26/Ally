@@ -17,6 +17,7 @@ import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as rules from "../../src/frontend/lib/rules.ts";
 import * as areas from "../../src/frontend/lib/areas.ts";
+import * as seed from "../../src/frontend/lib/seed.ts";
 import { formatTravel, preferredTravelMode, TRAVEL_MODE_LABEL } from "../../src/frontend/lib/format.ts";
 /* PM rule 2026-12-03: seeded curation data is a TEST FIXTURE, injected
    here explicitly. Production never sees it: without a key the clients
@@ -1035,17 +1036,37 @@ describe("a pick's distance is measured from the area being searched (item 5, PR
     else assert.ok(true);
   });
 
-  test("a place is never reported at the same distance from two different areas", async () => {
+  test("a place is shown only under the area it belongs to (PM 2026-12-14, verbatim: \"Verify whether these places belong to the attached area in Sairang >>>>>\")", async () => {
+    /* This pin is superseded by the PM's 2026-12-14 report: it used to
+       require one place to appear from TWO different areas at re-measured
+       distances, which is exactly the shape that let a neighbouring
+       locality's place (Sikulpuikawm under Dawrpui Vengthar) render as a
+       pick of the wrong area. Now a pick's nearest area must BE the area
+       being searched; the distance is still re-measured per area, but only
+       for places that belong there (or, when the registry verifies nobody,
+       under the radius fallback). */
     store.setSearchArea("area-hsr");
-    const fromHsr = new Map((await store.forYou()).map((p) => [p.placeId, p.distanceM]));
+    const fromHsr = await store.forYou();
+    assert.ok(fromHsr.length > 0, "HSR has picks");
+    for (const p of fromHsr) {
+      const pos = seed.placePosition[p.placeId ?? ""];
+      assert.ok(pos, "every pick must come from a place the client returned");
+      assert.equal(
+        store.areaNearest(pos)?.id, "area-hsr",
+        `pick "${p.name}" renders under HSR Layout but its nearest area is ${store.areaNearest(pos)?.name}`,
+      );
+    }
     store.setSearchArea("area-kora");
     const fromKora = await store.forYou();
-    const shared = fromKora.filter((p) => fromHsr.has(p.placeId));
-    assert.ok(shared.length > 0, "some places should appear from both areas");
-    assert.ok(
-      shared.some((p) => p.distanceM !== fromHsr.get(p.placeId)),
-      "a shared place must be re-measured, not relabelled",
-    );
+    assert.ok(fromKora.length > 0, "Koramangala has picks");
+    for (const p of fromKora) {
+      const pos = seed.placePosition[p.placeId ?? ""];
+      assert.ok(pos, "every pick must come from a place the client returned");
+      assert.equal(
+        store.areaNearest(pos)?.id, "area-kora",
+        `pick "${p.name}" renders under Koramangala but its nearest area is ${store.areaNearest(pos)?.name}`,
+      );
+    }
   });
 });
 
