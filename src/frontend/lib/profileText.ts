@@ -1,4 +1,5 @@
 import { correctSpelling } from "./spelling.ts";
+import { EATING_PREFERENCES } from "./onboarding.ts";
 
 /* The profile text: the answers, turned into the two summaries the review
    screen shows (and only ever natural sentences — see the note below).
@@ -202,10 +203,15 @@ function workPhrase(who: "you" | "I", profession: string): string {
   const t = profession.trim().replace(/[.!?]+$/, "");
   if (/^i\s+(work as|am|'m|do)\b|^my\s+(job|work)\s+is\b/i.test(t))
     return sentence(who === "you" ? t.replace(/^i\b/i, "You") : t);
-  const article = /^[aeiou]/i.test(t) ? "an" : "a";
+  /* NOT EVERY ANSWER IS A NOUN. PM 2026-12-14: "preparing for
+     competitive exams" came out as "Work-wise, you're A preparing for
+     competitive exams." An answer that begins with a gerund describes
+     an activity, not a job title, and takes no article. */
+  const activity = /^\w+ing\b/i.test(t);
+  const article = activity ? "" : `${/^[aeiou]/i.test(t) ? "an" : "a"} `;
   return who === "you"
-    ? `Work-wise, you're ${article} ${lc(t)}.`
-    : `Work-wise, I'm ${article} ${lc(t)}.`;
+    ? `Work-wise, you're ${article}${lc(t)}.`
+    : `Work-wise, I'm ${article}${lc(t)}.`;
 }
 
 /** The stored occupation labels, as a person says them. */
@@ -385,7 +391,16 @@ function buildParagraphs(a: Record<string, string>): string[] {
   const allEating = multi(a.food_veg);
   const eating = allEating.filter((l) => !DRINK_LABELS.includes(l));
   const drinkLabels = allEating.filter((l) => DRINK_LABELS.includes(l));
-  if (eating.length) days.push(`Food-wise, you're ${proseList(eating.join(" | ")).toLowerCase()}.`);
+  /* A DIET is something you ARE; a DISH is something you love. PM
+     2026-12-14: "Food-wise, you're pani puri, gulab jamun, ice cream
+     and chole kulche." The one phrasing fitted the chip labels it was
+     written for and nothing else - and food_veg holds the person's own
+     dishes now. Split by the closed chip list, which is a set
+     operation, not a reading of the words. */
+  const diets = eating.filter((l) => EATING_PREFERENCES.includes(l));
+  const dishes = eating.filter((l) => !EATING_PREFERENCES.includes(l));
+  if (diets.length) days.push(`Food-wise, you're ${proseList(diets.join(" | ")).toLowerCase()}.`);
+  if (dishes.length) days.push(`When it comes to food, you love ${proseList(dishes.join(" | ")).toLowerCase()}.`);
   /* The drink is said once: the drink field's own words when there are
      any (they can be more specific - "filter coffee"), else the labels
      picked on the eating question. */
@@ -426,7 +441,14 @@ function buildPublic(a: Record<string, string>): string {
   const name = a.name || "A newcomer";
   const bits: string[] = [];
 
-  const area = a.home_area && a.home_area !== "Not sure yet" ? `, staying in ${a.home_area}` : "";
+  /* PM 2026-12-14, comparing profile against summary: the summary read
+     "staying in Dawrpui Vengthar | Mission Veng" - the STORED value,
+     separator and all. The profile said it properly two lines up; only
+     this one printed the raw field. */
+  const areasPicked = multi(a.home_area).filter((x) => x !== "Not sure yet");
+  const area = areasPicked.length > 0
+    ? `, staying in ${proseList(areasPicked.join(" | "))}`
+    : "";
   /* The person's own city, never a typed-in one. */
   /* The same removal as the private summary above, and it matters MORE
      here: this is the text OTHER PEOPLE read. A public summary that
@@ -447,7 +469,17 @@ function buildPublic(a: Record<string, string>): string {
   const leisure = a.weekends || a.free_time || (a.about_you ? leisureFromAbout(a.about_you) : "");
   if (leisure) {
     const phrase = leisure.toLowerCase().replace(/^(i like to? |i |you )/, "").replace(/[.!?]+$/, "").trim();
-    if (phrase) bits.push(`On my time off, I like ${phrase}.`);
+    /* "I like go out for coffee" - PM 2026-12-14. A weekend answer is
+       written in whatever shape the person chose, and the frame fits
+       only two of the three: a gerund ("napping", "spending time") and
+       a noun phrase ("coffee with friends") need no "to", while a bare
+       verb ("go out", "watch a film") does. Unknown shapes take no
+       "to", which is right for a noun phrase and leaves only an
+       uncommon verb reading oddly - the previous behaviour for every
+       verb. OUTPUT grammar, not a reading of what the words mean. */
+    const LEISURE_VERB = /^(go|goes|watch|play|read|meet|visit|explore|hang|cook|walk|run|shop|travel|sleep|chill|relax|catch|take|see|eat|drink|call|talk|study|work)\b/i;
+    const to = !/^\w+ing\b/i.test(phrase) && LEISURE_VERB.test(phrase) ? "to " : "";
+    if (phrase) bits.push(`On my time off, I like ${to}${phrase}.`);
   }
 
   if (a.profession) bits.push(workPhrase("I", a.profession));

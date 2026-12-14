@@ -24,11 +24,10 @@ import {
 } from "@/lib/actions";
 
 export function AreaSelect({
-  areas, current, homeAreaId, landmark, landmarkPlaced = true, cityName,
+  areas, current, landmark, landmarkPlaced = true, cityName,
 }: {
   areas: Array<{ id: string; name: string }>;
   current: string;
-  homeAreaId: string | null;
   landmark: string | null;
   /** Whether that landmark could be placed on the map. A landmark Ally
    *  cannot place curates nothing, and the screen has to say which of
@@ -49,7 +48,7 @@ export function AreaSelect({
      snapped back to whatever it was showing before. Holding the value in
      state means the person's choice stays on screen the instant they make
      it, and `useEffect` re-syncs if the server comes back with something
-     different — which it will when they pick "Use my home area". */
+     different. */
   const [chosen, setChosen] = useState(current);
   useEffect(() => { setChosen(current); }, [current]);
 
@@ -87,7 +86,7 @@ export function AreaSelect({
             /* A city's areas are fetched live from OpenStreetMap; when that
                fetch fails the honest answer is a named, disabled control,
                never a dropdown that opens to nothing. (PM, 2026-12-03.) */
-            disabled={areas.length === 0 && !homeAreaId}
+            disabled={areas.length === 0}
             onChange={(e) => {
               setChosen(e.target.value);
               areaFormRef.current?.requestSubmit();
@@ -115,9 +114,15 @@ export function AreaSelect({
                 location, then area selection in dropdown must default to
                 'not selected'"). */}
             <option value="">Choose an area</option>
-            {homeAreaId && <option value="home">Use my home area</option>}
+            {/* "Use my home area" is GONE. PM 2026-12-14: "remove 'use my
+                home area' because we never asked home area to user
+                earlier." The only area question onboarding asks is
+                "What areas in {city} are you planning to stay at?" -
+                areas someone is CONSIDERING, before they have found a
+                place. Calling the first of those "my home area" told
+                them Ally knew where they lived, which it does not. */}
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            {areas.length === 0 && !homeAreaId && (
+            {areas.length === 0 && (
               <option value="">
                 {cityName ? `${cityName} areas aren't loaded yet` : "Areas aren't loaded yet"}
               </option>
@@ -183,7 +188,7 @@ export function AreaSelect({
       </span>
 
       {/* ---- the message line, on its own, always ---- */}
-      {areas.length === 0 && !homeAreaId ? (
+      {areas.length === 0 ? (
         <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
           Ally couldn&apos;t load {cityName ?? "your city"}&apos;s areas just now, reload in a
           minute to try again. The nearest landmark still narrows things down.

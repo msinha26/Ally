@@ -159,7 +159,6 @@ export default async function HomePage({
                    on, but neither was chosen in this control, and
                    showing one here would claim it was (PM 2026-12-14). */
                 current={selectedAreaId()}
-                homeAreaId={me.homeAreaId}
                 landmark={me.searchLandmark}
                 landmarkPlaced={!me.searchLandmark || !!me.searchAreaId}
                 cityName={cityName}
