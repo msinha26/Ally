@@ -91,7 +91,17 @@ function extractionSchema(areaNames: string[]) {
             + "exact labels only when the answer states it that way: "
             + EATING_PREFERENCES.join("; ")
             + ". A DISH or a cuisine they name goes in verbatim instead - never "
-            + "translate dishes into a diet or a cuisine label. Empty if none stated.",
+            + "translate dishes into a diet or a cuisine label. "
+            /* PM report 2026-12-14: "USER HAD MENTIONED COCONUT WATER AND
+               NORMAL WATER TOO IN 'TELL ME ABIUT YOURSELF'. IT MUST BE
+               DISPLAYED AS SELECTED HERE" - on the eating-preferences
+               screen, whose own chips already include Coffee lover, Tea
+               lover, Green tea and Black coffee. Drinks they name belong
+               on that screen too; they went only to food_drink, so the
+               screen never showed them. */
+            + "A DRINK they name (coconut water, nimbu pani, plain water) goes in here "
+            + "too, verbatim - this screen holds drinks as well, and food_drink keeps "
+            + "its own answer. Empty if none stated.",
         },
         languages: {
           type: "array",
@@ -213,7 +223,29 @@ function extractionSchema(areaNames: string[]) {
         },
         occupation: {
           type: "array", items: { type: "string", enum: chipsOf("occupation") },
-          description: "What they do, from the list, only what the answer states. Empty if none.",
+          description:
+            "What they do, from the list, ONLY when the answer SAYS it. Never inferred: "
+            + "studying for an exam is not attending a college, and planning to work is not "
+            + "working. Empty if the answer does not say.",
+        },
+        occupation_grounds: {
+          type: "array", items: { type: "string" },
+          /* PM report 2026-12-14: "IF USER DID NOT MENTION IN 'TELL ME
+             ABOUT YOURSELF' THAT HE IS STUDENT, DO NOT SHOW STUDENT
+             HERE." The person was preparing for UPSC and attends no
+             college; the model read that as Student and the profile
+             told them they were one.
+
+             So the claim has to be GROUNDED, the way a follow-up
+             already is: the words that say it, copied from the answer.
+             sanitizeExtracted then checks the quote actually appears -
+             which is verification, not a second opinion on what the
+             words mean (PM rule 2026-12-04). */
+          description:
+            "The person's OWN WORDS from the answer that say what they do, copied verbatim "
+            + "(e.g. \"i work as a teacher\"). Empty when the answer does not say what they "
+            + "do - and then occupation must be empty too. Never paraphrase, never quote "
+            + "words that are not in the answer.",
         },
         spend_max: {
           type: ["string", "null"],
@@ -391,7 +423,7 @@ function extractionSchema(areaNames: string[]) {
            schema fields": the field exists, the sanitizer handles it,
            the notice has a line for it, and the model simply never
            emits it. Every property is required; "not said" is null. */
-        "moved_for_who",
+        "moved_for_who", "occupation_grounds",
         "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
         "anchor_nearer", "anchor_address", "occupation", "spend_max",
         "open_to_meet", "checkin_ok", "helper_role",
@@ -562,7 +594,7 @@ export async function POST(request: Request) {
        the model's reading is the ONLY reading. sanitizeExtracted is
        storage hygiene (option-list validation, caps, markup stripping),
        never a second, deterministic opinion on the person's words. */
-    const extracted = sanitizeExtracted(raw, answers);
+    const extracted = sanitizeExtracted(raw, answers, answer);
     /* The model's follow-up, as written. PM rule 2026-12-04 ("NO
        DETERMINISTIC RULE SHOULD BE FOLLOWED IN SUGGESTING NEXT OR LATER
        QUESTIONS"): no deterministic gate (followUpAskable,

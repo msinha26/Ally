@@ -307,7 +307,37 @@ export function verdictOf(raw: unknown): "complete" | "partial" | "vague" | "sil
   return v === "complete" || v === "partial" || v === "vague" || v === "silent" ? v : null;
 }
 
-export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answers> {
+/** Normalised for a containment check: case, punctuation and runs of
+ *  space are not what makes a quote real. */
+const flat = (t: string) =>
+  t.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+
+/** Does the answer actually CONTAIN the words the model is citing?
+ *
+ *  This is verification, not interpretation. It reads no meaning out of
+ *  the sentence and applies no keyword rule (PM 2026-12-04: "REMOVE ALL
+ *  DETERMINISTIC RULE IN ANALYSING USER INPUT"); it only checks that a
+ *  quote the model offered as the person's own words is in fact there -
+ *  the same discipline as a fetched source for a stated fact
+ *  (constitution 1). */
+function quoted(grounds: unknown, answerText: string): boolean {
+  if (!answerText.trim()) return false;
+  const hay = flat(answerText);
+  const list = Array.isArray(grounds) ? grounds : typeof grounds === "string" ? [grounds] : [];
+  return list.some((g) => {
+    const needle = flat(String(g));
+    return needle.length >= 3 && hay.includes(needle);
+  });
+}
+
+export function sanitizeExtracted(
+  raw: unknown,
+  answers: Answers,
+  /** The answer being read. When given, a claim about what the person
+   *  DOES must be grounded in it. Omitted by callers testing storage
+   *  hygiene alone. */
+  answerText = "",
+): Partial<Answers> {
   const out: Partial<Answers> = {};
   if (typeof raw !== "object" || raw === null) return out;
   /* A non-answer is NEVER stored as the person's answer (v17).
@@ -444,7 +474,16 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     const jobs = list
       .map((x) => asChip(x, chipsOf("occupation"), true))
       .filter((x): x is string => x !== null);
-    if (jobs.length > 0) out.occupation = joinedMulti([...new Set(jobs)]);
+    /* GROUNDED OR NOT PINNED. PM report 2026-12-14: "IF USER DID NOT
+       MENTION IN 'TELL ME ABOUT YOURSELF' THAT HE IS STUDENT, DO NOT
+       SHOW STUDENT HERE." He was preparing for UPSC and attends no
+       college - the model inferred Student, and the notice told him he
+       was one. What a person DOES is read back to them and decides
+       which questions they are asked next, so an inference here is
+       expensive. The model must cite the words; the quote must be in
+       the answer. */
+    const grounded = answerText.trim() === "" || quoted(r.occupation_grounds, answerText);
+    if (jobs.length > 0 && grounded) out.occupation = joinedMulti([...new Set(jobs)]);
   }
   /* The office or college, and the spend ceiling: their own words and their
      own number. The store already strips spend_max to digits. */
@@ -724,7 +763,18 @@ export function notedLines(extracted: Partial<Answers>): string[] {
      so it is never listed as food; when only drink labels were pinned
      there is no eating line at all. */
   if (extracted.food_veg) {
-    const eaten = extracted.food_veg.split(MULTI_SEP).filter((l) => !DRINK_LABELS.includes(l));
+    /* A drink is not something you EAT. The four chip labels were the
+       only ones excluded, which was enough while food_veg held food
+       alone; it also holds drinks the person names now (PM 2026-12-14),
+       so anything that is ALSO in their drink answer is left for the
+       drink line. A set operation between two stored answers, not a
+       judgement about what the words mean. */
+    const drinks = new Set(
+      [...DRINK_LABELS, ...(extracted.food_drink ?? "").split(MULTI_SEP)]
+        .map((d) => d.trim().toLowerCase()).filter(Boolean),
+    );
+    const eaten = extracted.food_veg.split(MULTI_SEP)
+      .filter((l) => !drinks.has(l.trim().toLowerCase()));
     if (eaten.length > 0) add("food_veg", `You eat ${proseList(eaten)}.`);
   }
   if (extracted.food_drink) {
