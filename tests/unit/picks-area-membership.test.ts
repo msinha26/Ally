@@ -28,8 +28,13 @@ const SAIRANG = { osmId: 1001, name: "Sairang", lat: 22.8000, lng: 92.7000 };
 const DAWRPUI = { osmId: 1002, name: "Dawrpui Vengthar", lat: 22.8450, lng: 92.7350 };
 const FAR = { osmId: 1003, name: "Far Corner", lat: 22.6000, lng: 92.6000 };
 
-areas.setAreaFetcherForTests(async () => null);
+/* resetAreasForTests takes the city explicitly at head (no Bengaluru
+   default any more, PM 2026-12-14); the extra argument is harmless on the
+   older local signature, which defaults to city-blr anyway. Order matters:
+   reset first (it clears the baseline and fetcher overrides), then inject. */
+areas.resetAreasForTests("city-blr" as never);
 areas.setAreaBaselineForTests([SAIRANG, DAWRPUI, FAR]);
+areas.setAreaFetcherForTests(async () => null);
 await areas.getAreas();
 
 const HOURS: PlaceResult["openingHours"] = Object.fromEntries(
