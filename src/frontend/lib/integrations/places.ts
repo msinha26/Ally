@@ -64,6 +64,23 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   college: ["university"],
   mall: ["shopping_mall"],
   eatery: ["restaurant", "meal_takeaway"],
+  /* PM 2026-12-14: "IF USER MOVED IN WITH PET SUCH AS DOG OR CAT OR
+     BIRDS, THE CURATION RECOMMENDATION SHOULD INCLUDE PET RELATED
+     STORES, CLINICS OR PLACES ... SIMILARLY IF USER MOVED WITH GRAND
+     PARENTS THEN ... SOMETHING RELEVANT FOR OLDER PEOPLE." Every type
+     below was checked against the live Places API first - one type
+     outside Google's table fails the WHOLE call, and
+     assisted_living_facility, the obvious candidate, is rejected. */
+  "pet store": ["pet_store"],
+  vet: ["veterinary_care"],
+  "dog park": ["dog_park"],
+  physio: ["physiotherapist"],
+  playground: ["playground"],
+  /* PM 2026-12-14: "EVEN IF THEY HAVE MOVED WITH KIDS, INCLUDE
+     RECOMMENDATION RELEVANT FOR KIDS TOO." Checked live, like the rest. */
+  "kids outing": ["amusement_park", "zoo"],
+  "toy store": ["toy_store"],
+  "ice cream": ["ice_cream_shop"],
 };
 
 export function toGoogleTypes(categories: string[]): string[] {

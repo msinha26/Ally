@@ -234,10 +234,20 @@ describe("the three sections, and what each one fetches", () => {
   test("essentials never widen by taste; the explore rail does", () => {
     const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
     const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
-    assert.match(bare, /categories: rules\.ESSENTIAL_CATEGORIES,/);
-    assert.ok(!/categories: rules\.ESSENTIAL_CATEGORIES, widenByTaste/.test(bare),
+    /* CHANGED 2026-12-14: each rail's fixed list is now joined by what
+       the HOUSEHOLD asks for - a vet with a pet, a playground with
+       children (PM: "IF USER MOVED IN WITH PET ... SIMILARLY IF USER
+       MOVED WITH GRAND PARENTS ...", "EVEN IF THEY HAVE MOVED WITH
+       KIDS"). What this pins is unchanged: the essentials never widen
+       by TASTE, the explore rail does. */
+    assert.match(bare, /\.\.\.rules\.ESSENTIAL_CATEGORIES,/);
+    assert.match(bare, /\.\.\.rules\.NON_ESSENTIAL_CATEGORIES,/);
+    assert.match(bare, /rules\.householdCategories\(householdTags\(\), rules\.HOUSEHOLD_ESSENTIALS\)/);
+    assert.match(bare, /rules\.householdCategories\(householdTags\(\), rules\.HOUSEHOLD_EXPLORE\)/);
+    const essBlock = /categories: \[\.\.\.new Set\(\[\s*\.\.\.rules\.ESSENTIAL_CATEGORIES[\s\S]*?\]\)\],/.exec(bare)?.[0] ?? "";
+    assert.ok(essBlock && !/widenByTaste/.test(essBlock),
       "a hospital is a hospital whatever anyone likes");
-    assert.match(bare, /categories: rules\.NON_ESSENTIAL_CATEGORIES, widenByTaste: true,/);
+    assert.match(bare, /widenByTaste: true,/);
   });
 
   test("events are fetched for Home at all - they were gated behind a keyword", () => {

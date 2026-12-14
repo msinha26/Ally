@@ -133,6 +133,27 @@ function extractionSchema(areaNames: string[]) {
           type: ["string", "null"],
           description: "Their work, in their own words from the answer (e.g. 'I work as a content writer'). Null if not said.",
         },
+        household_needs: {
+          type: "array",
+          items: { type: "string", enum: ["pet", "older_adults", "children"] },
+          /* PM 2026-12-14: "IF USER MOVED IN WITH PET SUCH AS DOG OR CAT
+             OR BIRDS, THE CURATION RECOMMENDATION SHOULD INCLUDE PET
+             RELATED STORES, CLINICS OR PLACES ... SIMILARLY IF USER
+             MOVED WITH GRAND PARENTS ... SOMETHING RELEVANT FOR OLDER
+             PEOPLE."
+
+             The model reads the words and returns a CLOSED tag; what
+             each tag means for curation is fixed in lib/rules.ts. No
+             keyword rule may read a person's words (PM 2026-12-04), and
+             a free-text household would be exactly that. */
+          description:
+            "WHO is in the household, from this closed list, only when the answer says: "
+            + "'pet' an animal of any kind comes with them (a dog, a cat, birds, a rabbit); "
+            + "'older_adults' parents, grandparents or other elderly people are coming or "
+            + "already live with them; 'children' their own or other children are coming. "
+            + "Empty when the answer names none. Never guess: a spouse is not children, and "
+            + "a sibling is not an older adult.",
+        },
         moved_for_who: {
           type: ["string", "null"],
           /* PM 2026-12-14: a person who moved because their PARENTS moved
@@ -431,7 +452,7 @@ function extractionSchema(areaNames: string[]) {
            schema fields": the field exists, the sanitizer handles it,
            the notice has a line for it, and the model simply never
            emits it. Every property is required; "not said" is null. */
-        "moved_for_who", "occupation_grounds",
+        "moved_for_who", "occupation_grounds", "household_needs",
         "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
         "anchor_nearer", "anchor_address", "occupation", "spend_max",
         "open_to_meet", "checkin_ok", "helper_role",

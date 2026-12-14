@@ -28,6 +28,7 @@ import * as cities from "./cities.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { rankPicks } from "./picksWriter.ts";
+import { toGoogleTypes as placesTypes } from "./integrations/places.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
 import * as persist from "./persist.ts";
 import { assessReply } from "./replyAssess.ts";
@@ -797,6 +798,34 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   });
 
   let candidates = nearby.places;
+
+  /* A HOUSEHOLD NEED GETS ITS OWN LOOK.
+     PM 2026-12-14: "IF USER MOVED IN WITH PET ... THE CURATION
+     RECOMMENDATION SHOULD INCLUDE PET RELATED STORES, CLINICS OR
+     PLACES IF THEY EXIST WITHIN THE SELECTED AREA."
+
+     Asking for nineteen kinds in ONE call returns the twenty most
+     prominent places across all of them - and a vet never outranks a
+     bus stand or a teaching hospital, so the pet shop that does exist
+     a kilometre away was never in the list to be ranked. Measured
+     against the live API: the pet types were being sent and nought
+     came back. The household's own kinds are fetched separately, so
+     they are judged on their own merits and "if they exist" stays the
+     Places call's answer rather than Ally's promise. */
+  const householdCats = req.categories
+    ? wantedCats.filter((c) => HOUSEHOLD_ALL.has(c))
+    : [];
+  if (householdCats.length > 0) {
+    const theirs = await placesClient().searchNearby({
+      centre: area.centroid,
+      radiusM: req.radiusKm * 1000,
+      includedTypes: householdCats,
+      maxResultCount: 10,
+    });
+    const seen = new Set(candidates.map((c) => c.id));
+    candidates = [...candidates, ...theirs.places.filter((p) => !seen.has(p.id))];
+  }
+
   if (candidates.length === 0) {
     candidates = (await placesClient().searchNearby({
       centre: area.centroid, radiusM: req.radiusKm * 1000, includedTypes: ["cafe"], maxResultCount: 20,
@@ -947,7 +976,31 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   );
   const byId = new Map(scored.map((k) => [k.result.id, k]));
   const inModelOrder = ranked.map((id) => byId.get(id)!).filter(Boolean);
-  const top = inModelOrder.slice(0, 5);
+  let top = inModelOrder.slice(0, 5);
+
+  /* A HOUSEHOLD NEED IS KEPT, not left to the ranking.
+     PM 2026-12-14: "THE CURATION RECOMMENDATION SHOULD INCLUDE PET
+     RELATED STORES, CLINICS OR PLACES IF THEY EXIST WITHIN THE SELECTED
+     AREA." Measured against the live API: a vet in the right area, open
+     round the clock, was fetched and verified and then came seventh - a
+     supermarket and a college outrank it on every general signal, and
+     "should include" is not "should be considered". When the household
+     asked for a kind and one of that kind survived every filter, the
+     best of them takes the last slot. Still only what EXISTS: nothing
+     is added when the search found none. */
+  if (householdCats.length > 0) {
+    const wanted = new Set(householdCats.flatMap((c) => placesTypes([c])));
+    const isTheirs = (k: typeof scored[number]) =>
+      (k.result.categories ?? []).some((c: string) => wanted.has(c));
+    if (!top.some(isTheirs)) {
+      /* `scored`, not the model's ordering: rankPicks returns the ids it
+         chose to order, so a candidate it left out is absent from
+         inModelOrder entirely - which is exactly what happened to the
+         vet. Every verified candidate is eligible for the kept slot. */
+      const best = inModelOrder.find(isTheirs) ?? scored.find(isTheirs);
+      if (best) top = [...top.slice(0, 4), best];
+    }
+  }
 
   /* 5. Build each pick. The reason is the only thing the writer produces;
         every number comes from the payload, substituted here in code. */
@@ -1190,6 +1243,19 @@ export function selectedAreaId(): string {
   return me.searchAreaId ?? me.homeAreaId ?? "";
 }
 
+/** Every category any household tag can ask for, so a rail can tell its
+ *  own fixed list apart from what the household added. */
+const HOUSEHOLD_ALL = new Set([
+  ...Object.values(rules.HOUSEHOLD_ESSENTIALS).flat(),
+  ...Object.values(rules.HOUSEHOLD_EXPLORE).flat(),
+]);
+
+/** The household tags the review read from their own words. */
+function householdTags(): string[] {
+  const raw = db().onboardingAnswers?.household_needs?.value ?? "";
+  return raw.split(" | ").map((t) => t.trim()).filter(Boolean);
+}
+
 /** How far out to search, from how the person said where.
  *  PM 2026-12-14: a landmark or a shared position searches 10 km; an
  *  area stays a neighbourhood. */
@@ -1347,7 +1413,14 @@ export async function forYou(): Promise<Pick[]> {
        named - malls, cafes, eateries - widened by what this person's own
        taste, likes and learned lines point at. The fixed part is in
        code; the personal part is theirs. */
-    categories: rules.NON_ESSENTIAL_CATEGORIES, widenByTaste: true,
+    /* ...and whatever the household asks for: a dog park with a pet, a
+       playground with children, somewhere to sit with older family
+       (PM 2026-12-14). */
+    categories: [...new Set([
+      ...rules.NON_ESSENTIAL_CATEGORIES,
+      ...rules.householdCategories(householdTags(), rules.HOUSEHOLD_EXPLORE),
+    ])],
+    widenByTaste: true,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -1369,7 +1442,13 @@ export async function essentials(): Promise<Pick[]> {
     /* PM 2026-12-14: "STORS, HOSPITALS, CLINICS, PARK, SCHOOLS,
        COLLEGES, SALON". Six of those could not be asked for at all
        before - they had no word in the category vocabulary. */
-    categories: rules.ESSENTIAL_CATEGORIES,
+    /* ...plus what this household cannot do without: a vet and a pet
+       store with an animal, a physio with older family (PM
+       2026-12-14). "If they exist" is the Places call's own answer. */
+    categories: [...new Set([
+      ...rules.ESSENTIAL_CATEGORIES,
+      ...rules.householdCategories(householdTags(), rules.HOUSEHOLD_ESSENTIALS),
+    ])],
     budgetMinor: null, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),

@@ -78,6 +78,49 @@ export const ESSENTIAL_CATEGORIES = [
 /** "ETS" is the PM's et cetera: the taste-led categories join these. */
 export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant"];
 
+/**
+ * WHO CAME WITH THEM CHANGES WHAT THEY NEED.
+ *
+ * PM 2026-12-14, verbatim: "IF USER MOVED IN WITH PET SUCH AS DOG OR CAT
+ * OR BIRDS, THE CURATION RECOMMENDATION SHOULD INCLUDE PET RELATED
+ * STORES, CLINICS OR PLACES IF THEY EXIST WITHIN THE SELECTED AREA.
+ * SIMILARLY IF USER MOVED WITH GRAND PARENTS THEN CURATION
+ * RECOMMENDATION SHOULD INCLUDE SOMETHING RELEVANT FOR OLDER PEOPLE IF
+ * THAT EXISTS IN THE SELECTED AREA."
+ *
+ * The TAG is the model's: it reads "my boyfriend and my dog" and returns
+ * a closed-set household_needs value, because no keyword rule may read a
+ * person's words (PM rule 2026-12-04). What each tag then MEANS is fixed
+ * here, in code, never in a prompt (constitution 6) - and "if they
+ * exist" is the Places call's own answer, not something Ally promises.
+ */
+export const HOUSEHOLD_ESSENTIALS: Record<string, string[]> = {
+  /* A vet and somewhere to buy food are not optional with an animal. */
+  pet: ["pet store", "vet"],
+  /* Pharmacy, hospital and clinic are already essential for everyone;
+     physio is what an older household adds to them. */
+  older_adults: ["physio", "pharmacy", "hospital", "clinic"],
+  /* A school and a doctor are what a family with children needs to
+     function; the fun is on the explore rail below. */
+  children: ["school", "clinic"],
+};
+
+/** The same households, on the things-to-explore rail. */
+export const HOUSEHOLD_EXPLORE: Record<string, string[]> = {
+  pet: ["dog park", "park"],
+  older_adults: ["park"],
+  /* PM 2026-12-14: "EVEN IF THEY HAVE MOVED WITH KIDS, INCLUDE
+     RECOMMENDATION RELEVANT FOR KIDS TOO." */
+  children: ["playground", "park", "kids outing", "toy store", "ice cream", "bookshop"],
+};
+
+/** Every category a household's tags ask for, de-duplicated. */
+export function householdCategories(
+  tags: string[], table: Record<string, string[]>,
+): string[] {
+  return [...new Set(tags.flatMap((t) => table[t] ?? []))];
+}
+
 /** The commute a person is offered by default when they said they want to
  *  live near the office or college (PM 2026-12-09: "would a max distance of
  *  10 km be fine to commute?"), and the cap on what the housing panel may

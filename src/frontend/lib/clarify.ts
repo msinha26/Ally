@@ -551,6 +551,15 @@ export function sanitizeExtracted(
     const code = MOVED_REASON_CODE[v];
     if (code) out.moved_reason = code;
   }
+  if (!answers.household_needs) {
+    /* A closed set, so the same chip discipline as every other list. */
+    const raw = r.household_needs;
+    const list = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+    const tags = list
+      .map((x) => String(x).trim().toLowerCase())
+      .filter((x) => ["pet", "older_adults", "children"].includes(x));
+    if (tags.length > 0) out.household_needs = joinedMulti([...new Set(tags)]);
+  }
   if (!answers.moved_for_who) {
     /* Their own words for the person who moved - "my parents", "my
        fiance" - so the question that follows can name them (PM
@@ -827,6 +836,14 @@ export function notedLines(extracted: Partial<Answers>): string[] {
        back (PM 2026-12-14). */
     const line = MOVED_REASON_LINE[extracted.moved_reason];
     if (line) add("moved_reason", line);
+  }
+  if (extracted.household_needs) {
+    const LINE: Record<string, string> = {
+      pet: "a pet", older_adults: "older family", children: "children",
+    };
+    const who = extracted.household_needs.split(MULTI_SEP).map((t) => LINE[t]).filter(Boolean);
+    if (who.length > 0)
+      add("moved_with", `Ally will keep ${proseList(who)} in mind when suggesting places.`);
   }
   if (extracted.moved_for_who)
     add("moved_reason", `You moved for ${possessiveOther(extracted.moved_for_who)} work or studies.`);
