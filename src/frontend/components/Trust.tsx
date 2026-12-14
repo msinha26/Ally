@@ -266,7 +266,19 @@ export function BookmarkButton(
           color: saved ? "var(--lantern-ink)" : "var(--accent-deep)",
         }}
       >
-        {saved ? "\u{1F516}" : "\u{1F516}\u{FE0E}"}
+        {/* PM 2026-12-14: "Use bookmark icon as above having the same
+            shape as the one attached." The emoji 🔖 is a luggage-tag
+            shape and renders differently on every platform; this is the
+            plain bookmark outline, filled once it is saved so the state
+            is the shape itself, not a colour alone. */}
+        <svg
+          width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"
+          fill={saved ? "currentColor" : "none"}
+          stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round"
+        >
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
       </button>
     </form>
   );
@@ -427,13 +439,16 @@ export function PickCard(props: PickCardProps) {
             <SourceLink source={source} />
             {placeId && <AddToRhythm placeId={placeId} name={name} inRhythm={Boolean(inRhythm)} />}
             <BookmarkButton pickId={pickId} saved={Boolean(saved)} back={back} />
-          </span>
-          {/* Under the actions, not at the far right: with the row
-              grouped on the left, a right-aligned pair would sit alone
-              across the card from the thing it belongs to. */}
-          <span style={{ display: "inline-flex", justifyContent: "flex-start" }}>
+            {/* PM 2026-12-14: "Like (thumbs up) and dislike (thumbs
+                down) should appear at the right ride of bookmark icon
+                when user hovers over the recommendation." They were on
+                a line of their own beneath; they sit beside it now, and
+                keep their hover-reveal - which already keeps a thumb
+                that has been pressed on screen, per pick, so liking one
+                card never clears another. */}
             <FeedbackButtons pickId={pickId} liked={Boolean(liked)} disliked={Boolean(disliked)} back={back} />
           </span>
+
         </span>
         {saved && <span className="pill pill-accent">Saved</span>}
       </span>

@@ -122,10 +122,13 @@ describe("the screen is renamed, and the row is tidied", () => {
     const mark = card.indexOf("<BookmarkButton", source);
     const thumbs = card.indexOf("<FeedbackButtons", source);
     assert.ok(source < rhythm && rhythm < mark, "that order, left to right");
-    assert.ok(thumbs > mark, "and the thumbs on their own line beneath");
+    /* CHANGED 2026-12-14: "Like (thumbs up) and dislike (thumbs down)
+       should appear at the right ride of bookmark icon when user hovers
+       over the recommendation" - so they moved off their own line and
+       into this row, after the bookmark. The order above and the
+       no-gap rule are unchanged. */
+    assert.ok(thumbs > mark, "and the thumbs to the RIGHT of the bookmark");
     assert.ok(!card.slice(source, thumbs).includes('marginLeft: "auto"'),
       "nothing may push them apart - that is what opened the gap");
-    assert.ok(card.slice(thumbs - 240, thumbs).includes('justifyContent: "flex-start"'),
-      "the thumbs tuck under the actions, not across the card from them");
   });
 });

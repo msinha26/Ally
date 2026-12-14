@@ -1363,7 +1363,14 @@ export function setSearchArea(areaId: string | null): void {
 }
 
 export function isLiked(pickId: string): boolean {
-  return db().likedPickIds.includes(pickId);
+  if (db().likedPickIds.includes(pickId)) return true;
+  /* ...or the same PLACE was liked under an earlier pick row. The ids
+     are positional ("...-0", "...-1"), so a rebuilt list renumbers the
+     same places and a like would otherwise vanish from a card the
+     person is still looking at (PM 2026-12-14). */
+  const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
+  if (!pk?.placeId) return false;
+  return db().likedSnapshots.some((s) => s.placeId === pk.placeId);
 }
 
 /** Crossing a recommendation out, for good.
@@ -1635,19 +1642,35 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       statement: text[reason] ?? text.other, source: "feedback", removedByUser: false,
     });
   }
-  if (action === "like" && pk) {
+  if (action === "like") {
+    /* THE LIKE IS KEPT WHETHER OR NOT THE PICK IS STILL THERE.
+       PM 2026-12-14: "User can like (thumbs up) or dislike (thumbs
+       down) more than 1 recommendation ... the like or dislike (if
+       existing from before) must not disappear on its own."
+
+       A like calls refreshForYou, which clears the cached list - so the
+       SECOND like, on a card still on the person's screen, found no
+       pick row and was dropped on the floor. The thumb sprang back and
+       the click did nothing. Recording it no longer depends on the row
+       existing; the snapshot, which needs the place, is written when
+       the row is there. */
     if (!db().likedPickIds.includes(pickId)) {
       db().likedPickIds.push(pickId);
-      db().likedSnapshots.push({
-        pickId, placeId: pk.placeId, name: pk.name, categories: pk.categories,
-      });
+      if (pk) {
+        db().likedSnapshots.push({
+          pickId, placeId: pk.placeId, name: pk.name, categories: pk.categories,
+        });
+      }
     }
     /* A like is a taste signal, so the next list is built with it. */
     refreshForYou();
-    db().learnings.unshift({
-      id: id("l"), userId: actingUserId(),
-      statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,
-    });
+    /* The learning needs the place's NAME, which only the row carries. */
+    if (pk) {
+      db().learnings.unshift({
+        id: id("l"), userId: actingUserId(),
+        statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,
+      });
+    }
   }
 
   /* Within the same request a not_for_me drops that place from the next list
