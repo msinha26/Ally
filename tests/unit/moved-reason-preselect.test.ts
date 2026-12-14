@@ -116,7 +116,11 @@ describe("every chip on the screen can be preselected (PM report 2026-12-10)", (
   /* close_other added 2026-12-14, for a boyfriend's, a parent's or an
      uncle's move - the chip list and this list must stay the same
      length, which is what the round-trip test below enforces. */
-  const CODES = ["job", "transfer", "close_other", "study", "staycation", "homemaker", "other"];
+  /* freelance and medical added 2026-12-14 with the PM's full
+     taxonomy: both led to a question about WHERE that could not be
+     asked, because neither had a code and "other" asks nothing. */
+  const CODES = ["job", "transfer", "close_other", "study", "staycation",
+                 "freelance", "medical", "homemaker", "other"];
 
   test("every chip is reachable from some code", () => {
     const unreachable = CHIPS.filter(

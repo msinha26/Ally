@@ -368,9 +368,17 @@ describe("which of these best describes you", () => {
        because her husband moved" - and no chip fit a spouse's move. The
        list now says a spouse's job outright, so she is never forced into
        "Something else". */
+    /* CHANGED 2026-12-14: the first chip says "or my office moved me
+       here" too, because a transfer within the same employer asks the
+       same question; and two reasons joined the list that had no chip
+       at all - freelancing or between jobs, and moving for medical
+       treatment. */
     for (const o of [
-      "I moved for a job", "I moved for my spouse's job", "I moved for my studies",
-      "I'm here on a staycation or travelling", "I'm a homemaker, not working right now",
+      "I moved for a job, or my office moved me here", "I moved for my spouse's job",
+      "I moved for my studies", "I'm here on a staycation or travelling",
+      "I'm freelancing or between jobs right now",
+      "I moved for medical treatment, mine or someone else's",
+      "I'm a homemaker, not working right now",
     ]) {
       assert.ok(q.options!.includes(o));
       assert.notEqual(q.needsDetailWhen, o);

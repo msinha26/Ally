@@ -288,6 +288,14 @@ function anchorLine(a: Record<string, string>): string {
      HER day happens is a claim about her she never made. The six
      wordings below each name an owner; this one names the person she
      told Ally about. */
+  /* Treatment is a hospital, not a workplace (PM 2026-12-14). */
+  if (a.moved_reason === "medical"
+      || a.moved_reason === "I moved for medical treatment, mine or someone else's") {
+    const forWho = a.moved_for_who?.trim();
+    return forWho
+      ? `${possessiveOther(forWho)[0]!.toUpperCase()}${possessiveOther(forWho).slice(1)} treatment is at ${a.anchor_address}.`
+      : `Your treatment is at ${a.anchor_address}.`;
+  }
   const who = a.moved_for_who?.trim();
   if (who) return `${possessiveOther(who)[0]!.toUpperCase()}${possessiveOther(who).slice(1)} work is at ${a.anchor_address}.`;
   if (a.moved_reason === "I moved for my studies") return `Your college is in ${a.anchor_address}.`;

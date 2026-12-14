@@ -389,7 +389,8 @@ function extractionSchema(areaNames: string[]) {
            reason was lost every time it was recognised. */
         moved_reason: {
           type: ["string", "null"],
-          enum: ["job", "transfer", "close_other", "study", "staycation", "homemaker", "other", null],
+          enum: ["job", "transfer", "close_other", "study", "staycation",
+                 "freelance", "medical", "homemaker", "other", null],
           /* One code per chip on the screen (PM report 2026-12-10). It used
              to offer four codes for six chips, and to describe 'other' as
              "including a spouse's or family's move" while the chip map
@@ -399,7 +400,8 @@ function extractionSchema(areaNames: string[]) {
              names the chip it lights. */
           description:
             "WHY they are moving, as a code, only if the answer says: " +
-            "'job' their own job (their own transfer or posting included), " +
+            "'job' their own job - a new one, or a transfer or posting that moved them " +
+            "while they stayed with the same employer, " +
             "'transfer' a SPOUSE's job moved them, " +
             /* PM 2026-12-14: "User had specified that she moved because
                her boyfriend found a job. That user input MUST BE SAVED."
@@ -410,8 +412,16 @@ function extractionSchema(areaNames: string[]) {
             "boyfriend, a girlfriend, a parent, a sibling, an uncle, a FRIEND, a " +
             "flatmate, a cousin - anyone " +
             "but a spouse (put WHO in moved_for_who), " +
-            "'study' studies, 'staycation' here on a staycation or " +
-            "travelling, 'homemaker' a homemaker not working right now, " +
+            "'study' studies, including coaching or exam preparation, " +
+            /* PM 2026-12-14 set the whole taxonomy; these two had no
+               code, so somebody who moved for treatment or who is
+               between jobs could only be filed under 'other'. */
+            "'staycation' here on a staycation, travelling, or working remotely from " +
+            "here for a while while staying with the same employer, " +
+            "'freelance' freelancing or between jobs, " +
+            "'medical' prolonged medical treatment, theirs or someone else's (put WHOSE " +
+            "in moved_for_who), " +
+            "'homemaker' a homemaker not working right now, " +
             "'other' any other reason. Null when the answer does not say.",
         },
         moved_with: {

@@ -749,7 +749,11 @@ const INTEREST_TAGS = [
 const MOVED_REASON_CODE: Record<string, string> = {
   job: "job", transfer: "transfer", study: "study",
   staycation: "staycation", homemaker: "homemaker", other: "other",
+  freelance: "freelance", medical: "medical",
   "I moved for a job": "job",
+  "I moved for a job, or my office moved me here": "job",
+  "I'm freelancing or between jobs right now": "freelance",
+  "I moved for medical treatment, mine or someone else's": "medical",
   "I moved for my spouse's job": "transfer",
   /* Anyone close who is not a spouse - a boyfriend, a parent, an uncle
      (PM 2026-12-14). moved_for_who names them. */
@@ -770,6 +774,8 @@ const MOVED_REASON_LINE: Record<string, string> = {
   close_other: "You moved here because someone close to you moved for work.",
   study: "You moved here to study.",
   staycation: "You're here on a staycation or travelling.",
+  freelance: "You're freelancing or between jobs right now.",
+  medical: "You moved here for medical treatment.",
   homemaker: "You're a homemaker, not working right now.",
 };
 

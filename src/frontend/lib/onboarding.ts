@@ -1168,7 +1168,15 @@ export const QUESTIONS: Question[] = [
          their own word for the person: parents, father, fiance, uncle.
          It is read BEFORE the spouse chip, because it is the more
          specific fact and the chip only ever covered a spouse. */
-      const who = a.moved_for_who?.trim();
+      /* TREATMENT FIRST: it is the most specific reason, and the place
+         is a hospital rather than an office (PM 2026-12-14). It may be
+         someone else's treatment, so the person is named when known. */
+      const forWho = a.moved_for_who?.trim();
+      if (r === "medical" || r === "I moved for medical treatment, mine or someone else's")
+        return forWho
+          ? `Since you moved for ${possessiveOther(forWho)} treatment, what is the hospital or clinic name and address?`
+          : "Since you moved for treatment, what is the hospital or clinic name and address?";
+      const who = forWho;
       if (who)
         return `Since you moved for ${possessiveOther(who)} work, what is `
           + `${possessiveOther(who)} office name and address?`;
@@ -1223,6 +1231,10 @@ export const QUESTIONS: Question[] = [
          PM 2026-12-14: asking a UPSC aspirant who moved with their
          parents about "your office or college" names two things they do
          not have. Whoever actually moved is named instead. */
+      const r = a.moved_reason ?? "";
+      if (r === "medical" || r === "I moved for medical treatment, mine or someone else's")
+        return "Would you prefer staying near the hospital? "
+          + "If yes, would a max distance of 10 km be fine to travel?";
       const who = a.moved_for_who?.trim();
       if (who)
         return `Would you prefer staying near where ${otherMoverWorks(who)}? `
@@ -1273,7 +1285,24 @@ export const QUESTIONS: Question[] = [
        was pinned, and the screen asked a question she had already
        answered. The chip below covers all of them; moved_for_who
        carries WHO, in her own words. */
-    options: ["I moved for a job", "I moved for my spouse's job", "I moved because someone close to me moved for work", "I moved for my studies", "I'm here on a staycation or travelling", "I'm a homemaker, not working right now", "Something else"],
+    /* PM 2026-12-14 set the whole taxonomy, and what each one makes
+       Ally ask for:
+
+         own job, or a transfer to a new place with the same office
+                                      -> their own office
+         someone close moved for work -> THAT person's office
+         studies, or exam prep        -> their own college
+         remote work for a while      -> nothing
+         freelancing or between jobs  -> nothing
+         medical treatment, theirs or
+           someone else's             -> the hospital
+         they just wanted to live here-> nothing
+
+       The first chip now says "or my office moved me here", because a
+       transfer within the same employer is the same question; the last
+       two are new, and nothing before them could carry a person who
+       moved for treatment or who is between jobs. */
+    options: ["I moved for a job, or my office moved me here", "I moved for my spouse's job", "I moved because someone close to me moved for work", "I moved for my studies", "I'm here on a staycation or travelling", "I'm freelancing or between jobs right now", "I moved for medical treatment, mine or someone else's", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
   },
@@ -1582,7 +1611,9 @@ export const QUESTIONS: Question[] = [
  * family" is a deterministic read of their words (PM rule 2026-12-04),
  * and the screen shows their own words as their own chip instead. */
 const MOVED_REASON_CHIP: Record<string, string> = {
-  job: "I moved for a job",
+  job: "I moved for a job, or my office moved me here",
+  freelance: "I'm freelancing or between jobs right now",
+  medical: "I moved for medical treatment, mine or someone else's",
   transfer: "I moved for my spouse's job",
   /* Without this the new chip pins a code that lights nothing, so the
      screen came back blank on an answer she had given (the round-trip
@@ -1618,7 +1649,10 @@ export function applicableFor(a: Answers): Question[] {
      six forms that answer can hold - three chips and their three codes -
      never against free text (PM rule 2026-12-04). */
   const WORK_OR_STUDY = new Set([
-    "I moved for a job", "job",
+    "I moved for a job", "I moved for a job, or my office moved me here", "job",
+    /* Treatment is a place their days are built around too, and the one
+       they most need to be near (PM 2026-12-14). */
+    "I moved for medical treatment, mine or someone else's", "medical",
     "I moved for my spouse's job", "transfer",
     /* Someone close who is not a spouse - a boyfriend, a parent, an
        uncle (PM 2026-12-14). Their workplace anchors the day exactly as
