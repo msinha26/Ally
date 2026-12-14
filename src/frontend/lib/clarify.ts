@@ -38,7 +38,7 @@
    earlier the same day.
    =========================================================================== */
 
-import { ABOUT_YOU_ORDER, LANGUAGES, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, placeAnswer, type Answers } from "./onboarding.ts";
+import { ABOUT_YOU_ORDER, LANGUAGES, possessiveOther, LOOKING_FOR_THEMES, MULTI_SEP, PERSONALITY_TYPES, chipsOf, joinedMulti, placeAnswer, type Answers } from "./onboarding.ts";
 import { correctSpelling } from "./spelling.ts";
 import * as areas from "./areas.ts";
 
@@ -512,6 +512,13 @@ export function sanitizeExtracted(raw: unknown, answers: Answers): Partial<Answe
     const code = MOVED_REASON_CODE[v];
     if (code) out.moved_reason = code;
   }
+  if (!answers.moved_for_who) {
+    /* Their own words for the person who moved - "my parents", "my
+       fiance" - so the question that follows can name them (PM
+       2026-12-14). */
+    const v = clean(r.moved_for_who, 60);
+    if (v) out.moved_for_who = v;
+  }
   if (!answers.moved_with) {
     const v = clean(r.moved_with, 120);
     if (v) out.moved_with = v;
@@ -762,6 +769,8 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     const line = MOVED_REASON_LINE[extracted.moved_reason];
     if (line) add("moved_reason", line);
   }
+  if (extracted.moved_for_who)
+    add("moved_reason", `You moved for ${possessiveOther(extracted.moved_for_who)} work or studies.`);
   if (extracted.moved_with) {
     add("moved_with", MOVED_WITH_LINE[extracted.moved_with]
       ?? `On who is coming with you, you said ${inTheirWords(extracted.moved_with)}.`);

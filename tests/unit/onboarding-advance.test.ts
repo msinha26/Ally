@@ -41,7 +41,14 @@ describe("advance never wraps to question 1", () => {
        it is NOT the last question, so advancing from it cannot wrap. */
     const keys = QUESTIONS.map((q) => q.key);
     assert.equal(keys.indexOf("looking_for"), 12);
-    assert.equal(screenFlow({}, {}).length, 32, "31 plus the stay-closer question (PM 2026-12-08)");
+    /* 32 -> 31 on 2026-12-14: anchor_nearer is no longer asked when
+       Ally knows of NOTHING to be near. PM report: a UPSC aspirant who
+       moved because their parents did was asked whether they wanted to
+       live within 10 km of "your office or college" - they have
+       neither, so "the question becomes wrong to be asked". With an
+       EMPTY answer set nothing is known yet, so it is out of this
+       default flow and returns as soon as an anchor appears. */
+    assert.equal(screenFlow({}, {}).length, 31, "30 plus the stay-closer question (PM 2026-12-08)");
   });
 
   test("THE REPORT: answering looking_for goes forward, never to question 1", () => {
@@ -59,7 +66,10 @@ describe("advance never wraps to question 1", () => {
        fills no longer reach looking_for, and the next unanswered slot is
        the one it sits in. The point of the test is unchanged: forward,
        never back to question 1. */
-    assert.equal(got, 12);
+    /* 12 -> 11 on 2026-12-14: anchor_nearer leaves an empty-answer flow
+       (see above), so the next unanswered slot moves up one. The point
+       of the test is unchanged: forward, never back to question 1. */
+    assert.equal(got, 11);
   });
 
   test("when the answered question LEAVES the flow, it still goes forward", () => {

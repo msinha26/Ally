@@ -123,6 +123,24 @@ function extractionSchema(areaNames: string[]) {
           type: ["string", "null"],
           description: "Their work, in their own words from the answer (e.g. 'I work as a content writer'). Null if not said.",
         },
+        moved_for_who: {
+          type: ["string", "null"],
+          /* PM 2026-12-14: a person who moved because their PARENTS moved
+             for work was asked "Would you prefer staying near your office
+             or college?" - they have neither. They are preparing for UPSC
+             and attend no college here. "AI must always read what the
+             user said as the reason why he's moving."
+
+             So whose move it is, is a fact in its own right, and the
+             question that follows is framed from it. The spouse case was
+             already handled by a chip; parents, a father, a fiance, an
+             uncle were not, and could not be. */
+          description:
+            "WHOSE job or studies the move is for, when it is NOT their own, in their "
+            + "own words and keeping their word for the person: \"my parents\", \"my father\", "
+            + "\"my fiance\", \"my husband\", \"my uncle\". Null when they moved for their "
+            + "own job or studies, or when the answer names nobody.",
+        },
         native_place_likes: {
           type: ["string", "null"],
           /* Starter 4, added 2026-12-13, had no field at all until now:
@@ -373,6 +391,7 @@ function extractionSchema(areaNames: string[]) {
            schema fields": the field exists, the sanitizer handles it,
            the notice has a line for it, and the model simply never
            emits it. Every property is required; "not said" is null. */
+        "moved_for_who",
         "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
         "anchor_nearer", "anchor_address", "occupation", "spend_max",
         "open_to_meet", "checkin_ok", "helper_role",

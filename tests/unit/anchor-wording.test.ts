@@ -104,8 +104,17 @@ describe("the stay-nearer question names the anchor, on the next screen (PM rule
   });
 
   test("the branch is unchanged: still only someone without a long term place", () => {
-    assert.ok(keys({ has_place: "Not yet" }).includes("anchor_nearer"));
-    assert.ok(!keys({ has_place: "Yes" }).includes("anchor_nearer"));
+    /* NARROWED 2026-12-14: has_place is still the gate, but it is no
+       longer the ONLY one - there has to be something to be near. PM
+       report: a UPSC aspirant who moved because their parents did was
+       asked about "your office or college", which they do not have, so
+       "the question becomes wrong to be asked". The fixtures below name
+       an anchor so the has_place branch is what is being tested. */
+    const anchored = { occupation: "Student" };
+    assert.ok(keys({ ...anchored, has_place: "Not yet" }).includes("anchor_nearer"));
+    assert.ok(!keys({ ...anchored, has_place: "Yes" }).includes("anchor_nearer"));
+    /* And with NOTHING to be near, it is not asked at all. */
+    assert.ok(!keys({ has_place: "Not yet", occupation: "Something else" }).includes("anchor_nearer"));
   });
 
   test("the 10 kilometre preference still rides in the options", () => {

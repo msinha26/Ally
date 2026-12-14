@@ -1159,6 +1159,19 @@ export const QUESTIONS: Question[] = [
          screen assuming a husband. The 2026-12-09 wording said
          "husband" because the report that prompted it was from a woman
          whose husband had moved; it was never meant as the general case. */
+      /* WHOEVER MOVED, named from what they said. PM 2026-12-14: a
+         person who moved because their PARENTS moved for work is
+         neither a professional nor a student nor a homemaker, and
+         "Would you prefer staying near your office or college?" is the
+         wrong question for them - "we have to read the Tell Me About
+         Yourself to frame the question here". moved_for_who carries
+         their own word for the person: parents, father, fiance, uncle.
+         It is read BEFORE the spouse chip, because it is the more
+         specific fact and the chip only ever covered a spouse. */
+      const who = a.moved_for_who?.trim();
+      if (who)
+        return `Since you moved for ${possessiveOther(who)} work, what is `
+          + `${possessiveOther(who)} office name and address?`;
       if (r === "I moved for my spouse's job" || r === "transfer")
         return "Since your spouse is a professional, what is your spouse's office name and address?";
       if (r === "I moved for my studies" || r === "study")
@@ -1204,6 +1217,19 @@ export const QUESTIONS: Question[] = [
       const name = anchorShortName(a.anchor_address ?? "");
       if (name)
         return `Would you prefer staying near ${name}? If yes, would a max distance of 10 km be fine to commute?`;
+      /* NO ADDRESS YET, so the question names whatever Ally does know.
+         PM 2026-12-14: asking a UPSC aspirant who moved with their
+         parents about "your office or college" names two things they do
+         not have. Whoever actually moved is named instead. */
+      const who = a.moved_for_who?.trim();
+      if (who)
+        return `Would you prefer staying near where ${otherMoverWorks(who)}? `
+          + "If yes, would a max distance of 10 km be fine to commute?";
+      const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+      if (does.includes("Student"))
+        return "Would you prefer staying near your college? If yes, would a max distance of 10 km be fine to commute?";
+      if (does.includes("Working professional") || does.includes("Freelancer"))
+        return "Would you prefer staying near your office? If yes, would a max distance of 10 km be fine to commute?";
       return "Would you prefer staying near your office or college? If yes, would a max distance of 10 km be fine to commute?";
     },
     help: "Ally prefers a 10 kilometre radius - roughly 45 minutes in peak traffic - and keeps those areas in mind when suggesting where to live.",
@@ -1583,6 +1609,12 @@ export function applicableFor(a: Answers): Question[] {
     "I moved for my spouse's job", "transfer",
     "I moved for my studies", "study",
   ]);
+  /** A place of their OWN that anchors the day: study, or work. */
+  const hasOwnAnchor = (ans: Answers) => {
+    const does = (ans.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+    return does.includes("Student") || does.includes("Working professional")
+      || does.includes("Freelancer");
+  };
   return QUESTIONS.filter((q) => {
     if (q.key === "home_area") return a.has_place !== "Yes";
     /* PM 2026-12-08, verbatim: "If the user has not found a place yet
@@ -1590,7 +1622,20 @@ export function applicableFor(a: Answers): Question[] {
        closer to office or college (preferred within 10 km radius)?"
        The same branch as home_area: only a person still without a long
        term place is asked where they would rather live. */
-    if (q.key === "anchor_nearer") return a.has_place !== "Yes";
+    if (q.key === "anchor_nearer") {
+      if (a.has_place === "Yes") return false;
+      /* THERE HAS TO BE SOMETHING TO BE NEAR. PM 2026-12-14: a UPSC
+         aspirant who moved because their parents did was asked whether
+         they wanted to live within 10 km of "your office or college" -
+         they have neither, and the question "becomes wrong to be
+         asked". It is asked when Ally knows of a place that anchors
+         their day: an address they gave, their own study or work, or
+         the move of someone they named. */
+      return !!a.anchor_address?.trim()
+        || !!a.moved_for_who?.trim()
+        || hasOwnAnchor(a)
+        || WORK_OR_STUDY.has(a.moved_reason ?? "");
+    }
     /* PM 2026-12-13: asked of a student or a working professional, and
        "ONLY IF USER SAYS IN EARLIER QUESTION THAT HE/SHE HAS NOT FOUND A
        PLACE TO STAY YET". The has_place gate now covers every path to
@@ -1600,9 +1645,11 @@ export function applicableFor(a: Answers): Question[] {
        anchor_nearer already use. */
     if (q.key === "anchor_address") {
       if (a.has_place === "Yes") return false;
-      const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
-      return does.includes("Student") || does.includes("Working professional")
-        || does.includes("Freelancer")
+      /* ...or the move was somebody else's, and they named them (PM
+         2026-12-14: parents, a father, a fiance, an uncle - none of
+         which any chip covered). */
+      return hasOwnAnchor(a)
+        || !!a.moved_for_who?.trim()
         || WORK_OR_STUDY.has(a.moved_reason ?? "");
     }
     return true;
@@ -1682,6 +1729,40 @@ export function chipsOf(key: string): string[] {
  *  an Indian address ends with. Either may be absent, and then only the
  *  other is used.
  */
+/* A singular word that happens to end in "s". Without this, "my boss"
+   would be read as a plural: the question would say "where your boss
+   work", and the possessive would come out "your boss' office". */
+const SINGULAR_S = new Set(["boss", "niece", "fiancee", "fiance"]);
+
+/** "my parents" -> "your parents'", "my father" -> "your father's".
+ *
+ *  PM 2026-12-14: the question that follows a move has to name WHOSE
+ *  move it was - "it could be father, it could be boyfriend, it could be
+ *  parents, it could be mother, whoever moved" - and it is read back in
+ *  the second person, from the person's own word for them. Their word is
+ *  kept: a fiance stays a fiance, never "partner". */
+export function possessiveOther(who: string): string {
+  const w = who.trim().replace(/^my\s+/i, "").replace(/[.!?]+$/, "").trim();
+  if (!w) return "their";
+  const lower = w.toLowerCase();
+  const theirs = `your ${lower}`;
+  return /s$/.test(lower) && !SINGULAR_S.has(lower) ? `${theirs}'` : `${theirs}'s`;
+}
+
+/** The same person, not possessive: "your parents". */
+export function otherMover(who: string): string {
+  const w = who.trim().replace(/^my\s+/i, "").replace(/[.!?]+$/, "").trim();
+  return w ? `your ${w.toLowerCase()}` : "them";
+}
+
+/** "your parents work", "your fiance works" - the subject and its verb
+ *  agreeing, which they did not when the verb was hard-coded. */
+export function otherMoverWorks(who: string): string {
+  const w = who.trim().replace(/^my\s+/i, "").replace(/[.!?]+$/, "").trim().toLowerCase();
+  const plural = /s$/.test(w) && !SINGULAR_S.has(w);
+  return `${otherMover(who)} ${plural ? "work" : "works"}`;
+}
+
 export function anchorShortName(address: string): string {
   const text = address.trim();
   if (!text) return "";

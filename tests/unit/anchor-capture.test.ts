@@ -110,12 +110,21 @@ describe("the stay-closer question, asked only of someone still hunting (PM 2026
   });
 
   test("it applies exactly where home_area applies: not once a place is found", () => {
-    assert.ok(keys({ has_place: "Not yet" }).includes("anchor_nearer"));
-    assert.ok(keys({ has_place: "Staying somewhere temporary" }).includes("anchor_nearer"));
-    assert.ok(keys({}).includes("anchor_nearer"),
+    /* NARROWED 2026-12-14: has_place is still the gate, but it is no
+       longer the ONLY one - there has to be something to be near. PM
+       report: a UPSC aspirant who moved because their parents did was
+       asked about "your office or college", which they do not have, so
+       "the question becomes wrong to be asked". The fixtures below name
+       an anchor so the has_place branch is what is being tested. */
+    const anchored = { occupation: "Student" };
+    assert.ok(keys({ ...anchored, has_place: "Not yet" }).includes("anchor_nearer"));
+    assert.ok(keys({ ...anchored, has_place: "Staying somewhere temporary" }).includes("anchor_nearer"));
+    assert.ok(keys(anchored).includes("anchor_nearer"),
       "the flow reaches it only after has_place, so an unanswered has_place is the no-place branch");
-    assert.ok(!keys({ has_place: "Yes" }).includes("anchor_nearer"),
+    assert.ok(!keys({ ...anchored, has_place: "Yes" }).includes("anchor_nearer"),
       "someone with a long term place is not asked where they would rather live");
+    /* Whoever moved counts as an anchor too, even with no occupation. */
+    assert.ok(keys({ moved_for_who: "my parents", has_place: "Not yet" }).includes("anchor_nearer"));
   });
 
   test("the 10 kilometre preference rides in the options", () => {
