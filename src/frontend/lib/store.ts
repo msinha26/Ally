@@ -1160,6 +1160,16 @@ export function selectedAreaId(): string {
   return me.searchAreaId ?? me.homeAreaId ?? "";
 }
 
+/** How far out to search, from how the person said where.
+ *  PM 2026-12-14: a landmark or a shared position searches 10 km; an
+ *  area stays a neighbourhood. */
+export function searchRadiusKm(): number {
+  const o = currentUser().searchOrigin;
+  return o === "landmark" || o === "position"
+    ? rules.LANDMARK_RADIUS_KM
+    : rules.NEARBY_RADIUS_KM;
+}
+
 /** Which control set the search, for the screen to label honestly. */
 export function searchOrigin(): "area" | "landmark" | "position" | null {
   return currentUser().searchOrigin ?? null;
@@ -1299,8 +1309,10 @@ export async function forYou(): Promise<Pick[]> {
        silently overrode the profile for every user. With nothing asked for,
        personality, likes and learned lines are what rank the list. */
     questionText: "places near me that suit how I like to spend time",
-    /* A neighbourhood, not the 20 km ceiling — see rules.NEARBY_RADIUS_KM. */
-    areaId: searchAreaId(), radiusKm: rules.NEARBY_RADIUS_KM,
+    /* A neighbourhood, not the 20 km ceiling — see rules.NEARBY_RADIUS_KM,
+       and 10 km when the person said where by landmark or by sharing
+       their position (PM 2026-12-14). */
+    areaId: searchAreaId(), radiusKm: searchRadiusKm(),
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
@@ -1318,7 +1330,7 @@ export async function essentials(): Promise<Pick[]> {
   const req: AllyRequest = {
     id, userId: actingUserId(), kind: "places",
     questionText: "groceries, pharmacy, salon and transport near me",
-    areaId: searchAreaId(), radiusKm: rules.NEARBY_RADIUS_KM,
+    areaId: searchAreaId(), radiusKm: searchRadiusKm(),
     budgetMinor: null, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),

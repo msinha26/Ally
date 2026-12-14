@@ -5,6 +5,8 @@ import { beforeEach, describe, test } from "node:test";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as areas from "../../src/frontend/lib/areas.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
+import * as rules from "../../src/frontend/lib/rules.ts";
+import { isRealLandmark } from "../../src/frontend/lib/integrations/geocoding.ts";
 import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import {
   setPlacesClientForTests, seedBackedPlacesStubForTests,
@@ -55,13 +57,14 @@ describe("a typed landmark curates, instead of only captioning", () => {
   });
 
   test("a landmark nothing can place keeps the words and curates nowhere", async () => {
-    /* "Tibet Road" is not one of the city's areas, and without a map key
-       there is nothing else to ask - so the honest answer is that it
-       could not be placed, never a silent empty rail. */
-    const { areaId, notFound } = await store.resolveLandmark("Tibet Road");
+    /* NOT "Tibet Road": with a live key that resolves perfectly (it is a
+       real road in Gangtok and lands in Upper Sichey). The unplaceable
+       case is text no map answers to, and the honest result is that it
+       could not be placed - never a silent empty rail. */
+    const { areaId, notFound } = await store.resolveLandmark("qqzz not a place at all");
     assert.equal(notFound, true);
     assert.equal(areaId, null);
-    store.setSearchFromLandmark("Tibet Road", areaId);
+    store.setSearchFromLandmark("qqzz not a place at all", areaId);
     assert.equal(store.searchOrigin(), "landmark", "the words are still the person's");
   });
 
@@ -118,9 +121,9 @@ describe("an unplaceable landmark is said so, not silently answered elsewhere", 
     store.setSearchArea(home.id);
     store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
 
-    store.setSearchFromLandmark("Tibet Road", null);
+    store.setSearchFromLandmark("qqzz not a place at all", null);
     assert.equal(store.searchAreaId(), "",
-      "curating the home area while the screen says Tibet Road answers a question nobody asked");
+      "curating the home area while the screen names a place Ally could not find answers a question nobody asked");
   });
 
   test("a placed landmark does curate", () => {
@@ -134,5 +137,62 @@ describe("an unplaceable landmark is said so, not silently answered elsewhere", 
       join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
     assert.match(src, /landmarkPlaced/);
     assert.match(src, /couldn&apos;t find \{landmark\} on the map/);
+  });
+});
+
+describe("a landmark searches wider than an area, and the AI still ranks it", () => {
+  test("PM 2026-12-14: 10 km for a landmark or a shared position, 5 km for an area", () => {
+    const area = areas.areaByName("Koramangala")!;
+
+    store.setSearchArea(area.id);
+    assert.equal(store.searchRadiusKm(), rules.NEARBY_RADIUS_KM,
+      "an area is a neighbourhood and stays one");
+
+    store.setSearchFromLandmark("near Koramangala 5th block", area.id);
+    assert.equal(store.searchRadiusKm(), rules.LANDMARK_RADIUS_KM);
+    assert.equal(rules.LANDMARK_RADIUS_KM, 10, "the PM named ten kilometres");
+
+    store.setSearchFromPosition(area.id);
+    assert.equal(store.searchRadiusKm(), rules.LANDMARK_RADIUS_KM);
+  });
+
+  test("the home rails ask for that radius, not the fixed one", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
+    const uses = (bare.match(/radiusKm: searchRadiusKm\(\)/g) ?? []).length;
+    assert.equal(uses, 2, "both Curated for you and Essentials must use it");
+  });
+
+  test("the fixed radius is in code, never in a prompt (constitution 6)", () => {
+    const prompts = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/picks-writer.v1.md"), "utf8",
+    );
+    assert.ok(!/\b10\s?km\b/i.test(prompts), "the radius is a fixed rule, not something the model decides");
+  });
+});
+
+describe("a landmark Google cannot place is refused, not rounded to the city", () => {
+  /* Found 2026-12-14 against the live key: "a place that does not exist
+     zzqq, Gangtok, India" answers OK with "Gangtok, Sikkim, India",
+     partial_match true, types [locality, political] - Google falling
+     back to the city in the query. Taken at face value that curates a
+     real neighbourhood for a typo and tells the person Ally found it. */
+  test("a partial match is not a landmark", () => {
+    assert.equal(isRealLandmark({ results: [{ partial_match: true, types: ["route"] }] }), false);
+  });
+
+  test("a city or a region is not a landmark", () => {
+    for (const types of [["locality", "political"], ["administrative_area_level_1"], ["country"], ["postal_code"]])
+      assert.equal(isRealLandmark({ results: [{ types }] }), false, `${types.join(",")} is not a landmark`);
+  });
+
+  test("a real one is", () => {
+    assert.equal(isRealLandmark({ results: [{ types: ["route"] }] }), true, "Tibet Road answers as a route");
+    assert.equal(isRealLandmark({ results: [{ types: ["point_of_interest", "establishment"] }] }), true);
+  });
+
+  test("no results at all is not a landmark", () => {
+    assert.equal(isRealLandmark({ results: [] }), false);
+    assert.equal(isRealLandmark({}), false);
   });
 });

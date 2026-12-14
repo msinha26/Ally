@@ -41,6 +41,24 @@ export const PEOPLE_RADIUS_KM = 20;
  */
 export const NEARBY_RADIUS_KM = 5;
 
+/**
+ * The radius searched when the person said where by LANDMARK or by
+ * sharing their position, rather than by picking an area.
+ *
+ * PM 2026-12-14, verbatim: "if landmark is entered or 'where am I' are
+ * selected, fetch events/cafes / esentials/ etc within 10 km of the
+ * place and then AI will review these places and user profile to
+ * determine the final recommendation."
+ *
+ * Wider than NEARBY_RADIUS_KM on purpose, and only for these two. An
+ * AREA is a neighbourhood and 5 km covers it; a landmark or a live
+ * position is a POINT the person is standing at or heading to, and
+ * what is worth knowing about around a point reaches further than one
+ * neighbourhood. A fixed rule, in code, never in a prompt (PRD 8,
+ * constitution 6).
+ */
+export const LANDMARK_RADIUS_KM = 10;
+
 /** The commute a person is offered by default when they said they want to
  *  live near the office or college (PM 2026-12-09: "would a max distance of
  *  10 km be fine to commute?"), and the cap on what the housing panel may

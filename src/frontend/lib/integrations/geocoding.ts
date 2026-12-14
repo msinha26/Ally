@@ -92,6 +92,32 @@ function byName(text: string): { areaId: string; areaName: string } | null {
   return best ? { areaId: best.areaId, areaName: best.areaName } : null;
 }
 
+/* A LANDMARK MUST BE MORE SPECIFIC THAN THE CITY ITSELF.
+   Found 2026-12-14 while checking the live key: asked for "a place that
+   does not exist zzqq, Gangtok, India" Google answers OK - with
+   "Gangtok, Sikkim, India", partial_match true, types [locality,
+   political]. It had quietly fallen back to the city in the query. Taken
+   at face value that curates a real neighbourhood for a typo, and tells
+   the person Ally found their landmark. A real one looks nothing like
+   it: "Tibet Rd", partial_match false, types [route].
+
+   So a partial match is refused, and so is a result that is only a city
+   or a region - the two ways Google says "I could not find that, here is
+   roughly where you asked". */
+const TOO_BROAD = new Set([
+  "locality", "political", "country", "postal_code",
+  "administrative_area_level_1", "administrative_area_level_2",
+  "administrative_area_level_3", "continent",
+]);
+
+export function isRealLandmark(body: unknown): boolean {
+  const r0 = (body as { results?: Array<{ partial_match?: boolean; types?: string[] }> })?.results?.[0];
+  if (!r0) return false;
+  if (r0.partial_match === true) return false;
+  const types = r0.types ?? [];
+  return types.length > 0 && types.some((t) => !TOO_BROAD.has(t));
+}
+
 /** The point Google answers with, used once and dropped. */
 function pointOf(body: unknown): { lat: number; lng: number } | null {
   const loc = (body as { results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } } }> })
@@ -158,6 +184,8 @@ function live(key: string): GeocodingClient {
       const status = (body as { status?: string }).status;
       if (status === "ZERO_RESULTS") return { areaId: null, areaName: null, notFound: true, outsideCity: false };
       if (status !== "OK") return forwardWithoutKey(text);
+      /* OK, but only because Google fell back to the city in the query. */
+      if (!isRealLandmark(body)) return { areaId: null, areaName: null, notFound: true, outsideCity: false };
 
       /* Google's own named area first, when Ally covers it. */
       const name = matchAreaName(body);
