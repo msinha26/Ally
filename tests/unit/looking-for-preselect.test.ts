@@ -113,7 +113,14 @@ describe("the screen shows the preselection (the chip lights up)", () => {
        chip-on state; both are pinned as the screen's own mechanics. */
     const PAGE = readFileSync(
       join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
-    assert.match(PAGE, /const multiNow = draft !== "" \? multi : storedMulti;/);
+    /* CHANGED 2026-12-14: the stored answer hydrates the chips whenever
+       the working selection is still empty, rather than only while the
+       `draft` sentinel is untouched - a stale sentinel was emptying a
+       list question on arrival (PM: "USER HAD ANSWERED THIS QUESTION IN
+       TELL ME ABOUT YOURSELF", with every language chip unpicked and
+       the answer sitting in the session snapshot). What this pins is
+       unchanged: a stored theme is ON at render. */
+    assert.match(PAGE, /const multiNow = multi\.length > 0 \? multi : storedMulti;/);
     assert.match(PAGE, /multiNow\.includes\(o\) \? "chip chip-on" : "chip"/,
       "a chip the stored answer names renders as selected");
   });

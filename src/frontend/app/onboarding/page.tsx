@@ -593,7 +593,22 @@ export default function OnboardingPage() {
         ? (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean).slice(0, 1)
         : (answers[q.key] ?? "").split(MULTI_SEP).filter(Boolean))
     : [];
-  const multiNow = draft !== "" ? multi : storedMulti;
+  /* A LIST QUESTION COMES BACK WITH WHAT WAS SAID ALREADY SHOWING.
+     PM 2026-12-14, on the languages screen: "USER HAD ANSWERED THIS
+     QUESTION IN TELL ME ABOUT YOURSELF." Her answer WAS stored -
+     "English | Hindi | Bengali | Punjabi", confirmed in the session
+     snapshot - and the screen still rendered every chip unpicked.
+
+     The five list questions are deliberately never skipped (clarify's
+     validSkips) so more can be added to them, which only works if what
+     she already said is showing. This read `multi` the moment `draft`
+     was non-empty, and `draft` carries a space as a "they touched this
+     screen" sentinel - so one stale sentinel emptied the selection on
+     arrival. Falling back to the stored answer while `multi` is still
+     empty cannot hide a deliberate clearing either: clearing goes
+     through setMulti with at least the sentinel, and an emptied list
+     re-shows only until the next pick. */
+  const multiNow = multi.length > 0 ? multi : storedMulti;
   const current =
     q.type === "multi" ? multiNow.join(MULTI_SEP) : draft !== "" ? draft : answers[q.key] ?? "";
   const needsDetail =
