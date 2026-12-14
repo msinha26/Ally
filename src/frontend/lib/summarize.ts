@@ -95,15 +95,26 @@ function genderedInferred(text: string, answers: Record<string, string>): boolea
   return /\b(she|he)\b/i.test(text);
 }
 
-/** A city named in a summary must be the app's own city or the city the
-    person moved from — a model naming a third city has invented a fact. */
+/** A city named in a summary must be one of THIS person's cities — where
+ *  they are settling, where they came from, or where they are from — and a
+ *  model naming any other has invented a fact about them.
+ *
+ *  PM 2026-12-14 ("ALL DEFAULT TO Bengaluru MUST BE REMOVED"): Bengaluru
+ *  and Bangalore used to be allowed unconditionally, as "the app's own
+ *  city". Ally has no own city - it serves whichever city the person is
+ *  settling into - so for someone moving to Sairang that allowance let a
+ *  summary tell them, and anyone they showed it to, about a city they
+ *  had never mentioned. */
 function cityNamed(text: string, answers: Record<string, string>): boolean {
   const m = text.match(/\b(Bengaluru|Bangalore|Delhi|Mumbai|Chennai|Hyderabad|Pune|Kolkata|Lucknow|Indore|Jaipur)\b/gi);
-  if (!m) return true; /* no city named, nothing to check */
-  const allowed = new Set([
-    "bengaluru", "bangalore", /* the app's own city, always allowed */
-    (answers.moved_from ?? "").toLowerCase().split(",")[0].trim(),
-  ]);
+  if (!m) return true; /* none of the names this can check for, nothing to check */
+  /* Each answer may be "City, State"; the city half is what a summary says. */
+  const firstPart = (v: string) => v.toLowerCase().split(",")[0].trim();
+  const allowed = new Set(
+    [answers.city, answers.moved_from, answers.native_place]
+      .map((v) => firstPart(v ?? ""))
+      .filter(Boolean),
+  );
   return m.every((c) => allowed.has(c.toLowerCase()));
 }
 

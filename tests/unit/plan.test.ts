@@ -89,7 +89,12 @@ describe("fares are information, not a task (PM 2026-12-07)", () => {
     const view = store.planView();
     assert.ok(view.info.length >= 1, "the travel information card is gone");
     const card = view.info.find((i) => /Getting around/.test(i.title))!;
-    for (const mode of ["Ola", "Uber", "Rapido", "Namma Yatri"]) {
+    /* Namma Yatri dropped 2026-12-14 ("ALL DEFAULT TO Bengaluru MUST BE
+       REMOVED"): it runs in Bengaluru, and this card is shown to
+       everyone, so it named a service most people cannot use as though
+       it were theirs. The national three stay, and the card now says
+       some cities have their own. */
+    for (const mode of ["Ola", "Uber", "Rapido"]) {
       assert.ok(card.bodyMd.includes(mode), `mode missing from the card: ${mode}`);
     }
     assert.match(card.bodyMd, /peak hours/i);

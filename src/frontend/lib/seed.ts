@@ -579,7 +579,7 @@ export const contentItems: ContentItem[] = [
      settle in. It's not a plan." So: information, never a task. */
   {
     id: "ci-getting-around", cityId: CITY_ID, group: "transport", title: "Getting around the city",
-    bodyMd: "App cabs and autos - Ola, Uber, Rapido and Namma Yatri - run in the city. Their fares are set by the app and change with demand: at peak hours you pay more, so the estimate you see on the app before you book is the latest information there is, and there is no fixed rate to look up. Autos and meter taxis run at a rate per kilometre fixed by the state transport authority (a minimum for the first stretch, then per km); ask the driver to run by meter, and the rate card the driver carries names it. This is information, not a to-do: nothing here to tick off.",
+    bodyMd: "App cabs and autos - Ola, Uber and Rapido among them - run in most cities, and some cities have their own. Their fares are set by the app and change with demand: at peak hours you pay more, so the estimate you see on the app before you book is the latest information there is, and there is no fixed rate to look up. Autos and meter taxis run at a rate per kilometre fixed by the state transport authority (a minimum for the first stretch, then per km); ask the driver to run by meter, and the rate card the driver carries names it. This is information, not a to-do: nothing here to tick off.",
     phoneNumbers: [], officialLinks: [], appliesWhen: {},
     urgency: 0, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
     informational: true,

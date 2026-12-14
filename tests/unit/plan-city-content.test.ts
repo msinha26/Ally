@@ -98,7 +98,11 @@ describe("the plan always informs about the city the user moved to", () => {
     asNewcomer("Pune");
     await store.ensureCityPlanContent();
     const card = store.planView().info.find((i) => /Getting around/.test(i.title))!;
-    for (const mode of ["Ola", "Uber", "Rapido", "Namma Yatri"]) {
+    /* Namma Yatri dropped 2026-12-14 ("ALL DEFAULT TO Bengaluru MUST BE
+       REMOVED"): it runs in Bengaluru, and this card is shown to
+       everyone, so it named a service most people cannot use as though
+       it were theirs. */
+    for (const mode of ["Ola", "Uber", "Rapido"]) {
       assert.ok(card.bodyMd.includes(mode), `mode missing from the card: ${mode}`);
     }
     assert.match(card.bodyMd, /peak hours/i);

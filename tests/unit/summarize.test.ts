@@ -15,6 +15,12 @@ import { buildParagraphs, buildPublic } from "../../src/frontend/lib/profileText
 /* The live complaint's answer set shape: a real newcomer. */
 const ANSWERS: Record<string, string> = {
   name: "Aarav",
+  /* The city he is settling into, stated. Bengaluru used to be allowed
+     in a summary unconditionally, as "the app's own city"; since
+     2026-12-14 ("ALL DEFAULT TO Bengaluru MUST BE REMOVED") a summary
+     may only name THIS person's cities, so the fixture says which his
+     is - exactly as onboarding would. */
+  city: "Bengaluru",
   is_new: "Yes, I'm new here",
   moved_from: "Lucknow, Uttar Pradesh",
   moved_reason: "I moved for a job",

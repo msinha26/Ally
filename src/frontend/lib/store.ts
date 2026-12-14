@@ -3623,6 +3623,20 @@ export function applyOnboardingAnswers(
     }
     priv.gender = answers.gender === "Woman" ? "woman" : answers.gender === "Man" ? "man" : "other";
   }
+  /* HAVING A PLACE IS AN ANSWER, not only a ticked step.
+     Found 2026-12-14 in the end-to-end sweep: profile().hasPlace was
+     set in exactly one place - when someone marks "Choose where to
+     live" done - so a person who answered "Yes" to having found a long
+     term place was still treated as looking. Their settle-in plan
+     showed that one step and nothing else: Wi-Fi, electricity, gas,
+     groceries, a doctor and the rest all wait on hasPlace, so the whole
+     plan stayed locked behind a step they had no reason to tick.
+
+     Home already read the ANSWER (meView), so the two disagreed. The
+     answer is the source; ticking the step still sets it for anyone who
+     found a place later. */
+  if (answers.has_place) p.hasPlace = /^yes/i.test(answers.has_place);
+
   /* Home area: by NAME, against the city's own list, exactly like the
      edit form. The first of several planned areas; a name outside the
      list cannot become a pin. */
