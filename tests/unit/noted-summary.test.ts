@@ -106,3 +106,34 @@ test("\"Not sure yet\" is the first option in the areas dropdown", () => {
   assert.ok(notSure < areas, "\"Not sure yet\" must come before the city's own areas, not after them");
   assert.ok(bare.includes('["Not sure yet", ...runtimeAreas!]'), "the options array must lead with it too");
 });
+
+/* PM 2026-12-14, on "Where did you move from?": "the dropdown must
+   indicate state and uniion terrority just the way it displayed in the
+   dropdown in settle-in screen (the earlier displayed screen)".
+
+   Chandigarh was listed flat among the states here - the same defect
+   reported on the settle-in screen two days earlier and fixed only
+   there. Both controls are pinned together now so one cannot be fixed
+   without the other. */
+test("both state dropdowns group states and union territories alike", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  const bare = page.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  const groups = [...bare.matchAll(/<optgroup label="(States|Union territories)">/g)].map((m) => m[1]);
+  assert.equal(groups.filter((g) => g === "States").length, 2, "both dropdowns need a States group");
+  assert.equal(groups.filter((g) => g === "Union territories").length, 2, "both need a Union territories group");
+  assert.ok(!/>Select a state</.test(bare), "no control may call the list states alone");
+});
+
+test("the moved-from split keeps every entry and misplaces none", async () => {
+  const m = await import("../../src/frontend/lib/onboarding.ts");
+  const { MOVE_FROM_STATES: all, MOVE_FROM_STATES_ONLY: st, MOVE_FROM_UNION_TERRITORIES: ut } = m;
+  assert.equal(st.length + ut.length, all.length, "the split must be lossless");
+  assert.equal(new Set([...st, ...ut]).size, all.length, "no entry in both groups");
+  /* The one the PM actually reported. */
+  assert.ok(ut.includes("Chandigarh"), "Chandigarh is a union territory");
+  assert.ok(!st.includes("Chandigarh"), "and must not also be offered as a state");
+  for (const u of ["Delhi", "Puducherry", "Ladakh", "Lakshadweep"])
+    assert.ok(ut.includes(u), `${u} is a union territory`);
+  for (const s of ["Bihar", "Kerala", "Punjab"])
+    assert.ok(st.includes(s), `${s} is a state`);
+});

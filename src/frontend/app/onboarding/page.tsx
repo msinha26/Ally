@@ -23,7 +23,8 @@ import { Logo } from "@/components/Logo";
    STT backend did. */
 import { MicButton } from "@/components/MicButton";
 import {
-  GROUP_LABEL, MOVE_FROM_STATES, MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
+  GROUP_LABEL, MOVE_FROM_STATES, MOVE_FROM_STATES_ONLY, MOVE_FROM_UNION_TERRITORIES,
+  MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
   applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
@@ -1341,10 +1342,20 @@ export default function OnboardingPage() {
                   className="input"
                   value={placeStateOf(current) || ""}
                   onChange={(e) => setDraft(e.target.value)}
-                  aria-label={`${prompt} — state`}
+                  aria-label={`${prompt} — state or union territory`}
                 >
-                  <option value="">Select a state</option>
-                  {MOVE_FROM_STATES.map((st) => <option key={st} value={st}>{st}</option>)}
+                  {/* PM 2026-12-14: "the dropdown must indicate state and
+                      uniion terrority just the way it displayed in the
+                      dropdown in settle-in screen". Grouped exactly as
+                      that control is - Chandigarh was being offered as a
+                      state here, the same defect fixed there. */}
+                  <option value="">Select your state or union territory</option>
+                  <optgroup label="States">
+                    {MOVE_FROM_STATES_ONLY.map((st) => <option key={st} value={st}>{st}</option>)}
+                  </optgroup>
+                  <optgroup label="Union territories">
+                    {MOVE_FROM_UNION_TERRITORIES.map((st) => <option key={st} value={st}>{st}</option>)}
+                  </optgroup>
                 </select>
                 <select
                   className="input"
@@ -1381,7 +1392,7 @@ export default function OnboardingPage() {
                       sentence. */}
                   {placeStateOf(current)
                     ? `Cities and towns in ${placeStateOf(current)}, A to Z.`
-                    : "Select a state first, then pick your city."}
+                    : "Select your state or union territory first, then pick your city."}
                 </span>
               </>
               ))}

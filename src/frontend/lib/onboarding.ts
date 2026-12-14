@@ -27,7 +27,7 @@
    question that removes the most work later.
    =========================================================================== */
 
-import { CITY_OPTIONS } from "./cities.ts";
+import { CITY_OPTIONS, UNION_TERRITORIES } from "./cities.ts";
 import { BASELINE_STATE_CITIES, baselineStateCities } from "./stateCitiesBaseline.ts";
 
 export type QType =
@@ -623,6 +623,26 @@ export const MOVE_FROM_STATES = (() => {
   return out.sort((a, b) => a.localeCompare(b));
 })();
 
+/* PM 2026-12-14, on the "Where did you move from?" screen: "the dropdown
+   must indicate state and uniion terrority just the way it displayed in
+   the dropdown in settle-in screen". The settle-in control groups the
+   two kinds under <optgroup>s; this one listed all 36 flat under "Select
+   a state", so Chandigarh - a union territory - was offered as a state,
+   which is the same defect reported there two days earlier.
+
+   The split is by MEMBERSHIP, not a second hand-written list: this list
+   is merged from the registry and the LGD baseline, and whichever
+   spelling won a collision, stateKey() matches it. Anything that is not
+   a known union territory stays a state, so no entry can be dropped by
+   a spelling this never anticipated. */
+const UT_KEYS = new Set(UNION_TERRITORIES.map(stateKey));
+
+export const MOVE_FROM_UNION_TERRITORIES: string[] =
+  MOVE_FROM_STATES.filter((s) => UT_KEYS.has(stateKey(s)));
+
+export const MOVE_FROM_STATES_ONLY: string[] =
+  MOVE_FROM_STATES.filter((s) => !UT_KEYS.has(stateKey(s)));
+
 /** The cities of one state, for the second dropdown: the checked registry
  *  and the bundled LGD baseline together, deduplicated, A to Z. */
 export const citiesInState = (state: string): string[] => {
@@ -915,7 +935,9 @@ export const QUESTIONS: Question[] = [
        "City, State" box, so the help says the shape, never a state
        dropdown of its own. Any city passes (the person's own words); the
        state must be real, exactly as isRealPlace always required. */
-    help: "Your city and state before this one. For example: Patna, Bihar.",
+    /* "state" alone named only half of what the control offers (PM
+        2026-12-14) - eight of its 36 entries are union territories. */
+    help: "Your city and state or union territory before this one. For example: Patna, Bihar.",
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : MOVED_FROM_ERROR),
   },
