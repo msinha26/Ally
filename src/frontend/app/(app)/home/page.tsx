@@ -88,8 +88,11 @@ export default async function HomePage({
     if (t.thread.requestId) chatByRequest.set(t.thread.requestId, t.thread.id);
   }
 
-  const picks = await forYou();
+  /* ESSENTIALS FIRST, and deliberately: a place it shows is off the
+     other two rails (PM 2026-12-14, "It can be part of only 1 of these
+     3"), and each rail reads what the ones before it already took. */
   const basics = await essentials();
+  const picks = await forYou();
   /* The third rail (PM 2026-12-14). */
   const events = await eventsForHome();
   const eventsWhere = me.searchLandmark

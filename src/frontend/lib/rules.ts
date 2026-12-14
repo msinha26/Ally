@@ -70,13 +70,31 @@ export const LANDMARK_RADIUS_KM = 10;
  * list - they were already there and are plainly essential; the PM's
  * list adds to it rather than cutting it down.
  */
+/**
+ * ESSENTIAL IS A BASIC HUMAN NEED, in the PM's own words (2026-12-14):
+ * "Categorise someying as esstential if it is the basic need of human -
+ * provided education, provides food, provides water, provides clothes,
+ * provides health, treatment, cure and physical/mental well being."
+ *
+ * So, in that order: education; food and water; clothes; health; and
+ * wellbeing. A salon and a bus stop were on this list and are not basic
+ * needs - the salon moved to the rail that is about wanting things, and
+ * getting around is already the Plan's own card.
+ *
+ * Google has no type for drinking water (checked live), so a grocery is
+ * where water is bought.
+ */
 export const ESSENTIAL_CATEGORIES = [
-  "store", "grocery", "pharmacy", "hospital", "clinic",
-  "park", "school", "college", "salon", "transport",
+  "school", "college",
+  "grocery",
+  "clothing",
+  "pharmacy", "clinic", "hospital", "physio",
+  "gym", "park",
 ];
 
-/** "ETS" is the PM's et cetera: the taste-led categories join these. */
-export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant"];
+/** "ETS" is the PM's et cetera: the taste-led categories join these.
+ *  Nothing here may also be essential - a place belongs to ONE rail. */
+export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant", "salon"];
 
 /**
  * WHO CAME WITH THEM CHANGES WHAT THEY NEED.
@@ -153,6 +171,96 @@ export const INTEREST_CATEGORIES: Record<string, string[]> = {
      somewhere to buy it. */
   coffee_tea: ["cafe", "tea house", "grocery"],
   cooking: ["grocery", "store"],
+};
+
+/* WHY THIS WAS RECOMMENDED, in the person's own terms.
+ *
+ * PM 2026-12-14: "Rather than saying partial match, etc., which gives no
+ * value, we should mention the reason ... your preference for greenery,
+ * or your love for food, or ... because you moved in with your pet ...
+ * because you moved in with kids, that is why we are recommending
+ * school or college ... there could be so many recommendations which
+ * are obvious, like grocery store. We know that it is important. User
+ * will not say that I love grocery store, but grocery store is
+ * important for survival ... Make it short."
+ *
+ * Fixed sentences, in code, never written by a model (constitution 6),
+ * and each one tied to something the person actually said or to a need
+ * nobody has to say. They are SHORT on purpose - this sits in a small
+ * card, not a paragraph.
+ */
+const WHY_INTEREST: Record<string, string> = {
+  art: "you sketch and paint",
+  crafts: "you make things by hand",
+  dance: "you dance",
+  music: "you're into music",
+  films: "you watch films",
+  reading: "you read",
+  yoga_meditation: "you meditate",
+  faith: "faith matters to you",
+  fitness: "you work out",
+  swimming: "you swim",
+  outdoors: "you like being outdoors",
+  sports: "you play sport",
+  coffee_tea: "coffee and tea are your thing",
+  cooking: "you cook",
+};
+
+const WHY_HOUSEHOLD: Record<string, string> = {
+  pet: "you moved with a pet",
+  older_adults: "you moved with older family",
+  children: "you moved with children",
+};
+
+/** The obvious ones nobody says out loud, and why they still matter. */
+const WHY_ESSENTIAL: Record<string, string> = {
+  school: "school matters when there are children with you",
+  college: "somewhere to study, close by",
+  grocery: "food and water, close to home",
+  clothing: "somewhere to buy clothes",
+  pharmacy: "medicine you can reach quickly",
+  clinic: "somewhere to be seen when you're unwell",
+  hospital: "worth knowing before an emergency, not during one",
+  physio: "treatment within reach",
+  gym: "somewhere to keep moving",
+  park: "green space does the mind good",
+};
+
+/** The reason a place is being shown, or null when there is none to
+ *  give. What the person SAID comes first; a basic need explains itself. */
+export function whyRecommended(input: {
+  /** Ally's own category names this place answered. */
+  matched: readonly string[];
+  interestTags: readonly string[];
+  householdTags: readonly string[];
+}): string | null {
+  const matched = new Set(input.matched);
+  const from = (tags: readonly string[], table: Record<string, string[]>, why: Record<string, string>) =>
+    tags.find((t) => (table[t] ?? []).some((c) => matched.has(c)));
+
+  const byInterest = from(input.interestTags, INTEREST_CATEGORIES, WHY_INTEREST);
+  if (byInterest) return WHY_INTEREST[byInterest] ?? null;
+
+  const house = input.householdTags.find((t) =>
+    [...(HOUSEHOLD_ESSENTIALS[t] ?? []), ...(HOUSEHOLD_EXPLORE[t] ?? [])].some((c) => matched.has(c)));
+  if (house) return WHY_HOUSEHOLD[house] ?? null;
+
+  const essential = ESSENTIAL_CATEGORIES.find((c) => matched.has(c));
+  if (essential) return WHY_ESSENTIAL[essential] ?? null;
+
+  /* The explore rail's own kinds. Nobody says "I love grocery stores",
+     and nobody says "I would like a mall" either - but the person can
+     still be told why they are looking at one. */
+  const explore = NON_ESSENTIAL_CATEGORIES.find((c) => matched.has(c));
+  return explore ? WHY_EXPLORE[explore] ?? null : null;
+}
+
+const WHY_EXPLORE: Record<string, string> = {
+  cafe: "somewhere to sit with a coffee",
+  eatery: "somewhere to eat near you",
+  restaurant: "somewhere to eat near you",
+  mall: "shopping without going far",
+  salon: "somewhere for a haircut",
 };
 
 /** Every category an interest's tags ask for, de-duplicated. */
@@ -821,6 +929,10 @@ export function computeConfidence(i: {
       specific reason invented there would be exactly the made-up reason
       the PM is ruling out. No grounds, no claim. */
   against?: readonly string[];
+  /** Why this place was looked for at all, in the person's own terms
+   *  (PM 2026-12-14). Used wherever the wording would otherwise fall
+   *  back to a phrase that explains nothing. */
+  whyAsked?: string | null;
 }): { level: Confidence; reason: string } {
   /* Named on every branch (PM 2026-12-07: "Always quote which data was
      used to determine low/medium or high confidence"). */
@@ -836,7 +948,7 @@ export function computeConfidence(i: {
     const miss = i.against?.[0];
     return {
       level: "low",
-      reason: `${miss ?? "only a partial match for what you asked"}.${from}`.replace("..", "."),
+      reason: `${miss ?? i.whyAsked ?? "only a partial match for what you asked"}.${from}`.replace("..", "."),
     };
   }
 
@@ -861,7 +973,7 @@ export function computeConfidence(i: {
   if (goodFit && strongData && thresholdsSet) {
     return {
       level: "high",
-      reason: `${hit ? `it is ${hit}` : "fits what you asked"}.${from}`.replace("..", "."),
+      reason: `${hit ? `it is ${hit}` : i.whyAsked ?? "fits what you asked"}.${from}`.replace("..", "."),
     };
   }
   if (goodFit) {
@@ -870,7 +982,7 @@ export function computeConfidence(i: {
       : "but there is not enough data yet to be sure";
     return {
       level: "medium",
-      reason: `${hit ? `it is ${hit}, ${shortOfData}` : `fits you well, ${shortOfData}`}.${from}`.replace("..", "."),
+      reason: `${hit ? `it is ${hit}, ${shortOfData}` : `${i.whyAsked ?? "fits you well"}, ${shortOfData}`}.${from}`.replace("..", "."),
     };
   }
   /* A partial fit: say what matched AND what did not, because that pair
@@ -880,7 +992,7 @@ export function computeConfidence(i: {
     hit && miss ? `it is ${hit}, but ${miss}`
     : miss ? miss
     : hit ? `it is ${hit}`
-    : "it partly fits what you asked";
+    : i.whyAsked ?? "it partly fits what you asked";
   return { level: "medium", reason: `${partial}.${from}`.replace("..", ".") };
 }
 

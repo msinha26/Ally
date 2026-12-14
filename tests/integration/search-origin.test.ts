@@ -218,12 +218,27 @@ describe("the three sections, and what each one fetches", () => {
       assert.ok(toGoogleTypes([c]).length > 0, `"${c}" must map to a Google type`);
   });
 
-  test("the essentials list is the PM's list", () => {
-    for (const c of ["store", "hospital", "clinic", "park", "school", "college", "salon"])
-      assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `essentials must include ${c}`);
-    /* Already there, and plainly essential - the new list adds, never cuts. */
-    for (const kept of ["grocery", "pharmacy", "transport"])
-      assert.ok(rules.ESSENTIAL_CATEGORIES.includes(kept), `${kept} must not be dropped`);
+  test("the essentials list is a basic human need, in the PM's own terms", () => {
+    /* REDEFINED 2026-12-14: "Categorise someying as esstential if it is
+       the basic need of human - provided education, provides food,
+       provides water, provides clothes, provides health, treatment,
+       cure and physical/mental well being." */
+    for (const [need, c] of [
+      ["education", "school"], ["education", "college"],
+      ["food and water", "grocery"], ["clothes", "clothing"],
+      ["health", "pharmacy"], ["health", "clinic"], ["health", "hospital"],
+      ["treatment", "physio"],
+      ["physical wellbeing", "gym"], ["mental wellbeing", "park"],
+    ] as const)
+      assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `${need} needs ${c}`);
+    /* A salon and a bus stop are not basic needs. */
+    for (const gone of ["salon", "transport"])
+      assert.ok(!rules.ESSENTIAL_CATEGORIES.includes(gone), `${gone} is not a basic need`);
+  });
+
+  test("nothing is on two rails at once", () => {
+    const both = rules.ESSENTIAL_CATEGORIES.filter((c) => rules.NON_ESSENTIAL_CATEGORIES.includes(c));
+    assert.deepEqual(both, [], "a kind belongs to one rail");
   });
 
   test("the explore list is the PM's non-essentials", () => {

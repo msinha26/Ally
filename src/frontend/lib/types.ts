@@ -402,6 +402,15 @@ export interface AllyRequest {
    *  their own merits; only kinds NOT already in the rail's own list
    *  belong here, or the same prominence contest happens again. */
   nicheCategories?: string[];
+  /** Places another rail has already shown.
+   *
+   *  PM 2026-12-14: "Same recommendation eg park name cant be part of
+   *  Essentials, You might like to explore these and events. It can be
+   *  part of only 1 of these 3." Category lists alone cannot hold that
+   *  line - a park reaches Essentials as a basic need and the explore
+   *  rail through somebody's own taste - so the rails exclude by PLACE,
+   *  which is the thing the person actually sees twice. */
+  excludePlaceIds?: string[];
 }
 
 export interface RequestNotification {

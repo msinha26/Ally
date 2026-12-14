@@ -28,7 +28,7 @@ import * as cities from "./cities.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { rankPicks } from "./picksWriter.ts";
-import { toGoogleTypes as placesTypes } from "./integrations/places.ts";
+import { ALLY_CATEGORIES, toGoogleTypes as placesTypes } from "./integrations/places.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
 import * as persist from "./persist.ts";
 import { assessReply } from "./replyAssess.ts";
@@ -849,6 +849,14 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
      the ranker (R-13, constitution 6). */
   const hidden = new Set(db().hiddenPlaceIds);
   candidates = candidates.filter((c) => !hidden.has(c.id));
+  /* ONE RAIL EACH. PM 2026-12-14: "Same recommendation eg park name
+     cant be part of Essentials, You might like to explore these and
+     events. It can be part of only 1 of these 3." A hard filter,
+     beside the crossed-out one and for the same reason: it is a
+     decision about what the person sees, not a preference to weigh,
+     so it never reaches the ranker (R-13, constitution 6). */
+  const alreadyShown = new Set(req.excludePlaceIds ?? []);
+  candidates = candidates.filter((c) => !alreadyShown.has(c.id));
 
   /* Everything the client returned, so nothing outside it can be shown. */
   db().candidateIds[req.id] = candidates.map((c) => c.id);
@@ -912,7 +920,15 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       },
       { question: req.questionText, signals, budgetMinor: req.budgetMinor },
     );
-    return { ...k, fit: fit.score, because: fit.because, against: fit.against };
+    /* WHY THIS ONE IS HERE, in her own terms (PM 2026-12-14): the
+       interest or the household need that asked for it, or - for the
+       obvious ones nobody says out loud - the need it answers. Ally's
+       own category names, not Google's, so the table reads them. */
+    const matched = allyCategoriesOf(k.result.categories ?? []);
+    const whyAsked = rules.whyRecommended({
+      matched, interestTags: interestTags(), householdTags: householdTags(),
+    });
+    return { ...k, fit: fit.score, because: fit.because, against: fit.against, whyAsked };
   });
 
   /* Ranked by fit, then by how long it actually takes to get there.
@@ -1037,6 +1053,11 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
          attribute Ally stores with one the Places payload returned. */
       because: k.because,
       against: k.against,
+      /* And why it was looked for at all, when the fit alone has
+         nothing to say (PM 2026-12-14: "we should mention the reason
+         ... not just only a partial match, because that doesn't give
+         any value"). */
+      whyAsked: k.whyAsked,
     });
 
     const reason = writeReason({ name: k.result.displayName, qualities: k.qualities }, wantsQuiet);
@@ -1263,6 +1284,13 @@ const HOUSEHOLD_ALL = new Set([
   ...Object.values(rules.HOUSEHOLD_EXPLORE).flat(),
 ]);
 
+/** Google's types back to Ally's own category names, so a reason can be
+ *  looked up by the words the rules are written in. */
+function allyCategoriesOf(googleTypes: readonly string[]): string[] {
+  const want = new Set(googleTypes);
+  return ALLY_CATEGORIES.filter((c) => placesTypes([c]).some((t) => want.has(t)));
+}
+
 /** The kinds an added list asks for that the rail's own list does not -
  *  the only ones worth a separate call. */
 function nicheOf(base: string[], added: string[]): string[] {
@@ -1435,6 +1463,17 @@ export function refreshForYou(): void {
 }
 
 export async function forYou(): Promise<Pick[]> {
+  /* Whatever Essentials has ALREADY shown is off this rail: a basic
+     need outranks something to explore, which is the PM's own ranking
+     of the three (2026-12-14).
+
+     READ, never build. Awaiting essentials() here made one rail's
+     failure the other's - every caller of forYou suddenly ran the
+     essentials pipeline too - so this reads the list if it is there and
+     shrugs if it is not. Home builds Essentials first, which is what
+     makes it there. */
+  const taken = (db().requests.find((r) => r.id === homeListId("r-essentials"))?.picks ?? [])
+    .map((p) => p.placeId).filter(Boolean) as string[];
   const id = homeListId("r-foryou");
   const cached = db().requests.find((r) => r.id === id);
   if (cached) return cached.picks;
@@ -1470,6 +1509,8 @@ export async function forYou(): Promise<Pick[]> {
       ...rules.householdCategories(householdTags(), rules.HOUSEHOLD_EXPLORE),
       ...rules.interestCategories(interestTags()),
     ]),
+    /* Whatever Essentials already showed (PM 2026-12-14). */
+    excludePlaceIds: taken,
     widenByTaste: true,
     budgetMinor: profile().budgetDefaultMinor, audience: "anyone", audienceText: null,
     includeBrokers: false, status: "routing", routerLabel: "places",
@@ -1823,7 +1864,16 @@ export async function eventsForHome(): Promise<
     : area?.name ?? "";
   if (!where) return [];
   const { events } = await eventsClient().search({ areaName: where, lookaheadDays: 7 });
-  return events;
+  /* THE THIRD RAIL IS NOT EXEMPT. PM 2026-12-14: a recommendation "can
+     be part of only 1 of these 3". An event has no place id - it is a
+     title, a date and a booking link - so the only thing it shares with
+     a pick is the VENUE's name, and that is what is matched. */
+  /* Read, never build - the same rule as the rail above. */
+  const shownPicks = (["r-essentials", "r-foryou"] as const).flatMap(
+    (k) => db().requests.find((r) => r.id === homeListId(k))?.picks ?? [],
+  );
+  const shown = new Set(shownPicks.map((p) => p.name.trim().toLowerCase()).filter(Boolean));
+  return events.filter((e) => !shown.has((e.placeName ?? "").trim().toLowerCase()));
 }
 
 /* -------------------------------------------------------------- matching --- */

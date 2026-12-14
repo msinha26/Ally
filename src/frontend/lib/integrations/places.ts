@@ -58,6 +58,9 @@ const GOOGLE_TYPE: Record<string, string[]> = {
      word in Ally's vocabulary at all, so they could never be asked
      for however the question was phrased. */
   store: ["store", "department_store", "convenience_store"],
+  /* Clothes are a basic need in the PM's own definition of essential
+     (2026-12-14); there was no word for them. */
+  clothing: ["clothing_store", "shoe_store"],
   hospital: ["hospital"],
   clinic: ["doctor", "medical_lab"],
   school: ["primary_school", "school", "secondary_school"],
@@ -101,6 +104,10 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   cinema: ["movie_theater"],
   "cultural centre": ["cultural_center"],
 };
+
+/** Every category name Ally knows, so a Google type can be read back to
+ *  the words the rules are written in (PM 2026-12-14, the reason line). */
+export const ALLY_CATEGORIES: string[] = Object.keys(GOOGLE_TYPE);
 
 export function toGoogleTypes(categories: string[]): string[] {
   const out: string[] = [];
