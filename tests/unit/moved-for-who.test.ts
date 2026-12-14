@@ -42,6 +42,17 @@ test("the address question names them too", () => {
   );
 });
 
+test("THE CORRECTION: a FRIEND is whoever moved, just as much as family", () => {
+  /* She wrote "my friend got a job here" and was never asked where that
+     job is: moved_for_who's examples were all family or a partner, and
+     the office question applies only when that field is filled. */
+  const hers = { has_place: "No", occupation: "Currently not working",
+                 moved_reason: "close_other", moved_for_who: "my friend" };
+  assert.equal(promptOf("anchor_address", hers),
+    "Since you moved for your friend's work, what is your friend's office name and address?");
+  assert.match(promptOf("anchor_nearer", hers)!, /where your friend works/);
+});
+
 test("whoever moved: father, fiance, uncle, mother", () => {
   for (const [who, expected] of [
     ["my father", "your father's"],
@@ -106,5 +117,13 @@ test("the field is required of the model, and described in the live prompt", () 
   const prompt = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", live), "utf8");
   assert.match(prompt, /moved_for_who/, "the model must be told what to put there");
-  assert.match(prompt, /a fiance is not a "partner"/, "and to keep their own word for the person");
+  /* The prompt is hard-wrapped, so a sentence spans lines. */
+  const flat = prompt.replace(/\s+/g, " ");
+  assert.ok(flat.includes('a fiance is not a "partner"'),
+    "keep their own word for the person");
+  /* PM 2026-12-14: "LAST SESSION WAS OF USER WHOSE FRIEND HAD MOVED FOR
+     JOB NOT FIANCE." Every example was family or a partner, so a friend
+     mapped to nothing and the office question never applied. */
+  assert.ok(flat.includes('"my friend got a job here" is "my friend"'),
+    "anyone they name counts, not only family");
 });

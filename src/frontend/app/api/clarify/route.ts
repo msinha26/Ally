@@ -198,7 +198,14 @@ function extractionSchema(areaNames: string[]) {
           description:
             "WHOSE job or studies the move is for, when it is NOT their own, in their "
             + "own words and keeping their word for the person: \"my parents\", \"my father\", "
-            + "\"my fiance\", \"my husband\", \"my uncle\". Null when they moved for their "
+            + "\"my fiance\", \"my husband\", \"my uncle\", \"my friend\". "
+            /* PM 2026-12-14: she wrote "my FRIEND got a job here" and was
+               never asked where that job is. Every example here was
+               family or a partner, so a friend - or a flatmate, or a
+               cousin - mapped to nothing, and the office question needs
+               this field to apply at all. ANYONE counts. */
+            + "ANYONE the person names, not only family or a partner: a friend, a "
+            + "flatmate, a cousin, a colleague. Null when they moved for their "
             + "own job or studies, or when the answer names nobody.",
         },
         native_place_likes: {
@@ -400,7 +407,8 @@ function extractionSchema(areaNames: string[]) {
                boyfriend, a parent or an uncle, so her answer mapped to
                nothing and the screen asked her again. */
             "'close_other' SOMEONE ELSE close to them moved for work - a " +
-            "boyfriend, a girlfriend, a parent, a sibling, an uncle: anyone " +
+            "boyfriend, a girlfriend, a parent, a sibling, an uncle, a FRIEND, a " +
+            "flatmate, a cousin - anyone " +
             "but a spouse (put WHO in moved_for_who), " +
             "'study' studies, 'staycation' here on a staycation or " +
             "travelling, 'homemaker' a homemaker not working right now, " +
