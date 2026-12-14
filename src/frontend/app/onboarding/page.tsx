@@ -287,6 +287,18 @@ export default function OnboardingPage() {
   /* A multi-select's live state: which options are on right now. Hydrated
      from the stored answer when the person comes back to the question. */
   const [multi, setMulti] = useState<string[]>([]);
+  /* AREAS THE PERSON TYPED, kept apart from what is SELECTED.
+     PM 2026-12-14, bug 1: "When user adds an area, it gets displayed in
+     the multi select box but when user selects 'Not sure yet', the
+     added area vanishes from the multi select box."
+
+     The options for typed areas were rendered from the SELECTION, so
+     anything that cleared the selection also deleted the option - and
+     "Not sure yet" clears it by design, because it never rides
+     alongside a real area. An area someone typed is a fact about their
+     city, not a fact about their current pick: it stays on the list,
+     selected or not, until they leave the question. */
+  const [ownAreas, setOwnAreas] = useState<string[]>([]);
   /* A custom entry typed beside the chips on "looking for". */
   const [custom, setCustom] = useState("");
   /* The paired question's draft (the destination city on the move-from
@@ -351,8 +363,17 @@ export default function OnboardingPage() {
        yet" never rides alongside a real area, and the list is capped
        at five, exactly like the dropdown above. */
     if (q.key === "home_area") {
+      /* ONE AREA PER ROW. PM 2026-12-14, bug 2: "when user enters 2
+         areas by typing and clicking add, both the areas get displayed
+         in the same row whereas only 1 area per row must be displayed."
+         The whole typed string was stored as ONE value, so "Tenning,
+         Athibung" became a single option nobody could pick apart. A
+         comma is how a person writes a list, so it separates areas. */
+      const typed = v.split(",").map((x) => x.trim()).filter(Boolean);
+      if (typed.length === 0) return;
+      setOwnAreas((o) => [...new Set([...o, ...typed])]);
       setMulti((m) =>
-        [...new Set([...m.filter((x) => x !== "Not sure yet"), v])].slice(0, 5),
+        [...new Set([...m.filter((x) => x !== "Not sure yet"), ...typed])].slice(0, 5),
       );
       setCustom("");
       setDraft(" ");
@@ -884,6 +905,8 @@ export default function OnboardingPage() {
       setSkipped(nextSkipped);
       setDraft("");
       setMulti([]);
+      /* The areas they typed belong to the question being left. */
+      setOwnAreas([]);
       setCustom("");
       setDetail("");
       setSideDraft("");
@@ -989,6 +1012,8 @@ export default function OnboardingPage() {
         setSkipped(nextSkipped);
         setDraft("");
         setMulti([]);
+        /* The areas they typed belong to the question being left. */
+        setOwnAreas([]);
         setCustom("");
         setDetail("");
         setFollowReply("");
@@ -1001,6 +1026,8 @@ export default function OnboardingPage() {
     setSkipped(nextSkipped);
     setDraft("");
     setMulti([]);
+    /* The areas they typed belong to the question being left. */
+    setOwnAreas([]);
     setCustom("");
     setDetail("");
     setSideDraft("");
@@ -1107,6 +1134,8 @@ export default function OnboardingPage() {
     setRetry(null); setRetryTitle(null); setRetryTone("warn");
     setDraft("");
     setMulti([]);
+    /* The areas they typed belong to the question being left. */
+    setOwnAreas([]);
     setCustom("");
     setDetail("");
     setSideDraft("");
@@ -1767,7 +1796,11 @@ export default function OnboardingPage() {
                       had nothing to show. The typed area is an option now,
                       exactly as the chip branch already does for its own
                       custom values. */}
-                  {multiNow
+                  {/* From ownAreas, not from the selection: deselecting
+                      an area must not delete it from the list (PM
+                      2026-12-14, bug 1). multiNow is folded in so an
+                      area stored on a previous visit still shows. */}
+                  {[...new Set([...ownAreas, ...multiNow])]
                     .filter((v) => v && v !== "Not sure yet" && !(runtimeAreas ?? []).includes(v))
                     .map((v) => (
                       <option key={v} value={v}>{v} — your own</option>

@@ -31,8 +31,14 @@ describe("the typed area is visible", () => {
        AREAS"). The question is a multiselect now, so Add appends,
        "Not sure yet" is dropped when a real area arrives, and the
        list never passes five. */
-    assert.match(ONB, /if \(q\.key === "home_area"\) \{\s*\n\s*setMulti\(\(m\) =>/);
-    assert.match(ONB, /\[\.\.\.new Set\(\[\.\.\.m\.filter\(\(x\) => x !== "Not sure yet"\), v\]\)\]\.slice\(0, 5\),/);
+    /* CHANGED 2026-12-14: the typed text is SPLIT first - "Tenning,
+       Athibung" is two areas, one per row (PM bug 2) - and the areas a
+       person typed are kept in their own list so deselecting cannot
+       delete them (PM bug 1). Add still appends, still drops "Not sure
+       yet", still caps at five. */
+    assert.match(ONB, /if \(q\.key === "home_area"\) \{[\s\S]{0,600}?setMulti\(\(m\) =>/);
+    assert.match(ONB, /setOwnAreas\(\(o\) => \[\.\.\.new Set\(\[\.\.\.o, \.\.\.typed\]\)\]\)/);
+    assert.match(ONB, /\[\.\.\.new Set\(\[\.\.\.m\.filter\(\(x\) => x !== "Not sure yet"\), \.\.\.typed\]\)\]\.slice\(0, 5\),/);
   });
 
   test("THE BOX IS THE ERROR PATH ONLY: Add and the text box exist only when the dropdown is empty from a backend failure (PM 2026-12-08)", () => {

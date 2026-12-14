@@ -60,7 +60,12 @@ describe("home_area is a multiselect of up to 5 areas (PM rule 2026-12-09)", () 
   });
 
   test("Add appends on the multiselect, capped at five", () => {
-    assert.match(ONB, /\[\.\.\.new Set\(\[\.\.\.m\.filter\(\(x\) => x !== "Not sure yet"\), v\]\)\]\.slice\(0, 5\),/);
+    /* CHANGED 2026-12-14: Add takes a LIST now - "Tenning, Athibung" is
+       two areas, one per row (PM bug 2), so the spread is ...typed
+       rather than a single v. What this pins is unchanged: Add appends
+       to what is already picked, drops "Not sure yet", and caps at
+       five. */
+    assert.match(ONB, /\[\.\.\.new Set\(\[\.\.\.m\.filter\(\(x\) => x !== "Not sure yet"\), \.\.\.typed\]\)\]\.slice\(0, 5\),/);
   });
 
   test("the answer stores every picked area, the store pins from the first", () => {
