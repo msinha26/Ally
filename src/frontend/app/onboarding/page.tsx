@@ -1408,14 +1408,34 @@ export default function OnboardingPage() {
             {/* ---- the control for this question type ---- */}
 
             {(q.type === "text" || q.type === "money") && (
-              <input
-                className="input"
-                inputMode={q.type === "money" ? "numeric" : "text"}
-                placeholder={q.type === "money" ? "₹" : ""}
-                value={current}
-                onChange={(e) => setDraft(e.target.value)}
-                aria-label={prompt}
-              />
+              /* PM 2026-12-14: "WHEN USER ENTERS VALUE, THE RUPEE SYMBOL
+                 MUST NOT DISAPPEAR." It was the PLACEHOLDER, so the first
+                 keystroke replaced it and the box read "999" with no clue
+                 what the number was in. A currency is a property of the
+                 FIELD, not a hint that stands in until something is
+                 typed, so it sits beside the number and stays. */
+              <span style={{ position: "relative", display: "block" }}>
+                {q.type === "money" && (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      position: "absolute", left: 12, top: "50%",
+                      transform: "translateY(-50%)", pointerEvents: "none",
+                      color: "var(--ink-soft)", fontSize: 15,
+                    }}
+                  >
+                    ₹
+                  </span>
+                )}
+                <input
+                  className="input"
+                  inputMode={q.type === "money" ? "numeric" : "text"}
+                  value={current}
+                  onChange={(e) => setDraft(e.target.value)}
+                  aria-label={q.type === "money" ? `${prompt} — in rupees` : prompt}
+                  style={q.type === "money" ? { paddingLeft: 26 } : undefined}
+                />
+              </span>
             )}
 
             {/* A Profile field such as native place: two dropdowns, not a

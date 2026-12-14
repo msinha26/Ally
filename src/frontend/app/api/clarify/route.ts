@@ -87,7 +87,11 @@ function extractionSchema(areaNames: string[]) {
              instead, so they are still preferred where they fit. */
           items: { type: "string" },
           description:
-            "What the answer says they eat, in THEIR words. Use one of these "
+            /* "what they EAT" and "a drink goes in here too" contradicted
+               each other on the same field (PM 2026-12-14: "ENSURE THAT
+               THE AI SYSTEM PROMOT IS NOT CONTRADICTORY"). The screen
+               holds both, so the field says both. */
+            "What the answer says they EAT OR DRINK, in THEIR words. Use one of these "
             + "exact labels only when the answer states it that way: "
             + EATING_PREFERENCES.join("; ")
             + ". A DISH or a cuisine they name goes in verbatim instead - never "
@@ -299,7 +303,18 @@ function extractionSchema(areaNames: string[]) {
         },
         open_to_meet: {
           type: ["string", "null"], enum: [...chipsOf("open_to_meet"), null],
-          description: "Whether they are open to finding company, only if the answer says. Null otherwise.",
+          description:
+            "Whether they are open to finding company, only if the answer says. "
+            /* PM report 2026-12-14: she answered "yes, someone who is
+               mature enough and can guide me through interview process"
+               and was pinned "Yes, preferably women". Three of the four
+               options name a gender, so a plain yes still had to pick
+               one - and gender is the one thing Ally may never infer
+               (constitution 3). */
+            + "A GENDERED OPTION ONLY WHEN THEY NAME A GENDER. A plain yes, or a yes "
+            + "with any other condition (\"someone who can guide me\", \"people my "
+            + "age\"), is \"Yes, open to both\" - never a guess about who they meant. "
+            + "Null otherwise.",
         },
         checkin_ok: {
           type: ["string", "null"], enum: [...chipsOf("checkin_ok"), null],

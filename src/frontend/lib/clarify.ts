@@ -465,6 +465,31 @@ export function sanitizeExtracted(
     const chip = asChip(r[key], chipsOf(key));
     if (chip) out[key] = chip;
   }
+  /* A GENDER PREFERENCE IS NEVER INFERRED.
+     PM report 2026-12-14: she answered "yes, someone who is mature
+     enough and can guide me through interview process" and her profile
+     read "You're open to finding company for everyday things,
+     PREFERABLY WOMEN." She had said nothing of the kind.
+
+     The chips force the choice - "Yes, preferably women / men / both /
+     Not right now" - so a model that reads a plain yes still has to
+     pick one of them, and picked a gender. Gender is the one attribute
+     Ally may never infer (constitution 3), and this inferred it about
+     the people she wants to meet.
+
+     So the YES is kept and the gender is dropped unless she named one.
+     Checking that the word is in her own answer is verification, not a
+     reading of what she meant - the same discipline occupation_grounds
+     uses. */
+  const wanted = out.open_to_meet;
+  /* Only when the answer is here to check against: a caller testing
+     storage hygiene alone passes none, and the chip list is what it is
+     judging. Same rule as occupation_grounds. */
+  if (answerText.trim() && wanted && /\b(women|men)\b/i.test(wanted)) {
+    const saidGender = /\b(women|woman|men|man|female|male|girls?|boys?|ladies)\b/i
+      .test(answerText);
+    if (!saidGender) out.open_to_meet = "Yes, open to both";
+  }
   if (!answers.occupation) {
     /* Tolerant, and it also accepts a bare string: the schema asks for an
        array, and a model that answers "Homemaker" to "For work, I ... i am
@@ -596,7 +621,12 @@ export function sanitizeExtracted(
     if (want.length > 0) out.looking_for = joinedMulti(want);
   }
   if (!answers.meeting_people) {
-    const who = pick("meeting_people", PERSONALITY_TYPES);
+    /* pickOpen, not pick (PM report 2026-12-14). She wrote "a friendly
+       person but an introvert too" and her profile said "quiet and
+       thoughtful" - a chip she never chose, and her own sentence gone.
+       The chips are starting points here as they are for food and
+       languages; what she called herself is hers to keep. */
+    const who = pickOpen("meeting_people", PERSONALITY_TYPES, 80);
     if (who.length > 0) out.meeting_people = joinedMulti(who);
   }
 
@@ -799,12 +829,25 @@ export function notedLines(extracted: Partial<Answers>): string[] {
        so anything that is ALSO in their drink answer is left for the
        drink line. A set operation between two stored answers, not a
        judgement about what the words mean. */
+    const drinkText = (extracted.food_drink ?? "").toLowerCase();
     const drinks = new Set(
       [...DRINK_LABELS, ...(extracted.food_drink ?? "").split(MULTI_SEP)]
         .map((d) => d.trim().toLowerCase()).filter(Boolean),
     );
-    const eaten = extracted.food_veg.split(MULTI_SEP)
-      .filter((l) => !drinks.has(l.trim().toLowerCase()));
+    /* PM 2026-12-14: her eating line ended "...chole bhature and MATCHA
+       LOVER". Drinks belong on the eating screen (she picks them there),
+       but matching the whole stored value missed it: she had written
+       "matcha green tea person" under what she drinks, and the model
+       pinned "Matcha lover" under what she eats - different strings,
+       same drink. A shared significant word is enough to tell they are
+       the same thing, and the drink line already says it properly. */
+    const isDrink = (l: string) => {
+      const v = l.trim().toLowerCase();
+      if (drinks.has(v)) return true;
+      return v.split(/[^a-z]+/).filter((w) => w.length >= 4)
+        .some((w) => drinkText.includes(w));
+    };
+    const eaten = extracted.food_veg.split(MULTI_SEP).filter((l) => !isDrink(l));
     if (eaten.length > 0) add("food_veg", `You eat ${proseList(eaten)}.`);
   }
   if (extracted.food_drink) {
@@ -891,12 +934,24 @@ export function notedLines(extracted: Partial<Answers>): string[] {
   if (extracted.meeting_people) {
     /* The personality chips are long self-descriptions; the notice shows
        the half before the dash, which is the label itself. */
+    /* A CHIP reads as a label; HER OWN WORDS are quoted, the way every
+       other free-text answer is. Lowercasing her sentence into the chip
+       shape made "a friendly person but an introvert too" look like
+       something Ally had picked for her (PM 2026-12-14). */
+    const chips = new Set(chipsOf("meeting_people").map((c) => c.toLowerCase()));
     const labels = extracted.meeting_people.split(MULTI_SEP).filter(Boolean)
-      .map((l) => l.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase());
-    if (labels.length > 0) {
-      const art = (w: string) => (/^[aeiou]/i.test(w) ? "an " : "a ") + w;
-      add("meeting_people", `You'd describe yourself as ${proseList(labels.map(art))}.`);
-    }
+      .map((l) => {
+        const v = l.trim();
+        if (!chips.has(v.toLowerCase())) return inTheirWords(v);
+        return v.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase();
+      });
+    if (labels.length > 0)
+      /* NO ARTICLE. Every one of the seven chips is either an adjective
+         ("quiet and thoughtful", "slow to warm up") or already carries
+         its own ("the planner") - so "a" produced "You'd describe
+         yourself as A QUIET AND THOUGHTFUL." (PM 2026-12-14). Her own
+         words land here too now, and they read the same way. */
+      add("meeting_people", `You'd describe yourself as ${proseList(labels)}.`);
   }
   if (extracted.hopes)
     add("hopes", `On what you're hoping for, you said ${inTheirWords(extracted.hopes)}.`);
