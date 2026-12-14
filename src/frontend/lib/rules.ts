@@ -933,7 +933,16 @@ export function computeConfidence(i: {
    *  (PM 2026-12-14). Used wherever the wording would otherwise fall
    *  back to a phrase that explains nothing. */
   whyAsked?: string | null;
-}): { level: Confidence; reason: string } {
+}): {
+  level: Confidence;
+  /** Why the CONFIDENCE is what it is: the fit, and the evidence behind
+   *  it. Never the recommendation's own reason - PM 2026-12-14 asked
+   *  for the two on separate lines, because they answer different
+   *  questions: "why am I seeing this" and "how sure is Ally". */
+  reason: string;
+  /** Why the place was recommended at all, in the person's own terms. */
+  why: string | null;
+} {
   /* Named on every branch (PM 2026-12-07: "Always quote which data was
      used to determine low/medium or high confidence"). */
   const from = evidenceOf(i);
@@ -941,14 +950,18 @@ export function computeConfidence(i: {
   if (i.unbacked) {
     /* No evidence is itself the evidence, so this branch says that
        instead of appending a list it does not have. */
-    return { level: "low", reason: "not backed by credible sources" };
+    return {
+      why: i.whyAsked ?? null,
+      level: "low",
+      reason: "not backed by credible sources" };
   }
   if (i.fitScore < 0.4) {
     /* Say WHICH thing did not match, in the person's own terms. */
     const miss = i.against?.[0];
     return {
+      why: i.whyAsked ?? null,
       level: "low",
-      reason: `${miss ?? i.whyAsked ?? "only a partial match for what you asked"}.${from}`.replace("..", "."),
+      reason: `${miss ?? "only a partial match for what you asked"}.${from}`.replace("..", "."),
     };
   }
 
@@ -972,8 +985,9 @@ export function computeConfidence(i: {
 
   if (goodFit && strongData && thresholdsSet) {
     return {
+      why: i.whyAsked ?? null,
       level: "high",
-      reason: `${hit ? `it is ${hit}` : i.whyAsked ?? "fits what you asked"}.${from}`.replace("..", "."),
+      reason: `${hit ? `it is ${hit}` : "fits what you asked"}.${from}`.replace("..", "."),
     };
   }
   if (goodFit) {
@@ -981,8 +995,9 @@ export function computeConfidence(i: {
       ? "but there is little data behind it"
       : "but there is not enough data yet to be sure";
     return {
+      why: i.whyAsked ?? null,
       level: "medium",
-      reason: `${hit ? `it is ${hit}, ${shortOfData}` : `${i.whyAsked ?? "fits you well"}, ${shortOfData}`}.${from}`.replace("..", "."),
+      reason: `${hit ? `it is ${hit}, ${shortOfData}` : `fits you well, ${shortOfData}`}.${from}`.replace("..", "."),
     };
   }
   /* A partial fit: say what matched AND what did not, because that pair
@@ -992,8 +1007,11 @@ export function computeConfidence(i: {
     hit && miss ? `it is ${hit}, but ${miss}`
     : miss ? miss
     : hit ? `it is ${hit}`
-    : i.whyAsked ?? "it partly fits what you asked";
-  return { level: "medium", reason: `${partial}.${from}`.replace("..", ".") };
+    : "it partly fits what you asked";
+  return {
+      why: i.whyAsked ?? null,
+      level: "medium",
+      reason: `${partial}.${from}`.replace("..", ".") };
 }
 
 /* ------------------------------------------------------------ safety flag -- */

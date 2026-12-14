@@ -82,3 +82,35 @@ test("a like follows the PLACE, so a renumbered list still shows it", () => {
   const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(bare, /db\(\)\.likedSnapshots\.some\(\(s\) => s\.placeId === pk\.placeId\)/);
 });
+
+/* PM 2026-12-14: "Ensure that likes and dislikes to recommendation are
+   saved in database with date time for the user." */
+test("every like and dislike is recorded with the moment it happened", () => {
+  const before = new Date().toISOString();
+  store.recordFeedback("pk-liked", "like", null);
+  store.recordFeedback("pk-nope", "not_for_me", "too far");
+  const after = new Date().toISOString();
+
+  const log = store.feedbackForTests();
+  const liked = log.find((f) => f.pickId === "pk-liked" && f.action === "like");
+  const nope = log.find((f) => f.pickId === "pk-nope" && f.action === "not_for_me");
+  for (const [what, row] of [["like", liked], ["dislike", nope]] as const) {
+    assert.ok(row, `${what} was not recorded at all`);
+    assert.ok(row!.at >= before && row!.at <= after, `${what} has no usable timestamp: ${row!.at}`);
+  }
+});
+
+test("the moment sent to the database is the CLICK, not the mirror's own clock", () => {
+  /* created_at defaults to now() in the schema, and the mirror runs
+     asynchronously - sometimes seconds after the click, and after a
+     retry much later - so the default recorded when Ally got round to
+     writing the row. */
+  const persist = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+  assert.match(persist, /\.\.\.\(at \? \{ created_at: at \} : \{\}\)/);
+  const src = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(bare, /action, reason, owning, at/, "the click time reaches the row");
+  assert.match(bare, /const at = nowIso\(\);/);
+});

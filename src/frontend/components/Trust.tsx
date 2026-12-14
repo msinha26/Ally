@@ -98,11 +98,31 @@ export function SourceLink({ source }: { source: Source }) {
           </span>
           <span className="muted" style={{ fontSize: 12 }}>as of {source.date}</span>
 
+          {/* PM 2026-12-14 set this card's shape:
+
+                 {why the item was recommended}
+                 Ally Confidence: {Low}
+                 Reason: {why the confidence is that}
+                 {Reviews on Google}{map pin}
+
+              The two reasons answer different questions - "why am I
+              seeing this" and "how sure is Ally" - and running them
+              into one sentence meant the first was read as the second.
+              The recommendation's own reason leads, because it is the
+              one the person came for. */}
+          {source.whyRecommended && (
+            <span style={{ fontWeight: 600 }}>
+              {source.whyRecommended.charAt(0).toUpperCase() + source.whyRecommended.slice(1)}.
+            </span>
+          )}
+
           {/* Confidence appears HERE and nowhere else (PRD 8.1). */}
           <span>
-            <strong style={{ textTransform: "capitalize" }}>{source.confidence} confidence</strong>
-            {" — "}
-            {source.confidenceReason}
+            Ally Confidence:{" "}
+            <strong style={{ textTransform: "capitalize" }}>{source.confidence}</strong>
+          </span>
+          <span className="muted" style={{ fontSize: 12 }}>
+            Reason: {source.confidenceReason}
           </span>
 
           {source.googleAttribution && (

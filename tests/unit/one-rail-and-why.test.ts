@@ -117,6 +117,10 @@ test("the empty phrase only survives where nothing is known", () => {
     fitScore: 0.3, sourceCount: 1, unbacked: false,
     whyAsked: rules.whyRecommended({ matched: ["vet"], interestTags: [], householdTags: ["pet"] }),
   });
-  assert.match(conf.reason, /you moved with a pet/);
-  assert.ok(!/partial match/.test(conf.reason), conf.reason);
+  /* CHANGED 2026-12-14: the two reasons are separate fields now, shown
+     on their own lines - "{why it was recommended}" then "Ally
+     Confidence: {level}" then "Reason: {why that level}". Running them
+     into one sentence meant the first was read as the second. */
+  assert.equal(conf.why, "you moved with a pet");
+  assert.match(conf.reason, /Based on/, "the confidence line states its evidence");
 });

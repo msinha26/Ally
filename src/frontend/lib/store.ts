@@ -707,7 +707,7 @@ async function answerFromCheckedContent(req: AllyRequest): Promise<void> {
     text: record?.items[item.id]?.body ?? item.bodyMd,
     source: {
       name: sf.name, date: record?.asOf ?? today,
-      confidence: conf.level, confidenceReason: conf.reason,
+      confidence: conf.level, confidenceReason: conf.reason, whyRecommended: conf.why,
       openUrl: record?.items[item.id]?.officialLinks[0]?.url ?? item.officialLinks[0]?.url ?? sf.url ?? "#",
     },
   }];
@@ -1074,6 +1074,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       date: seed.TODAY(),
       confidence: conf.level,
       confidenceReason: conf.reason,
+      whyRecommended: conf.why,
       openUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(k.result.displayName)}`,
       /* PM 2026-12-07: "why no googe rating and review is fetched for
          Nili's Nail and Beauty Lounge ... WHILE IT IS FETCHED FOR
@@ -1362,6 +1363,12 @@ export function setSearchArea(areaId: string | null): void {
   refreshForYou();
 }
 
+/** The feedback ledger, for tests: every like and dislike with the
+ *  moment it happened (PM 2026-12-14). */
+export function feedbackForTests(): Array<{ pickId: string; action: string; at: string }> {
+  return db().feedback.map((f) => ({ pickId: f.pickId, action: f.action, at: f.at }));
+}
+
 export function isLiked(pickId: string): boolean {
   if (db().likedPickIds.includes(pickId)) return true;
   /* ...or the same PLACE was liked under an earlier pick row. The ids
@@ -1598,7 +1605,10 @@ async function mirrorUserRow(uid: string): Promise<void> {
 
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
-  db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at: nowIso() });
+  /* The moment they pressed it, carried all the way to the database row
+     (PM 2026-12-14) - not the moment the mirror got round to writing. */
+  const at = nowIso();
+  db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at });
   /* For this question, this was suggested, and this is what the person did
      with it — the PM's ledger. */
   if (pk) {
@@ -1613,7 +1623,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
         await persist.persistPickFeedback(
           uid,
           { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
-          action, reason, owning
+          action, reason, owning, at
         );
       });
     }

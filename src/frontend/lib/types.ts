@@ -305,6 +305,11 @@ export interface Source {
   date: string;
   confidence: Confidence;
   confidenceReason: string;
+  /** Why this was recommended at all, in the person's own terms - the
+   *  model's sentence when it gave one. Separate from the confidence
+   *  reason: PM 2026-12-14 asked for both, on their own lines, because
+   *  they answer different questions. */
+  whyRecommended?: string | null;
   openUrl: string;
   /** The rating and the count are the FACTS and travel together. The
       summary is Google's own prose about the reviews and is often absent -

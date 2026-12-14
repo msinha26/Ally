@@ -282,7 +282,14 @@ export async function persistPickFeedback(
   pick: { id: string; requestId: string; rank: number; name: string; reason: string },
   action: string,
   reason: string | null,
-  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string }
+  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
+  /** WHEN THEY PRESSED IT. PM 2026-12-14: "Ensure that likes and
+   *  dislikes to recommendation are saved in database with date time
+   *  for the user." created_at defaults to now() in the schema, but the
+   *  mirror runs asynchronously after the click - sometimes seconds
+   *  later, and after a retry much later - so the default recorded when
+   *  ALLY got round to writing it, not when the person acted. */
+  at?: string,
 ): Promise<void> {
   if (!supabaseOn()) return;
   /* The pick and its request ride along, so the ledger joins without the
@@ -305,6 +312,7 @@ export async function persistPickFeedback(
     user_id: mirrorUuid(userId),
     action: action as never,
     reason: feedbackReasonForDb(reason),
+    ...(at ? { created_at: at } : {}),
   }]);
 }
 
