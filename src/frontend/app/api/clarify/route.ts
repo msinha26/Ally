@@ -198,7 +198,8 @@ function extractionSchema(areaNames: string[]) {
           description:
             "WHOSE job or studies the move is for, when it is NOT their own, in their "
             + "own words and keeping their word for the person: \"my parents\", \"my father\", "
-            + "\"my fiance\", \"my husband\", \"my uncle\", \"my friend\". "
+            + "\"my fiance\", \"my husband\", \"my wife\", \"my spouse\", \"my boyfriend\", "
+            + "\"my girlfriend\", \"my partner\", \"my uncle\", \"my friend\". "
             /* PM 2026-12-14: she wrote "my FRIEND got a job here" and was
                never asked where that job is. Every example here was
                family or a partner, so a friend - or a flatmate, or a
@@ -409,9 +410,14 @@ function extractionSchema(areaNames: string[]) {
                boyfriend, a parent or an uncle, so her answer mapped to
                nothing and the screen asked her again. */
             "'close_other' SOMEONE ELSE close to them moved for work - a " +
-            "boyfriend, a girlfriend, a parent, a sibling, an uncle, a FRIEND, a " +
-            "flatmate, a cousin - anyone " +
-            "but a spouse (put WHO in moved_for_who), " +
+            "boyfriend, a girlfriend, a partner, a fiance, a parent, a sibling, a son, " +
+            "a daughter, an uncle, a FRIEND, a flatmate, a cousin - anyone at all " +
+            /* A spouse has its own code, so there is exactly one right
+               answer for each person and no overlap to guess at (PM
+               2026-12-14 has asked more than once that nothing in this
+               prompt contradict anything else). */
+            "except a husband or wife, who are 'transfer'. Put WHO in moved_for_who " +
+            "either way, " +
             "'study' studies, including coaching or exam preparation, " +
             /* PM 2026-12-14 set the whole taxonomy; these two had no
                code, so somebody who moved for treatment or who is

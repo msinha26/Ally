@@ -17,7 +17,12 @@ const base = { has_place: "No", occupation: "Something else" };
 test("someone else moved for work -> THAT person's office", () => {
   /* "parents, mother, father, brother, sister, husband, wife, friend,
      fiance, partner, son, daughter" - anyone. */
-  for (const who of ["my mother", "my brother", "my wife", "my friend", "my partner", "my daughter"]) {
+  /* PM 2026-12-14: "add boyfriend or girlfriend or spouse moved too". */
+  for (const who of [
+    "my mother", "my father", "my brother", "my sister",
+    "my boyfriend", "my girlfriend", "my spouse", "my husband", "my wife",
+    "my partner", "my fiance", "my friend", "my son", "my daughter",
+  ]) {
     const asked = ask({ ...base, moved_reason: "close_other", moved_for_who: who })!;
     assert.ok(asked, `nobody asked about ${who}'s office`);
     assert.match(asked, /office name and address/);
@@ -69,6 +74,29 @@ test("the schema offers exactly one code per chip", () => {
   const codes = [...en.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
   assert.equal(codes.length, chipsOf("moved_reason").length);
   assert.ok(codes.includes("medical") && codes.includes("freelance"));
+});
+
+test("a partner is named in the prompt, so the model reaches for them", () => {
+  /* The branch already worked for a boyfriend - the field keeps their
+     own word for the person - but a name absent from the list is one
+     the model has no reason to reach for. That is exactly how a FRIEND
+     was missed. */
+  const compose = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  const live = /onboarding-clarifier\.v\d+\.md/.exec(compose)![0];
+  const flat = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", live), "utf8").replace(/\s+/g, " ");
+  for (const who of ["boyfriend", "girlfriend", "partner", "fiance", "friend"])
+    assert.ok(flat.includes(who), `the prompt never mentions a ${who}`);
+  /* And a spouse has exactly ONE right code, so there is no overlap to
+     guess at. */
+  assert.ok(flat.includes("a husband or a wife -> transfer"));
+  assert.ok(flat.includes("each person has exactly ONE right answer"));
+
+  const route = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/app/api/clarify/route.ts"), "utf8");
+  for (const who of ["my boyfriend", "my girlfriend", "my spouse", "my wife"])
+    assert.ok(route.includes(who), `moved_for_who never names ${who}`);
 });
 
 test("the live prompt carries the taxonomy, so the model picks the code that asks the right thing", () => {
