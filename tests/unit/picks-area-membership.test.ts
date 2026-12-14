@@ -76,6 +76,15 @@ function asSomebody(): void {
   const r = auth.createAccount({ email: "member@example.in", password: "ally-demo-password", via: "email" });
   auth.confirmAccount(r.token);
   store.setActingUser(r.account.userId);
+  /* setActingUser points the registry at the ACTING PERSON's city, and a
+     brand-new account has none - so since "REMOVE ALL DEFAULTS TO
+     Bengaluru" (PM 2026-12-13, enforced in the registry 2026-12-14) that
+     call leaves NO active city and the injected areas stop resolving.
+     This fixture inherited the old Bengaluru default; it names its city
+     explicitly instead, which is what the app does for a real person the
+     moment their city is known. */
+  store.currentUser().cityId = "city-blr";
+  areas.setActiveCity("city-blr");
   store.applyOnboardingAnswers({ home_area: "Dawrpui Vengthar" } as never, "");
 }
 
