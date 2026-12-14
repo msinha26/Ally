@@ -220,6 +220,32 @@ export function registerLiveCity(input: {
   return info;
 }
 
+/** The same city, at a BETTER position.
+ *
+ *  PM 2026-12-14: "fix why no areas could be found" for Peren, Nagaland.
+ *  The bundled baseline puts Peren at 25.55, 93.08 - sixty-six
+ *  kilometres from the town, which is at 25.538, 93.733. The area search
+ *  ran on a box around the wrong place and found nothing, and because
+ *  the baseline HAD a coordinate the city was never geocoded to check.
+ *
+ *  registerLiveCity returns an existing entry untouched, by design: a
+ *  city already placed should not be moved by every later caller. So
+ *  correcting one is its own, named act - used when a city registered
+ *  from the baseline turns out to have no areas at all, which is the
+ *  symptom of a bad datum. */
+export function relocateLiveCity(input: {
+  name: string; state: string; lat: number; lng: number;
+}): CityInfo {
+  const key = cityNameKey(input.name);
+  const existing = liveMap().get(key);
+  if (!existing) return registerLiveCity(input);
+  existing.bbox = {
+    south: input.lat - 0.25, west: input.lng - 0.25,
+    north: input.lat + 0.25, east: input.lng + 0.25,
+  };
+  return existing;
+}
+
 /** Pinned by tests/unit/state-cities.test.ts. Not for app code. */
 export function resetLiveCitiesForTests(): void {
   liveG.__allyLiveCities = undefined;

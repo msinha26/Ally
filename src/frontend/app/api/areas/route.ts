@@ -85,16 +85,45 @@ async function serve(city: string) {
        a failure, the city does not register and the areas list is
        honestly empty, exactly as before. */
     let { lat, lng } = live;
+    /* Whether the position came from the MAP or from the bundled
+       baseline, which decides whether an empty answer is worth a second
+       look below. */
+    let fromGeocoder = false;
     if (lat === null || lng === null) {
       const at = await stateCities.geocodeCity(live.name, live.state);
       if (!at) return Response.json({ areas: [] });
       lat = at.lat;
       lng = at.lng;
+      fromGeocoder = true;
     }
-    return serveFor(
-      cities.registerLiveCity({ name: live.name, state: live.state, lat, lng }).id,
-    );
+    const registered = cities.registerLiveCity({ name: live.name, state: live.state, lat, lng });
+    const list = await areas.getAreas(registered.id);
+    if (list.length > 0 || fromGeocoder) return json(list);
+
+    /* NO AREAS, and the position came from the BUNDLED BASELINE rather
+       than from the map. That is the symptom of a bad datum, and there
+       was one: the baseline puts Peren, Nagaland at 25.55, 93.08 -
+       sixty-six kilometres from the town at 25.538, 93.733 - so the
+       search ran on a box around the wrong place and found nothing. The
+       city was never geocoded to check, precisely BECAUSE the baseline
+       already had a coordinate (PM 2026-12-14: "fix why no areas could
+       be found").
+
+       So ask the map where this city actually is, once, and only when
+       the cheap answer came back empty. A geocode per city is what the
+       baseline exists to avoid; paying for one when the baseline has
+       plainly failed is not the same thing. */
+    const at = await stateCities.geocodeCity(live.name, live.state);
+    if (!at || (at.lat === lat && at.lng === lng)) return json(list);
+    cities.relocateLiveCity({ name: live.name, state: live.state, lat: at.lat, lng: at.lng });
+    /* The cached list was found around the OLD place, empty or not. */
+    areas.forgetCityAreas(registered.id);
+    return json(await areas.getAreas(registered.id));
   }
+}
+
+function json(list: Array<{ id: string; name: string }>) {
+  return Response.json({ areas: list.map((a) => ({ id: a.id, name: a.name })) });
 }
 
 /** One city's areas, by id. Nothing here reads the process-wide active

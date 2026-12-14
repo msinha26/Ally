@@ -311,6 +311,14 @@ export async function getAreas(forCity?: string): Promise<Area[]> {
   return cache.get(cityId)!.list;
 }
 
+/** Drop a city's cached area list, so the next getAreas fetches again.
+ *  Used when the city itself MOVED - a baseline coordinate corrected
+ *  after it turned out to have no areas (PM 2026-12-14, Peren) - since
+ *  the cached list, empty or not, was found around the wrong place. */
+export function forgetCityAreas(cityId: string): void {
+  cacheMap().delete(cityId);
+}
+
 /** The committed baseline for a city, in the live source's own shape.
  *  Always the committed data, ignoring any test override - this is what the
  *  generator wrote, and what a test asserts against. */
@@ -459,7 +467,7 @@ async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
         /* The status, never the key: the fallback failing silently is
            how "areas aren't loaded yet" became undiagnosable (PM report
            2026-12-03). 403 means the key or the API, 429 the quota. */
-        console.warn(`[areas] Google fallback for ${activeCityId}: http ${res.status}`);
+        console.warn(`[areas] Google fallback for ${cityId}: http ${res.status}`);
         return null; /* 403 is the key or the API, 429 the quota: the
            second phrasing will answer the same, so it is not spent. */
       }
@@ -489,7 +497,7 @@ async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
     if (out.length > 0) break;
   }
   if (out.length === 0)
-    console.warn(`[areas] Google fallback for ${activeCityId}: no result passed the area filter`);
+    console.warn(`[areas] Google fallback for ${cityId}: no result passed the area filter`);
   return out.length > 0 ? out : null;
 }
 
@@ -567,14 +575,14 @@ async function overpassFetch(cityId: string): Promise<RawCityArea[] | null> {
     /* Thin, but real. Handed back so the caller can ADD Google's results
        to it rather than throw away genuine OpenStreetMap data. */
     console.warn(
-      `[areas] Overpass answered thin for ${activeCityId}: ${best.length} area(s), ` +
+      `[areas] Overpass answered thin for ${cityId}: ${best.length} area(s), ` +
         `below the ${MIN_CREDIBLE_AREAS} needed to stand alone. ${statuses.join("; ")}`,
     );
     return best;
   }
   /* One line on the server console, so "areas aren't loaded yet" is
      diagnosable from the dev server log instead of being a mystery. */
-  console.warn(`[areas] every Overpass mirror failed for ${activeCityId}: ${statuses.join("; ")}`);
+  console.warn(`[areas] every Overpass mirror failed for ${cityId}: ${statuses.join("; ")}`);
   return null;
 }
 
