@@ -389,7 +389,12 @@ export default async function HomePage({
                   road distance or a commute time. */}
 {(() => {
                 const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
-                const ref = anchor ?? areas.areaById(searchAreaId());
+                /* The housing corner's reference is the office/college/
+                   hospital pin ONLY. The curation dropdown's area is a
+                   separate "look anywhere in the city" control and must
+                   never drive this section (2026-12-15): the areas shown
+                   here depend on what the person said in onboarding. */
+                const ref = anchor;
                 /* The housing corner follows the person's own onboarding
                    answers (2026-12-15 spec, six cases): the areas they
                    picked to stay in, and - when the 10 km question was

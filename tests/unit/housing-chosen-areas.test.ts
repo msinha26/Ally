@@ -99,3 +99,13 @@ describe("Home displays the onboarding-chosen area, distinct from the curation d
       "the dropdown still carries only the curation pick - the two are not conflated");
   });
 });
+
+describe("the housing corner never keys off the curation dropdown's area", () => {
+  test("the reference is the onboarding anchor pin only", () => {
+    const housing = HOME.slice(HOME.indexOf("const ref = anchor;"), HOME.indexOf("const ref = anchor;") + 4000);
+    assert.ok(!/searchAreaId\(\)/.test(housing),
+      "the housing corner's reference must not fall back to the curation dropdown area");
+    assert.ok(HOME.includes("staying in {onboardingAreas.join"),
+      "the onboarding areas are the Home section's own display");
+  });
+});
