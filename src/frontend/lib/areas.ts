@@ -630,15 +630,24 @@ export function mergeCityAreas(raw: RawCityArea[], forCity?: string): Area[] {
      suite installs them itself and says so. */
   const continuity = continuityForTests.filter((a) => a.cityId === cityId);
   const seen = new Set(continuity.map((a) => nameKey(a.name)));
+  /* Dedupe by ID as well as by name: the id is minted from the source's
+     osmId, and the same OSM element can reach this list under two
+     different names (live answer plus committed baseline, or twice in one
+     Overpass answer). Name-dedupe alone lets both through with the SAME
+     area-osm-<id>, and React then crashes on two children with one key. */
+  const seenIds = new Set(continuity.map((a) => a.id));
   const list: Area[] = [...continuity];
   for (const r of raw) {
     const key = nameKey(r.name);
     if (!key || seen.has(key) || !looksLikeAnArea(r.name)) continue;
+    const id = r.osmId == null
+      ? `area-g-${key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`
+      : `area-osm-${r.osmId}`;
+    if (seenIds.has(id)) continue;
     seen.add(key);
+    seenIds.add(id);
     list.push({
-      id: r.osmId == null
-        ? `area-g-${key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`
-        : `area-osm-${r.osmId}`,
+      id,
       cityId,
       name: r.name,
       centroid: { lat: r.lat, lng: r.lng },
@@ -748,7 +757,13 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
     };
     const cached = cacheMap().get(cityId);
     if (cached) {
-      cached.list = [...cached.list, area].sort((x, y) => x.name.localeCompare(y.name));
+      /* Guard the id too: the typed name is checked above by name, but a
+         list rebuilt while this geocoding was in flight may already hold
+         the same id, and a duplicate key crashes the screens that render
+         the list. */
+      if (!cached.list.some((a: Area) => a.id === area.id)) {
+        cached.list = [...cached.list, area].sort((x, y) => x.name.localeCompare(y.name));
+      }
     } else {
       cacheMap().set(cityId, { at: Date.now(), list: [area] });
     }

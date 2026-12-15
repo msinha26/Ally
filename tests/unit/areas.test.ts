@@ -71,6 +71,23 @@ describe("the merge: the city's live list plus the checked-content areas", () =>
     ]);
     assert.equal(list.filter((a) => a.name === "Hebbal").length, 1);
   });
+
+  test("the same OSM element under two different names is one area, not a duplicate key", () => {
+    /* Reported from a Pune onboarding (2026-12-15): the live answer and
+       the committed baseline both carried osm element 1086195349 under
+       different names, name-dedupe let both through, and both were minted
+       area-osm-1086195349 - React crashed on /home with "two children
+       with the same key". The id, not just the name, is deduped. */
+    const list = mergeCityAreas([
+      { osmId: 1086195349, name: "Pune City", lat: 18.52, lng: 73.85 },
+      { osmId: 1086195349, name: "Pune", lat: 18.52, lng: 73.86 },
+      { osmId: 42, name: "Shivajinagar", lat: 18.53, lng: 73.85 },
+    ]);
+    const ids = list.map((a) => a.id);
+    assert.equal(new Set(ids).size, ids.length, "every id in the list is unique");
+    assert.equal(list.filter((a) => a.id === "area-osm-1086195349").length, 1);
+    assert.ok(list.some((a) => a.id === "area-osm-42"), "a genuinely different element still arrives");
+  });
 });
 
 describe("the nearest areas: the city's own, measured, never typed into the code", () => {
