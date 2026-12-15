@@ -80,8 +80,9 @@ describe("selectedAreasFromAnchor only ever returns the person's own areas", () 
     const store = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
       "lib", "store.ts"), "utf8");
     const fn = store.slice(store.indexOf("export function selectedAreasFromAnchor"));
-    assert.ok(fn.includes("onboardingAnswers.home_area"),
-      "only what they chose during onboarding, never a list Ally picked");
+    assert.ok(fn.includes("onboardingAnswersOf(me.id).home_area"),
+      "only the ACTING PERSON'S OWN home_area answer, keyed by userId - "
+      + "never another user's row, never a list Ally picked");
     assert.ok(fn.includes("beyond"), "it reports distance against the preference");
     assert.ok(!/\.filter\([^)]*beyond/.test(fn.slice(0, 1800)),
       "and never filters on it");

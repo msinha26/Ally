@@ -18,7 +18,7 @@ import * as rules from "./rules";
 import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
 import { requireUser, setSessionCookie } from "./session";
-import type { PlanStep, Report, RequestKind, SurveyResponse } from "./types";
+import type { Account, PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 import { calendarConfigured } from "./google-calendar";
 
 /* ------------------------------------------------------------------ auth --- */
@@ -79,7 +79,7 @@ export async function loginAction(formData: FormData) {
     redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
   }
   await setSessionCookie(auth.startSession(result.account.id));
-  redirect(rules.postSignInPath(rules.roleForEmail(result.account.email)));
+  redirect(postLoginPath(result.account));
 }
 
 /** Signing back in through the Google stub. An account created that way has
@@ -91,7 +91,19 @@ export async function loginGoogleAction(formData: FormData) {
     redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
   }
   await setSessionCookie(auth.startSession(result.account.id));
-  redirect(rules.postSignInPath(rules.roleForEmail(result.account.email)));
+  redirect(postLoginPath(result.account));
+}
+
+/** Where a sign-in lands. A moderator goes to the console as before. A user
+    whose onboarding was never approved — signed up, pressed back, logged in;
+    or answered two questions and closed the browser — is sent back to
+    /onboarding to resume, never onto /home with a half-built profile.
+    profile.confirmedAt is set only by "Looks right", so it is the marker. */
+function postLoginPath(account: Account): string {
+  const role = rules.roleForEmail(account.email);
+  if (role === "moderator") return rules.postSignInPath(role);
+  store.setActingUser(account.userId);
+  return store.hasCompletedOnboarding() ? "/home" : "/onboarding";
 }
 
 export async function resendAction(formData: FormData) {

@@ -120,7 +120,14 @@ interface State {
   feedback: Array<{ pickId: string; placeId: string | null; action: string; reason: string | null; at: string }>;
   strikes: Array<{ userId: string; messageId: string; kind: "warning" | "under_review" }>;
   consent: { version: string; grantedAt: string } | null;
-  onboardingAnswers: Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }>;
+  /** Per person, keyed by userId: one user's answers must never surface on
+      another's profile. The profile screen reads the acting person's row. */
+  onboardingAnswers: Record<string, Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }>>;
+  /** In-progress onboarding draft, per person, keyed by userId: survives a
+      closed browser so a login that lands back on /onboarding resumes
+      where the person stopped instead of at question 1. Cleared when the
+      review is approved. */
+  onboardingDrafts: Record<string, { answers: Record<string, string>; skipped: Record<string, boolean>; i: number }>;
   /* Cities registered live, because the registry never held them. They
      lived in process memory alone until 2026-12-13, so a dev-server
      restart lost them: the person's cityId still said
@@ -190,6 +197,7 @@ function build(): State {
     strikes: [],
     consent: null,
     onboardingAnswers: {},
+    onboardingDrafts: {},
     liveCities: [],
     seq: 1,
   };
@@ -265,6 +273,37 @@ const nowIso = () => new Date().toISOString();
  */
 export function actingUserId(): string {
   return db().actingUserId;
+}
+
+/** One person's own onboarding answers, keyed by question. Never another
+ *  user's row: the map is keyed by userId so a shared process cannot leak
+ *  one person's answers onto another's profile. */
+export function onboardingAnswersOf(userId: string): Record<string, { value: string | null; skipped: boolean; modality: "typed" | "spoken" }> {
+  return (db().onboardingAnswers[userId] ??= {});
+}
+
+/** Whether this person has approved their onboarding profile ("Looks
+ *  right"). profile.confirmedAt is set only by applyOnboardingAnswers, so
+ *  null means the journey is not done and no app screen may render. */
+export function hasCompletedOnboarding(): boolean {
+  return profile().confirmedAt !== null;
+}
+
+export function saveOnboardingDraft(
+  userId: string,
+  draft: { answers: Record<string, string>; skipped: Record<string, boolean>; i: number },
+): void {
+  db().onboardingDrafts[userId] = draft;
+}
+
+export function onboardingDraftOf(
+  userId: string,
+): { answers: Record<string, string>; skipped: Record<string, boolean>; i: number } | null {
+  return db().onboardingDrafts[userId] ?? null;
+}
+
+export function clearOnboardingDraftFor(userId: string): void {
+  delete db().onboardingDrafts[userId];
 }
 
 export function setActingUser(userId: string): void {
@@ -1309,7 +1348,7 @@ function nicheOf(base: string[], added: string[]): string[] {
  *  way native_place_likes is, so "sketching, painting and stitching"
  *  reads as three things rather than one long phrase. */
 function statedLikes(): string[] {
-  const a = db().onboardingAnswers ?? {};
+  const a = onboardingAnswersOf(actingUserId());
   const raw = ["passion", "free_time", "weekends"]
     .map((k) => a[k]?.value ?? "")
     .filter(Boolean)
@@ -1322,13 +1361,13 @@ function statedLikes(): string[] {
 
 /** The interest tags the review read from what she said she likes. */
 function interestTags(): string[] {
-  const raw = db().onboardingAnswers?.interest_places?.value ?? "";
+  const raw = onboardingAnswersOf(actingUserId())?.interest_places?.value ?? "";
   return raw.split(" | ").map((t) => t.trim()).filter(Boolean);
 }
 
 /** The household tags the review read from their own words. */
 function householdTags(): string[] {
-  const raw = db().onboardingAnswers?.household_needs?.value ?? "";
+  const raw = onboardingAnswersOf(actingUserId())?.household_needs?.value ?? "";
   return raw.split(" | ").map((t) => t.trim()).filter(Boolean);
 }
 
@@ -2980,7 +3019,7 @@ export function selectedAreasFromAnchor(
   const me = currentUser();
   const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
   if (!anchor) return [];
-  const said = db().onboardingAnswers.home_area?.value ?? "";
+  const said = onboardingAnswersOf(me.id).home_area?.value ?? "";
   const names = said.split(" | ").map((n) => n.trim()).filter(Boolean);
   const chosen = names.length > 0
     ? names.map((n) => areas.areaByName(n)).filter((a): a is Area => Boolean(a))
@@ -3410,7 +3449,7 @@ export function meView() {
        question she answered is a lie about her own answer (PM request
        2026-12-03). meView is the owner's private view; nothing here is
        ever read for another person. */
-    onboardingAnswers: db().onboardingAnswers,
+    onboardingAnswers: onboardingAnswersOf(me.id),
     absoluteNos: p.absoluteNos,
     languages: me.languages,
     /* What the person told Ally about themselves in onboarding. Shown on the
@@ -3714,8 +3753,9 @@ export function applyOnboardingAnswers(
      users.arrivedOn null, so the raw answer is the only record of it.
      Filled here, which is also the seam a voice answer needs: the
      transcript arrives as the same answer with modality "spoken". */
+  const myAnswers = onboardingAnswersOf(p.userId);
   for (const [key, value] of Object.entries(answers)) {
-    db().onboardingAnswers[key] = {
+    myAnswers[key] = {
       value: value === "" ? null : value,
       skipped: value === "",
       modality: "typed",
@@ -3967,6 +4007,9 @@ export function applyOnboardingAnswers(
   }
 
   p.confirmedAt = nowIso();
+  /* The journey is done: the in-progress draft has served its purpose and
+     must not resurface on a later login. */
+  clearOnboardingDraftFor(p.userId);
   if (summaryPrivate.trim()) p.summaryPrivate = summaryPrivate.trim();
 
   /* The continuity ledger, step 1 and 2: the raw answers are written FIRST

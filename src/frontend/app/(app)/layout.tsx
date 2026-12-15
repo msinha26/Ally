@@ -1,6 +1,7 @@
+import { redirect } from "next/navigation";
 import { SideNav, BottomNav } from "@/components/Nav";
 import { requireUser } from "@/lib/session";
-import { settingsAlerts } from "@/lib/store";
+import { hasCompletedOnboarding, settingsAlerts } from "@/lib/store";
 
 /**
  * The tab shell. Side nav above 860px, bottom bar at or below it, from one
@@ -18,6 +19,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   /* No session, no app. This also points the store at the signed-in person,
      which every screen below then reads (lib/store.ts actingUserId). */
   await requireUser();
+
+  /* Onboarding gate: no app screen renders for a person whose onboarding was
+     never approved — a login, a bookmark or a direct URL all land back on
+     /onboarding to resume, never on /home with a half-built profile. */
+  if (!hasCompletedOnboarding()) redirect("/onboarding");
 
   /* One call, both navs, so the two badges can never disagree (item 29). */
   const alerts = { count: settingsAlerts().count };

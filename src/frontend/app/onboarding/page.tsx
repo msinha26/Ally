@@ -425,8 +425,38 @@ export default function OnboardingPage() {
   const flow = (ans: Answers, skip: Record<string, boolean>): Question[] => screenFlow(ans, skip);
 
   /* Keep the draft in step with the flow, so a remount resumes where the
-     person was instead of at question 1 (PM 2026-12-07). */
-  useEffect(() => { writeDraft({ answers, skipped, i }); }, [answers, skipped, i]);
+     person was instead of at question 1 (PM 2026-12-07). The tab's own
+     sessionStorage draft AND the server copy, so a closed browser still
+     resumes here on the next login instead of at question 1. */
+  useEffect(() => {
+    writeDraft({ answers, skipped, i });
+    fetch("/api/onboarding/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers, skipped, i }),
+    }).catch(() => { /* the tab's draft still holds; the server copy is a resume aid, not a gate */ });
+  }, [answers, skipped, i]);
+
+  /* On mount with an empty tab draft (fresh tab, restored session, closed
+     browser): hydrate from the server copy tied to this account, so the
+     flow resumes where the person stopped. */
+  useEffect(() => {
+    const local = readDraft();
+    if (local.answers && Object.keys(local.answers).length > 0) return;
+    if (Object.keys(local.skipped).length > 0 || local.i > 0) return;
+    let alive = true;
+    fetch("/api/onboarding/draft")
+      .then((r) => (r.ok ? r.json() : { draft: null }))
+      .then((d: { draft: { answers: Record<string, string>; skipped: Record<string, boolean>; i: number } | null }) => {
+        if (!alive || !d.draft) return;
+        setAnswers(d.draft.answers ?? {});
+        setSkipped(d.draft.skipped ?? {});
+        setI(typeof d.draft.i === "number" ? d.draft.i : 0);
+      })
+      .catch(() => { /* start at question 1 */ });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const applicable = useMemo(() => flow(answers, skipped), [answers, skipped]);
   const index = Math.min(i, applicable.length - 1);

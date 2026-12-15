@@ -26,6 +26,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import * as auth from "@/lib/auth";
 import * as rules from "@/lib/rules";
+import * as store from "@/lib/store";
 import { setSessionCookie } from "@/lib/session";
 import {
   GOOGLE_STATE_COOKIE, GOOGLE_VERIFIER_COOKIE,
@@ -65,9 +66,13 @@ export async function GET(request: Request) {
   if (existing) {
     if (!existing.confirmedAt) auth.confirmViaGoogle(existing.id);
     await setSessionCookie(auth.startSession(existing.id));
-    return NextResponse.redirect(
-      new URL(rules.postSignInPath(rules.roleForEmail(existing.email)), request.url),
-    );
+    /* Same gate as a password login: a user whose onboarding was never
+       approved resumes at /onboarding, never lands on /home. */
+    const role = rules.roleForEmail(existing.email);
+    const destination = role === "moderator"
+      ? rules.postSignInPath(role)
+      : (store.setActingUser(existing.userId), store.hasCompletedOnboarding()) ? "/home" : "/onboarding";
+    return NextResponse.redirect(new URL(destination, request.url));
   }
 
   /* A brand-new address takes the same path as email sign-up: an account is
