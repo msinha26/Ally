@@ -628,12 +628,17 @@ describe("the settle-in plan (R-20)", () => {
 /* ---------------------------------------------------------- feedback loop -- */
 
 describe("the feedback loop lives in the profile, not a model (PRD 10.2)", () => {
-  test("a not-for-me reason removes that pick from the same request at once", async () => {
+  test("a not-for-me keeps the card on screen with its thumb pressed (PM 2026-12-15)", async () => {
+    /* The pick STAYS on the current list - the person just said "not for
+       me" about it and the thumb must stay visible on the card, not make
+       the card (and the dislike with it) vanish. The feedback row is what
+       the next rebuilt list learns from. */
     const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
     const victim = request.picks[0];
     store.recordFeedback(victim.id, "not_for_me", "too_far");
     const after = store.requestById(request.id)!;
-    assert.ok(!after.picks.some((p) => p.id === victim.id));
+    assert.ok(after.picks.some((p) => p.id === victim.id), "the disliked card stays");
+    assert.equal(store.isDisliked(victim.id), true, "and its dislike is recorded");
   });
 
   test("a not-for-me reason becomes a learning the person can read", async () => {

@@ -501,6 +501,14 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 @keyframes ally-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .blink { animation: ally-blink 1.6s ease-in-out infinite; }
 
+/* The "Ally is working on it" note under the curation area dropdown
+   (PM 2026-12-15): three dots pulsing in sequence while the form's server
+   action is in flight. */
+@keyframes ally-dot { 0%, 60%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
+.working-dots i { font-style: normal; animation: ally-dot 1.2s ease-in-out infinite; }
+.working-dots i:nth-child(2) { animation-delay: 0.2s; }
+.working-dots i:nth-child(3) { animation-delay: 0.4s; }
+
 @media (prefers-reduced-motion: reduce) {
   .blink { animation: none; outline: 2px solid var(--accent); outline-offset: 2px; }
   * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }

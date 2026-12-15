@@ -1164,7 +1164,9 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       source,
       safetyFlag: rules.safetyFlagFor(flags),
       unbacked: false,
-      saved: db().savedPickIds.includes(`pk-${req.id}-${i}`),
+      /* Place-keyed, like the thumbs: a rebuild renumbers pick ids, and a
+         bookmark must survive it (PM report 2026-12-15). */
+      saved: isSavedPick(`pk-${req.id}-${i}`),
       startsAt: null,
       categories: k.result.categories,
       /* PM rule 2026-12-07, verbatim: "Still, what I see is that in the
@@ -1479,8 +1481,41 @@ export function isHiddenPlace(placeId: string): boolean {
  *  can be liked OR disliked, and once either is given it STAYS on the card).
  *  Read from the feedback ledger rather than a second list, so a dislike is
  *  the same recorded event the Picks writer already learns from. */
+/** The pick row behind an id, if it is still on a list. Pick ids are
+ *  positional ("pk-<request>-<rank>"), so a rebuilt list renumbers the
+ *  same places and the OLD id finds no row - which is why every
+ *  like/dislike/save read below falls back to the PLACE. */
+function pickRow(pickId: string): Pick | undefined {
+  return db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
+}
+
+/** The other half of the same answer (PM rule 2026-12-10: a recommendation
+ *  can be liked OR disliked, and once either is given it STAYS on the card).
+ *  Read from the feedback ledger rather than a second list, so a dislike is
+ *  the same recorded event the Picks writer already learns from.
+ *
+ *  Matched by PLACE as well as by pick id (PM report 2026-12-15: disliking
+ *  one item then another made the first dislike vanish, because the like
+ *  in between rebuilt the list and renumbered the ids). */
 export function isDisliked(pickId: string): boolean {
-  return db().feedback.some((f) => f.pickId === pickId && f.action === "not_for_me");
+  const pk = pickRow(pickId);
+  return db().feedback.some((f) =>
+    f.action === "not_for_me" &&
+    (f.pickId === pickId || (pk?.placeId != null && f.placeId === pk.placeId)));
+}
+
+/** Whether this pick is bookmarked. The pick id first; when a rebuild has
+ *  renumbered the list, the newest save/unsave for the same PLACE in the
+ *  append-only ledger decides (PM report 2026-12-15: bookmarking a second
+ *  item must not remove the first). */
+export function isSavedPick(pickId: string): boolean {
+  if (db().savedPickIds.includes(pickId)) return true;
+  const pk = pickRow(pickId);
+  if (!pk || pk.placeId == null) return false;
+  const latest = db().feedback.find((f) =>
+    (f.action === "save" || f.action === "unsave") &&
+    (f.pickId === pickId || f.placeId === pk.placeId));
+  return latest?.action === "save";
 }
 
 /** The lines a pick card shows under its name. The taste signals first;
@@ -1762,20 +1797,36 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     }
   }
 
-  /* Within the same request a not_for_me drops that place from the next list
-     immediately (PRD 10.2). Re-running the pipeline is how that happens. */
-  if (action === "not_for_me" && pk) {
-    for (const r of db().requests) {
-      if (!r.picks.some((x) => x.id === pickId)) continue;
-      r.picks = r.picks.filter((x) => x.id !== pickId);
-      r.picks.forEach((x, i) => (x.rank = i));
+  /* ONE ITEM, ONE ANSWER. PM report 2026-12-15: "user cannot like and
+     dislike the same item at the same time" - pressing like removes a
+     dislike on the SAME item only, and pressing dislike removes a like on
+     the SAME item only. Other items' feedback is never touched, so liking
+     item 1 then item 3 keeps both (and the dislike on item 2). */
+  if (action === "like" || action === "not_for_me") {
+    const placeId = pk?.placeId ?? null;
+    const other = action === "like" ? "not_for_me" : "like";
+    db().feedback = db().feedback.filter((f) =>
+      !(f.action === other &&
+        (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
+    if (action === "not_for_me") {
+      db().likedPickIds = db().likedPickIds.filter((x) => x !== pickId);
+      if (placeId != null) {
+        db().likedSnapshots = db().likedSnapshots.filter((s) => s.placeId !== placeId);
+      }
     }
   }
+
+  /* The disliked card STAYS on the list with its thumb pressed (PM rule
+     2026-12-10: once disliked, the dislike stays there; PM report
+     2026-12-15: disliking another item must not make this one's dislike
+     vanish). The feedback row above is what the next rebuilt list learns
+     from. The pick row is deliberately NOT removed here any more. */
 }
 
 export function savedPicks(): Pick[] {
-  const ids = new Set(db().savedPickIds);
-  return db().requests.flatMap((r) => r.picks).filter((p) => ids.has(p.id));
+  /* By place as well as by pick id: a rebuilt list renumbers the ids, and
+     a bookmark made on the old id must still show (PM report 2026-12-15). */
+  return db().requests.flatMap((r) => r.picks).filter((p) => isSavedPick(p.id));
 }
 
 /* -------------------------------------------------- where you are asking -- */

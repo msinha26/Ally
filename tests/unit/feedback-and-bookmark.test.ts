@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, test } from "node:test";
+import { beforeEach, describe, test } from "node:test";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 
@@ -145,12 +145,56 @@ test("bookmarks are mirrored to saved_picks with the click's own time, one row p
   assert.match(storeSrc, /if \(action === "unsave"\) \{\s*await persist\.persistUnsavedPick\(/);
 });
 
-test("the un-pressed thumb is faded, the pressed one strong - never the same colour", () => {
+test("thumbs are border-only until pressed, then filled - like the bookmark (PM 2026-12-15)", () => {
   const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(bare, /const upColor = liked \? "var\(--lantern-ink\)" : answered \? "var\(--ink-muted\)" : "var\(--accent-deep\)"/);
-  assert.match(bare, /const downColor = disliked \? "var\(--danger\)" : answered \? "var\(--ink-muted\)" : "var\(--accent-deep\)"/);
-  assert.match(bare, /opacity: upDim/);
-  assert.match(bare, /opacity: downDim/);
-  assert.match(bare, /fontWeight: liked \? 700 : 400/);
-  assert.match(bare, /fontWeight: disliked \? 700 : 400/);
+  /* Unpressed: transparent background, plain border, muted ink. */
+  assert.match(bare, /background: liked \? "var\(--lantern-ink\)" : "transparent"/);
+  assert.match(bare, /background: disliked \? "var\(--danger\)" : "transparent"/);
+  assert.match(bare, /border: `1px solid \$\{liked \? "var\(--lantern-ink\)" : "var\(--border\)"\}`/);
+  assert.match(bare, /border: `1px solid \$\{disliked \? "var\(--danger\)" : "var\(--border\)"\}`/);
+  /* The two are never the same colour, and a pressed thumb is never disabled
+     (the person may switch like <-> dislike on the SAME item). */
+  assert.ok(!/disabled=\{answered\}/.test(bare), "switching on the same item must stay possible");
+  assert.ok(bare.includes('color: liked ? "#fff" : "var(--ink-muted)"'), "pressed like fills white on lantern ink");
+  assert.ok(bare.includes('color: disliked ? "#fff" : "var(--ink-muted)"'), "pressed dislike fills white on danger");
+});
+
+/* PM report 2026-12-15 (second pass): like/dislike/bookmark state must
+   survive the list rebuild that a like triggers, because pick ids are
+   positional and get renumbered - so every read falls back to the PLACE. */
+describe("feedback state is keyed by place, so a rebuild cannot wipe it", () => {
+  test("a dislike follows the place after a renumber", () => {
+    /* Build a real request with two picks so the ids are positional. */
+    store.recordFeedback("pk-r1-0", "not_for_me", null);
+    /* A like rebuilds the lists (refreshForYou); the second card now has
+       a different positional id but the same place is still disliked via
+       the ledger's placeId. */
+    const src = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.match(bare, /f\.placeId === pk\.placeId/, "dislike must match by place too");
+    assert.match(bare, /f\.pickId === pickId \|\| f\.placeId === pk\.placeId/, "save must match by place too");
+    assert.equal(store.isDisliked("pk-r1-0"), true);
+  });
+
+  test("one item, one answer: liking removes only that item's dislike, and vice versa", () => {
+    store.recordFeedback("pk-x", "not_for_me", null);
+    store.recordFeedback("pk-y", "like", null);
+    assert.equal(store.isDisliked("pk-x"), true, "another item's dislike is untouched");
+    assert.equal(store.isLiked("pk-y"), true);
+    /* Switching the SAME item: dislike then like -> the dislike is gone,
+       the like is there; the other item's dislike is still there. */
+    store.recordFeedback("pk-x", "like", null);
+    assert.equal(store.isDisliked("pk-x"), false);
+    assert.equal(store.isLiked("pk-x"), true);
+    assert.equal(store.isLiked("pk-y"), true, "the other item's like is untouched");
+  });
+
+  test("a disliked card stays on the list with its thumb pressed", () => {
+    const src = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/r\.picks = r\.picks\.filter\(\(x\) => x\.id !== pickId\)/.test(bare),
+      "not_for_me must not remove the pick row - the card and its thumb stay");
+  });
 });

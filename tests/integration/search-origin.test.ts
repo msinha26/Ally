@@ -367,16 +367,29 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
   const SRC = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
 
-  test("picking an area submits inside a transition, so the wait is visible", () => {
-    assert.match(SRC, /startTransition\(\(\) => \{\s*areaFormRef\.current\?\.requestSubmit\(\);/,
-      "the submit must be in a transition for `pending` to cover the whole fetch");
-    assert.match(SRC, /pending \? \(/, "and the message line must lead with the pending state");
-    assert.match(SRC, /Preparing a recommendation for/);
+  test("the wait is visible via useFormStatus, pending for the whole server round-trip", () => {
+    /* useFormStatus (not useTransition) is what stays pending across a form
+       action's revalidation; the note renders INSIDE the area form. */
+    assert.match(SRC, /import \{ useFormStatus \} from "react-dom"/);
+    assert.match(SRC, /const \{ pending \} = useFormStatus\(\)/);
+    assert.match(SRC, /<FetchingNote areas=\{areas\} chosen=\{chosen\} \/>/,
+      "the note must be a descendant of the area form for useFormStatus to see it");
+    assert.match(SRC, /Preparing a recommendation for \{name\}/);
+    assert.match(SRC, /className="working-dots"/, "the dots animate while working");
+    const css = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/app/globals.css"), "utf8");
+    assert.match(css, /@keyframes ally-dot/);
+    assert.match(css, /\.working-dots i \{ font-style: normal; animation: ally-dot/);
   });
 
   test("an empty server value never blanks a pick made in the control", () => {
     assert.match(SRC, /current === "" && prev !== "" \? prev : current/,
       "the sync must keep a visible pick when the re-render lands on ''");
+  });
+
+  test("and a pick missing from a re-fetched list still gets its own option", () => {
+    assert.match(SRC, /chosen !== "" && !areas\.some\(\(a\) => a\.id === chosen\)/,
+      "a controlled select falls back to the first option when its value has no option - the snap-back");
   });
 
   test("but 'Where I am now' still clears the dropdown (PM 2026-12-14)", () => {
@@ -385,9 +398,18 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
       "the local pick is cleared when a position becomes the origin");
   });
 
-  test("the store keeps the picked area across the re-render", () => {
-    store.setSearchArea(areas.areaByName("Koramangala")!.id);
-    assert.equal(store.selectedAreaId(), areas.areaByName("Koramangala")!.id);
-    assert.equal(store.searchAreaId(), areas.areaByName("Koramangala")!.id);
+  test("the store keeps the picked area across the re-render", async () => {
+    /* Self-sufficient: the previous test reset the area cache with no
+       fetcher, so this one installs its own list before looking an area up. */
+    areas.resetAreasForTests("city-blr", []);
+    areas.setAreaFetcherForTests(async () => [
+      { osmId: 77, name: "Koramangala", lat: 12.93, lng: 77.62 },
+    ]);
+    await areas.getAreas();
+    const a = areas.areaByName("Koramangala")!;
+    assert.ok(a, "the injected area must be on the list");
+    store.setSearchArea(a.id);
+    assert.equal(store.selectedAreaId(), a.id);
+    assert.equal(store.searchAreaId(), a.id);
   });
 });

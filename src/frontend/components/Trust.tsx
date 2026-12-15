@@ -210,24 +210,36 @@ export function FeedbackButtons(
   { pickId: string; liked: boolean; disliked: boolean; back?: string },
 ) {
   const answered = liked || disliked;
+  /* PM 2026-12-15: thumbs are BORDER-ONLY until pressed, exactly like the
+     bookmark icon - unpressed, an outline in muted ink; pressed, the
+     button FILLS with that thumb's colour (lantern ink for like, danger
+     red for dislike) and the icon goes white. So the selected thumb is
+     unmistakable and the two are never the same colour, and each card
+     keeps its own state: liking item 1 never clears item 3's like. The
+     buttons are NOT disabled once answered - the person may switch from
+     like to dislike on the same item (the store clears the other answer
+     on that item only). */
   const base = {
-    font: "inherit" as const, fontSize: 12, minHeight: 24, padding: "4px 0",
-    border: "none", background: "none",
+    font: "inherit" as const, minHeight: 26, minWidth: 30, padding: "3px 0",
+    display: "inline-flex" as const, alignItems: "center", justifyContent: "center",
+    borderRadius: 999, cursor: "pointer",
   };
-  /* PM 2026-12-15: once either thumb is pressed, the OTHER must read as
-     faded, never the same colour as the pressed one - otherwise "thumbs
-     up done" and "thumbs down done" look identical. Pressed: like is the
-     lantern ink, dislike is the danger red. Unpressed-after-answer: muted
-     and half-transparent. Each card keeps its own state, so liking item 1
-     never clears item 3's like. */
-  const upColor = liked ? "var(--lantern-ink)" : answered ? "var(--ink-muted)" : "var(--accent-deep)";
-  const upDim = answered && !liked ? 0.45 : 1;
-  const downColor = disliked ? "var(--danger)" : answered ? "var(--ink-muted)" : "var(--accent-deep)";
-  const downDim = answered && !disliked ? 0.45 : 1;
+  const upStyle = {
+    ...base,
+    border: `1px solid ${liked ? "var(--lantern-ink)" : "var(--border)"}`,
+    background: liked ? "var(--lantern-ink)" : "transparent",
+    color: liked ? "#fff" : "var(--ink-muted)",
+  };
+  const downStyle = {
+    ...base,
+    border: `1px solid ${disliked ? "var(--danger)" : "var(--border)"}`,
+    background: disliked ? "var(--danger)" : "transparent",
+    color: disliked ? "#fff" : "var(--ink-muted)",
+  };
   return (
     <span
       className={`hover-reveal${answered ? " is-answered" : ""}`}
-      style={{ display: "inline-flex", gap: 12, alignItems: "center" }}
+      style={{ display: "inline-flex", gap: 8, alignItems: "center" }}
     >
       <form action={likeAction} style={{ display: "inline-flex" }}>
         <input type="hidden" name="pickId" value={pickId} />
@@ -236,16 +248,14 @@ export function FeedbackButtons(
           type="submit"
           aria-pressed={liked}
           aria-label={liked ? "Liked. Ally is using this." : "Like this, so Ally suggests more like it"}
-          disabled={answered}
-          style={{
-            ...base,
-            cursor: answered ? "default" : "pointer",
-            color: upColor,
-            opacity: upDim,
-            fontWeight: liked ? 700 : 400,
-          }}
+          title={liked ? "Liked" : "Like"}
+          style={upStyle}
         >
-          {liked ? "\u{1F44D} Liked" : "\u{1F44D} Like"}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z" />
+            <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+          </svg>
         </button>
       </form>
       <form action={feedbackAction} style={{ display: "inline-flex" }}>
@@ -256,16 +266,14 @@ export function FeedbackButtons(
           type="submit"
           aria-pressed={disliked}
           aria-label={disliked ? "Not for you. Ally will suggest fewer like it." : "Not for me, so Ally suggests fewer like it"}
-          disabled={answered}
-          style={{
-            ...base,
-            cursor: answered ? "default" : "pointer",
-            color: downColor,
-            opacity: downDim,
-            fontWeight: disliked ? 700 : 400,
-          }}
+          title={disliked ? "Not for me" : "Not for me"}
+          style={downStyle}
         >
-          {disliked ? "\u{1F44E} Not for me" : "\u{1F44E} Not for me"}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z" />
+            <path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" />
+          </svg>
         </button>
       </form>
     </span>

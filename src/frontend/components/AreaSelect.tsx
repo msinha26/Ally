@@ -19,9 +19,33 @@
    which is a figure Ally can source (PRD 8.1). */
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { useFormStatus } from "react-dom";
 import {
   setSearchAreaAction, setSearchAreaFromPositionAction, setSearchLandmarkAction,
 } from "@/lib/actions";
+
+/** Rendered INSIDE the area form. `useFormStatus` is pending for the WHOLE
+ *  server round-trip of the form's action - the submit, the revalidation and
+ *  the re-render - so this note is visible from the instant of the tap
+ *  until the new curation lands (PM report 2026-12-15: the ~30 s fetch said
+ *  nothing, and the person could not tell Ally was working). The dots
+ *  animate (globals.css, .working-dots) so the wait reads as progress. */
+function FetchingNote({
+  areas, chosen,
+}: {
+  areas: Array<{ id: string; name: string }>;
+  chosen: string;
+}) {
+  const { pending } = useFormStatus();
+  if (!pending) return null;
+  const name = areas.find((a) => a.id === chosen)?.name ?? "this area";
+  return (
+    <span role="status" className="muted working-note" style={{ fontSize: 11, lineHeight: 1.4 }}>
+      Preparing a recommendation for {name}
+      <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+    </span>
+  );
+}
 
 export function AreaSelect({
   areas, current, landmark, landmarkPlaced = true, cityName,
@@ -50,6 +74,13 @@ export function AreaSelect({
      it, and `useEffect` re-syncs if the server comes back with something
      different. */
   const [chosen, setChosen] = useState(current);
+  /* The picked area's NAME, kept locally: the option list is fetched live
+     and a re-render can land on a list that does not contain the picked id,
+     and a <select> whose value matches no option displays the FIRST one -
+     i.e. "Choose an area". The fallback option below renders the pick
+     itself, so the control can always show what the person chose. */
+  const [chosenName, setChosenName] = useState(
+    areas.find((a) => a.id === current)?.name ?? "");
   /* PM report 2026-12-15: after the curation for a picked area came back,
      the dropdown snapped back to "Choose an area". The server value is
      authoritative for landmark/position (those flows clear the local pick
@@ -59,6 +90,10 @@ export function AreaSelect({
   useEffect(() => {
     setChosen((prev) => (current === "" && prev !== "" ? prev : current));
   }, [current]);
+  useEffect(() => {
+    const hit = areas.find((a) => a.id === current)?.name;
+    if (hit) setChosenName(hit);
+  }, [current, areas]);
 
   function useMyLocation() {
     setProblem(null);
@@ -91,7 +126,11 @@ export function AreaSelect({
     <span style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
       {/* ---- one row: the area, the landmark, where I am now ---- */}
       <span style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <form ref={areaFormRef} action={setSearchAreaAction} style={{ display: "inline-flex" }}>
+        <form
+          ref={areaFormRef}
+          action={setSearchAreaAction}
+          style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
+        >
           <label className="sr-only" htmlFor="search-area">Where should Ally look?</label>
           <select
             id="search-area"
@@ -103,15 +142,13 @@ export function AreaSelect({
                never a dropdown that opens to nothing. (PM, 2026-12-03.) */
             disabled={areas.length === 0}
             onChange={(e) => {
-              setChosen(e.target.value);
               /* PM report 2026-12-15: picking an area took ~30 s to come
-                 back with the curation and the screen said nothing in the
-                 meantime. The submit runs in a transition, so `pending` is
-                 true for the whole server round-trip and the message line
-                 below says work is being done, from the instant of the tap. */
-              startTransition(() => {
-                areaFormRef.current?.requestSubmit();
-              });
+                 back with the curation. The pick is shown instantly and the
+                 FetchingNote inside this form (useFormStatus) says work is
+                 being done for the whole round-trip. */
+              setChosen(e.target.value);
+              setChosenName(e.target.selectedOptions[0]?.text ?? "");
+              areaFormRef.current?.requestSubmit();
             }}
             style={{
               minHeight: 36, padding: "0 26px 0 10px", fontSize: 12, borderRadius: 999,
@@ -144,12 +181,21 @@ export function AreaSelect({
                 place. Calling the first of those "my home area" told
                 them Ally knew where they lived, which it does not. */}
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            {/* The person's own pick, rendered even when a live re-fetch
+                landed on a list that does not contain its id: without this
+                option a controlled select falls back to displaying the
+                first one ("Choose an area") - the snap-back reported
+                2026-12-15. */}
+            {chosen !== "" && !areas.some((a) => a.id === chosen) && (
+              <option value={chosen}>{chosenName || chosen}</option>
+            )}
             {areas.length === 0 && (
               <option value="">
                 {cityName ? `${cityName} areas aren't loaded yet` : "Areas aren't loaded yet"}
               </option>
             )}
           </select>
+          <FetchingNote areas={areas} chosen={chosen} />
           <noscript>
             <button type="submit" className="chip" style={{ minHeight: 36, marginLeft: 6 }}>Change</button>
           </noscript>
@@ -210,12 +256,7 @@ export function AreaSelect({
       </span>
 
       {/* ---- the message line, on its own, always ---- */}
-      {pending ? (
-        <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
-          Preparing a recommendation for{" "}
-          {areas.find((a) => a.id === chosen)?.name ?? "this area"}…
-        </span>
-      ) : areas.length === 0 ? (
+      {areas.length === 0 ? (
         <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
           Ally couldn&apos;t load {cityName ?? "your city"}&apos;s areas just now, reload in a
           minute to try again. The nearest landmark still narrows things down.
