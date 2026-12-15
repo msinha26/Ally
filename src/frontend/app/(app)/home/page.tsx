@@ -65,6 +65,14 @@ export default async function HomePage({
   const day = dayCount();
   const plan = planView();
 
+  /* The areas the person picked to stay in DURING ONBOARDING (the
+     home_area multi-select answer), shown on Home as their own fact -
+     distinct from the curation dropdown, which only picks where to
+     curate for right now (2026-12-15). "Not sure yet" is not an area. */
+  const onboardingAreas = (onboardingAnswersOf(me.id).home_area?.value ?? "")
+    .split(" | ").map((x) => x.trim())
+    .filter((x) => x && x !== "Not sure yet");
+
   const requests = myRequests().filter(
     /* One definition of "this is Home's own list", in the store. */
     (r) => !isHomeListRequest(r.id),
@@ -168,6 +176,15 @@ export default async function HomePage({
                 cityName={cityName}
               />
             </span>
+            {/* The onboarding journey's own area choice, displayed as its
+                own fact - NOT the dropdown's curation pick. The dropdown
+                answers "where should Ally look now"; this says where the
+                person said they are staying. */}
+            {onboardingAreas.length > 0 && (
+              <span className="muted" style={{ fontSize: 12, paddingTop: 9 }}>
+                staying in {onboardingAreas.join(", ")}
+              </span>
+            )}
           </div>
 
           {/* PM 2026-12-08, verbatim: "remove ask locals from this

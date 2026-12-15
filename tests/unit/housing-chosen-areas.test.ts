@@ -87,3 +87,15 @@ describe("selectedAreasFromAnchor still measures from the anchor for its callers
     assert.ok(fn.includes("beyond"), "it reports distance against the preference");
   });
 });
+
+describe("Home displays the onboarding-chosen area, distinct from the curation dropdown", () => {
+  test("the header reads the onboarding home_area answer and labels it as staying-in", () => {
+    assert.ok(HOME.includes('onboardingAnswersOf(me.id).home_area?.value'),
+      "Home reads the person's OWN onboarding answer, per user");
+    assert.ok(HOME.includes('x !== "Not sure yet"'), "'Not sure yet' is not displayed as an area");
+    assert.ok(/staying in \{onboardingAreas\.join\(", "\)\}/.test(HOME),
+      "the onboarding areas render as 'staying in ...' beside the dropdown");
+    assert.ok(HOME.includes("current={selectedAreaId()}"),
+      "the dropdown still carries only the curation pick - the two are not conflated");
+  });
+});
