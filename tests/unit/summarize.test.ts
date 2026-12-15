@@ -51,6 +51,25 @@ describe("sanitizeSummaries: the model proposes, the rules decide", () => {
     assert.equal(ok!.source, "mistral");
   });
 
+  test("a numbered starter line or an ellipsis is refused, both texts", () => {
+    /* The 2026-12-15 report: with the key set, the model echoed the guided
+       blob's raw form into the private summary. The prompt forbids it;
+       this refusal is the hard half - anything off-spec falls back to the
+       deterministic composition. */
+    assert.equal(good({
+      ...PASSING,
+      summary_private: PASSING.summary_private + "\n1. I moved or will move to Pune because ...my husband got a job here.",
+    }), null);
+    assert.equal(good({
+      ...PASSING,
+      summary_public: PASSING.summary_public + " ...and more.",
+    }), null);
+    assert.equal(good({
+      ...PASSING,
+      summary_private: PASSING.summary_private + "\n2) Coming with me are my husband, our dog.",
+    }), null);
+  });
+
   test("the deterministic composition is the no-key default and the fallback shape", () => {
     const r = rulesSummaries(ANSWERS);
     assert.equal(r.source, "rules");

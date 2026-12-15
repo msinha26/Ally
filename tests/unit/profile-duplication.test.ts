@@ -69,14 +69,16 @@ describe("the spoken answer never repeats what the structured lines say", () => 
 describe("the live writer carries the same rule", () => {
   test("v4 is live and states it, and v3 stays unedited", () => {
     const compose = readFileSync(join(F, "lib/prompts/compose.ts"), "utf8");
-    assert.ok(compose.includes('"profile-writer.v4.md"'), "v4 is the live prompt");
-    const v4 = readFileSync(join(F, "lib/prompts/profile-writer.v4.md"), "utf8");
-    assert.ok(v4.includes("ENSURE THAT THERE IS NO DUPLICATION"),
+    assert.ok(compose.includes('"profile-writer.v5.md"'), "v5 is the live prompt");
+    const v5 = readFileSync(join(F, "lib/prompts/profile-writer.v5.md"), "utf8");
+    assert.ok(v5.includes("ENSURE THAT THERE IS NO DUPLICATION"),
       "the PM instruction is quoted verbatim in the prompt");
-    assert.ok(/restatement in different words/.test(v4),
+    assert.ok(/restatement in different words/.test(v5),
       "a paraphrase is one fact too - the half the lexical pass cannot catch");
-    const v3 = readFileSync(join(F, "lib/prompts/profile-writer.v3.md"), "utf8");
-    assert.ok(!v3.includes("ENSURE THAT THERE IS NO DUPLICATION"),
+    assert.ok(/GUIDED FORMAT/.test(v5) && /never copy them/i.test(v5),
+      "v5 teaches the numbered-starter format, from the 2026-12-15 report");
+    const v4 = readFileSync(join(F, "lib/prompts/profile-writer.v4.md"), "utf8");
+    assert.ok(!/GUIDED FORMAT/.test(v4),
       "an older version is never edited, only superseded");
   });
 });

@@ -70,6 +70,17 @@ function hasLabelFragment(text: string): boolean {
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
 const MARKDOWN = /^#{1,6}\s|```|\*\*|^[-*]\s|\|/;
 
+/** A numbered-list line ("1. I moved or will move to Pune because ...") or
+ *  an ellipsis remnant is the raw Tell Me About Yourself transcript
+ *  echoed back, not a sentence. The guided starters arrive in the answers
+ *  as "N. <starter>..." and a model that copies them produces exactly the
+ *  profile the PM reported (2026-12-15): numbered rows, dots, the
+ *  question text. The prompt forbids it; this refuses it - a summary is
+ *  plain sentences, one per row, and anything else falls back to the
+ *  deterministic composition. */
+const NUMBERED_LINE = /^\s*\d+[.)]\s/m;
+const ELLIPSIS = /\.\.\./;
+
 /** The private fields, as they would leak into a public text. Checked by
     marker, because the model writes prose, not JSON: if it wrote a
     private fact, its words say so. */
@@ -191,6 +202,7 @@ export function sanitizeSummaries(
   for (const text of [priv, pub]) {
     if (hasLabelFragment(text)) return null;
     if (EMOJI.test(text) || MARKDOWN.test(text)) return null;
+    if (NUMBERED_LINE.test(text) || ELLIPSIS.test(text)) return null;
     /* The chat floor, applied to what the model wrote before the person
        ever sees it. */
     const bad = bannedWordCheck(text.replace(/\n+/g, " "));

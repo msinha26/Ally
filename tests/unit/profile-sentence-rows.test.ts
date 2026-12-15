@@ -80,13 +80,14 @@ describe("the model path obeys the row whatever it writes", () => {
   });
 });
 
-describe("the prompt is versioned for the rule (profile-writer.v4.md)", () => {
-  /* MOVED TO v4 on 2026-12-10: the row rule this file defends is unchanged
+describe("the prompt is versioned for the rule (profile-writer.v5.md)", () => {
+  /* MOVED TO v5 on 2026-12-15: the row rule this file defends is unchanged
      and still has to be carried by whichever version is live, so the pin
-     follows the live pointer. v4 supersedes v3 for the no-duplication rule
-     (profile-duplication.test.ts); v3 stays on disk, unedited, as v2 does. */
+     follows the live pointer. v5 supersedes v4 for the guided-starter rule
+     (numbered Tell Me About Yourself lines must never be echoed); v4 stays
+     on disk, unedited, as v3 and v2 do. */
   test("the live prompt carries the rule, and the one before it stays unedited", () => {
-    assert.equal(PROFILE_WRITER_PROMPT, "profile-writer.v4.md");
+    assert.equal(PROFILE_WRITER_PROMPT, "profile-writer.v5.md");
     const v3 = readFileSync(join(ROOT, PROFILE_WRITER_PROMPT), "utf8");
     for (const part of PROMPT_PARTS) {
       assert.ok(v3.includes(`## ${part}`), `missing PRD 12.3 part: ${part}`);
@@ -95,7 +96,11 @@ describe("the prompt is versioned for the rule (profile-writer.v4.md)", () => {
     const composed = composeSystemPrompt(PROFILE_WRITER_PROMPT, [ROOT]);
     assert.match(composed, /every\s+sentence\s+starts\s+on\s+its\s+own\s+row/i, "the composed prompt does not carry the row rule");
     assert.match(composed, /single\s+\\n\s+after\s+each\s+sentence/, "the row layout is not spelled out");
-    /* v2 stays, unedited (PRD 12.8): the old layout is still its text. */
+    /* v4 stays, unedited (PRD 12.8): the row rule is still its text, and it
+       must not carry v5's guided-format rule. */
+    const v4 = readFileSync(join(ROOT, "profile-writer.v4.md"), "utf8");
+    assert.ok(v4.length > 0);
+    assert.doesNotMatch(v4, /GUIDED FORMAT/, "v4 was edited in place");
     const v2 = readFileSync(join(ROOT, "profile-writer.v2.md"), "utf8");
     assert.ok(v2.length > 0);
     assert.doesNotMatch(v2, /must start in a new row/, "v2 was edited in place");
