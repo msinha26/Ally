@@ -12,7 +12,7 @@
    suggester of follow-ups and skips. When it cannot answer, the answer
    is stored as written and nothing else happens. */
 
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { readDraft, writeDraft } from "@/lib/onboardingDraft";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -242,6 +242,11 @@ export default function OnboardingPage() {
      question's answer. Every typed character checks this token first. */
   const guidedRun = useRef(0);
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
+  /* The div behind the guided box that paints the sentence starters bold:
+     a textarea cannot bold part of its own text, so its text is drawn
+     transparent over this backdrop, which renders the same string with each
+     starter wrapped in <strong>. */
+  const backdropRef = useRef<HTMLDivElement | null>(null);
   /* Set when a starter has just finished typing, so the caret is put
      after its three dots and the box takes focus. PM 2026-12-13: "Cursor
      MUST BLINK AFTER 3 DOTS SO THAT USER KNOWS THAT HE/SHE IS SYSTEM IS
@@ -544,6 +549,29 @@ export default function OnboardingPage() {
     return text.length;
   }, [guidedPrefixes]);
 
+  /* The answer box's text with Ally's sentence starters in bold. A line
+     that begins with a full starter gets the starter bolded and the
+     person's own words after it plain; a line that is only a partial starter
+     (Ally is mid-typing it) is bold in full, because every character of it
+     is Ally's. Lines past the revealed starters are the person's own and
+     stay plain. */
+  const boldStarters = (text: string): ReactNode => {
+    const prefixes = guided ? guidedPrefixes() : [];
+    if (prefixes.length === 0) return text;
+    const lines = text.split("\n");
+    return lines.map((line, i) => {
+      const nl = i < lines.length - 1 ? "\n" : "";
+      const p = prefixes[i];
+      if (p && line.startsWith(p)) {
+        return <Fragment key={i}><strong>{p}</strong>{line.slice(p.length)}{nl}</Fragment>;
+      }
+      if (p && line.length > 0 && p.startsWith(line)) {
+        return <Fragment key={i}><strong>{line}</strong>{nl}</Fragment>;
+      }
+      return <Fragment key={i}>{line}{nl}</Fragment>;
+    });
+  };
+
   /* The guided screen's own progress. A line counts as answered when
      something follows its three dots - which is the same test the
      sequence itself uses to decide whether to move on. */
@@ -831,6 +859,9 @@ export default function OnboardingPage() {
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 420)}px`;
     el.scrollTop = el.scrollHeight;
+    /* The bold-starter backdrop scrolls with the box. */
+    const bd = backdropRef.current;
+    if (bd) bd.scrollTop = el.scrollTop;
     if (caretToEnd.current) {
       caretToEnd.current = false;
       /* The caret lands after the dots and the box takes focus, so the
@@ -1625,6 +1656,28 @@ export default function OnboardingPage() {
                 Nothing here reads that text or decides anything from it. */}
             {q.type === "long" && (
               <>
+                <div style={{ position: "relative", width: "100%" }}>
+                  {/* Backdrop that paints the starters bold behind the
+                      transparent-text textarea. Same box metrics as
+                      .textarea so the two layers align character for
+                      character. */}
+                  {guided && (
+                    <div
+                      ref={backdropRef}
+                      aria-hidden="true"
+                      style={{
+                        position: "absolute", inset: 0,
+                        padding: "11px 14px", border: "1px solid transparent",
+                        fontFamily: "inherit", fontWeight: 400,
+                        fontSize: 15.5, lineHeight: 1.7,
+                        whiteSpace: "pre-wrap", wordBreak: "break-word",
+                        overflow: "hidden", pointerEvents: "none",
+                        color: "var(--ink)",
+                      }}
+                    >
+                      {boldStarters(current)}
+                    </div>
+                  )}
                 <textarea
                   ref={boxRef}
                   className="textarea"
@@ -1632,8 +1685,15 @@ export default function OnboardingPage() {
                     minHeight: guided ? 180 : 96,
                     fontSize: guided ? 15.5 : undefined,
                     lineHeight: guided ? 1.7 : undefined,
+                    /* Guided: the backdrop paints the text (starters bold),
+                       this layer keeps only the caret. */
+                    ...(guided ? { color: "transparent", caretColor: "var(--ink)", background: "transparent" } : {}),
                   }}
                   value={current}
+                  onScroll={(e) => {
+                    const bd = backdropRef.current;
+                    if (bd) bd.scrollTop = e.currentTarget.scrollTop;
+                  }}
                   onChange={(e) => {
                     const next = e.target.value;
                     /* An edit that would change one of Ally's starters is
@@ -1659,6 +1719,7 @@ export default function OnboardingPage() {
                   aria-label={prompt}
                   placeholder={guided ? "" : "Type your answer"}
                 />
+                </div>
                 {/* How much is left. A guided sequence hides what a chip
                     row showed for free - how many things Ally still wants
                     - and a person cannot judge "should I keep going?"
