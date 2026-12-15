@@ -1245,20 +1245,31 @@ export function myRequests(): AllyRequest[] {
  * (item 5). One field, so the label the person changed and the area the next
  * question searches can never disagree.
  */
+/** The first area of the ACTIVE city's live list - the curation
+ *  dropdown's default when the person has not chosen anything yet
+ *  (2026-12-15: the Curation dropdown defaults to the first area and
+ *  curation runs for it by default). An empty list (fetch failed,
+ *  unknown city) invents nothing: "" and the honest empty state. */
+function firstAreaId(): string {
+  return areas.areasSnapshot()[0]?.id ?? "";
+}
+
 export function searchAreaId(): string {
-  /* PM rule 2026-12-03 ("no test data"): no seeded default area. A person
-     who has not set one has none, and the surfaces say so; onboarding sets
-     a home area before Home ever renders. */
+  /* PM rule 2026-12-03 ("no test data"): no SEEDED default area. The
+     fallback chain is the person's own home area first, then - only when
+     they have none - the first area of the city's LIVE list, which is real
+     data and is what the Curation dropdown selects by default (2026-12-15).
+     A person who has chosen nothing and whose city list is empty gets
+     none, never an invented one. */
   const me = currentUser();
   /* A landmark or a shared position that could NOT be placed falls back
-     to nothing, never to the home area. Falling back would curate the
-     home area while the screen still said "Tibet Road" - Ally answering
-     a question the person did not ask and labelling it with the one
-     they did (PM 2026-12-14). The screen says it could not place it
-     instead. */
+     to nothing, never to a default. Falling back would curate an area
+     while the screen still said "Tibet Road" - Ally answering a question
+     the person did not ask and labelling it with one they did not pick
+     (PM 2026-12-14). The screen says it could not place it instead. */
   if ((me.searchOrigin === "landmark" || me.searchOrigin === "position") && !me.searchAreaId)
     return "";
-  return me.searchAreaId ?? me.homeAreaId ?? "";
+  return me.searchAreaId ?? (me.homeAreaId || firstAreaId() || "");
 }
 
 /** The longest a landmark label may be. Long enough for "Yelahanka New Town
@@ -1319,7 +1330,9 @@ export function setSearchFromPosition(areaId: string | null): void {
 export function selectedAreaId(): string {
   const me = currentUser();
   if (me.searchOrigin === "landmark" || me.searchOrigin === "position") return "";
-  return me.searchAreaId ?? me.homeAreaId ?? "";
+  /* The dropdown's own default: the person's home area if they have one,
+     else the FIRST area of the city's live list (2026-12-15). */
+  return me.searchAreaId ?? (me.homeAreaId || firstAreaId() || "");
 }
 
 /** Every category any household tag can ask for, so a rail can tell its

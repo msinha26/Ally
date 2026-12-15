@@ -305,3 +305,60 @@ describe("the three sections, and what each one fetches", () => {
     assert.match(src, /rankPicks\(/, "the picks writer ranks the candidates");
   });
 });
+
+describe("the Curation dropdown defaults to the first area of the city (2026-12-15)", () => {
+  test("with nothing chosen, the dropdown shows the first area and curation runs on it", () => {
+    const first = areas.areasSnapshot()[0]!;
+    assert.equal(store.selectedAreaId(), first.id,
+      "the dropdown selects the first area by default");
+    assert.equal(store.searchAreaId(), first.id,
+      "and Essentials / For you / Events curate for that area by default");
+    assert.equal(store.searchOrigin(), null, "a default is not a pick - no origin is claimed");
+  });
+
+  test("picking another area moves the curation to it", () => {
+    const other = areas.areasSnapshot()[1]!;
+    store.setSearchArea(other.id);
+    assert.equal(store.selectedAreaId(), other.id);
+    assert.equal(store.searchAreaId(), other.id);
+    assert.equal(store.searchOrigin(), "area");
+  });
+
+  test("a landmark curates for the landmark's area while the dropdown shows nothing chosen", async () => {
+    const { areaId } = await store.resolveLandmark("near Koramangala 5th block");
+    store.setSearchFromLandmark("near Koramangala 5th block", areaId);
+    assert.equal(store.searchAreaId(), areaId, "curation runs on the landmark area");
+    assert.equal(store.selectedAreaId(), "", "the dropdown itself shows not-selected");
+  });
+
+  test("a fetched position curates for the resolved area while the dropdown shows nothing chosen", () => {
+    const area = areas.areaByName("Indiranagar")!;
+    store.setSearchFromPosition(area.id);
+    assert.equal(store.searchAreaId(), area.id, "curation runs on the located area");
+    assert.equal(store.selectedAreaId(), "");
+    assert.equal(store.searchOrigin(), "position");
+  });
+
+  test("validation: dropdown, landmark and position are mutually exclusive - the last one wins", () => {
+    const a = areas.areaByName("HSR Layout")!;
+    const b = areas.areaByName("Indiranagar")!;
+    store.setSearchArea(a.id);
+    store.setSearchFromLandmark("near Koramangala 5th block", areas.areaByName("Koramangala")!.id);
+    assert.equal(store.searchOrigin(), "landmark");
+    assert.equal(store.currentUser().searchAreaId, areas.areaByName("Koramangala")!.id);
+    store.setSearchFromPosition(b.id);
+    assert.equal(store.searchOrigin(), "position");
+    assert.equal(store.currentUser().searchLandmark, null, "landmark cleared");
+    assert.equal(store.searchAreaId(), b.id);
+    store.setSearchArea(a.id);
+    assert.equal(store.searchOrigin(), "area");
+    assert.equal(store.currentUser().searchLandmark, null);
+    assert.equal(store.searchAreaId(), a.id);
+  });
+
+  test("an empty city list invents no default", () => {
+    areas.resetAreasForTests("city-blr", []);
+    assert.equal(store.selectedAreaId(), "");
+    assert.equal(store.searchAreaId(), "");
+  });
+});
