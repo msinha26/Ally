@@ -52,7 +52,13 @@ const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "production") {
   console.log(API_KEY ? `clarify: Mistral live (${MODEL}, the only reader of a free-text answer)` : "clarify: Mistral off - MISTRAL_API_KEY is not set; free-text answers are stored as written, nothing is pinned, no follow-up is asked and no question is skipped (PM rule 2026-12-04: no deterministic layer during onboarding)");
 }
-const TIMEOUT_MS = 8000;
+/* The reply budget is 1200 tokens (raised when free-text fields came in),
+   and a 1200-token completion can take longer than 8s on mistral-small.
+   An aborted call returns the empty result: nothing pinned, nothing
+   skipped, EVERY wired question shown - the exact "AI never evaluated my
+   answer" symptom (2026-12-15). The page holds its thinking state while it
+   waits, so a generous timeout costs nothing visible. */
+const TIMEOUT_MS = 30000;
 
 /* The strict schema the model must answer in. Only values from the option
    lists are representable, so "inventing" an area means naming one Ally
@@ -645,7 +651,13 @@ async function callMistral(
               (upcoming.length
                 ? `Questions Ally may ask next (key — question):\n${upcoming.map((u) => `${u.key} — ${u.prompt}`).join("\n")}\n\n`
                 : "") +
-              `The person's answer:\n"""${answer.slice(0, 2000)}"""`,
+/* The guided Tell Me About Yourself blob is one answer of 17 numbered
+                 lines and can run past 2000 chars. Truncating it silently
+                 drops every topic past the cut - those fields are never
+                 extracted, never skipped, and their questions resurface
+                 right after the screen that answered them (2026-12-15).
+                 The cap stays, but high enough for a full guided answer. */
+              `The person's answer:\n"""${answer.slice(0, 8000)}"""`,
           },
         ],
         response_format: { type: "json_schema", json_schema: extractionSchema(areaNames) },
