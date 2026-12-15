@@ -124,6 +124,61 @@ const SEED_TO_YOU: Record<string, string> = {
 /* A chip answered with nothing: dropped, never shown. */
 const NA_ONLY = /^(?:\s*(?:na|n\/?a|none|nothing|nothing yet)[\s.,]*)+$/i;
 
+/* The guided Tell Me About Yourself format (2026-12-13): every starter is
+   typed as "N. <starter>..." on its own line, the person's own words after
+   the dots. The literal SEED_TO_YOU map cannot see these lines - the
+   starter carries the resolved city and the leading number - so each line
+   is cleaned against these frames instead: the number goes, the starter
+   becomes its "you" frame, the dots go, and the person's words survive
+   verbatim inside the sentence. Each entry is [chip key, starter regex,
+   you-frame]; the key lets the profile drop a line whose topic a dedicated
+   structured field already states (see COVERED_BY below). */
+const GUIDED_SEEDS: Array<[string, RegExp, string]> = [
+  ["moved_reason", /^I moved or will move to (.+?) because\s*(?:\.\.\.\s*)?/i, "You moved or will move to $1 because "],
+  ["moved_with", /^Coming with me \(the people accompanying me\) are\s*(?:\.\.\.\s*)?/i, "You're coming with "],
+  ["native_place", /^I'm originally from \(my native place\)\s*(?:\.\.\.\s*)?/i, "You're originally from "],
+  ["native_place_likes", /^What I like most about my native place and .+? is\s*(?:\.\.\.\s*)?/i, "What you like most about your native place is "],
+  ["occupation", /^For work, I \(professional, student, homemaker\)\s*(?:\.\.\.\s*)?/i, "For work, you "],
+  ["languages", /^I speak \(languages\)\s*(?:\.\.\.\s*)?/i, "You speak "],
+  ["marital_status", /^I'm \(single or married\)\s*(?:\.\.\.\s*)?/i, "You're "],
+  ["housing", /^Right now I live in \(an area in .+?\)\s*(?:\.\.\.\s*)?/i, "Right now you live in "],
+  ["weekdays", /^On weekdays I normally\s*(?:\.\.\.\s*)?/i, "On weekdays you normally "],
+  ["weekends", /^On weekends I like to\s*(?:\.\.\.\s*)?/i, "On weekends you like to "],
+  ["free_time", /^A free evening for me is\s*(?:\.\.\.\s*)?/i, "A free evening for you is "],
+  ["food_veg", /^When it comes to food, I love\s*(?:\.\.\.\s*)?/i, "When it comes to food, you love "],
+  ["food_drink", /^To drink, I'm more of a\s*(?:\.\.\.\s*)?/i, "To drink, you're more of a "],
+  ["passion", /^In my free time I'm into\s*(?:\.\.\.\s*)?/i, "In your free time, you're into "],
+  ["absolute_nos", /^What I really don't like is\s*(?:\.\.\.\s*)?/i, "What you really don't like is "],
+  ["meeting_people", /^Personality wise, I am\s*(?:\.\.\.\s*)?/i, "Personality-wise, you're "],
+  ["open_to_meet", /^I'd be happy to meet \(new people for company, like shopping or advice\)\s*(?:\.\.\.\s*)?/i, "You'd be happy to meet "],
+  ["hopes", /^What I'm hoping for from Ally is\s*(?:\.\.\.\s*)?/i, "What you're hoping for from Ally is "],
+];
+
+/** A guided-blob line whose topic a dedicated structured answer already
+ *  states. When the field exists, its profile sentence says the fact
+ *  properly ("You speak Hindi, Gujarati and Punjabi."), and the blob's own
+ *  line for the same question is the redundancy - so it is dropped.
+ *  native_place_likes has no field of its own and is never covered. */
+const COVERED_BY: Record<string, (a: Record<string, string>) => boolean> = {
+  moved_reason: (a) => !!a.moved_reason,
+  moved_with: (a) => !!a.moved_with,
+  native_place: (a) => !!a.native_place,
+  occupation: (a) => !!a.occupation || !!a.profession,
+  languages: (a) => !!a.languages,
+  marital_status: (a) => !!a.marital_status,
+  housing: (a) => !!a.has_place || !!a.home_area,
+  weekdays: (a) => !!a.weekdays,
+  weekends: (a) => !!a.weekends,
+  free_time: (a) => !!a.free_time,
+  food_veg: (a) => !!a.food_veg,
+  food_drink: (a) => !!a.food_drink,
+  passion: (a) => !!a.passion,
+  absolute_nos: (a) => !!a.absolute_nos,
+  meeting_people: (a) => !!a.meeting_people,
+  open_to_meet: (a) => !!a.open_to_meet,
+  hopes: (a) => !!a.hopes,
+};
+
 /* Generic re-voice for the person's own typed words: first person
    becomes second, inside the sentence. */
 function toYouWords(t: string): string {
@@ -146,44 +201,73 @@ function toYouWords(t: string): string {
   return revoiced.replace(/\byou (?:am|is)\b/gi, "you are");
 }
 
-/** The about-you text, re-voiced to "you", dead chips dropped. */
-export function revoiceAboutYou(text: string): string {
+export interface RevoicedLine { key: string | null; text: string; }
+
+/** The about-you fragments, one per starter line or chained chip, each
+ *  re-voiced and sentence-capped. The guided format tags each line with
+ *  the chip it answers so the caller can drop covered topics. */
+function revoicedLines(text: string): RevoicedLine[] {
+  /* Guided format: "N. <starter>..." per line. */
+  if (/^\s*\d+\.\s*/m.test(text)) {
+    const out: RevoicedLine[] = [];
+    for (const raw of text.split("\n")) {
+      let line = raw.replace(/^\s*\d+\.\s*/, "");
+      let key: string | null = null;
+      for (const [k, re, frame] of GUIDED_SEEDS) {
+        if (re.test(line)) { key = k; line = line.replace(re, frame); break; }
+      }
+      if (key === null) {
+        /* An old-style literal seed riding on a numbered line. */
+        for (const seed of Object.keys(SEED_TO_YOU).sort((a, b) => b.length - a.length)) {
+          if (line.startsWith(seed)) { line = SEED_TO_YOU[seed] + line.slice(seed.length); break; }
+        }
+      }
+      const content = line.replace(/\s+/g, " ").trim();
+      if (!content || NA_ONLY.test(content.replace(/[.!?]+$/, ""))) continue;
+      out.push({ key, text: sentence(toYouWords(content)) });
+    }
+    return out;
+  }
+  /* Chained-chip format: seeds inline in one blob. */
   const seeds = Object.keys(SEED_TO_YOU)
     .sort((a, b) => b.length - a.length)
     .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const parts = text.split(new RegExp(`(${seeds.join("|")})`, "g"));
-  const out: string[] = [];
+  const out: RevoicedLine[] = [];
   for (let i = 0; i < parts.length; i += 1) {
     const part = parts[i];
     if (SEED_TO_YOU[part] !== undefined) {
       const content = (parts[i + 1] ?? "").trim();
       if (!NA_ONLY.test(content.replace(/\.$/, ""))) {
-        out.push(`${SEED_TO_YOU[part]}${toYouWords(content)}`);
+        out.push({ key: null, text: `${SEED_TO_YOU[part]}${toYouWords(content)}` });
       }
       i += 1; // the content is consumed with the seed
     } else {
       const loose = part.trim();
-      if (loose && !NA_ONLY.test(loose.replace(/\.$/, ""))) out.push(toYouWords(loose));
+      if (loose && !NA_ONLY.test(loose.replace(/\.$/, ""))) out.push({ key: null, text: toYouWords(loose) });
     }
   }
   /* One sentence per fragment: the about-you answer is a chain of
       chip-started fragments, so each becomes its own sentence instead of
       a run-on. */
-  const joined = out
-    .map((frag) => {
-      const f = frag.replace(/\s+/g, " ").trim();
-      if (!f) return "";
-      const cased = f.charAt(0).toUpperCase() + f.slice(1);
-      return /[.!?]$/.test(cased) ? cased : `${cased}.`;
-    })
-    .filter(Boolean)
+  return out.map((l) => {
+    const f = l.text.replace(/\s+/g, " ").trim();
+    if (!f) return { key: l.key, text: "" };
+    const cased = f.charAt(0).toUpperCase() + f.slice(1);
+    return { key: l.key, text: /[.!?]$/.test(cased) ? cased : `${cased}.` };
+  }).filter((l) => l.text !== "");
+}
+
+/** The about-you text, re-voiced to "you", dead chips dropped. */
+export function revoiceAboutYou(text: string): string {
+  return revoicedLines(text)
+    .map((l) => l.text)
     .join(" ")
     .replace(/\byou am\b/gi, "you are")
     .replace(/,\s*\./g, ".")
     .replace(/here is ([A-Z])/, (_m, c: string) => `here is ${c.toLowerCase()}`)
     .replace(/\s+/g, " ")
     .trim();
-  return joined;
 }
 
 function sentence(s: string): string {
@@ -196,7 +280,10 @@ function sentence(s: string): string {
 /** A stored value opened into a sentence: first letter lowercased, trailing
     stop dropped — the sentence around it carries the punctuation. */
 const lc = (s: string): string => {
-  const t = correctSpelling(s.trim().replace(/[.!?]+$/, ""));
+  /* Leading dots too: a stored chip answer can begin with the guided
+     starter's "..." ("..I do household work"), and "is ..I do" is not a
+     sentence. */
+  const t = correctSpelling(s.trim().replace(/^[.\s]+/, "").replace(/[.!?]+$/, ""));
   return t ? t[0].toLowerCase() + t.slice(1) : t;
 };
 
@@ -403,7 +490,17 @@ function buildParagraphs(a: Record<string, string>): string[] {
   const own: string[] = [];
   /* Re-voiced, never raw: no "I" in "How Ally sees you" (PM request
       2026-12-03). */
-  const revoiced = a.about_you ? revoiceAboutYou(a.about_you) : "";
+  /* Guided lines whose topic a structured field already states are
+     dropped HERE, before the lexical pass: the field line says the fact
+     in natural language ("You speak Hindi, Gujarati and Punjabi."), and
+     the blob's raw line for the same question is the redundancy. Only
+     what no field covers survives from the person's own words. */
+  const revoiced = a.about_you
+    ? revoicedLines(a.about_you)
+        .filter((l) => !(l.key !== null && COVERED_BY[l.key]?.(a)))
+        .map((l) => l.text)
+        .join(" ")
+    : "";
   /* A PLACEHOLDER, filled at the end. The whole Tell Me About Yourself
      answer used to be re-voiced straight in here, which is what the PM
      reported on 2026-12-10 ("ENSURE THAT THERE IS NO DUPLICATION IN THE
@@ -432,10 +529,13 @@ function buildParagraphs(a: Record<string, string>): string[] {
 
   /* --- your days, your tastes --- */
   const days: string[] = [];
-  if (a.weekdays) days.push(`A typical weekday for you is ${lc(a.weekdays)}.`);
-  if (a.weekends) days.push(`Your weekends are ${lc(a.weekends)}.`);
-  if (a.free_time) days.push(`A free evening for you is ${lc(a.free_time)}.`);
-  if (a.hopes) days.push(`What would make your stay comfortable and memorable for you is ${lc(a.hopes)}.`);
+  /* The field values are the person's own words, first person included
+     ("I do household work"), and the private profile talks TO the
+     person - so they are re-voiced like the blob, never pasted raw. */
+  if (a.weekdays) days.push(`A typical weekday for you is ${lc(toYouWords(a.weekdays))}.`);
+  if (a.weekends) days.push(`Your weekends are ${lc(toYouWords(a.weekends))}.`);
+  if (a.free_time) days.push(`A free evening for you is ${lc(toYouWords(a.free_time))}.`);
+  if (a.hopes) days.push(`What would make your stay comfortable and memorable for you is ${lc(toYouWords(a.hopes))}.`);
   const personality = multi(a.meeting_people).map(shortLabel);
   if (personality.length) days.push(`You'd describe yourself as ${personality.map(lc).join(", ")}.`);
   const allEating = multi(a.food_veg);
@@ -652,13 +752,17 @@ const contentWords = (line: string): string[] =>
 /** Replaces the re-voiced placeholder with only those of its sentences that
  *  the structured lines have not already said.
  *
- *  A sentence counts as already said when most of its content words appear
- *  among the structured lines. The bar is deliberately high: dropping a
- *  sentence the person meant is worse than leaving one near-repeat, so a
- *  sentence with nothing distinctive in it is the only kind removed. When
- *  nothing survives, the paragraph goes entirely - and when there are no
- *  structured lines at all (no key, nothing extracted), everything
- *  survives, because then their own words are all the profile has. */
+ *  A sentence counts as already said when nearly ALL of its content words
+ *  appear among the structured lines (0.8): the pass exists for the
+ *  verbatim repeat ("You're married." said twice), and the bar is
+ *  deliberately high because dropping a sentence the person meant is
+ *  worse than leaving one near-repeat - a topically related line that
+ *  shares a couple of common words ("most", "food") is not a repeat, and
+ *  the chip-level COVERED_BY filter above already removes the systematic
+ *  duplicates. When nothing survives, the paragraph goes entirely - and
+ *  when there are no structured lines at all (no key, nothing extracted),
+ *  everything survives, because then their own words are all the profile
+ *  has. */
 export function fillRevoiced(
   paragraphs: string[][], slot: string, revoiced: string,
 ): string[][] {
@@ -669,7 +773,7 @@ export function fillRevoiced(
     const words = contentWords(line);
     if (words.length === 0) return false;           // "Okay." and friends
     const seen = words.filter((w) => known.has(w)).length;
-    return seen / words.length < 0.6;
+    return seen / words.length < 0.8;
   });
   return paragraphs.map((p) =>
     p.flatMap((l) => (l === slot ? kept : [l])));

@@ -344,3 +344,78 @@ describe("someone who has not arrived yet", () => {
     assert.match(pub, /a new city/);
   });
 });
+
+describe("the guided (numbered) about-you blob never reaches the profile raw", () => {
+  /* The exact shape reported 2026-12-15: numbered starter lines with
+     "..." separators, duplicated the structured fields (languages, food,
+     weekdays...). The profile must be one natural sentence per row. */
+  const GUIDED: Record<string, string> = {
+    name: "billu rani", is_new: "Yes, I'm new here", city: "Pune",
+    moved_from: "Delhi, Delhi", arrived_on: NOT_ARRIVED_YET,
+    moved_reason: "I moved for my spouse's job", moved_with: "With family",
+    stay_length: "Long term", has_place: "Yes",
+    languages: "Hindi | Gujarati | Tamil | Punjabi",
+    marital_status: "Married", occupation: "Homemaker",
+    native_place: "Barpeta, Assam", passion: "cooking",
+    food_veg: "North Indian | South Indian | Continental",
+    food_drink: "matcha green tea person",
+    weekdays: "..I do household work, grocery shopping",
+    weekends: "go out with my family, I teach my daughter",
+    free_time: "I generally go through my daughter's homework",
+    hopes: "lots of friends",
+    meeting_people: "Quiet and thoughtful — I need my own space, small groups, real conversations",
+    absolute_nos: "traffic, pollution",
+    spend_max: "444", open_to_meet: "Yes, preferably women",
+    checkin_ok: "Yes, that's fine",
+    about_you: [
+      "1. I moved or will move to Pune because ...my husband got a job here.",
+      "2. Coming with me (the people accompanying me) are ...my husband, my daughter, our dog",
+      "3. I'm originally from (my native place) ...Kolkata",
+      "4. What I like most about my native place and Delhi is ...the variety of food there",
+      "5. For work, I (professional, student, homemaker) ...I am not working",
+      "6. I speak (languages) ...Magahi, hindi, english, Bhojpuri, punjabi and Bengali",
+      "7. I'm (single or married) ...married",
+      "8. On weekdays I normally ...I do household work, grocery shopping",
+      "9. On weekends I like to ...go out with my family",
+      "10. A free evening for me is ...I go through my daughter's homework",
+      "11. When it comes to food, I love ...Hakka noodles, manchurian, thai",
+      "12. To drink, I'm more of a ...matcha green tea person",
+      "13. In my free time I'm into ...meditation, sketching",
+      "14. What I really don't like is ...traffic, pollution",
+      "15. Personality wise, I am ...a friendly person but an introvert too.",
+      "16. I'd be happy to meet (new people for company, like shopping or advice) ...yes, someone who knows the city well",
+      "17. What I'm hoping for from Ally is ...help me settle down quickly",
+    ].join("\n"),
+  };
+
+  test("no numbered starter lines, no ellipsis remnants, no first person", () => {
+    const text = buildParagraphs(GUIDED as never).join("\n");
+    const lines = text.split("\n").filter(Boolean);
+    assert.ok(!lines.some((l) => /^\d+\./.test(l)), `numbered line survived: ${text}`);
+    assert.ok(!text.includes("..."), `ellipsis survived: ${text}`);
+    assert.ok(!/\b(I|I'm|my|me)\b/.test(text), `first person survived: ${text}`);
+    assert.ok(lines.every((l) => /[.!?]$/.test(l)), "every row is a complete sentence");
+  });
+
+  test("a fact the structured fields already state is said exactly once", () => {
+    const text = buildParagraphs(GUIDED as never).join("\n");
+    assert.equal((text.match(/speak/gi) ?? []).length, 1, "languages once, not blob + field");
+    assert.equal((text.match(/homemaker/gi) ?? []).length, 1);
+    assert.equal((text.match(/married/gi) ?? []).length, 1);
+    assert.equal((text.match(/household work/gi) ?? []).length, 1, "weekdays once, not blob + field");
+    assert.equal((text.match(/Hakka noodles/gi) ?? []).length, 0, "the blob's dish list does not repeat the field's diet line");
+    assert.ok(/Food-wise, you're north indian, south indian and continental\./.test(text), "the diet line is there once");
+  });
+
+  test("what only the blob says still survives, as a sentence", () => {
+    const text = buildParagraphs(GUIDED as never).join("\n");
+    assert.ok(/like most about your native place is the variety of food there/.test(text), text);
+  });
+
+  test("revoiceAboutYou alone cleans the numbered format too", () => {
+    const out = revoiceAboutYou(GUIDED.about_you);
+    assert.ok(!/^\d+\./m.test(out), "no numbering left");
+    assert.ok(!out.includes("..."), "no dots left");
+    assert.ok(!/\b(I|I'm|my|me)\b/.test(out), `no first person left: ${out}`);
+  });
+});
