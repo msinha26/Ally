@@ -29,7 +29,14 @@ import { rulesSummaries, sanitizeSummaries, type Summaries } from "@/lib/summari
 
 /** Server-only env (PRD 10.1: the key never reaches the browser; the
     shipped product moves this call to the app server). */
-const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
+/* Read PER REQUEST, not at module load: in `next dev` the env files are
+   read when the server starts, and a module-level const froze whatever
+   was there then - a key added to .env.local afterwards stayed invisible
+   until a full restart, and the log said "Mistral off" with the key on
+   disk (2026-12-15). Server-only: never NEXT_PUBLIC_. */
+function apiKey(): string {
+  return process.env.MISTRAL_API_KEY?.trim() || "";
+}
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 12000;
 
@@ -91,7 +98,7 @@ async function callMistral(answers: Record<string, string>): Promise<unknown> {
     const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${API_KEY}`,
+        "Authorization": `Bearer ${apiKey()}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -145,7 +152,7 @@ export async function POST(request: Request) {
 
   /* No key (the default, and the offline demo): the deterministic
      composition, exactly as the review screen always had it. */
-  if (!API_KEY) return Response.json(rulesSummaries(answers));
+  if (!apiKey()) return Response.json(rulesSummaries(answers));
 
   try {
     const raw = await callMistral(answers);

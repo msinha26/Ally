@@ -42,7 +42,14 @@ import {
     (PRD 10.1: the web tier "never calls an AI model directly and holds no
     secret keys" — the shipped product moves this call to the app server;
     this route is that call's demo-shaped stand-in on the Next.js server). */
-const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
+/* Read PER REQUEST, not at module load: in `next dev` the env files are
+   read when the server starts, and a module-level const froze whatever
+   was there then - a key added to .env.local afterwards stayed invisible
+   until a full restart, and the log said "Mistral off" with the key on
+   disk (2026-12-15). Server-only: never NEXT_PUBLIC_. */
+function apiKey(): string {
+  return process.env.MISTRAL_API_KEY?.trim() || "";
+}
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 
 /* Say it once, where the dev server log is already being read (the same
@@ -50,7 +57,7 @@ const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
    is indistinguishable from no key at all (PM 2026-12-03: "MISTRAL_API_KEY
    is already set" - the question became WHICH path actually runs). */
 if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "production") {
-  console.log(API_KEY ? `clarify: Mistral live (${MODEL}, the only reader of a free-text answer)` : "clarify: Mistral off - MISTRAL_API_KEY is not set; free-text answers are stored as written, nothing is pinned, no follow-up is asked and no question is skipped (PM rule 2026-12-04: no deterministic layer during onboarding)");
+  console.log(apiKey() ? `clarify: Mistral live (${MODEL}, the only reader of a free-text answer)` : "clarify: Mistral off - MISTRAL_API_KEY is not set; free-text answers are stored as written, nothing is pinned, no follow-up is asked and no question is skipped (PM rule 2026-12-04: no deterministic layer during onboarding)");
 }
 /* The reply budget is 1200 tokens (raised when free-text fields came in),
    and a 1200-token completion can take longer than 8s on mistral-small.
@@ -616,7 +623,7 @@ async function callMistral(
     const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${API_KEY}`,
+        "Authorization": `Bearer ${apiKey()}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -709,7 +716,7 @@ export async function POST(request: Request) {
 
   /* No key: no review happens, and no deterministic pass exists to read
      the answer instead (PM rule 2026-12-04). */
-  if (!API_KEY) return Response.json(noneResult());
+  if (!apiKey()) return Response.json(noneResult());
 
   try {
     const raw = await callMistral(questionKey, prompt, answer, answers, body.upcoming ?? [], areaNames);
