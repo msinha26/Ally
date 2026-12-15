@@ -282,6 +282,18 @@ export function onboardingAnswersOf(userId: string): Record<string, { value: str
   return (db().onboardingAnswers[userId] ??= {});
 }
 
+/** The first real area NAME the person picked at onboarding, from their
+ *  own answer - not from a pin. A typed area in a city the area sources
+ *  cannot place (Along without a geocoder) never gets an id, so
+ *  homeAreaId stays unset; the Profile's "Your area" row must still show
+ *  what they actually said, not "not sure yet" (PM report 2026-12-15).
+ *  "Not sure yet" is not an area and is skipped. */
+export function answeredHomeAreaName(userId: string): string | null {
+  const v = onboardingAnswersOf(userId).home_area?.value ?? "";
+  const name = v.split(" | ").map((s) => s.trim()).find((s) => s && s !== "Not sure yet");
+  return name ?? null;
+}
+
 /** Whether this person has approved their onboarding profile ("Looks
  *  right"). profile.confirmedAt is set only by applyOnboardingAnswers, so
  *  null means the journey is not done and no app screen may render. */
@@ -3461,7 +3473,10 @@ export function meView() {
     },
     basics: {
       budgetMinor: p.budgetDefaultMinor,
-      areaName: areas.areaById(me.homeAreaId ?? "")?.name ?? null,
+      /* The pin's name when one exists; otherwise the area NAME the person
+         answered at onboarding, so a typed area that could not be placed
+         still shows as their answer rather than "not sure yet". */
+      areaName: areas.areaById(me.homeAreaId ?? "")?.name ?? answeredHomeAreaName(me.id),
       anchorName: areas.areaById(me.anchorAreaId ?? "")?.name ?? null,
     },
     openToPeople: p.openToPeople,
@@ -3744,8 +3759,10 @@ export async function establishCity(cityName: string): Promise<cities.CityInfo |
   if (!name) return undefined;
   let c = cities.cityByName(name);
   if (!c) {
-    let live = stateCities.liveCoordsFor(name);
+    /* Warm live cache first, then the bundled baseline by name (Along is in it). */
+    let live = stateCities.liveCoordsFor(name) ?? stateCities.baselineCoordsFor(name);
     if (live && (live.lat === null || live.lng === null)) {
+      /* Google with a key, Nominatim (keyless) otherwise. */
       const at = await stateCities.geocodeCity(live.name, live.state);
       if (at) live = { ...live, lat: at.lat, lng: at.lng };
     }
@@ -3879,7 +3896,8 @@ export function applyOnboardingAnswers(
        live cache knows is still ignored, never coerced. */
     let c = cities.cityByName(answers.city);
     if (!c) {
-      const live = stateCities.liveCoordsFor(answers.city);
+      const live = stateCities.liveCoordsFor(answers.city)
+        ?? stateCities.baselineCoordsFor(answers.city);
       /* Only when a POSITION is already known. A bundled LGD city has a
          name and no coordinates, and this function is synchronous, so it
          cannot geocode. GET /api/areas does it on the next call - it is

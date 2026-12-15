@@ -37,7 +37,8 @@
 
 import { registryCitiesInState } from "./cities.ts";
 import { OVERPASS_USER_AGENT } from "./areas.ts";
-import { baselineStateCities } from "./stateCitiesBaseline.ts";
+import { nominatimSearchFirst } from "./nominatim.ts";
+import { BASELINE_STATE_CITIES, baselineStateCities } from "./stateCitiesBaseline.ts";
 
 /* Re-exported for tests (tests/unit/state-cities.test.ts pins the
    baseline); app code reaches it only through this module's chain. */
@@ -140,6 +141,27 @@ export function mergeStateCities(state: string, live: RawStateCity[]): string[] 
     process has already fetched. The onboarding flow warms the cache when the
     person picks their state (GET /api/cities), so by the time the answers
     are confirmed the city the person chose is here. */
+/** A bundled-baseline city's row by NAME, whatever state's cache is warm
+ *  (or none). Along, Arunachal Pradesh is such a city: the dropdown shows
+ *  it, so the area route and the onboarding confirm must be able to
+ *  find it WITHOUT waiting for the state's live cache to be warmed.
+ *  `lat`/`lng` are null when the LGD import carried no position - the
+ *  caller then geocodes the one city the person picked.
+ *  liveCoordsFor itself is untouched: a cold cache still honestly knows
+ *  nothing (pinned in tests/unit/state-cities.test.ts). */
+export function baselineCoordsFor(
+  name: string,
+): { name: string; state: string; lat: number | null; lng: number | null } | null {
+  const key = stateNameKey(name);
+  if (!key) return null;
+  for (const [state, rows] of Object.entries(BASELINE_STATE_CITIES)) {
+    for (const [n, lat, lng] of rows) {
+      if (stateNameKey(n) === key) return { name: n, state, lat, lng };
+    }
+  }
+  return null;
+}
+
 export function liveCoordsFor(
   name: string,
 ): { name: string; state: string; lat: number | null; lng: number | null } | null {
@@ -165,32 +187,44 @@ export function liveCoordsFor(
  *  5,021 cities up front, the ONE the person picks is geocoded here, once.
  *  Google's Geocoding API answers a name directly - no Places search, no
  *  place id round-trip - and the result is cached by the caller through
- *  registerLiveCity. Without a key, or on any failure, this returns null
- *  and the city simply does not register, exactly as before. */
+ *  registerLiveCity.
+ *
+ *  KEYLESS FALLBACK (PM report 2026-12-15, Along): when there is no Google
+ *  key, or Google fails or refuses one, Nominatim - OSM's own public
+ *  geocoder, the same ecosystem the area fetch already queries - answers
+ *  the same name. A missing key no longer means a real city cannot be
+ *  placed; on total failure this returns null and the city simply does not
+ *  register, exactly as before. */
 export async function geocodeCity(
   name: string,
   state: string,
 ): Promise<{ lat: number; lng: number } | null> {
+  const q = `${name}, ${state}, India`;
   const key = process.env.GOOGLE_MAPS_SERVER_KEY?.trim();
-  if (!key) return null;
-  try {
-    const q = encodeURIComponent(`${name}, ${state}, India`);
-    const res = await fetch(
-      `https://maps.googleapis.com/maps/api/geocode/json?address=${q}&region=in&key=${key}`,
-      { signal: AbortSignal.timeout(10_000) },
-    );
-    if (!res.ok) return null;
-    const d = (await res.json()) as {
-      status?: string;
-      results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } } }>;
-    };
-    if (d.status !== "OK") return null;
-    const loc = d.results?.[0]?.geometry?.location;
-    if (typeof loc?.lat !== "number" || typeof loc?.lng !== "number") return null;
-    return { lat: loc.lat, lng: loc.lng };
-  } catch {
-    return null;
+  if (key) {
+    try {
+      const res = await fetch(
+        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&region=in&key=${key}`,
+        { signal: AbortSignal.timeout(10_000) },
+      );
+      if (res.ok) {
+        const d = (await res.json()) as {
+          status?: string;
+          results?: Array<{ geometry?: { location?: { lat?: number; lng?: number } } }>;
+        };
+        if (d.status === "OK") {
+          const loc = d.results?.[0]?.geometry?.location;
+          if (typeof loc?.lat === "number" && typeof loc?.lng === "number") {
+            return { lat: loc.lat, lng: loc.lng };
+          }
+        }
+      }
+    } catch {
+      /* Google unreachable: Nominatim below still answers. */
+    }
   }
+  const hit = await nominatimSearchFirst(q);
+  return hit ? { lat: hit.lat, lng: hit.lng } : null;
 }
 
 /* ----------------------------------------------------------------- fetch -- */

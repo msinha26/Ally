@@ -124,7 +124,15 @@ export default async function ProfilePage({
           <strong className="h2">Summary at a glance</strong>
           <Link href="/profile/edit" className="btn2" style={{ minWidth: 100 }}>Edit</Link>
         </div>
-        <Row label="Profession" value={p.profession ?? "not set yet"} />
+        {/* The profession question is free text and can be skipped while the
+            occupation question ("professional / student / homemaker") is
+            still answered - showing "not set yet" then is a lie about an
+            answer the person gave (PM report 2026-12-15), so the occupation
+            answer is the fallback, never a guess. */}
+        <Row
+          label="Profession"
+          value={p.profession ?? m.onboardingAnswers.occupation?.value ?? "not set yet"}
+        />
         <Row label="Moved from" value={p.movedFrom ?? "not set yet"} />
         <Row label="Native place" value={p.nativePlace ?? "not set yet"} />
         {/* PM 2026-12-08, verbatim: "Current city = city you moved from

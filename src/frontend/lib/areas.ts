@@ -52,6 +52,7 @@ import type { Area } from "./types.ts";
 import { metresBetween } from "./rules.ts";
 import { cityById } from "./cities.ts";
 import { AREA_BASELINE } from "./areaBaseline.ts";
+import { nominatimSearchFirst } from "./nominatim.ts";
 
 /* ANY CITY (PM scope 2026-12-03): the registry serves whichever city the
    acting person is setting up in. One cache entry per city, one Overpass
@@ -139,13 +140,16 @@ function cityBbox(cityId: string) {
 /** suburb = a named locality (Koramangala, Indiranagar); quarter = a large
  *  named division of one. neighbourhood is skipped on purpose: on OSM it
  *  includes single streets and complexes, which is not "an area" to a
- *  person choosing from a dropdown. */
-function overpassQuery(cityId: string) {
+ *  person choosing from a dropdown. hamlet and village ARE included:
+ *  in a small town (Along, Arunachal Pradesh) the places a person would
+ *  call their area are tagged village/hamlet, and a suburb/quarter-only
+ *  query returns nothing at all there (PM report 2026-12-15: "no area
+ *  is displayed for Along?"). */
+export function overpassQuery(cityId: string) {
   const b = cityBbox(cityId);
   return (
     `[out:json][timeout:25];` +
-    `(node["place"="suburb"](${b.south},${b.west},${b.north},${b.east});` +
-    `node["place"="quarter"](${b.south},${b.west},${b.north},${b.east}););` +
+    `node["place"~"^(suburb|quarter|hamlet|village)$"](${b.south},${b.west},${b.north},${b.east});` +
     `out;`
   );
 }
@@ -156,10 +160,16 @@ function overpassQuery(cityId: string) {
  *  and overpass.private.coffee both answer with real JSON (53 areas);
  *  overpass.kumi.systems answered an HTML error page on every attempt, so
  *  it is no longer in the list - a mirror that never parses is not a
- *  fallback, it is two wasted seconds before the real one. */
+ *  fallback, it is two wasted seconds before the real one. nchc.org.tw and
+ *  maps.mail.ru were added 2026-12-15 for the same reason: the two
+ *  original mirrors throttle per IP hard (502/HTML within a minute of
+ *  each other, PM logs for Visakhapatnam and Along), and a four-mirror
+ *  list is what makes a cold dropdown reliably populate. */
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
+  "https://overpass.nchc.org.tw/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 
 /** How many times to walk the whole mirror list before giving up.
@@ -705,10 +715,7 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
   const existing = areaByName(clean);
   if (existing) return existing;
 
-  const key = googleApiKey();
-  if (!key) return null;
-
-  /* Captured once, like getAreas: this awaits Google and every line
+  /* Captured once, like getAreas: this awaits a geocoder and every line
      after the await used to re-read the process-wide active city (PM
      report 2026-12-14, the Uri defect). */
   const cityId = activeCityId;
@@ -716,61 +723,84 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
   if (!city) return null;
   const b = city.bbox;
 
-  try {
-    const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
-      method: "POST",
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      headers: {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "places.displayName,places.location",
-      },
-      body: JSON.stringify({
-        textQuery: `${clean}, ${city.name}`,
-        maxResultCount: 1,
-        /* The city's own box, so a common neighbourhood name cannot
-           resolve to the same name in another city. */
-        locationRestriction: {
-          rectangle: {
-            low: { latitude: b.south, longitude: b.west },
-            high: { latitude: b.north, longitude: b.east },
-          },
+  /* Google Places first when a key exists; otherwise - or when Google
+     fails - Nominatim, OSM's keyless geocoder (PM report 2026-12-15: a
+     typed area in a small city must still get a real pin without a
+     Google key). Either way the point must land inside the city's own
+     box, so a common neighbourhood name cannot resolve to the same
+     name in another city. */
+  let point: { lat: number; lng: number } | null = null;
+  const key = googleApiKey();
+  if (key) {
+    try {
+      const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
+        method: "POST",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": "places.displayName,places.location",
         },
-      }),
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      places?: Array<{ location?: { latitude?: number; longitude?: number } }>;
-    };
-    const loc = data.places?.[0]?.location;
-    if (typeof loc?.latitude !== "number" || typeof loc?.longitude !== "number") return null;
-
-    /* Added to the live list under the person's OWN spelling, not
-       Google's: they named their neighbourhood and that is what the
-       screens should say back to them. */
-    const area: Area = {
-      id: `area-typed-${nameKey(clean).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
-      cityId,
-      name: clean,
-      centroid: { lat: loc.latitude, lng: loc.longitude },
-      plot: plotFor(loc.latitude, loc.longitude, cityId),
-    };
-    const cached = cacheMap().get(cityId);
-    if (cached) {
-      /* Guard the id too: the typed name is checked above by name, but a
-         list rebuilt while this geocoding was in flight may already hold
-         the same id, and a duplicate key crashes the screens that render
-         the list. */
-      if (!cached.list.some((a: Area) => a.id === area.id)) {
-        cached.list = [...cached.list, area].sort((x, y) => x.name.localeCompare(y.name));
+        body: JSON.stringify({
+          textQuery: `${clean}, ${city.name}`,
+          maxResultCount: 1,
+          locationRestriction: {
+            rectangle: {
+              low: { latitude: b.south, longitude: b.west },
+              high: { latitude: b.north, longitude: b.east },
+            },
+          },
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          places?: Array<{ location?: { latitude?: number; longitude?: number } }>;
+        };
+        const loc = data.places?.[0]?.location;
+        if (typeof loc?.latitude === "number" && typeof loc?.longitude === "number") {
+          point = { lat: loc.latitude, lng: loc.longitude };
+        }
       }
-    } else {
-      cacheMap().set(cityId, { at: Date.now(), list: [area] });
+    } catch {
+      /* Google unreachable: Nominatim below still places the area. */
     }
-    return area;
-  } catch {
-    return null;
   }
+  if (!point) {
+    const hit = await nominatimSearchFirst(`${clean}, ${city.name}, India`);
+    if (hit) point = { lat: hit.lat, lng: hit.lng };
+  }
+  /* The city's own box, with a small margin: the pin must be THIS city's
+     area, never a same-named place elsewhere. */
+  const PAD = 0.05;
+  if (
+    !point ||
+    point.lat < b.south - PAD || point.lat > b.north + PAD ||
+    point.lng < b.west - PAD || point.lng > b.east + PAD
+  ) return null;
+
+  /* Added to the live list under the person's OWN spelling, not the
+     geocoder's: they named their neighbourhood and that is what the
+     screens should say back to them. */
+  const area: Area = {
+    id: `area-typed-${nameKey(clean).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+    cityId,
+    name: clean,
+    centroid: { lat: point.lat, lng: point.lng },
+    plot: plotFor(point.lat, point.lng, cityId),
+  };
+  const cached = cacheMap().get(cityId);
+  if (cached) {
+    /* Guard the id too: the typed name is checked above by name, but a
+       list rebuilt while this geocoding was in flight may already hold
+       the same id, and a duplicate key crashes the screens that render
+       the list. */
+    if (!cached.list.some((a: Area) => a.id === area.id)) {
+      cached.list = [...cached.list, area].sort((x, y) => x.name.localeCompare(y.name));
+    }
+  } else {
+    cacheMap().set(cityId, { at: Date.now(), list: [area] });
+  }
+  return area;
 }
 
 /* PM 2026-12-08, verbatim: "In the housing section, show approx distance

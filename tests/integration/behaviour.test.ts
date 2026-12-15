@@ -2049,3 +2049,35 @@ describe("the profile version history (the PM's continuity rule)", () => {
     assert.equal(rows[1].fields.profession, "chartered accountant");
   });
 });
+
+describe("the Profile's area row shows the person's own answer (PM 2026-12-15)", () => {
+  /* The shared beforeEach pre-applies HSR Layout, so each test here starts
+     from a clean store to control the pin itself. */
+  async function freshWithAnswers(answers: Record<string, string>): Promise<void> {
+    store.resetStore();
+    const r = auth.createAccount({ email: "area-row@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
+    store.applyOnboardingAnswers(answers as never, "");
+  }
+
+  test("a typed area that could not be pinned still names the area, not 'not sure yet'", async () => {
+    /* Darka Village is not in Bengaluru's runtime list, so no pin is set -
+       exactly the Along situation when no geocoder can place the city. */
+    await freshWithAnswers({ home_area: "Darka Village" });
+    assert.equal(store.currentUser().homeAreaId ?? null, null, "no area record exists to pin");
+    assert.equal(store.meView().basics.areaName, "Darka Village");
+  });
+
+  test("'Not sure yet' is not an area and stays unset", async () => {
+    await freshWithAnswers({ home_area: "Not sure yet" });
+    assert.equal(store.meView().basics.areaName, null);
+  });
+
+  test("a pinned area still wins over the answer text", async () => {
+    await freshWithAnswers({ home_area: "HSR Layout" });
+    assert.equal(store.meView().basics.areaName, "HSR Layout");
+  });
+});

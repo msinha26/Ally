@@ -66,7 +66,10 @@ describe("the typed area is stored", () => {
     /* Distances, nearest-areas and match radii are all measured from it.
        An area with no position breaks all of them silently. */
     assert.match(AREAS, /locationRestriction/);
-    assert.match(AREAS, /centroid: \{ lat: loc\.latitude, lng: loc\.longitude \}/);
+    assert.match(AREAS, /centroid: \{ lat: point\.lat, lng: point\.lng \}/);
+    /* Keyless fallback: without a Google key the typed area is still
+       placed, via OSM's own geocoder (PM report 2026-12-15, Along). */
+    assert.match(AREAS, /nominatimSearchFirst/);
   });
 
   test("searched inside the CITY's box, so a common name cannot wander", () => {
@@ -87,7 +90,8 @@ describe("the typed area is stored", () => {
   });
 
   test("nothing is invented when it cannot be placed", () => {
-    assert.match(AREAS, /if \(typeof loc\?\.latitude !== "number".*\) return null;/);
+    /* No geocoder answer, or an answer outside the city's own box: no pin. */
+    assert.match(AREAS, /!point \|\|[\s\S]*?return null;/);
     assert.match(ROUTE, /if \(placed\) setHomeAreaIfUnset\(placed\.id\)/);
   });
 

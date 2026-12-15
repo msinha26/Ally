@@ -76,14 +76,19 @@ async function serve(city: string) {
        when the state was picked), so the city's own position is here.
        Registering it now - exactly the way the onboarding confirm will -
        keeps the areas off Bengaluru without waiting for the confirm. */
-    const live = stateCities.liveCoordsFor(city);
+    /* The warm live cache first; when it is cold (or the city's state was
+       never picked this session), the bundled LGD baseline by NAME -
+       Along, Arunachal Pradesh is in it, so a small city resolves even
+       before its state's cache was warmed (PM report 2026-12-15). */
+    const live = stateCities.liveCoordsFor(city) ?? stateCities.baselineCoordsFor(city);
     if (!live) return Response.json({ areas: [] });
     /* The bundled LGD list gives every city in the country by NAME, with
        no position - registerLiveCity needs one to build a bounding box.
        So the ONE city the person actually picked is geocoded here, once,
-       rather than paying to geocode 5,021 up front. Without a key, or on
-       a failure, the city does not register and the areas list is
-       honestly empty, exactly as before. */
+       rather than paying to geocode 5,021 up front. Google first, and
+       when no key is set - or Google fails - Nominatim (OSM's keyless
+       geocoder) answers instead, so a real city is still placed without
+       any key; only a total failure leaves the list honestly empty. */
     let { lat, lng } = live;
     /* Whether the position came from the MAP or from the bundled
        baseline, which decides whether an empty answer is worth a second

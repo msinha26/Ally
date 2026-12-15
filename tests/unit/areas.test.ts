@@ -9,8 +9,8 @@ import assert from "node:assert/strict";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
-  nearestAreas, nearestAreasWithDistance, OVERPASS_USER_AGENT, resetAreasForTests, setAreaFetcherForTests,
-  committedBaseline, setAreaBaselineForTests, setActiveCity, type RawCityArea,
+  nearestAreas, nearestAreasWithDistance, OVERPASS_USER_AGENT, overpassQuery, resetAreasForTests,
+  setAreaFetcherForTests, committedBaseline, setAreaBaselineForTests, setActiveCity, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -413,5 +413,16 @@ describe("looksLikeAnArea: buildings are not areas", () => {
     const names = list.map((a) => a.name);
     assert.ok(names.includes("Salt Lake"));
     assert.ok(!names.some((n) => /Housing/i.test(n)));
+  });
+});
+
+describe("the area query covers small towns (PM 2026-12-15, Along)", () => {
+  test("hamlet and village are asked alongside suburb and quarter", () => {
+    /* In a small town the places a person calls their area are tagged
+       village/hamlet; a suburb-only query returns nothing there and the
+       dropdown stayed empty. */
+    const q = overpassQuery("city-blr");
+    assert.match(q, /suburb\|quarter\|hamlet\|village/);
+    assert.match(q, /node\["place"~"\^\(suburb\|quarter\|hamlet\|village\)\$"\]/);
   });
 });

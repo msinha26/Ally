@@ -385,3 +385,49 @@ describe("a live city the registry never held", () => {
     assert.equal(cities.cityByName("Nowhereville"), undefined);
   });
 });
+
+describe("the bundled baseline by name, and a keyless geocode (PM 2026-12-15, Along)", () => {
+  test("baselineCoordsFor finds a bundled city whatever cache is warm", () => {
+    /* Along, Arunachal Pradesh is in the LGD baseline with NO position. */
+    const hit = stateCities.baselineCoordsFor("along");
+    assert.ok(hit, "Along must resolve from the bundled baseline alone");
+    assert.equal(hit!.name, "Along");
+    assert.equal(hit!.state, "Arunachal Pradesh");
+    assert.equal(hit!.lat, null);
+    assert.equal(hit!.lng, null);
+    /* A name nothing knows is null, never coerced. */
+    assert.equal(stateCities.baselineCoordsFor("Narnia"), null);
+    /* liveCoordsFor itself is unchanged: a cold cache honestly knows nothing. */
+    assert.equal(stateCities.liveCoordsFor("Along"), null);
+  });
+
+  test("geocodeCity answers WITHOUT any Google key, via Nominatim", async () => {
+    const { setNominatimFetcherForTests } = await import("../../src/frontend/lib/nominatim.ts");
+    const hadKey = process.env.GOOGLE_MAPS_SERVER_KEY;
+    delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    setNominatimFetcherForTests(async (q) => {
+      assert.ok(q.includes("Along") && q.includes("Arunachal Pradesh"));
+      return { lat: 28.13, lng: 95.11, displayName: "Along, Arunachal Pradesh, India" };
+    });
+    try {
+      const at = await stateCities.geocodeCity("Along", "Arunachal Pradesh");
+      assert.deepEqual(at, { lat: 28.13, lng: 95.11 });
+    } finally {
+      setNominatimFetcherForTests(null);
+      if (hadKey !== undefined) process.env.GOOGLE_MAPS_SERVER_KEY = hadKey;
+    }
+  });
+
+  test("geocodeCity is null when even Nominatim cannot place the name", async () => {
+    const { setNominatimFetcherForTests } = await import("../../src/frontend/lib/nominatim.ts");
+    const hadKey = process.env.GOOGLE_MAPS_SERVER_KEY;
+    delete process.env.GOOGLE_MAPS_SERVER_KEY;
+    setNominatimFetcherForTests(async () => null);
+    try {
+      assert.equal(await stateCities.geocodeCity("Narnia", "Nowhere"), null);
+    } finally {
+      setNominatimFetcherForTests(null);
+      if (hadKey !== undefined) process.env.GOOGLE_MAPS_SERVER_KEY = hadKey;
+    }
+  });
+});
