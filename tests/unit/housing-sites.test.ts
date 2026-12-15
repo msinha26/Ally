@@ -71,7 +71,7 @@ describe("the housing panel's approx distances", () => {
   test("every suggested area shows an approx distance, nearest first", () => {
     /* The approx mark: a straight-line estimate between area centroids is
        printed as an approx number, never a road distance. */
-    assert.match(HOME, /≈ \{approxKm\(metres\)\}/);
+    assert.match(HOME, /≈ \{approxKm\(r\.metres\)\}/);
     assert.match(HOME, /under 1 km/,
       "a walkable neighbour is honest about being under a kilometre");
   });

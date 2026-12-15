@@ -406,15 +406,10 @@ export default async function HomePage({
                 const picked = (ans.home_area?.value ?? "")
                   .split(" | ").map((x) => x.trim())
                   .filter((x) => x && x !== "Not sure yet");
-                const chosenAreas: Area[] = [];
-                for (const n of picked) {
-                  const a = areas.areaByName(n);
-                  if (a) chosenAreas.push(a);
-                }
                 const nearer = ans.anchor_nearer?.value ?? "";
                 const beyondOk = /further is fine|anywhere is fine/i.test(nearer);
                 const withinOnly = /within 10/i.test(nearer);
-                const hasChosen = chosenAreas.length > 0;
+                const hasChosen = picked.length > 0;
                 /* Beyond-10 km only when the person said so; otherwise
                    the 10 km preference caps the suggestions. */
                 const capKm = beyondOk ? rules.HOUSING_FAR_KM : rules.ANCHOR_PREFERRED_KM;
@@ -422,10 +417,18 @@ export default async function HomePage({
                   ref ? rules.metresBetween(ref.centroid, a.centroid) : null;
                 /* Chosen areas, nearest first when a reference exists. Every
                    one is shown however far - being far is the thing the
-                   person needs to see (PM 2026-12-10). */
-                const chosen = chosenAreas
-                  .map((a) => ({ area: a, metres: metresFromRef(a) }))
-                  .sort((x, y) => (x.metres ?? Infinity) - (y.metres ?? Infinity));
+                   person needs to see (PM 2026-12-10). A picked name is shown
+                   EVEN WHEN it does not resolve to an area record (thin city
+                   list, geocoder down): only the distance and the per-area
+                   link need the record. */
+                /* A picked name is shown EVEN WHEN it does not resolve to an
+                   area record (thin city list, geocoder down): the person
+                   chose it in onboarding and the corner must say so. Only
+                   the distance and the per-area link need the record. */
+                const chosen = picked.map((n) => {
+                  const a = areas.areaByName(n);
+                  return { id: a?.id ?? "", name: n, metres: a ? metresFromRef(a) : null };
+                }).sort((x, y) => (x.metres ?? Infinity) - (y.metres ?? Infinity));
                 /* No chosen areas: suggest the city's own areas within the
                    cap, only when the 10 km question was actually asked -
                    otherwise this corner shows no areas at all, just the
@@ -433,7 +436,7 @@ export default async function HomePage({
                 const suggestions = !hasChosen && nearer && ref
                   ? areas.areasSnapshot()
                       .filter((a) => a.id !== ref!.id)
-                      .map((a) => ({ area: a, metres: rules.metresBetween(ref!.centroid, a.centroid) }))
+                      .map((a) => ({ id: a.id, name: a.name, metres: rules.metresBetween(ref!.centroid, a.centroid) }))
                       .filter((r) => r.metres <= capKm * 1000)
                       .sort((x, y) => x.metres - y.metres)
                   : [];
@@ -456,13 +459,13 @@ export default async function HomePage({
                       You can connect with locals in {ref?.name ?? cityName} to know of
                       available housing.
                     </span>
-                    {rows.map(({ area: a, metres }) => {
-                      const beyond = withinOnly && metres !== null
-                        && metres > rules.ANCHOR_PREFERRED_KM * 1000;
+                    {rows.map((r) => {
+                      const beyond = withinOnly && r.metres !== null
+                        && r.metres > rules.ANCHOR_PREFERRED_KM * 1000;
                       return (
-                        <div key={a.id} className="row" style={{ fontSize: 14 }}>
+                        <div key={r.id || r.name} className="row" style={{ fontSize: 14 }}>
                           <span>
-                            {a.name}
+                            {r.name}
                             {beyond && (
                               <span className="muted" style={{ fontSize: 12.5 }}>
                                 {" "}— further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
@@ -470,10 +473,13 @@ export default async function HomePage({
                             )}
                           </span>
                           <span className="row" style={{ gap: 8 }}>
-                            {metres !== null && (
-                              <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(metres)}</span>
+                            {r.metres !== null && (
+                              <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(r.metres)}</span>
                             )}
-                            <Link href={`/ask?mode=housing&area=${a.id}`} style={{ fontSize: 13 }}>Ask locals</Link>
+                            <Link
+                              href={r.id ? `/ask?mode=housing&area=${r.id}` : "/ask?mode=housing"}
+                              style={{ fontSize: 13 }}
+                            >Ask locals</Link>
                           </span>
                         </div>
                       );

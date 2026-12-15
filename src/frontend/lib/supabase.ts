@@ -87,7 +87,7 @@ export function preferHeader(upsert: boolean): string {
 }
 
 async function request(
-  method: "POST" | "PATCH" | "PUT",
+  method: "POST" | "PATCH" | "PUT" | "DELETE",
   table: string,
   body: unknown,
   query: string,
@@ -102,7 +102,7 @@ async function request(
         "Content-Type": "application/json",
         "Prefer": preferHeader(upsert),
       },
-      body: JSON.stringify(body),
+      ...(method === "DELETE" ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) {
@@ -145,6 +145,14 @@ export async function sbUpdate(
 export async function sbInsert(table: string, rows: Record<string, unknown>[]): Promise<void> {
   if (!supabaseOn() || rows.length === 0) return;
   await request("POST", table, rows, "");
+}
+
+/** Delete rows matching a filter (PostgREST query string, e.g.
+ *  "user_id=eq.<uuid>&pick_id=eq.<uuid>"). Used by the bookmark's
+ *  un-save: saved_picks rows persist until the person removes them. */
+export async function sbDelete(table: string, filter: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await request("DELETE", table, null, `?${filter}`);
 }
 
 /** Upsert rows on their natural key (on conflict do update). */

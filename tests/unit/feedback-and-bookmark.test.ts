@@ -114,3 +114,43 @@ test("the moment sent to the database is the CLICK, not the mirror's own clock",
   assert.match(bare, /action, reason, owning, at/, "the click time reaches the row");
   assert.match(bare, /const at = nowIso\(\);/);
 });
+
+/* PM 2026-12-15: bookmarks and likes are PER ITEM and PERSISTENT - bookmark
+   item 1 then item 3 and both stay; re-click only the same one to remove;
+   likes/dislikes of one item never affect another; each save/like lands in
+   the database (saved_picks / pick_feedback) with the click's own time. */
+
+test("bookmarking two items keeps both; un-saving one removes only it", () => {
+  store.recordFeedback("pk-one", "save", null);
+  store.recordFeedback("pk-three", "save", null);
+  assert.deepEqual([...store.db().savedPickIds].sort(), ["pk-one", "pk-three"],
+    "the first bookmark must not vanish when the second is added");
+  store.recordFeedback("pk-one", "unsave", null);
+  assert.deepEqual(store.db().savedPickIds, ["pk-three"],
+    "only the re-clicked bookmark is removed");
+});
+
+test("bookmarks are mirrored to saved_picks with the click's own time, one row per pick", () => {
+  const persist = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+  assert.match(persist, /export async function persistSavedPick/);
+  assert.match(persist, /sbInsert\("saved_picks", \[\{/);
+  assert.match(persist, /created_at: at/, "the row carries when the person clicked, not when the mirror ran");
+  assert.match(persist, /export async function persistUnsavedPick/);
+  assert.match(persist, /sbDelete\(\s*"saved_picks",\s*`user_id=eq\.\$\{mirrorUuid\(userId\)\}&pick_id=eq\.\$\{mirrorUuid\(pickId\)\}`/,
+    "un-save deletes only that (user, pick) row - other bookmarks stay");
+  const storeSrc = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  assert.match(storeSrc, /if \(action === "save"\) \{\s*await persist\.persistSavedPick\(/);
+  assert.match(storeSrc, /if \(action === "unsave"\) \{\s*await persist\.persistUnsavedPick\(/);
+});
+
+test("the un-pressed thumb is faded, the pressed one strong - never the same colour", () => {
+  const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(bare, /const upColor = liked \? "var\(--lantern-ink\)" : answered \? "var\(--ink-muted\)" : "var\(--accent-deep\)"/);
+  assert.match(bare, /const downColor = disliked \? "var\(--danger\)" : answered \? "var\(--ink-muted\)" : "var\(--accent-deep\)"/);
+  assert.match(bare, /opacity: upDim/);
+  assert.match(bare, /opacity: downDim/);
+  assert.match(bare, /fontWeight: liked \? 700 : 400/);
+  assert.match(bare, /fontWeight: disliked \? 700 : 400/);
+});

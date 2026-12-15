@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbInsert, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbDelete, sbInsert, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -314,6 +314,43 @@ export async function persistPickFeedback(
     reason: feedbackReasonForDb(reason),
     ...(at ? { created_at: at } : {}),
   }]);
+}
+
+/** A bookmark, in the ledger's own table. The pick and its request ride
+ *  along so the foreign keys hold and the row joins to the AREA through
+ *  requests.area_id: for this user, for this area, this curation was
+ *  suggested, and this pick was bookmarked at `at` (2026-12-15). One row
+ *  per (user, pick) - bookmarking another item never touches this one. */
+export async function persistSavedPick(
+  userId: string,
+  pick: { id: string; requestId: string; rank: number; name: string; reason: string },
+  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
+  at: string,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("requests", [requestRow(request)], "id");
+  await sbUpsert("picks", [{
+    id: mirrorUuid(pick.id),
+    request_id: mirrorUuid(pick.requestId),
+    rank: pick.rank,
+    name: pick.name,
+    reason: pick.reason,
+  }], "id");
+  await sbInsert("saved_picks", [{
+    user_id: mirrorUuid(userId),
+    pick_id: mirrorUuid(pick.id),
+    created_at: at,
+  }]);
+}
+
+/** Removing a bookmark deletes ONLY that (user, pick) row - every other
+ *  bookmark of the same person stays (2026-12-15). */
+export async function persistUnsavedPick(userId: string, pickId: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbDelete(
+    "saved_picks",
+    `user_id=eq.${mirrorUuid(userId)}&pick_id=eq.${mirrorUuid(pickId)}`,
+  );
 }
 
 /** A conversation with a local: the thread and who is in it. */

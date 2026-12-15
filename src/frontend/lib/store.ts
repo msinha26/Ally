@@ -1664,6 +1664,21 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
           { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
           action, reason, owning, at
         );
+        /* The bookmark rides to its own table too, one row per (user,
+           pick): bookmarking another item never removes this one, and
+           un-saving deletes only this row (2026-12-15). The request row
+           carries the area, so the row reads "for this user, for this
+           area, this curation, bookmarked at this time". */
+        if (action === "save") {
+          await persist.persistSavedPick(
+            uid,
+            { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
+            owning, at,
+          );
+        }
+        if (action === "unsave") {
+          await persist.persistUnsavedPick(uid, pk.id);
+        }
       });
     }
   }
@@ -3675,6 +3690,19 @@ export function setHomeAreaIfUnset(areaId: string): void {
   if (u.homeAreaId) return;
   if (!areas.areaById(areaId)) return;
   u.homeAreaId = areaId;
+}
+
+/** Same for the office/college/hospital pin. applyOnboardingAnswers can
+ *  only pin an area whose NAME appears in the typed address AND in the
+ *  city's area list; with a thin list (small city, mirrors down) that
+ *  never matches and the housing corner is left with no anchor. The
+ *  complete route geocodes the address itself and pins whatever area
+ *  the geocoder lands in. */
+export function setAnchorAreaIfUnset(areaId: string): void {
+  const u = currentUser();
+  if (u.anchorAreaId) return;
+  if (!areas.areaById(areaId)) return;
+  u.anchorAreaId = areaId;
 }
 
 /** Settles WHICH CITY this person is in, before anything is measured.

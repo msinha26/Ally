@@ -13,7 +13,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { requireUser } from "@/lib/session";
-import { applyOnboardingAnswers, establishCity as applyCity, setHomeAreaIfUnset } from "@/lib/store";
+import {
+  applyOnboardingAnswers, currentUser, establishCity as applyCity,
+  resolveLandmark, setAnchorAreaIfUnset, setHomeAreaIfUnset,
+} from "@/lib/store";
 import * as areas from "@/lib/areas";
 
 /** A cap on the summary, for the same reason every text field has one: a
@@ -83,6 +86,20 @@ export async function POST(request: NextRequest) {
     /* Nothing is invented when it cannot be placed: no area, no pin, and
        the person's words stay in their onboarding answers either way. */
     if (placed) setHomeAreaIfUnset(placed.id);
+  }
+
+  /* THE ANCHOR (office/college/hospital). applyOnboardingAnswers pins it
+     only when a LISTED area name appears inside the typed address - with
+     a thin or empty area list that never matches, and the housing corner
+     on Home then had no anchor and showed no area distances at all
+     (reported 2026-12-15: area added via Add and selected, office address
+     given, "within 10 km" answered, still no area info). So geocode the
+     address itself and pin the area it lands in. The point is used once
+     and dropped; only the area id is kept (R-08). */
+  const anchorText = (answers.anchor_address ?? "").trim();
+  if (anchorText && !currentUser().anchorAreaId) {
+    const resolved = await resolveLandmark(anchorText);
+    if (resolved.areaId) setAnchorAreaIfUnset(resolved.areaId);
   }
 
   return NextResponse.json({ ok: true });

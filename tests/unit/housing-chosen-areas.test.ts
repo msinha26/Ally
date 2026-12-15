@@ -44,19 +44,19 @@ describe("the housing corner follows the onboarding answers (six cases)", () => 
   test("chosen areas: all of them, nearest first, each with a contact-local link", () => {
     assert.ok(HOME.includes('x !== "Not sure yet"'), "'Not sure yet' never becomes a row");
     assert.ok(/chosenAreas[\s\S]*?\.sort\(/, "chosen areas are sorted by distance");
-    assert.ok(/href=\{`\/ask\?mode=housing&area=\$\{a\.id\}`\}/.test(HOME),
+    assert.ok(/href=\{r\.id \? `\/ask\?mode=housing&area=\$\{r\.id\}` : "\/ask\?mode=housing"\}/.test(HOME),
       "every area row links to ask-locals for THAT area");
   });
 
   test("the >10 km flag appears only when the person said WITHIN 10 km", () => {
-    assert.ok(/withinOnly && metres !== null/.test(HOME),
+    assert.ok(/withinOnly && r\.metres !== null/.test(HOME),
       "the flag is gated on the within-10 answer - not shown when they accepted further");
     assert.ok(/further than the \{rules\.ANCHOR_PREFERRED_KM\} km you wanted/.test(HOME),
       "the flag says what was wanted");
   });
 
   test("every row carries an approx distance, nearest first", () => {
-    assert.ok(HOME.includes("≈ {approxKm(metres)}"), "the approx mark prints beside the row");
+    assert.ok(HOME.includes("≈ {approxKm(r.metres)}"), "the approx mark prints beside the row");
     assert.ok(HOME.includes("under 1 km"), "walkable neighbours stay honest");
     assert.ok(/suggestions[\s\S]*?\.sort\(\(x, y\) => x\.metres - y\.metres\)/.test(HOME),
       "suggestions sort nearest to farthest");

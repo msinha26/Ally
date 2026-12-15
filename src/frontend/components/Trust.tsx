@@ -214,6 +214,16 @@ export function FeedbackButtons(
     font: "inherit" as const, fontSize: 12, minHeight: 24, padding: "4px 0",
     border: "none", background: "none",
   };
+  /* PM 2026-12-15: once either thumb is pressed, the OTHER must read as
+     faded, never the same colour as the pressed one - otherwise "thumbs
+     up done" and "thumbs down done" look identical. Pressed: like is the
+     lantern ink, dislike is the danger red. Unpressed-after-answer: muted
+     and half-transparent. Each card keeps its own state, so liking item 1
+     never clears item 3's like. */
+  const upColor = liked ? "var(--lantern-ink)" : answered ? "var(--ink-muted)" : "var(--accent-deep)";
+  const upDim = answered && !liked ? 0.45 : 1;
+  const downColor = disliked ? "var(--danger)" : answered ? "var(--ink-muted)" : "var(--accent-deep)";
+  const downDim = answered && !disliked ? 0.45 : 1;
   return (
     <span
       className={`hover-reveal${answered ? " is-answered" : ""}`}
@@ -230,7 +240,9 @@ export function FeedbackButtons(
           style={{
             ...base,
             cursor: answered ? "default" : "pointer",
-            color: liked ? "var(--lantern-ink)" : "var(--accent-deep)",
+            color: upColor,
+            opacity: upDim,
+            fontWeight: liked ? 700 : 400,
           }}
         >
           {liked ? "\u{1F44D} Liked" : "\u{1F44D} Like"}
@@ -248,7 +260,9 @@ export function FeedbackButtons(
           style={{
             ...base,
             cursor: answered ? "default" : "pointer",
-            color: disliked ? "var(--ink-muted)" : "var(--accent-deep)",
+            color: downColor,
+            opacity: downDim,
+            fontWeight: disliked ? 700 : 400,
           }}
         >
           {disliked ? "\u{1F44E} Not for me" : "\u{1F44E} Not for me"}
