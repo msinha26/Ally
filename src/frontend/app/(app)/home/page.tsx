@@ -22,10 +22,11 @@ import * as areas from "@/lib/areas";
 import * as rules from "@/lib/rules";
 import { stamp, relative } from "@/lib/when";
 import { cityById } from "@/lib/cities";
+import type { Area } from "@/lib/types";
 import Link from "next/link";
 import {
   currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
-  selectedAreasFromAnchor,
+  onboardingAnswersOf,
   eventsForHome, isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
@@ -369,80 +370,96 @@ export default async function HomePage({
                   figure is a straight-line estimate between area
                   centroids, so it is always an "approx" number, never a
                   road distance or a commute time. */}
-              {(() => {
+{(() => {
                 const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
                 const ref = anchor ?? areas.areaById(searchAreaId());
-                /* PM rule 2026-12-10, verbatim: "NEVER SHOW LOCATION
-                   GREATER THAN 10 KM IF USER NEVER MENTIONED ANY LOCATION
-                   GREATER THAN 10 KM DURING ONBOARDING". The suggestions
-                   are capped at the preference, because nearestAreas takes
-                   the three NEAREST whatever their distance - in a small
-                   city the third can sit well beyond 10 km, and suggesting
-                   it is Ally putting a far area in front of someone who
-                   asked for a near one. Only an area the person chose
-                   THEMSELVES may appear past the cap, below. */
-                const near = (ref ? areas.nearestAreasWithDistance(ref.id, 3) : [])
-                  .filter(({ metres }) => metres <= rules.ANCHOR_PREFERRED_KM * 1000);
-                const chosen = selectedAreasFromAnchor(rules.ANCHOR_PREFERRED_KM);
+                /* The housing corner follows the person's own onboarding
+                   answers (2026-12-15 spec, six cases): the areas they
+                   picked to stay in, and - when the 10 km question was
+                   shown - whether they accepted MORE than 10 km from the
+                   office/college/hospital. The 10 km question is shown only
+                   when an anchor exists and they have no place yet, so the
+                   ANSWER's presence is the "was it displayed" test. */
+                const ans = onboardingAnswersOf(me.id);
+                const picked = (ans.home_area?.value ?? "")
+                  .split(" | ").map((x) => x.trim())
+                  .filter((x) => x && x !== "Not sure yet");
+                const chosenAreas: Area[] = [];
+                for (const n of picked) {
+                  const a = areas.areaByName(n);
+                  if (a) chosenAreas.push(a);
+                }
+                const nearer = ans.anchor_nearer?.value ?? "";
+                const beyondOk = /further is fine|anywhere is fine/i.test(nearer);
+                const withinOnly = /within 10/i.test(nearer);
+                const hasChosen = chosenAreas.length > 0;
+                /* Beyond-10 km only when the person said so; otherwise
+                   the 10 km preference caps the suggestions. */
+                const capKm = beyondOk ? rules.HOUSING_FAR_KM : rules.ANCHOR_PREFERRED_KM;
+                const metresFromRef = (a: { centroid: { lat: number; lng: number } }) =>
+                  ref ? rules.metresBetween(ref.centroid, a.centroid) : null;
+                /* Chosen areas, nearest first when a reference exists. Every
+                   one is shown however far - being far is the thing the
+                   person needs to see (PM 2026-12-10). */
+                const chosen = chosenAreas
+                  .map((a) => ({ area: a, metres: metresFromRef(a) }))
+                  .sort((x, y) => (x.metres ?? Infinity) - (y.metres ?? Infinity));
+                /* No chosen areas: suggest the city's own areas within the
+                   cap, only when the 10 km question was actually asked -
+                   otherwise this corner shows no areas at all, just the
+                   rental-website links below. */
+                const suggestions = !hasChosen && nearer && ref
+                  ? areas.areasSnapshot()
+                      .filter((a) => a.id !== ref!.id)
+                      .map((a) => ({ area: a, metres: rules.metresBetween(ref!.centroid, a.centroid) }))
+                      .filter((r) => r.metres <= capKm * 1000)
+                      .sort((x, y) => x.metres - y.metres)
+                  : [];
                 const approxKm = (m: number) =>
                   m < 950
                     ? "under 1 km"
                     : `${Math.round(m / 100) / 10} km`;
+                const rows = hasChosen ? chosen : suggestions;
+                const showAreas = rows.length > 0;
                 return (
                   <>
                     <span className="meta">
                       {anchor
                         ? `Areas near your office in ${ref?.name}`
-                        : `Areas near ${ref?.name ?? cityName}`}
+                        : hasChosen
+                          ? "The areas you chose"
+                          : `Areas near ${ref?.name ?? cityName}`}
                     </span>
                     <span style={{ fontSize: 13 }}>
                       You can connect with locals in {ref?.name ?? cityName} to know of
                       available housing.
                     </span>
-                    {near.map(({ area: a, metres }) => (
-                      <div key={a.id} className="row" style={{ fontSize: 14 }}>
-                        <span>{a.name}</span>
-                        <span className="row" style={{ gap: 8 }}>
-                          <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(metres)}</span>
-                          <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
-                        </span>
-                      </div>
-                    ))}
-                    {/* PM rule 2026-12-10: "we should also list, after
-                        this ... the selected area and the distance from
-                        the office address ... and then say contact local
-                        ... they can decide whether they want to remain in
-                        that area ... or they are okay to consider other
-                        areas which are nearer". A selected area is never
-                        hidden for being far - being far is the thing the
-                        person needs to see. These are only ever areas the
-                        person chose themselves. */}
-                    {chosen.length > 0 && (
-                      <>
-                        <span className="meta" style={{ marginTop: 6 }}>
-                          {chosen.some((c) => c.beyond)
-                            ? "The area you chose, and how far it is from there"
-                            : "The area you chose"}
-                        </span>
-                        {chosen.map(({ area: a, metres, beyond }) => (
-                          <div key={a.id} className="row" style={{ fontSize: 14 }}>
-                            <span>
-                              {a.name}
-                              {beyond && (
-                                <span className="muted" style={{ fontSize: 12.5 }}>
-                                  {" "}— further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
-                                </span>
-                              )}
-                            </span>
-                            <span className="row" style={{ gap: 8 }}>
+                    {rows.map(({ area: a, metres }) => {
+                      const beyond = withinOnly && metres !== null
+                        && metres > rules.ANCHOR_PREFERRED_KM * 1000;
+                      return (
+                        <div key={a.id} className="row" style={{ fontSize: 14 }}>
+                          <span>
+                            {a.name}
+                            {beyond && (
+                              <span className="muted" style={{ fontSize: 12.5 }}>
+                                {" "}— further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
+                              </span>
+                            )}
+                          </span>
+                          <span className="row" style={{ gap: 8 }}>
+                            {metres !== null && (
                               <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(metres)}</span>
-                              <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>Ask locals</Link>
-                            </span>
-                          </div>
-                        ))}
-                      </>
-                    )}
-                    {near.length === 0 && chosen.length === 0 && (
+                            )}
+                            <Link href={`/ask?mode=housing&area=${a.id}`} style={{ fontSize: 13 }}>Ask locals</Link>
+                          </span>
+                        </div>
+                      );
+                    })}
+                    {/* No areas to show (nothing chosen and the 10 km question
+                        never came up): no area rows, only the rental-website
+                        links below - per the 2026-12-15 housing spec. */}
+                    {!showAreas && (
                       <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>
                         Ask locals about housing
                       </Link>

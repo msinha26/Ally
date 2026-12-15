@@ -61,9 +61,9 @@ describe("the housing backup", () => {
  * suggested area, and the list it prints from is the measured,
  * nearest-first one. */
 describe("the housing panel's approx distances", () => {
-  test("the panel draws from the measured, distance-carrying list", () => {
-    assert.match(HOME, /nearestAreasWithDistance/,
-      "the panel uses the list that keeps the metres beside each area");
+  test("the panel measures each row itself, centroid to centroid", () => {
+    assert.match(HOME, /rules\.metresBetween\(ref!\.centroid, a\.centroid\)/,
+      "every row carries its own measured metres (2026-12-15 six-case rewrite)");
     assert.ok(!/nearestAreas\(ref\.id/.test(HOME),
       "the bare list without distances is not what the panel maps over");
   });

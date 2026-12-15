@@ -285,6 +285,12 @@ export function householdCategories(
  *  a farther area in front of someone who asked for a near one. */
 export const ANCHOR_PREFERRED_KM = 10;
 
+/** The widest the housing corner may suggest from the office/college/
+ *  hospital: 20 km, and ONLY when the person answered the 10 km question
+ *  with "further is fine too" / "anywhere is fine" (2026-12-15 housing
+ *  spec). Never used when that question was not shown. */
+export const HOUSING_FAR_KM = 20;
+
 const EARTH_M = 6_371_008.8;
 
 export function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {

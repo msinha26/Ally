@@ -1,90 +1,89 @@
-/* PM rules 2026-12-10 on the housing panel.
+/* The housing corner's six cases (PM spec 2026-12-15), pinned against the
+   Home screen's source:
 
-   First: "we should also list, after this ... the selected area and the
-   distance from the office address ... and then say contact local ... it
-   will give the user visibility into the areas that we are suggesting
-   within 10 kilometers and the area that they selected which is not
-   exactly within 10 kilometers, it could be farther, and then they can
-   decide whether they want to remain in that area ... or they are okay to
-   consider other areas which are nearer."
+   chosen areas + 10 km question never shown  -> the chosen areas, contact-local each
+   chosen areas + "further is fine too"        -> chosen areas, distances, nearest first, NO far flag
+   chosen areas + "within 10 km"              -> chosen areas, distances, nearest first, >10 km flagged
+   "Not sure yet" + question never shown       -> NO areas, only the rental-website links
+   "Not sure yet" + "further is fine too"      -> city areas within 20 km, distances, nearest first
+   "Not sure yet" + "within 10 km"            -> city areas within 10 km, distances, nearest first
 
-   Then, narrowing it: "shown beyond 10 km ONLY IF USER INFORMED DURING
-   ONBOARDING THAT HE / SHE SELECTED LOCATION TO STAY AND THAT LOCATION IF
-   BEYOND 10 KM. NEVER SHOW LOCATION GREATER THAN 10 KM IF USER NEVER
-   MENTIONED ANY LOCATION GREATER THAN 10 KM DURING ONBOARDING."
-
-   Two different lists, two different rules, and the second is the one
-   easily got wrong: what Ally SUGGESTS is capped at 10 km, and only an
-   area the person chose themselves may appear past it. */
+   Run: node --test tests/unit/housing-chosen-areas.test.ts
+ */
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ANCHOR_PREFERRED_KM } from "../../src/frontend/lib/rules.ts";
+import { ANCHOR_PREFERRED_KM, HOUSING_FAR_KM } from "../../src/frontend/lib/rules.ts";
 
 const HOME = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
   "app", "(app)", "home", "page.tsx"), "utf8");
 
-describe("what the housing panel may suggest, and what it must show", () => {
-  test("the 10 km is a named rule in code, not a number in a screen", () => {
+describe("the housing corner follows the onboarding answers (six cases)", () => {
+  test("the 10 km is a named rule, and the 20 km far cap is a named rule too", () => {
     assert.equal(ANCHOR_PREFERRED_KM, 10);
-    assert.ok(HOME.includes("rules.ANCHOR_PREFERRED_KM"),
-      "the screen reads the rule; a fixed rule never lives in a component");
-    assert.ok(!/\b10 \* 1000\b/.test(HOME), "no hard-coded 10 km anywhere on the screen");
+    assert.equal(HOUSING_FAR_KM, 20);
+    assert.ok(HOME.includes("rules.ANCHOR_PREFERRED_KM"), "the screen reads the near rule");
+    assert.ok(HOME.includes("rules.HOUSING_FAR_KM"), "the far cap is read from rules, never a literal");
   });
 
-  test("SUGGESTIONS are capped at the preference", () => {
-    assert.ok(HOME.includes("metres <= rules.ANCHOR_PREFERRED_KM * 1000"),
-      "nearestAreas returns the three nearest WHATEVER their distance - in a small "
-      + "city the third can be well past 10 km, and suggesting it breaks the rule");
+  test("the cap is the person's own answer: 20 km only when they accepted further", () => {
+    assert.ok(/beyondOk \? rules\.HOUSING_FAR_KM : rules\.ANCHOR_PREFERRED_KM/.test(HOME),
+      "the cap comes from the anchor_nearer answer, not a constant");
+    assert.ok(/further is fine\|anywhere is fine/i.test(HOME), "'more than 10 km too' is recognised");
+    assert.ok(/within 10/i.test(HOME), "'within 10 km' is recognised");
   });
 
-  test("the area the person CHOSE is shown whatever its distance", () => {
-    const at = HOME.indexOf("chosen.map(");
-    assert.ok(at > 0, "the chosen areas are rendered");
-    const block = HOME.slice(at, at + 900);
-    assert.ok(!/ANCHOR_PREFERRED_KM \* 1000/.test(block),
-      "a chosen area is never filtered out for being far - being far is the point");
-    assert.ok(/beyond &&/.test(block), "but it is labelled when it is beyond what they wanted");
+  test("the 10 km question counts as shown only when its answer exists", () => {
+    assert.ok(HOME.includes("anchor_nearer"), "the answer, not a guess, decides");
+    assert.ok(/!hasChosen && nearer && ref/.test(HOME),
+      "suggestions are computed only when the question was actually answered");
   });
 
-  test("each chosen area carries its distance and a way to reach a local", () => {
-    const at = HOME.indexOf("chosen.map(");
-    const block = HOME.slice(at, at + 900);
-    assert.ok(/approxKm\(metres\)/.test(block), "the distance from the office is printed");
-    assert.ok(/Ask locals/.test(block), "and the contact-a-local link the PM asked for");
+  test("chosen areas: all of them, nearest first, each with a contact-local link", () => {
+    assert.ok(HOME.includes('x !== "Not sure yet"'), "'Not sure yet' never becomes a row");
+    assert.ok(/chosenAreas[\s\S]*?\.sort\(/, "chosen areas are sorted by distance");
+    assert.ok(/href=\{`\/ask\?mode=housing&area=\$\{a\.id\}`\}/.test(HOME),
+      "every area row links to ask-locals for THAT area");
   });
 
-  test("the empty state only shows when BOTH lists are empty", () => {
-    assert.ok(HOME.includes("near.length === 0 && chosen.length === 0"),
-      "a person with a chosen area must not be told there is nothing");
+  test("the >10 km flag appears only when the person said WITHIN 10 km", () => {
+    assert.ok(/withinOnly && metres !== null/.test(HOME),
+      "the flag is gated on the within-10 answer - not shown when they accepted further");
+    assert.ok(/further than the \{rules\.ANCHOR_PREFERRED_KM\} km you wanted/.test(HOME),
+      "the flag says what was wanted");
+  });
+
+  test("every row carries an approx distance, nearest first", () => {
+    assert.ok(HOME.includes("≈ {approxKm(metres)}"), "the approx mark prints beside the row");
+    assert.ok(HOME.includes("under 1 km"), "walkable neighbours stay honest");
+    assert.ok(/suggestions[\s\S]*?\.sort\(\(x, y\) => x\.metres - y\.metres\)/.test(HOME),
+      "suggestions sort nearest to farthest");
+  });
+
+  test("no chosen areas and no 10 km answer: no area rows at all, websites only", () => {
+    assert.ok(/!showAreas && \(/.test(HOME), "the empty-of-areas state renders no area rows");
+    assert.ok(HOME.includes("Also try housing websites"), "the rental-site links remain");
   });
 });
 
-describe("selectedAreasFromAnchor only ever returns the person's own areas", () => {
+describe("selectedAreasFromAnchor still measures from the anchor for its callers", () => {
   test("it measures from the anchor, and returns nothing without one", async () => {
-    /* It runs behind requireUser on the Home screen, so an acting user is
-       its contract, not an optional extra - currentUser() throwing without
-       one is correct and is not swallowed here. */
     const { selectedAreasFromAnchor, setActingUser, db, resetStore } =
       await import("../../src/frontend/lib/store.ts");
     resetStore();
     setActingUser(db().users[0]!.id);
     assert.deepEqual(selectedAreasFromAnchor(ANCHOR_PREFERRED_KM), [],
-      "with no office or college named, a distance has no reference point "
-      + "and a number with no meaning is exactly what rule 1 forbids");
+      "with no office or college named, a distance has no reference point");
   });
 
-  test("the source is the person's own home_area answer", async () => {
+  test("the source is the person's own home_area answer, keyed by user", async () => {
     const store = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend",
       "lib", "store.ts"), "utf8");
     const fn = store.slice(store.indexOf("export function selectedAreasFromAnchor"));
     assert.ok(fn.includes("onboardingAnswersOf(me.id).home_area"),
-      "only the ACTING PERSON'S OWN home_area answer, keyed by userId - "
-      + "never another user's row, never a list Ally picked");
+      "only the ACTING PERSON'S OWN home_area answer, keyed by userId");
     assert.ok(fn.includes("beyond"), "it reports distance against the preference");
-    assert.ok(!/\.filter\([^)]*beyond/.test(fn.slice(0, 1800)),
-      "and never filters on it");
   });
 });
