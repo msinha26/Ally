@@ -50,7 +50,15 @@ export function AreaSelect({
      it, and `useEffect` re-syncs if the server comes back with something
      different. */
   const [chosen, setChosen] = useState(current);
-  useEffect(() => { setChosen(current); }, [current]);
+  /* PM report 2026-12-15: after the curation for a picked area came back,
+     the dropdown snapped back to "Choose an area". The server value is
+     authoritative for landmark/position (those flows clear the local pick
+     themselves, below), but an EMPTY server value must never blank a pick
+     the person just made in this control - a slow re-render that lands on
+     "" (an area list momentarily empty, say) is not the person un-picking. */
+  useEffect(() => {
+    setChosen((prev) => (current === "" && prev !== "" ? prev : current));
+  }, [current]);
 
   function useMyLocation() {
     setProblem(null);
@@ -64,9 +72,16 @@ export function AreaSelect({
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => startTransition(() => {
-        void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude);
-      }),
+      (pos) => {
+        /* The position becomes the origin, so the dropdown's own pick is
+           cleared HERE as well as on the server - otherwise the sync guard
+           above would rightly keep it (PM 2026-12-14: after "Where I am
+           now" the dropdown defaults to not selected). */
+        setChosen("");
+        startTransition(() => {
+          void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude);
+        });
+      },
       () => setProblem("Ally couldn't get your location."),
       { enableHighAccuracy: false, timeout: 8000 },
     );
@@ -89,7 +104,14 @@ export function AreaSelect({
             disabled={areas.length === 0}
             onChange={(e) => {
               setChosen(e.target.value);
-              areaFormRef.current?.requestSubmit();
+              /* PM report 2026-12-15: picking an area took ~30 s to come
+                 back with the curation and the screen said nothing in the
+                 meantime. The submit runs in a transition, so `pending` is
+                 true for the whole server round-trip and the message line
+                 below says work is being done, from the instant of the tap. */
+              startTransition(() => {
+                areaFormRef.current?.requestSubmit();
+              });
             }}
             style={{
               minHeight: 36, padding: "0 26px 0 10px", fontSize: 12, borderRadius: 999,
@@ -188,7 +210,12 @@ export function AreaSelect({
       </span>
 
       {/* ---- the message line, on its own, always ---- */}
-      {areas.length === 0 ? (
+      {pending ? (
+        <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
+          Preparing a recommendation for{" "}
+          {areas.find((a) => a.id === chosen)?.name ?? "this area"}…
+        </span>
+      ) : areas.length === 0 ? (
         <span role="status" className="muted" style={{ fontSize: 11, lineHeight: 1.4 }}>
           Ally couldn&apos;t load {cityName ?? "your city"}&apos;s areas just now, reload in a
           minute to try again. The nearest landmark still narrows things down.

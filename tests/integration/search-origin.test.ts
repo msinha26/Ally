@@ -362,3 +362,32 @@ describe("the Curation dropdown defaults to the first area of the city (2026-12-
     assert.equal(store.searchAreaId(), "");
   });
 });
+
+describe("the curation dropdown keeps the pick and says work is happening (PM 2026-12-15)", () => {
+  const SRC = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
+
+  test("picking an area submits inside a transition, so the wait is visible", () => {
+    assert.match(SRC, /startTransition\(\(\) => \{\s*areaFormRef\.current\?\.requestSubmit\(\);/,
+      "the submit must be in a transition for `pending` to cover the whole fetch");
+    assert.match(SRC, /pending \? \(/, "and the message line must lead with the pending state");
+    assert.match(SRC, /Preparing a recommendation for/);
+  });
+
+  test("an empty server value never blanks a pick made in the control", () => {
+    assert.match(SRC, /current === "" && prev !== "" \? prev : current/,
+      "the sync must keep a visible pick when the re-render lands on ''");
+  });
+
+  test("but 'Where I am now' still clears the dropdown (PM 2026-12-14)", () => {
+    const pos = SRC.slice(SRC.indexOf("getCurrentPosition"));
+    assert.match(pos.slice(0, pos.indexOf("setSearchAreaFromPositionAction")), /setChosen\(""\)/,
+      "the local pick is cleared when a position becomes the origin");
+  });
+
+  test("the store keeps the picked area across the re-render", () => {
+    store.setSearchArea(areas.areaByName("Koramangala")!.id);
+    assert.equal(store.selectedAreaId(), areas.areaByName("Koramangala")!.id);
+    assert.equal(store.searchAreaId(), areas.areaByName("Koramangala")!.id);
+  });
+});
