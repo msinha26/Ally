@@ -76,8 +76,13 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
   test("the server refuses an ask with no preference at all", () => {
     const body = ACTIONS.split("export async function createChatAction")[1] ?? "";
     assert.match(body, /if \(gender === "any" && tags\.length === 0 && !prefAreaId\) return;/);
-    assert.match(body, /kindOverride: "company"/);
-    assert.match(body, /redirect\(`\/requests\/\$\{request\.id\}\/people\?from=chats`\)/);
+    const storeSrc = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
+    assert.match(storeSrc, /kindOverride: "company"/, "the agreed draft goes out as a company ask");
+    assert.match(body, /redirect\(`\/chats\/new\?draft=\$\{draft\.id\}`\)/, "Ask stages a draft; the map waits for the agree");
+    assert.match(ACTIONS, /export async function confirmChatAction/);
+    const confirmBody = ACTIONS.split("export async function confirmChatAction")[1] ?? "";
+    assert.match(confirmBody, /redirect\(`\/requests\/\$\{request!\.id\}\/people\?from=chats`\)/, "agree → map with red pins");
+    assert.match(confirmBody, /redirect\("\/chats\/new"\)/, "disagree → back to the mic screen");
   });
 
   test("after Ask, the same URL with ?req= is the locked read-only view", () => {
@@ -142,6 +147,37 @@ describe("create-chat: preferences filter who is notified", () => {
     assert.ok(out.notified.length > 0, "locals sharing the interest are notified");
     assert.ok(out.notified.every((n) => n.person.id === pool[0].id), "only the matching local");
     assert.ok(out.filteredOut.some((f) => /interests you picked/.test(f.reason)));
+  });
+});
+
+describe("the AI-summary agree step before the map", () => {
+  test("stage → draft with AI summary (city + personality in context) → agree creates the request with that summary", async () => {
+    await setup();
+    const draft = await store.stageChatDraft("grocery shopping buddy for Saturday", { gender: null, tags: ["foodie"], areaId: "area-hsr" });
+    assert.ok(draft.summary.length > 0, "summary produced");
+    assert.equal(store.chatDraft().id, draft.id);
+    assert.equal(store.db().requests.filter((r) => !store.isHomeListRequest(r.id)).length, 0, "nothing sent before agree");
+    const req = await store.confirmChatDraft();
+    assert.ok(req, "agree creates the request");
+    assert.equal(req!.summary, draft.summary, "the agreed summary rides on the request");
+    assert.equal(store.chatDraft(), null, "draft consumed");
+  });
+
+  test("disagree drops the draft — nothing is sent", async () => {
+    await setup();
+    await store.stageChatDraft("UPSC brainstorm buddy", { gender: "women", tags: ["reading"], areaId: null });
+    store.dropChatDraft();
+    assert.equal(store.chatDraft(), null);
+    assert.equal(await store.confirmChatDraft(), null, "no draft, no request");
+    assert.equal(store.db().requests.filter((r) => !store.isHomeListRequest(r.id)).length, 0);
+  });
+
+  test("the confirm screen asks for agreement and shows the summary", () => {
+    const page = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats", "new", "page.tsx"), "utf8");
+    assert.match(page, /Is this what you&apos;re looking for\?/);
+    assert.match(page, /Yes, I agree/);
+    assert.match(page, /No — let me rephrase|No —/);
+    assert.match(page, /red pins/);
   });
 });
 

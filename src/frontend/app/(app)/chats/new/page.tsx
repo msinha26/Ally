@@ -6,7 +6,8 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { currentUser, requestById, searchAreaId } from "@/lib/store";
+import { chatDraft, currentUser, requestById, searchAreaId } from "@/lib/store";
+import { confirmChatAction } from "@/lib/actions";
 import * as areas from "@/lib/areas";
 import { CreateChatForm } from "./CreateChatForm";
 
@@ -15,11 +16,57 @@ export const dynamic = "force-dynamic";
 export default async function NewChatPage({
   searchParams,
 }: {
-  searchParams: Promise<{ req?: string }>;
+  searchParams: Promise<{ req?: string; draft?: string }>;
 }) {
   await requireUser();
   await areas.getAreas();
-  const { req: reqId } = await searchParams;
+  const { req: reqId, draft: draftId } = await searchParams;
+
+  /* The agree step: Ally's AI summary of what the person is looking for
+     (read with their location and personality). The map of notified locals
+     is shown ONLY after "Yes, I agree". */
+  if (draftId) {
+    const draft = chatDraft();
+    if (!draft || draft.id !== draftId) notFound();
+    const area = areas.areaById(draft.prefs.areaId ?? searchAreaId());
+    return (
+      <div className="wrap mid">
+        <Link href="/chats" className="back">← Your questions</Link>
+        <div className="page-head">
+          <div>
+            <h1 className="h1">Is this what you&apos;re looking for?</h1>
+            <p className="meta" style={{ margin: 0 }}>Ally read your question with your city and personality</p>
+          </div>
+        </div>
+
+        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <span className="label" style={{ margin: 0 }}>Your question</span>
+          <strong style={{ fontSize: 15, lineHeight: 1.5 }}>{draft.question}</strong>
+          <span className="label" style={{ margin: 0 }}>Ally&apos;s summary</span>
+          <span style={{ fontSize: 14, lineHeight: 1.55, color: "var(--accent-deep)" }}>“{draft.summary}”</span>
+          <span className="muted" style={{ fontSize: 12 }}>
+            Asked of {area ? `locals of ${area.name}` : "locals in your area"}
+            {draft.prefs.gender ? ` · ${draft.prefs.gender}` : ""}
+            {draft.prefs.tags.length > 0 ? ` · ${draft.prefs.tags.map((t) => `#${t}`).join(" ")}` : ""}
+          </span>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <form action={confirmChatAction} style={{ flex: 1, minWidth: 160 }}>
+            <input type="hidden" name="agree" value="1" />
+            <button type="submit" className="btn" style={{ width: "100%", minHeight: 46 }}>Yes, I agree → map</button>
+          </form>
+          <form action={confirmChatAction} style={{ flex: 1, minWidth: 160 }}>
+            <input type="hidden" name="agree" value="0" />
+            <button type="submit" className="btn2" style={{ width: "100%", minHeight: 46 }}>No — let me rephrase</button>
+          </form>
+        </div>
+        <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+          Nobody is contacted until you agree. On the map, the notified locals appear as red pins.
+        </p>
+      </div>
+    );
+  }
 
   /* Locked view: the question was asked already, so it shows read-only. */
   if (reqId) {

@@ -22,12 +22,18 @@ export function setSummaryFetcherForTests(f: typeof fetch | null): void {
   fetcherForTests = f;
 }
 
-/** One sentence, plain words, no emoji, max ~140 chars. */
-export async function summarizeQuestion(question: string): Promise<string> {
+/** One sentence, plain words, no emoji, max ~140 chars. When context is
+ *  given (the city and the person's personality from onboarding), the summary
+ *  says what they are looking for IN THAT CONTEXT. */
+export async function summarizeQuestion(question: string, context?: { city: string; personality?: string | null }): Promise<string> {
   const text = question.trim().replace(/\s+/g, " ");
   if (!text) return "";
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
   if (!apiKey) return fallbackSummary(text);
+  const ctx = context
+    ? ` Context: they are settling in ${context.city}` +
+      (context.personality ? `; their personality reads as ${context.personality}` : "") + "."
+    : "";
   try {
     const doFetch = fetcherForTests ?? fetch;
     const res = await doFetch("https://api.mistral.ai/v1/chat/completions", {
@@ -48,7 +54,7 @@ export async function summarizeQuestion(question: string): Promise<string> {
               "(max 25 words), starting with 'A newcomer is looking for'. No emoji, no quotes, " +
               "no advice - just the ask.",
           },
-          { role: "user", content: text },
+          { role: "user", content: text + ctx },
         ],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),

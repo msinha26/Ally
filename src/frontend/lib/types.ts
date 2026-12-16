@@ -324,6 +324,16 @@ export interface ChatbotSession {
   messages: ChatbotMessage[];
 }
 
+/** A question drafted on /chats/new, waiting for the person to agree to
+ *  Ally's AI summary before the map of notified locals is shown. */
+export interface ChatDraft {
+  id: string;
+  question: string;
+  summary: string;
+  prefs: { gender: string | null; tags: string[]; areaId: string | null };
+  createdAt: string;
+}
+
 export interface Source {
   name: string;
   date: string;

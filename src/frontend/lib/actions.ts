@@ -705,23 +705,36 @@ export async function createChatAction(formData: FormData) {
   /* At least one preference, otherwise the search is the whole city. */
   if (gender === "any" && tags.length === 0 && !prefAreaId) return;
 
-  const audience: AllyRequest["audience"] = gender === "women" ? "women_only" : "anyone";
-  let request;
-  try {
-    ({ request } = await store.createRequest({
-      questionText,
-      kindOverride: "company",
-      areaId: prefAreaId,
-      audience,
-      audienceText: gender === "men" || gender === "other" ? gender : null,
-      prefs: { gender: gender === "any" ? null : gender, tags, areaId: prefAreaId },
-    }));
-  } catch (e) {
-    console.warn(`createChat: ${e instanceof Error ? e.message : String(e)}`);
-    return;
-  }
+  /* The question is NOT sent yet: Ally's AI summarizes what the person is
+     looking for (considering location and personality), and the map of
+     notified locals is shown ONLY after the person agrees to the summary. */
+  const draft = await store.stageChatDraft(questionText, {
+    gender: gender === "any" ? null : gender, tags, areaId: prefAreaId,
+  });
   revalidatePath("/chats");
-  redirect(`/requests/${request.id}/people?from=chats`);
+  redirect(`/chats/new?draft=${draft.id}`);
+}
+
+/** The agree step on /chats/new?draft=… : "Yes, I agree" sends the question
+ *  and lands on the map (red pins of the notified locals); "No" goes back
+ *  to the mic screen to type or speak it again. */
+export async function confirmChatAction(formData: FormData) {
+  await requireUser();
+  const agree = formData.get("agree") === "1";
+  if (!agree) {
+    store.dropChatDraft();
+    revalidatePath("/chats/new");
+    redirect("/chats/new");
+  }
+  let request = null;
+  try {
+    request = await store.confirmChatDraft();
+  } catch (e) {
+    console.warn(`confirmChat: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  if (!request) redirect("/chats/new");
+  revalidatePath("/chats");
+  redirect(`/requests/${request!.id}/people?from=chats`);
 }
 
 /** Home-page chatbot: one exchange. Vetted and answered in the store. */

@@ -39,8 +39,8 @@ export default async function BookmarksPage() {
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <strong className="h2">No bookmarks yet</strong>
           <span className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
-            Bookmark a suggestion with the bookmark icon on its curation card and it will wait here —
-            the places you want to come back to, with the date and a note of your own.
+            Tap the bookmark icon on any suggestion in the curation list on the Home page and it will
+            appear here — with the date you bookmarked it and a note you can edit.
           </span>
         </div>
       ) : (

@@ -39,7 +39,7 @@ import {
 import type {
   Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, CityPlanContentRecord, CityPlanItem, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
-  ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
+  ChatDraft, ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
@@ -59,6 +59,8 @@ interface State {
   outbox: OutboxMessage[];
   /** The home-page chatbot session, per user. Closed (crossed out) ends it. */
   chatbot: Record<string, ChatbotSession>;
+  /** The pending create-chat draft per user, awaiting the summary agree. */
+  chatDrafts: Record<string, ChatDraft>;
   /** The Google Calendar grant, per person. Empty in the stub build: the
       live grant is written only by the calendar callback route, and the
       token in it is already encrypted (rhythm-and-calendar.md 3.3). */
@@ -167,6 +169,7 @@ function build(): State {
     confirmTokens: [],
     outbox: [],
     chatbot: {},
+    chatDrafts: {},
     calendarGrants: [],
     busyBlocks: [],
     actingUserId: "",
@@ -870,6 +873,52 @@ async function answerFromCheckedContent(req: AllyRequest): Promise<void> {
     },
   }];
   req.status = "answered";
+}
+
+/* ------------------------------------------------- create-chat draft ----- */
+
+/** Stage a question + AI summary for the agree step. The map of notified
+ *  locals is shown ONLY after the person agrees to the summary. */
+export async function stageChatDraft(question: string, prefs: ChatDraft["prefs"]): Promise<ChatDraft> {
+  const uid = actingUserId();
+  const cityName = myCityNameOf(uid);
+  const p = profile();
+  const personality = p.personality
+    ? `${p.personality.socialEnergy}, ${p.personality.pace} paced, ${p.personality.initiative} initiative`
+    : null;
+  const summary = await summarizeQuestion(question, { city: cityName, personality });
+  const draft: ChatDraft = { id: id("cd"), question, summary, prefs, createdAt: nowIso() };
+  db().chatDrafts[uid] = draft;
+  return draft;
+}
+
+export function chatDraft(): ChatDraft | null {
+  return db().chatDrafts[actingUserId()] ?? null;
+}
+
+/** The person agreed to the summary: the question goes out now (request
+ *  created, locals matched), and the map is the next screen. */
+export async function confirmChatDraft(): Promise<AllyRequest | null> {
+  const uid = actingUserId();
+  const draft = db().chatDrafts[uid];
+  if (!draft) return null;
+  delete db().chatDrafts[uid];
+  const { request } = await createRequest({
+    questionText: draft.question,
+    kindOverride: "company",
+    areaId: draft.prefs.areaId,
+    audience: draft.prefs.gender === "women" ? "women_only" : "anyone",
+    audienceText: draft.prefs.gender === "men" || draft.prefs.gender === "other" ? draft.prefs.gender : null,
+    prefs: draft.prefs,
+  });
+  request.summary = draft.summary;
+  return request;
+}
+
+/** The person did NOT agree: the draft is dropped and they go back to the
+ *  mic screen to type or speak it again. */
+export function dropChatDraft(): void {
+  delete db().chatDrafts[actingUserId()];
 }
 
 /**
