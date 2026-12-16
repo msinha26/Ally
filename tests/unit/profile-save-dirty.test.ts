@@ -15,7 +15,7 @@ test("the private summary form tracks edits and gates Save on them", () => {
   assert.match(SRC, /onInput=\{\(e\) => setDirty\(e\.currentTarget\.value !== summary\)\}/,
     "any change away from the loaded text marks the box dirty");
   assert.match(SRC, /\{dirty && \(/, "Save renders only when dirty");
-  assert.match(SRC, />Save</, "the gated control is the Save button");
+  assert.match(SRC, />\s*Save\s*</, "the gated control is the Save button");
 });
 
 test("the profile page uses the gated form, not an always-on Save", () => {
