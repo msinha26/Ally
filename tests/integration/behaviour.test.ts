@@ -1364,27 +1364,6 @@ describe("the ID upload is checked on the server, not only in the browser (item 
   });
 });
 
-describe("weeks with a rhythm counts weeks a rhythm existed (review I6)", () => {
-  test("a rhythm added today is nought weeks old, however long you have been here", async () => {
-    for (const s of store.rhythm()) store.removeSlot(s.id);
-    store.addSlot({ placeId: null, title: "Call mom", weekday: 0, startTime: "19:00", endTime: "19:30" });
-    assert.equal(store.rhythmProgress().streakWeeks, 0);
-  });
-
-  test("it counts from the earliest slot still standing, not from arrival", async () => {
-    for (const s of store.rhythm()) store.removeSlot(s.id);
-    const s = store.addSlot({ placeId: null, title: "Swim", weekday: 2, startTime: "07:00", endTime: "08:00" });
-    store.db().rhythmSlots.find((x) => x.id === s.id)!.createdAt =
-      new Date(Date.now() - 21 * 86_400_000).toISOString();
-    assert.equal(store.rhythmProgress().streakWeeks, 3);
-  });
-
-  test("no slots means no weeks", async () => {
-    for (const s of store.rhythm()) store.removeSlot(s.id);
-    assert.equal(store.rhythmProgress().streakWeeks, 0);
-  });
-});
-
 describe("you can always see where you are asking from (item 33)", () => {
   test("no seeded landmark list is offered: the landmark is typed text (PM rule 2026-12-03)", async () => {
     /* "I am entering real customer data. There is no test data.": the

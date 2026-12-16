@@ -10,11 +10,10 @@
    the numbers are repeated as text so nothing is carried by the picture alone. */
 
 export function RhythmCharts({
-  withCalendar, total, streakWeeks,
+  withCalendar, total,
 }: {
   withCalendar: number;
   total: number;
-  streakWeeks: number;
 }) {
   const reminderOnly = total - withCalendar;
 
@@ -48,22 +47,6 @@ export function RhythmCharts({
             <span className="muted" style={{ fontSize: 12 }}>
               {withCalendar} of {total} in your calendar
               {reminderOnly > 0 && ` · ${reminderOnly} reminder only`}
-            </span>
-          </div>
-
-          {/* ---- 3. how long it has stood ---- */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span className="label" style={{ margin: 0 }}>Weeks with a rhythm</span>
-            <strong
-              style={{
-                fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 32, lineHeight: 1.1,
-                color: "var(--accent-deep)",
-              }}
-            >
-              {streakWeeks}
-            </strong>
-            <span className="muted" style={{ fontSize: 12 }}>
-              Counted from your arrival, not from attendance: Ally doesn&apos;t ask whether you went.
             </span>
           </div>
         </>

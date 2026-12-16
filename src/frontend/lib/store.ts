@@ -3738,23 +3738,11 @@ export function removeFromCalendar(slotId: string): void {
 export function rhythmProgress(): {
   withCalendar: number;
   total: number;
-  streakWeeks: number;
 } {
   const slots = rhythm();
   return {
     withCalendar: slots.filter((s) => s.calendarEventId !== null).length,
     total: slots.length,
-    /* Whole weeks since the earliest slot still standing was added. NOT weeks
-       attended: the records hold no attendance, and Ally deliberately never
-       asks "did you go?" (R-25). NOT weeks since arrival either, which would
-       credit someone who added their first slot today with every week they
-       have been in the city. */
-    streakWeeks: slots.length === 0
-      ? 0
-      : Math.floor(
-          (Date.now() - Math.min(...slots.map((s) => new Date(s.createdAt).getTime())))
-            / (7 * DAY_MS),
-        ),
   };
 }
 
