@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { planDeleteStepAction, planRenameStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
+import { planDeleteStepAction, planMoveStepAction, planRenameStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 
 export interface Step {
   id: string;
+  group: string;
   title: string;
   custom: boolean;
   status: "todo" | "done" | "skipped" | "not_relevant";
@@ -49,20 +50,53 @@ export function PlanStepRow({ step }: { step: Step }) {
      row, so the whole card travels. dragEnd and a plain mouseup both
      disarm it, so clicking the handle without dragging changes nothing. */
   const rowRef = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState(false);
   const armDrag = () => { if (rowRef.current) rowRef.current.draggable = true; };
   const disarmDrag = () => { if (rowRef.current) rowRef.current.draggable = false; };
+
+  /* PM 2026-12-16: a row is also a DROP TARGET - dropping another item ON a
+     row lands it just ABOVE this row (drag up/down within the same section
+     or into another). The row's drop stops propagation so the section's
+     append-at-end handler does not also fire. */
+  async function dropOnRow(e: React.DragEvent) {
+    if (!e.dataTransfer.types.includes("text/plan-step")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOver(false);
+    const stepId = e.dataTransfer.getData("text/plan-step") || e.dataTransfer.getData("text/plain");
+    if (!stepId || stepId === step.id) return;
+    const fd = new FormData();
+    fd.set("stepId", stepId);
+    fd.set("group", step.group);
+    fd.set("beforeStepId", step.id);
+    await planMoveStepAction(fd);
+  }
 
   return (
     <div
       ref={rowRef}
       className={open ? "card" : "card flat"}
-      style={{ padding: 0, borderColor: open ? "var(--accent)" : "var(--border)" }}
+      style={{
+        padding: 0,
+        borderColor: open ? "var(--accent)" : "var(--border)",
+        ...(over ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : {}),
+      }}
       onDragStart={(e) => {
         e.dataTransfer.setData("text/plan-step", step.id);
         e.dataTransfer.setData("text/plain", step.id);
         e.dataTransfer.effectAllowed = "move";
       }}
       onDragEnd={disarmDrag}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("text/plan-step")) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = "move";
+          setOver(true);
+        }
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={dropOnRow}
     >
       <div style={{ display: "flex", alignItems: "stretch" }}>
         {/* The drag grip: arms the row's draggable on press. Not a submit -
@@ -70,7 +104,7 @@ export function PlanStepRow({ step }: { step: Step }) {
         <button
           type="button"
           aria-label={`Drag ${step.title} to another section`}
-          title="Drag to another section"
+          title="Drag to move this item"
           onMouseDown={armDrag}
           onMouseUp={disarmDrag}
           style={{
@@ -82,55 +116,21 @@ export function PlanStepRow({ step }: { step: Step }) {
         >
           ⠿
         </button>
-        {/* The done / not-done slide, Instagram-style: one switch on the
-            left edge of the row. Slid right it is done (green, stamped
-            with the completion date); slid back it is to do again. The
-            submit carries the opposite status, so one tap flips it. */}
-        {/* PM 2026-12-16: DONE IS FINAL — once slid done the switch locks (the
-            store refuses the slide-back too), and the row says so: to repeat
-            the item the person adds a new one. */}
-        <form action={planStepAction} style={{ display: "flex", alignItems: "center", paddingLeft: 12 }}>
-          <input type="hidden" name="stepId" value={step.id} />
-          <input type="hidden" name="status" value={isDone ? "todo" : "done"} />
-          <button
-            type="submit"
-            role="switch"
-            aria-checked={isDone}
-            disabled={isDone}
-            aria-label={isDone ? `"${step.title}" is done — done is final` : `Mark "${step.title}" as done`}
-            title={isDone ? "Done is final — to repeat it, add a new item" : "Slide to mark done"}
-            style={{
-              position: "relative", width: 44, height: 24, borderRadius: 999, flex: "0 0 auto",
-              border: "1px solid " + (isDone ? "var(--done-line)" : "var(--border)"),
-              background: isDone ? "var(--done-line)" : "var(--accent-soft)",
-              cursor: isDone ? "default" : "pointer", padding: 0, transition: "background 120ms ease",
-              opacity: isDone ? 0.85 : 1,
-            }}
-          >
-            <span
-              style={{
-                position: "absolute", top: 2, left: isDone ? 22 : 2, width: 18, height: 18,
-                borderRadius: "50%", background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.25)",
-                transition: "left 120ms ease",
-              }}
-            />
-          </button>
-        </form>
 
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           style={{
-            flex: 1, minWidth: 0, display: "flex", justifyContent: "space-between", alignItems: "center",
+            flex: 1, minWidth: 0, display: "flex", alignItems: "center",
             font: "inherit", fontSize: 14, color: "var(--ink)", background: "none", border: "none",
             padding: "12px 14px", minHeight: 48, cursor: "pointer", textAlign: "left", gap: 12,
           }}
         >
           <span style={{ minWidth: 0 }}>
-            {/* No strikethrough on a done step (item 15): the status text on the
-                right says it, and striking a step through reads as cancelled
-                rather than finished. */}
+            {/* No strikethrough on a done step (item 15): the status under
+                the toggle says it, and striking a step through reads as
+                cancelled rather than finished. */}
             <strong
               style={{
                 display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
@@ -156,18 +156,46 @@ export function PlanStepRow({ step }: { step: Step }) {
             {step.hint && !isDone && (
               <span style={{ display: "block", fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
             )}
-            {step.reorderNote && (
-              <span style={{ display: "block", fontSize: 12, color: "var(--accent-deep)" }}>
-                {step.reorderNote}
-              </span>
-            )}
-          </span>
-          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, whiteSpace: "nowrap" }}>
-            <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)" }}>
-              {STATUS_TEXT[step.status]}
-            </span>
           </span>
         </button>
+
+        {/* PM 2026-12-16: the done / not-done toggle sits at the RIGHT side of
+            the row, and the status text ("Done" / "To do") sits just BELOW
+            it. DONE IS FINAL — once slid right the switch locks (the store
+            refuses the slide-back too); to repeat the item the person adds
+            a new one. */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, padding: "0 12px", borderLeft: "1px solid var(--border)" }}>
+          <form action={planStepAction} style={{ display: "flex", alignItems: "center" }}>
+            <input type="hidden" name="stepId" value={step.id} />
+            <input type="hidden" name="status" value={isDone ? "todo" : "done"} />
+            <button
+              type="submit"
+              role="switch"
+              aria-checked={isDone}
+              disabled={isDone}
+              aria-label={isDone ? `"${step.title}" is done — done is final` : `Mark "${step.title}" as done`}
+              title={isDone ? "Done is final — to repeat it, add a new item" : "Slide to mark done"}
+              style={{
+                position: "relative", width: 44, height: 24, borderRadius: 999, flex: "0 0 auto",
+                border: "1px solid " + (isDone ? "var(--done-line)" : "var(--border)"),
+                background: isDone ? "var(--done-line)" : "var(--accent-soft)",
+                cursor: isDone ? "default" : "pointer", padding: 0, transition: "background 120ms ease",
+                opacity: isDone ? 0.85 : 1,
+              }}
+            >
+              <span
+                style={{
+                  position: "absolute", top: 2, left: isDone ? 22 : 2, width: 18, height: 18,
+                  borderRadius: "50%", background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.25)",
+                  transition: "left 120ms ease",
+                }}
+              />
+            </button>
+          </form>
+          <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)", whiteSpace: "nowrap" }}>
+            {STATUS_TEXT[step.status]}
+          </span>
+        </div>
 
         {/* PM rule 2026-12-09, verbatim: "Show a small 'x' clicking which
             user can delete the suggested to do item." A small x sits at the

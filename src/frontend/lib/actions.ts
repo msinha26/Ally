@@ -584,8 +584,11 @@ export async function planMoveStepAction(formData: FormData) {
   await requireUser();
   const stepId = String(formData.get("stepId") ?? "");
   const group = String(formData.get("group") ?? "");
+  /* beforeStepId rides along when the item was dropped ONTO a row: it lands
+     just above that row (up/down reorder within or across sections). */
+  const beforeStepId = String(formData.get("beforeStepId") ?? "") || null;
   if (!stepId || !group) return;
-  store.movePlanStepToGroup(stepId, group);
+  store.movePlanStepToGroup(stepId, group, beforeStepId);
   revalidatePath("/plan");
   revalidatePath("/home");
   revalidatePath("/reports");

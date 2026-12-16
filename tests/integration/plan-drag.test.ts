@@ -84,7 +84,57 @@ describe("the UI wires the drag", () => {
   test("the move action revalidates the plan", () => {
     const block = ACTIONS.split(/export async function /).find((b) => b.startsWith("planMoveStepAction"));
     assert.ok(block, "planMoveStepAction exists");
-    assert.match(block!, /store\.movePlanStepToGroup\(stepId, group\)/);
+    assert.match(block!, /store\.movePlanStepToGroup\(stepId, group, beforeStepId\)/);
     assert.match(block!, /revalidatePath\("\/plan"\)/);
+  });
+});
+
+describe("drag up/down within the same section (PM 2026-12-16)", () => {
+  test("dropping onto a row lands the item just above it", () => {
+    const a = store.addCustomPlanStep("First item", null)!;
+    const b = store.addCustomPlanStep("Second item", null)!;
+    const c = store.addCustomPlanStep("Third item", null)!;
+    /* all in leisure, positions 1,2,3 (seeded steps sit elsewhere) */
+    assert.equal(store.movePlanStepToGroup(c.id, "leisure", a.id), true, "move c above a");
+    const order = store.planView().groups.find((g) => g.group === "leisure")!.steps
+      .filter((s) => [a.id, b.id, c.id].includes(s.id)).map((s) => s.id);
+    assert.deepEqual(order, [c.id, a.id, b.id], "c is now first in the section");
+  });
+
+  test("dropping onto a row in ANOTHER section moves and positions there", () => {
+    const a = store.addCustomPlanStep("Alpha", null)!;
+    const seeded = store.planView().groups.flatMap((g) => g.steps)[0];
+    assert.ok(seeded, "a seeded step exists");
+    const targetGroup = store.planView().groups.find((g) => g.steps.some((s) => s.id === seeded.id))!.group;
+    assert.equal(store.movePlanStepToGroup(a.id, targetGroup, seeded.id), true);
+    const row = rowOf(a.id)!;
+    assert.equal(row.group, targetGroup, "moved into the target section");
+    const ids = store.planView().groups.find((g) => g.group === targetGroup)!.steps.map((s) => s.id);
+    assert.equal(ids[0], a.id, "landed above the row it was dropped on");
+  });
+
+  test("dropping onto itself or an unknown row is refused", () => {
+    const a = store.addCustomPlanStep("Solo", null)!;
+    assert.equal(store.movePlanStepToGroup(a.id, "leisure", a.id), false);
+    assert.equal(store.movePlanStepToGroup(a.id, "leisure", "ps-nope"), false);
+  });
+
+  test("the row is a drop target carrying beforeStepId; the toggle is on the right with the status below it", () => {
+    assert.match(ROW, /fd\.set\("beforeStepId", step\.id\)/);
+    assert.match(ROW, /onDrop=\{dropOnRow\}/);
+    /* the switch column comes AFTER the title button and BEFORE the x */
+    const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    const titleAt = body.indexOf("onClick={() => setOpen");
+    const switchAt = body.indexOf('role="switch"');
+    const xAt = body.indexOf("planDeleteStepAction", switchAt);
+    assert.ok(titleAt >= 0 && switchAt > titleAt && xAt > switchAt,
+      "order in the row: title, then the toggle at the right, then the x");
+    assert.match(body, /\{STATUS_TEXT\[step\.status\]\}/, "the status text sits below the toggle");
+  });
+
+  test("the 'moved up because you found a place' message is gone", () => {
+    const storeSrc = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.ok(!storeSrc.replace(/\/\*[\s\S]*?\*\//g, "").includes("Moved up because you found a place"));
+    assert.ok(!ROW.includes("reorderNote &&"), "the row no longer renders a reorder note");
   });
 });

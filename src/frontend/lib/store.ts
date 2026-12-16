@@ -3634,6 +3634,7 @@ function viewStep(
   if (item === null) {
     return {
       id: step.id,
+      group: step.group,
       title: step.renamedTitle ?? step.customTitle!,
       custom: true,
       status: step.status,
@@ -3656,6 +3657,7 @@ function viewStep(
   const t = itemText(item, fetched, cityName);
   return {
     id: step.id,
+    group: step.group,
     title: step.renamedTitle ?? t.title,
     custom: false,
     status: step.status,
@@ -3752,15 +3754,30 @@ export const PLAN_GROUPS: ContentGroup[] = [
  *  the END of the section it was dropped on; only the person's own steps
  *  move, and only into one of the plan's real sections - anything else is
  *  refused, so a bad drop cannot invent a section or move someone else's. */
-export function movePlanStepToGroup(stepId: string, group: string): boolean {
+export function movePlanStepToGroup(stepId: string, group: string, beforeStepId?: string | null): boolean {
   const g = (PLAN_GROUPS as string[]).includes(group) ? (group as ContentGroup) : null;
   if (!g) return false;
   const d = db();
   const s = d.planSteps.find((x) => x.id === stepId && x.userId === actingUserId() && !x.removedAt);
-  if (!s || s.group === g) return false;
-  const inGroup = d.planSteps.filter((x) => x.userId === actingUserId() && !x.removedAt && x.group === g);
+  if (!s) return false;
+  let position: number;
+  if (beforeStepId) {
+    /* PM 2026-12-16: dropped ONTO a row - the item lands just ABOVE it, in
+       that row's section, so items can be dragged up and down within the
+       same section as well as across sections. */
+    const before = d.planSteps.find((x) =>
+      x.id === beforeStepId && x.userId === actingUserId() && !x.removedAt && x.group === g);
+    if (!before || before.id === stepId) return false;
+    position = before.position - 0.5;
+  } else {
+    /* Dropped on the section itself: append at its end. Same-section with
+       no target row is a no-op. */
+    if (s.group === g) return false;
+    const inGroup = d.planSteps.filter((x) => x.userId === actingUserId() && !x.removedAt && x.group === g);
+    position = inGroup.reduce((m, x) => Math.max(m, x.position), 0) + 1;
+  }
   s.group = g;
-  s.position = inGroup.reduce((m, x) => Math.max(m, x.position), 0) + 1;
+  s.position = position;
   return true;
 }
 
@@ -3779,18 +3796,14 @@ export function setPlanStep(stepId: string, status: PlanStep["status"]): { note:
      person's own action, never Ally's. */
   s.completedAt = status === "done" ? nowIso() : null;
 
-  /* A re-rank always carries a user-visible reason. A silent reorder is a bug
-     (PRD 7.2 S13). */
+  /* PM 2026-12-16: the "Moved up because you found a place" messages are
+     removed - no reorder note is written or shown any more. Finding a place
+     still sets hasPlace (which hides the Home housing corner), nothing else. */
   if (status === "done" && s.contentItemId === "ci-area") {
     const p = profile();
     if (!p.hasPlace) {
       p.hasPlace = true;
-      for (const other of db().planSteps) {
-        if (other.group === "home" && other.status === "todo") {
-          other.reorderNote = "Moved up because you found a place";
-        }
-      }
-      return { note: "Setting up the home moved up, because you found a place." };
+      return { note: null };
     }
   }
   return { note: null };
