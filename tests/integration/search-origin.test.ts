@@ -515,3 +515,51 @@ describe("a landmark that names no known area still curates, keyless (PM 2026-12
     }
   });
 });
+
+describe("the three 'where' rules, as one contract (PM 2026-12-16, restated)", () => {
+  test("last action = landmark: dropdown and position reset, curation on the landmark's area", async () => {
+    areas.resetAreasForTests("city-blr", []);
+    areas.setAreaFetcherForTests(async () => [
+      { osmId: 77, name: "Koramangala", lat: 12.93, lng: 77.62 },
+      { osmId: 78, name: "Indiranagar", lat: 12.97, lng: 77.64 },
+      { osmId: 79, name: "HSR Layout", lat: 12.91, lng: 77.64 },
+    ]);
+    store.resetStore();
+    const acc = auth.createAccount({ email: "rules@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(acc.token);
+    store.setActingUser(acc.account.userId);
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
+    const kora = areas.areaByName("Koramangala")!;
+    const indira = areas.areaByName("Indiranagar")!;
+    const hsr = areas.areaByName("HSR Layout")!;
+
+    store.setSearchFromPosition(hsr.id, 1);
+    store.setSearchFromLandmark("near Koramangala 5th block", kora.id, 2);
+    assert.equal(store.searchOrigin(), "landmark");
+    assert.equal(store.selectedAreaId(), "", "RULE: dropdown reset");
+    assert.equal(store.searchAreaId(), kora.id, "RULE: curation on the landmark's area");
+    assert.ok(store.currentUser().searchLandmark, "the landmark text is kept");
+
+    /* RULE 1: last action = dropdown pick. Landmark resets, position resets,
+       curation = the picked area, and the dropdown RETAINS the pick. */
+    store.setSearchArea(indira.id, 3);
+    assert.equal(store.searchOrigin(), "area");
+    assert.equal(store.selectedAreaId(), indira.id, "RULE: dropdown value retained");
+    assert.equal(store.searchAreaId(), indira.id, "RULE: curation on the dropdown's area");
+    assert.equal(store.currentUser().searchLandmark, null, "RULE: landmark field reset");
+
+    /* A stale earlier gesture arriving late must not win. */
+    store.setSearchFromPosition(hsr.id, 1);
+    assert.equal(store.searchOrigin(), "area", "stale position action ignored");
+    assert.equal(store.selectedAreaId(), indira.id, "dropdown still shows the pick");
+
+    /* RULE 3: last action = Where-I-am-now. Dropdown and landmark reset,
+       curation on the resolved position area. */
+    store.setSearchFromPosition(hsr.id, 4);
+    assert.equal(store.searchOrigin(), "position");
+    assert.equal(store.selectedAreaId(), "", "RULE: dropdown reset");
+    assert.equal(store.currentUser().searchLandmark, null, "RULE: landmark reset");
+    assert.equal(store.searchAreaId(), hsr.id, "RULE: curation on the geocoordinate-resolved area");
+  });
+});
