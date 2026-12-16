@@ -4333,6 +4333,23 @@ export function applyOnboardingAnswers(
      "natural beauty, the food and the quiet" becomes three likes rather
      than one long one - the taste signals match on phrases. Their own
      words either way; nothing is mapped onto a vocabulary. */
+  /* The closed interest tags from onboarding ("interests (hashtags)") are
+     assigned to the person HERE, so locals carrying the same tags are the
+     ones a tagged question reaches (PM: users onboarded get these tags from
+     their responses; locals with selected tags are sent the question). */
+  if (answers.interest_places) {
+    const tags = answers.interest_places
+      .split("|")
+      .map((t) => t.trim().replace(/^#/, ""))
+      .filter((t) => t.length > 0);
+    const u0 = currentUser();
+    const seen0 = new Set(u0.interests.map((x) => x.toLowerCase()));
+    for (const t of tags) {
+      if (seen0.has(t.toLowerCase())) continue;
+      seen0.add(t.toLowerCase());
+      u0.interests.push(t);
+    }
+  }
   if (answers.native_place_likes) {
     const likes = answers.native_place_likes
       .split(/,| and | & |;/i)

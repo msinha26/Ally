@@ -145,6 +145,39 @@ describe("create-chat: preferences filter who is notified", () => {
   });
 });
 
+describe("onboarding tags land on the user and steer who is asked", () => {
+  test("interest hashtags answered in onboarding are assigned to the user", async () => {
+    store.resetStore();
+    const r = auth.createAccount({ email: `tags-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
+    store.applyOnboardingAnswers({ home_area: "HSR Layout", interest_places: "#foodie | #reading" } as never, "");
+    assert.ok(store.currentUser().interests.includes("foodie"), "foodie tag assigned");
+    assert.ok(store.currentUser().interests.includes("reading"), "reading tag assigned");
+    assert.ok(!store.currentUser().interests.includes("#foodie"), "stored without the #");
+  });
+
+  test("a tagged question reaches only locals carrying the tag", async () => {
+    await setup();
+    const warm = (await store.createRequest({ questionText: "warm pool", kindOverride: "company", areaId: "area-hsr" })).request;
+    store.matchHelpers(warm);
+    const pool = store.db().users.filter((u) => u.accountFlags.includes("demo-local"));
+    pool[0].interests = ["foodie"];
+    pool[1].interests = ["cricket"];
+    const { request } = await store.createRequest({
+      questionText: "grocery buddy Saturday?",
+      kindOverride: "company", areaId: "area-hsr",
+      prefs: { gender: null, tags: ["foodie"], areaId: "area-hsr" },
+    });
+    const out = store.matchHelpers(request);
+    const ids = out.notified.map((n) => n.person.id);
+    assert.ok(ids.includes(pool[0].id), "the foodie local is notified");
+    assert.ok(!ids.includes(pool[1].id), "the cricket-only local is not");
+  });
+});
+
 describe("every local-directed question emails the notified locals once", () => {
   test("the map page triggers the emails; each local gets the summary + reply link, once", async () => {
     await setup();
