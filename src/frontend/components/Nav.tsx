@@ -30,7 +30,10 @@ const TABS = [
 export interface NavAlerts { count: number }
 
 function activeTab(pathname: string): string {
-  if (pathname.startsWith("/chats")) return "chats";
+  /* PM 2026-12-16: a question's answer page (/ask/[id], /requests/[id]/...)
+     is part of Chats - "Your questions" lives there - so those routes must
+     highlight Chats, not fall through to Home. */
+  if (pathname.startsWith("/chats") || pathname.startsWith("/ask") || pathname.startsWith("/requests")) return "chats";
   if (pathname.startsWith("/plan")) return "plan";
   if (pathname.startsWith("/rhythm")) return "rhythm";
   if (pathname.startsWith("/profile") || pathname.startsWith("/me")) return "profile";

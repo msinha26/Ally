@@ -7,8 +7,9 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { askAction } from "@/lib/actions";
-import { profile, searchAreaId, viewerIsWoman } from "@/lib/store";
+import { currentUser, profile, searchAreaId, viewerIsWoman } from "@/lib/store";
 import * as areas from "@/lib/areas";
+import { YourPinMap } from "../requests/[requestId]/people/YourPinMap";
 
 export default async function AskEntryPage({
   searchParams,
@@ -23,6 +24,11 @@ export default async function AskEntryPage({
 
   const { mode, area } = await searchParams;
   const p = profile();
+  /* The map view on this screen: the area the question is about, with the
+     person's own pin at its centre (Google Maps when a browser key is set,
+     the schematic otherwise). PM 2026-12-16: "earlier we used to show map
+     view - why is it missing?" */
+  const mapArea = areas.areaById(area ?? searchAreaId() ?? "") ?? areas.areasSnapshot()[0];
   /* Gates the women-only option below. A boolean, never the value. */
   const asksAsWoman = viewerIsWoman();
 
@@ -83,6 +89,15 @@ export default async function AskEntryPage({
             </span>
           )}
         </label>
+
+        {mapArea && (
+          <YourPinMap
+            areaName={mapArea.name}
+            landmarkName={currentUser().searchLandmark}
+            plot={mapArea.plot}
+            areaCentroid={mapArea.centroid}
+          />
+        )}
 
         {/* PM 2026-12-07: "Why is budget by default populated here? There
             could be so many questions for which budget is not required ...

@@ -35,6 +35,7 @@ export default async function ChatsPage() {
 
   return (
     <div className="wrap mid">
+      <Link href="/home" className="back">← Home</Link>
       <div className="page-head">
         <div>
           <h1 className="h1">Your questions</h1>
