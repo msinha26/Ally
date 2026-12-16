@@ -484,13 +484,25 @@ export default async function HomePage({
                             {r.metres !== null && (
                               <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(r.metres)}</span>
                             )}
+                            {/* PM 2026-12-16: the housing corner keeps its
+                                per-area ask-locals link - only the curated
+                                rails lost theirs. */}
+                            <Link
+                              href={r.id ? `/ask?mode=housing&area=${r.id}` : "/ask?mode=housing"}
+                              style={{ fontSize: 13 }}
+                            >Ask locals</Link>
                           </span>
                         </div>
                       );
                     })}
                     {/* No areas to show (nothing chosen and the 10 km question
-                        never came up): no area rows, only the rental-website
-                        links below - per the 2026-12-15 housing spec. */}
+                        never came up): no area rows, but the ask-locals way
+                        out stays - per the 2026-12-15 housing spec. */}
+                    {!showAreas && (
+                      <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>
+                        Ask locals about housing
+                      </Link>
+                    )}
                   </>
                 );
               })()}

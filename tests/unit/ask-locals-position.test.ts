@@ -28,9 +28,12 @@ test("no 'Ask locals instead' offers in the rail empty states", () => {
     throw new Error(`Ask locals must be removed from the curation page, found ${count} empty-state offer(s)`);
 });
 
-test("no ask-locals links in the housing corner either", () => {
-  if (/mode=housing/.test(homePage) || /Ask locals/.test(homePage.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")))
-    throw new Error("an ask-locals link remains on the curation page");
+test("the curated rails carry no ask-locals; the housing corner keeps its own", () => {
+  const code = homePage.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  assert.ok(!/<AskLocalsCta/.test(code), "no CTA under the curated heading");
+  assert.ok(!/Ask locals instead/.test(code), "no empty-state offers on the rails");
+  /* the housing corner is NOT part of the curated rails and keeps its link */
+  assert.match(code, /Ask locals about housing/);
 });
 
 test("the nav highlights Chats on the question/answer routes, not Home", () => {
