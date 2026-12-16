@@ -33,7 +33,6 @@ import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
 import { AreaSelect } from "@/components/AreaSelect";
-import { AskLocalsCta } from "@/components/AskLocals";
 
 /* This route reads live application state, so it is rendered per request. */
 export const dynamic = "force-dynamic";
@@ -229,13 +228,6 @@ export default async function HomePage({
               from Home. It appears when at least one rail has something,
               and stands down when the sections are already asking. */}
 
-          {(basics.length > 0 || picks.length > 0 || events.length > 0) && (
-            <AskLocalsCta
-              question="I have questions about what Ally suggested near here"
-              note={`People who live near ${areaName} see your question. Nobody is contacted until you tap.`}
-            />
-          )}
-
           {/* ---- pane 1: essentials ---- */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div className="row" style={{ alignItems: "baseline" }}>
@@ -251,7 +243,6 @@ export default async function HomePage({
               <Empty
                 title="Nothing nearby that fits yet"
                 body="Ally couldn't find the basics close to you."
-                action={{ label: "Ask locals instead", href: "/ask?mode=ask_locals" }}
               />
             ) : (
               basics.slice(0, 4).map((pk) => (
@@ -301,8 +292,7 @@ export default async function HomePage({
             {picks.length === 0 ? (
               <Empty
                 title="Nothing here fits you yet"
-                body="Rather than show you something that doesn't, Ally would ask people who live here."
-                action={{ label: "Ask locals instead", href: "/ask?mode=ask_locals" }}
+                body="Rather than show you something that doesn't fit, Ally shows nothing here."
               />
             ) : (
               picks.map((pk) => (
@@ -342,7 +332,6 @@ export default async function HomePage({
               <Empty
                 title="Nothing on just yet"
                 body={`Ally couldn't find anything happening near ${eventsWhere} in the week ahead.`}
-                action={{ label: "Ask locals instead", href: "/ask?mode=ask_locals" }}
               />
             ) : (
               events.map((e) => (
@@ -495,10 +484,6 @@ export default async function HomePage({
                             {r.metres !== null && (
                               <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(r.metres)}</span>
                             )}
-                            <Link
-                              href={r.id ? `/ask?mode=housing&area=${r.id}` : "/ask?mode=housing"}
-                              style={{ fontSize: 13 }}
-                            >Ask locals</Link>
                           </span>
                         </div>
                       );
@@ -506,11 +491,6 @@ export default async function HomePage({
                     {/* No areas to show (nothing chosen and the 10 km question
                         never came up): no area rows, only the rental-website
                         links below - per the 2026-12-15 housing spec. */}
-                    {!showAreas && (
-                      <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>
-                        Ask locals about housing
-                      </Link>
-                    )}
                   </>
                 );
               })()}

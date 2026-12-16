@@ -44,8 +44,8 @@ describe("the housing corner follows the onboarding answers (six cases)", () => 
   test("chosen areas: all of them, nearest first, each with a contact-local link", () => {
     assert.ok(HOME.includes('x !== "Not sure yet"'), "'Not sure yet' never becomes a row");
     assert.ok(/chosenAreas[\s\S]*?\.sort\(/, "chosen areas are sorted by distance");
-    assert.ok(/href=\{r\.id \? `\/ask\?mode=housing&area=\$\{r\.id\}` : "\/ask\?mode=housing"\}/.test(HOME),
-      "every area row links to ask-locals for THAT area");
+    assert.ok(!/mode=housing/.test(HOME),
+      "PM 2026-12-16: ask locals is removed from the curation page - area rows carry no ask link");
   });
 
   test("the >10 km flag appears only when the person said WITHIN 10 km", () => {
@@ -63,7 +63,7 @@ describe("the housing corner follows the onboarding answers (six cases)", () => 
   });
 
   test("no chosen areas and no 10 km answer: no area rows at all, websites only", () => {
-    assert.ok(/!showAreas && \(/.test(HOME), "the empty-of-areas state renders no area rows");
+    assert.ok(!/Ask locals about housing/.test(HOME), "the empty-of-areas state renders no ask-locals link");
     assert.ok(HOME.includes("Also try housing websites"), "the rental-site links remain");
   });
 });

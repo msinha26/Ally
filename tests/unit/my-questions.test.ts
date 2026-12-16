@@ -186,10 +186,11 @@ describe("Home does not offer the same thing three times", () => {
        rail's own empty state carries "Ask locals instead". */
     /* THREE rails since 2026-12-14 (Essentials, "You might like to
        explore these", Events), so the stand-down reads all three. */
-    assert.match(HOME, /\{\(basics\.length > 0 \|\| picks\.length > 0 \|\| events\.length > 0\) && \(/);
+    /* PM 2026-12-16: ask locals is removed from the curation page entirely. */
+    assert.ok(!/<AskLocalsCta/.test(HOME), "no ask-locals CTA remains on Home");
   });
 
   test("but it survives when there are picks, or Home cannot ask at all", () => {
-    assert.match(HOME, /this is then the only way to ask\s*\n\s*from Home/);
+    assert.ok(!/Ask locals instead/.test(HOME.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")), "no empty-state ask-locals offers remain");
   });
 });
