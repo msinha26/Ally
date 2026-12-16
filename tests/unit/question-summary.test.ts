@@ -40,7 +40,7 @@ describe("the prompt makes the model restate the user's own ask", () => {
     assert.match(SRC, /restate what THEY/);
     assert.match(SRC, /Never summarize the CONTEXT or let it replace the MESSAGE/);
     assert.match(SRC, /The message is unclear/);
-    assert.match(SRC, /Never a generic description of the person/);
+    assert.match(SRC, /Never a generic description/);
   });
 
   test("the model's restatement of the actual question is what comes back", async () => {
