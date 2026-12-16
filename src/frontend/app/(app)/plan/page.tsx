@@ -8,9 +8,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, ensureCityPlanContent, planView, seed } from "@/lib/store";
 import { PlanStepRow } from "./PlanStepRow";
-import { PlanSections } from "./PlanSections";
 import { AddPlanItem } from "./AddPlanItem";
-import { planAddCustomAction } from "@/lib/actions";
 
 /* The PM's sequence (feedback 2026-12-07): housing first, then the home,
    then the essential stores and medical, then everyday and personal, then
@@ -41,7 +39,6 @@ export default async function PlanPage() {
   const cityName = seed.cities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
 
   const { groups, info, hasPlace, progress } = planView();
-  const pct = Math.round((progress.done / Math.max(1, progress.total)) * 100);
   const allBasicsDone = groups
     .filter((g) => ["area", "home", "essentials"].includes(g.group))
     .every((g) => g.steps.every((s) => s.status !== "todo"));
@@ -56,60 +53,32 @@ export default async function PlanPage() {
             {progress.done} of {progress.total} done
           </p>
         </div>
-        <span className="pill pill-accent" style={{ fontSize: 13, padding: "6px 12px" }}>{pct}%</span>
       </div>
-      {/* PM 2026-12-07: "We don't need to write at the top that the urgent
-          thing first or not first. It should be intuitive enough." One
-          bar divided into the plan's own sections, in the plan's own
-          order, each turning green as its steps are done - so the
-          sequence is visible instead of captioned. */}
-      {/* PM rule 2026-12-09, verbatim: "When the different subsections in
-          the milestone are clicked one at a time, the correesponding
-          questions which belong to the subsection must be displayed.
-          This means that in the screen only those questions should be
-          displayed which belong to selected subsections. By default,
-          when user lands on the screen the 1st subsection must be
-          selected. When a subsection is selected it will be slightly
-          dark grayed." The subsections are the navigation now: clicking
-          one shows only its questions, the first is selected on arrival,
-          and the selected one is slightly dark grayed (the wash lives in
-          the milestone bar, where the buttons live). */}
-      <PlanSections
-        sections={groups.map((g) => ({
-          key: g.group,
-          label: GROUP_LABEL[g.group] ?? g.group,
-          done: g.steps.filter((x) => x.status === "done").length,
-          total: g.steps.length,
-          content: (
-            <>
-              <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
-              {g.group === "transport" && info.map((i) => (
-                /* Fares are information, never a task (PM feedback 2026-12-07):
-                   the getting-around card says which modes run in the city and
-                   where the latest fare lives, and there is nothing to tick off. */
-                <div key={i.id} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{i.title}</strong>
-                  <span style={{ fontSize: 13, lineHeight: 1.6 }}>{i.bodyMd}</span>
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    Source: {i.source.name}, last checked {i.source.lastCheckedAt}. Kept by {i.ownerName}.
-                  </span>
-                </div>
-              ))}
-              {g.steps.map((s) => (
-                <PlanStepRow key={s.id} step={s} />
-              ))}
-            </>
-          ),
-        }))}
-      />
-
-      {/* PM 2026-12-07: "this educational text is not required because
-          everyone knows housing is primary". The card explained that
-          housing comes first and that place-dependent steps appear once
-          there is a place. The first half is not news to anyone moving
-          house; the second is now visible in the milestone bar, where
-          those sections simply are not there yet. */}
-
+      {/* Category-wise sections, all on one screen, in the plan's own
+          order: housing first, then setting up the home, essentials,
+          everyday, eating out, getting around, formalities. Each row has
+          a slide for done / not done, a rename, its own dates, and a small
+          x to remove it; the + at the foot adds the person's own item. */}
+      {groups.map((g) => (
+        <div key={g.group} className="section">
+          <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
+          {g.group === "transport" && info.map((i) => (
+            /* Fares are information, never a task (PM feedback 2026-12-07):
+               the getting-around card says which modes run in the city and
+               where the latest fare lives, and there is nothing to tick off. */
+            <div key={i.id} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{i.title}</strong>
+              <span style={{ fontSize: 13, lineHeight: 1.6 }}>{i.bodyMd}</span>
+              <span className="muted" style={{ fontSize: 12 }}>
+                Source: {i.source.name}, last checked {i.source.lastCheckedAt}. Kept by {i.ownerName}.
+              </span>
+            </div>
+          ))}
+          {g.steps.map((s) => (
+            <PlanStepRow key={s.id} step={s} />
+          ))}
+        </div>
+      ))}
 
       {/* The person's own items (PM feedback 2026-12-07, verbatim: "the user
           can have an option to add any item ... So one item could be find,

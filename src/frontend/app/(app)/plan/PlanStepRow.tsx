@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { planDeleteStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
+import { planDeleteStepAction, planRenameStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 
 interface Step {
   id: string;
   title: string;
+  custom: boolean;
   status: "todo" | "done" | "skipped" | "not_relevant";
   /** The person's own "done by" date, or null. Never Ally's. */
   targetDate: string | null;
+  /** When the step entered the plan (a custom step's creation; Ally's steps
+   *  show the day their content was checked). */
+  createdAt: string | null;
+  /** When the person slid the row to done, or null. */
+  completedAt: string | null;
   hint: string | null;
   reorderNote: string | null;
   bodyMd: string;
@@ -37,20 +43,44 @@ function dayMonth(iso: string): string {
 export function PlanStepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
   const isDone = step.status === "done";
+  const addedOn = (step.createdAt ?? step.source.lastCheckedAt).slice(0, 10);
 
   return (
     <div
       className={open ? "card" : "card flat"}
       style={{ padding: 0, borderColor: open ? "var(--accent)" : "var(--border)" }}
     >
-      {/* PM rule 2026-12-09, verbatim: "Show a small 'x' clicking which
-          user can delete the suggested to do item." A small x sits at the
-          right edge of every to do row, next to the status; one tap and
-          the item is gone from the plan. It is its own button OUTSIDE the
-          row's toggle (a button cannot nest in a button), so the x deletes
-          and never expands, and the expand area between the title and the
-          x still toggles the card. */}
       <div style={{ display: "flex", alignItems: "stretch" }}>
+        {/* The done / not-done slide, Instagram-style: one switch on the
+            left edge of the row. Slid right it is done (green, stamped
+            with the completion date); slid back it is to do again. The
+            submit carries the opposite status, so one tap flips it. */}
+        <form action={planStepAction} style={{ display: "flex", alignItems: "center", paddingLeft: 12 }}>
+          <input type="hidden" name="stepId" value={step.id} />
+          <input type="hidden" name="status" value={isDone ? "todo" : "done"} />
+          <button
+            type="submit"
+            role="switch"
+            aria-checked={isDone}
+            aria-label={isDone ? `Mark "${step.title}" as not done` : `Mark "${step.title}" as done`}
+            title={isDone ? "Slide to mark not done" : "Slide to mark done"}
+            style={{
+              position: "relative", width: 44, height: 24, borderRadius: 999, flex: "0 0 auto",
+              border: "1px solid " + (isDone ? "var(--done-line)" : "var(--border)"),
+              background: isDone ? "var(--done-line)" : "var(--accent-soft)",
+              cursor: "pointer", padding: 0, transition: "background 120ms ease",
+            }}
+          >
+            <span
+              style={{
+                position: "absolute", top: 2, left: isDone ? 22 : 2, width: 18, height: 18,
+                borderRadius: "50%", background: "#fff", boxShadow: "0 1px 2px rgba(0,0,0,.25)",
+                transition: "left 120ms ease",
+              }}
+            />
+          </button>
+        </form>
+
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -73,8 +103,15 @@ export function PlanStepRow({ step }: { step: Step }) {
             >
               {step.title}
             </strong>
+            {/* Every row carries its own dates: when it was added, when the
+                person wants it done by, and when it was slid done. */}
+            <span style={{ fontSize: 11, color: "var(--ink-muted)" }}>
+              Added {dayMonth(addedOn)}
+              {step.targetDate && !isDone && <> · by {dayMonth(step.targetDate)}</>}
+              {isDone && step.completedAt && <> · done {dayMonth(step.completedAt.slice(0, 10))}</>}
+            </span>
             {step.hint && !isDone && (
-              <span style={{ fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
+              <span style={{ display: "block", fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
             )}
             {step.reorderNote && (
               <span style={{ display: "block", fontSize: 12, color: "var(--accent-deep)" }}>
@@ -86,18 +123,16 @@ export function PlanStepRow({ step }: { step: Step }) {
             <span style={{ fontSize: 12, color: isDone ? "var(--safe-ink)" : "var(--ink-muted)" }}>
               {STATUS_TEXT[step.status]}
             </span>
-            {/* A date the person set, shown plainly and never as a warning:
-                a passed date is not "overdue" (PM 2026-12-07 - the plan's
-                own copy says timings are suggestions, not deadlines). */}
-            {step.targetDate && !isDone && (
-              <span className="muted" style={{ fontSize: 11 }}>by {dayMonth(step.targetDate)}</span>
-            )}
           </span>
         </button>
 
-        {/* The small x itself: small, quiet and clearly a button, with the
-            row's title as its accessible name so a screen reader says what
-            is being deleted. */}
+        {/* PM rule 2026-12-09, verbatim: "Show a small 'x' clicking which
+            user can delete the suggested to do item." A small x sits at the
+            right edge of every to do row, next to the status; one tap and
+            the item is gone from the plan. It is its own button OUTSIDE the
+            row's toggle (a button cannot nest in a button), so the x deletes
+            and never expands, and the expand area between the title and the
+            x still toggles the card. */}
         <form action={planDeleteStepAction} style={{ display: "flex" }}>
           <input type="hidden" name="stepId" value={step.id} />
           <button
@@ -154,6 +189,22 @@ export function PlanStepRow({ step }: { step: Step }) {
               scenes keeps its stale flag untouched - only the on-screen
               warning section is removed. */}
 
+          {/* Rename the item in your own words: "find a house" can become
+              "find a house - with parking". */}
+          <form action={planRenameStepAction} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+            <input type="hidden" name="stepId" value={step.id} />
+            <label style={{ fontSize: 12, color: "var(--ink-muted)", flex: 1, minWidth: 150 }}>
+              Rename this item
+              <input
+                name="title" defaultValue={step.title} required maxLength={80}
+                style={{ display: "block", width: "100%", marginTop: 4, fontSize: 13, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
+              />
+            </label>
+            <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 12.5 }}>
+              Save
+            </button>
+          </form>
+
           {/* Set or change the date YOU want this done by (PM
               2026-12-07). Optional, and clearing it is submitting an
               empty box. */}
@@ -170,25 +221,6 @@ export function PlanStepRow({ step }: { step: Step }) {
               {step.targetDate ? "Change" : "Set"}
             </button>
           </form>
-
-          {/* Two CTAs, not three (item 16). "Not for me" and "Skip" were the
-              same decision wearing two labels. */}
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {(["done", "skipped"] as const).map((s) => (
-              <form key={s} action={planStepAction} style={{ flex: 1, minWidth: 96 }}>
-                <input type="hidden" name="stepId" value={step.id} />
-                <input type="hidden" name="status" value={s} />
-                <button
-                  type="submit"
-                  className={s === "done" ? "btn" : "btn2"}
-                  style={{ width: "100%", minHeight: 40, fontSize: 13 }}
-                  disabled={step.status === s}
-                >
-                  {s === "done" ? "Done" : "Skip"}
-                </button>
-              </form>
-            ))}
-          </div>
         </div>
       )}
     </div>

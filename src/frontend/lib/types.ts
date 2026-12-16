@@ -538,6 +538,13 @@ export interface PlanStep {
    *  plan's own copy already says timings are suggestions, not
    *  deadlines. */
   targetDate?: string | null;
+  /** When the person slid the row to done, or null while it is not done.
+   *  Set by the store on every status change, never by Ally. */
+  completedAt?: string | null;
+  /** A title the person gave the step themselves (rename). Overrides the
+   *  checked-content title in the plan view; empty means the content
+   *  title stands. */
+  renamedTitle?: string | null;
 }
 
 export interface RhythmSlot {

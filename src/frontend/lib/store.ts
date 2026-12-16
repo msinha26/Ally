@@ -3271,10 +3271,12 @@ function viewStep(
   if (item === null) {
     return {
       id: step.id,
-      title: step.customTitle!,
+      title: step.renamedTitle ?? step.customTitle!,
       custom: true,
       status: step.status,
       targetDate: step.targetDate ?? null,
+      createdAt: step.createdAt ?? null,
+      completedAt: step.completedAt ?? null,
       hint: null,
       reorderNote: step.reorderNote,
       bodyMd: "Something you added to your own plan. Ally will not invent details for it - ask locals for the specifics.",
@@ -3291,10 +3293,12 @@ function viewStep(
   const t = itemText(item, fetched, cityName);
   return {
     id: step.id,
-    title: t.title,
+    title: step.renamedTitle ?? t.title,
     custom: false,
     status: step.status,
     targetDate: step.targetDate ?? null,
+    createdAt: step.createdAt ?? null,
+    completedAt: step.completedAt ?? null,
     hint: item.hint,
     reorderNote: step.reorderNote,
     bodyMd: t.bodyMd,
@@ -3356,6 +3360,18 @@ function appliesTo(item: ContentItem, p: Profile): boolean {
  *  PERSON ONLY: the checked-content item itself stays in the template for
  *  everyone else, and the row is soft-removed so provisioning never
  *  re-seeds a plan the person has chosen to trim. */
+/** The person renames a plan step in their own words ("find a house -
+ *  with parking"). Any step can be renamed; the rename lives on the step
+ *  and overrides the checked-content title in the view. */
+export function renamePlanStep(stepId: string, title: string): boolean {
+  const s = db().planSteps.find((x) => x.id === stepId && x.userId === actingUserId());
+  if (!s) return false;
+  const clean = title.trim().slice(0, 80);
+  if (!clean) return false;
+  s.renamedTitle = clean;
+  return true;
+}
+
 export function removePlanStep(stepId: string): boolean {
   const s = db().planSteps.find((x) => x.id === stepId && x.userId === actingUserId());
   if (!s) return false;
@@ -3367,6 +3383,9 @@ export function setPlanStep(stepId: string, status: PlanStep["status"]): { note:
   const s = db().planSteps.find((x) => x.id === stepId);
   if (!s) return { note: null };
   s.status = status;
+  /* Sliding a row to done stamps the completion moment; sliding it back
+     clears it. The date is the person's own action, never Ally's. */
+  s.completedAt = status === "done" ? nowIso() : null;
 
   /* A re-rank always carries a user-visible reason. A silent reorder is a bug
      (PRD 7.2 S13). */

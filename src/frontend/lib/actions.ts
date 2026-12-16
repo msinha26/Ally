@@ -501,6 +501,9 @@ export async function planStepAction(formData: FormData) {
   store.setPlanStep(stepId, status);
   revalidatePath("/plan");
   revalidatePath("/home");
+  /* The reports tab's "x of y done" is read straight off the plan, so it
+     must be re-rendered whenever a step changes state. */
+  revalidatePath("/reports");
 }
 
 /** The small x on a to do row (PM 2026-12-09, verbatim: "Show a small 'x'
@@ -514,6 +517,7 @@ export async function planDeleteStepAction(formData: FormData) {
   store.removePlanStep(stepId);
   revalidatePath("/plan");
   revalidatePath("/home");
+  revalidatePath("/reports");
 }
 
 /* The person's own item (PM feedback 2026-12-07): a title and the step it
@@ -525,6 +529,19 @@ export async function planTargetDateAction(formData: FormData) {
   if (!stepId) return;
   store.setPlanTargetDate(stepId, String(formData.get("targetDate") ?? "") || null);
   revalidatePath("/plan");
+  revalidatePath("/reports");
+}
+
+/** The person renames a plan step in their own words (for example
+ *  "find a house - with parking"). Empty titles are ignored. */
+export async function planRenameStepAction(formData: FormData) {
+  await requireUser();
+  const stepId = String(formData.get("stepId") ?? "");
+  const title = String(formData.get("title") ?? "");
+  if (!stepId) return;
+  store.renamePlanStep(stepId, title);
+  revalidatePath("/plan");
+  revalidatePath("/reports");
 }
 
 export async function planAddCustomAction(formData: FormData) {
@@ -539,6 +556,7 @@ export async function planAddCustomAction(formData: FormData) {
   if (step && target) store.setPlanTargetDate(step.id, target);
   revalidatePath("/plan");
   revalidatePath("/home");
+  revalidatePath("/reports");
 }
 
 /* ---------------------------------------------------------------- rhythm --- */

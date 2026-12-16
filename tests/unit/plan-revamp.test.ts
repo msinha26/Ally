@@ -1,0 +1,127 @@
+/* The plan screen revamp: the milestone bar at the top is gone, every
+   category section sits on one screen, and each row is a slider (done /
+   not done), a rename, its own dates, and a small x. The reports tab's
+   "x of y done" is read straight off this plan, so it re-renders whenever
+   a plan step changes.
+
+   Run: node --test tests/unit/plan-revamp.test.ts */
+
+import { test, describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { join } from "node:path";
+import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
+
+const PLAN_DIR = join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "plan");
+const PAGE = readFileSync(join(PLAN_DIR, "page.tsx"), "utf8");
+const ROW = readFileSync(join(PLAN_DIR, "PlanStepRow.tsx"), "utf8");
+const ACTIONS = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "actions.ts"), "utf8");
+
+const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\/[^\n]*/g, "");
+
+function asNewcomer(): void {
+  const r = auth.createAccount({ email: `revamp-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+}
+
+function firstStep() {
+  const view = store.planView();
+  const s = view.groups.flatMap((g) => g.steps)[0];
+  assert.ok(s, "the plan has a first step");
+  return s;
+}
+
+/* A step that stays in the view no matter its status (marking the housing
+   step done reveals a place and hides that step itself, so tests that
+   toggle status use the person's own custom step). */
+function stableStep() {
+  const step = store.addCustomPlanStep("Learn a dance class nearby", null);
+  assert.ok(step, "custom step added");
+  return store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === step.id)!;
+}
+
+beforeEach(() => {
+  store.resetForTests?.();
+  asNewcomer();
+});
+
+describe("the milestone bar is gone; every category section is on one screen", () => {
+  test("the page no longer renders PlanSections or a pct pill", () => {
+    const body = stripComments(PAGE);
+    assert.ok(!/PlanSections|MilestoneBar|pill-accent/.test(body), "no milestone navigation or percentage pill");
+    assert.ok(!existsSync(join(PLAN_DIR, "PlanSections.tsx")), "PlanSections.tsx is deleted");
+    assert.ok(!existsSync(join(PLAN_DIR, "MilestoneBar.tsx")), "MilestoneBar.tsx is deleted");
+  });
+
+  test("all groups render stacked, each with its label and rows", () => {
+    const body = stripComments(PAGE);
+    assert.match(body, /\{groups\.map\(\(g\) => \(\s*<div key=\{g\.group\} className="section">/);
+    assert.match(body, /<p className="label">\{GROUP_LABEL\[g\.group\] \?\? g\.group\}<\/p>/);
+    assert.match(body, /<PlanStepRow key=\{s\.id\} step=\{s\} \/>/);
+    assert.match(body, /<AddPlanItem steps=\{everyStep\.map/);
+  });
+});
+
+describe("each row is a done / not-done slider with rename, dates and x", () => {
+  test("the slider is a switch that submits the opposite status", () => {
+    const body = stripComments(ROW);
+    assert.match(body, /role="switch"/);
+    assert.match(body, /aria-checked=\{isDone\}/);
+    assert.match(body, /<form action=\{planStepAction\}/);
+    assert.match(body, /name="status" value=\{isDone \? "todo" : "done"\}/);
+  });
+
+  test("the row shows added / by / done dates and keeps the x and the rename", () => {
+    const body = stripComments(ROW);
+    assert.match(body, /Added \{dayMonth\(addedOn\)\}/);
+    assert.match(body, /by \{dayMonth\(step\.targetDate\)\}/);
+    assert.match(body, /done \{dayMonth\(step\.completedAt\.slice\(0, 10\)\)\}/);
+    assert.match(body, /<form action=\{planDeleteStepAction\}/);
+    assert.match(body, /<form action=\{planRenameStepAction\}/);
+    assert.match(body, /name="title" defaultValue=\{step\.title\}/);
+    assert.match(body, /Done by \(optional\)/);
+  });
+});
+
+describe("the store stamps the completion date and honours renames", () => {
+  test("sliding to done records completedAt; sliding back clears it", () => {
+    const s = stableStep();
+    store.setPlanStep(s.id, "done");
+    let row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === s.id);
+    assert.equal(row?.status, "done");
+    assert.ok(row?.completedAt, "completedAt is stamped when done");
+    store.setPlanStep(s.id, "todo");
+    row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === s.id);
+    assert.equal(row?.completedAt, null, "completedAt clears when slid back");
+  });
+
+  test("renaming changes the title in the view; empty rename is ignored", () => {
+    const s = stableStep();
+    assert.equal(store.renamePlanStep(s.id, "Dance class - drop-in"), true);
+    const row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === s.id);
+    assert.equal(row?.title, "Dance class - drop-in");
+    assert.equal(store.renamePlanStep(s.id, "   "), false, "blank rename refused");
+  });
+
+  test("a rename is only allowed on the person's own steps", () => {
+    const mine = stableStep();
+    asNewcomer(); // a second user, with their own plan
+    assert.equal(store.renamePlanStep(mine.id, "hijacked"), false);
+  });
+
+  test("the reports tab's done-count comes from the plan itself and re-renders on change", () => {
+    const before = store.planView().progress;
+    store.setPlanStep(stableStep().id, "done");
+    const after = store.planView().progress;
+    assert.equal(after.done, before.done + 1);
+    assert.equal(after.total, before.total + 1);
+    /* every plan action revalidates /reports so the "x of y done" there is live */
+    const planActions = ACTIONS.split(/export async function /).slice(1).filter((b) => /^plan\w+Action/.test(b));
+    assert.ok(planActions.length >= 4, "found the plan actions");
+    for (const b of planActions) {
+      assert.match(b, /revalidatePath\("\/reports"\)/, `action revalidates /reports`);
+    }
+  });
+});
