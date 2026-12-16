@@ -26,8 +26,8 @@ test("a state's cities degrade Overpass -> Wikidata -> Google (the PM's own orde
 test("a city's areas degrade Overpass -> Google, and Google needs GOOGLE_MAPS_SERVER_KEY", () => {
   const src = readFileSync(resolve(LIB, "areas.ts"), "utf8");
   /* The city travels as an argument since 2026-12-14 (the Uri defect). */
-  const overpass = src.indexOf("const osm = await overpassFetch(cityId);");
-  const google = src.indexOf("return googleFetch(cityId);");
+  const overpass = src.indexOf("const osm = await overpassFetch(cityId, quiet);");
+  const google = src.indexOf("return googleFetch(cityId, quiet);");
   if (overpass === -1 || google === -1)
     throw new Error("the areas fetch no longer shows the Overpass-then-Google chain");
   if (!(overpass < google))

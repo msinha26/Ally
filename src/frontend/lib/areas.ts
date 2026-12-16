@@ -417,7 +417,13 @@ async function fetchCityAreas(cityId: string): Promise<RawCityArea[] | null> {
       return null;
     }
   }
-  const osm = await overpassFetch(cityId);
+  /* When the committed baseline has this city, the dropdown is already
+     served real data and this whole chain is a background enrichment: its
+     failures are expected (the free mirrors throttle constantly) and must
+     not print errors on every page load. Warn only when there is NO
+     baseline - that is the one case where a failure is user-visible. */
+  const quiet = baselineRaw(cityId).length > 0;
+  const osm = await overpassFetch(cityId, quiet);
   if (osm && osm.length >= MIN_CREDIBLE_AREAS) return osm;
   /* OpenStreetMap first, Google second (PM, 2026-12-03) - but a THIN
      OpenStreetMap answer is real data and is never thrown away. Google
@@ -425,12 +431,12 @@ async function fetchCityAreas(cityId: string): Promise<RawCityArea[] | null> {
      "residential areas in Jaipur" it returns a handful of colonies ranked
      by wording. It may ADD to a real list; it may not replace one. */
   if (osm && osm.length > 0) {
-    const extra = await googleFetch(cityId);
+    const extra = await googleFetch(cityId, quiet);
     if (!extra) return osm;
     const seen = new Set(osm.map((a) => nameKey(a.name)));
     return [...osm, ...extra.filter((a) => !seen.has(nameKey(a.name)))];
   }
-  return googleFetch(cityId);
+  return googleFetch(cityId, quiet);
 }
 
 /* --------------------------------------------------- google, as fallback -- */
@@ -461,7 +467,7 @@ const GOOGLE_AREA_TYPES = new Set([
  *  residential area kind and named it something that isn't the city
  *  itself. Returns null without a key, so nothing changes for anyone
  *  who hasn't set one. */
-async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
+async function googleFetch(cityId: string, quiet = false): Promise<RawCityArea[] | null> {
   const key = googleApiKey();
   /* PM rule 2026-12-04, verbatim: "i already said to use google API in
      case these free API fail". OpenStreetMap first, Google second - but
@@ -469,7 +475,7 @@ async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
      skip looks exactly like a Google outage in the dev log. One line
      per process says which it was. */
   if (!key) {
-    if (!warnedNoKey) {
+    if (!warnedNoKey && !quiet) {
       warnedNoKey = true;
       console.warn(
         "[areas] Google fallback skipped: GOOGLE_MAPS_SERVER_KEY is not set - " +
@@ -519,7 +525,8 @@ async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
         /* The status, never the key: the fallback failing silently is
            how "areas aren't loaded yet" became undiagnosable (PM report
            2026-12-03). 403 means the key or the API, 429 the quota. */
-        console.warn(`[areas] Google fallback for ${cityId}: http ${res.status}`);
+        if (!quiet)
+          console.warn(`[areas] Google fallback for ${cityId}: http ${res.status}`);
         return null; /* 403 is the key or the API, 429 the quota: the
            second phrasing will answer the same, so it is not spent. */
       }
@@ -548,7 +555,7 @@ async function googleFetch(cityId: string): Promise<RawCityArea[] | null> {
     }
     if (out.length > 0) break;
   }
-  if (out.length === 0)
+  if (out.length === 0 && !quiet)
     console.warn(`[areas] Google fallback for ${cityId}: no result passed the area filter`);
   return out.length > 0 ? out : null;
 }
@@ -600,7 +607,7 @@ async function overpassAttempt(
   }
 }
 
-async function overpassFetch(cityId: string): Promise<RawCityArea[] | null> {
+async function overpassFetch(cityId: string, quiet = false): Promise<RawCityArea[] | null> {
   const statuses: string[] = [];
   /* The mirrors throttle per IP and recover in seconds, so the list is
      walked more than once before Google is asked. The best result across
@@ -629,6 +636,7 @@ async function overpassFetch(cityId: string): Promise<RawCityArea[] | null> {
   if (best) {
     /* Thin, but real. Handed back so the caller can ADD Google's results
        to it rather than throw away genuine OpenStreetMap data. */
+    if (!quiet)
     console.warn(
       `[areas] Overpass answered thin for ${cityId}: ${best.length} area(s), ` +
         `below the ${MIN_CREDIBLE_AREAS} needed to stand alone. ${statuses.join("; ")}`,
@@ -637,7 +645,11 @@ async function overpassFetch(cityId: string): Promise<RawCityArea[] | null> {
   }
   /* One line on the server console, so "areas aren't loaded yet" is
      diagnosable from the dev server log instead of being a mystery. */
-  console.warn(`[areas] every Overpass mirror failed for ${cityId}: ${statuses.join("; ")}`);
+  /* Only an error when no committed baseline is serving the city (that is
+     when the dropdown would be empty). With a baseline, this is the
+     expected, handled degradation of the background refresh - silent. */
+  if (!quiet)
+    console.warn(`[areas] every Overpass mirror failed for ${cityId}: ${statuses.join("; ")}`);
   return null;
 }
 

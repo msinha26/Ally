@@ -6,6 +6,8 @@
 
 import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
@@ -451,5 +453,19 @@ describe("a typed area survives a list rebuild (PM 2026-12-16: 'Devinagar vanish
     assert.ok(areaByName("Devinagar"), "the typed area survives the refresh");
     assert.ok(areasSnapshot().some((a) => a.id === placed!.id));
     setNominatimFetcherForTests(null);
+  });
+});
+
+describe("console noise (PM 2026-12-16: 'PLS FIX THE ERROR IN CONSOLE')", () => {
+  test("mirror-failure warnings are suppressed while a committed baseline serves the city", async () => {
+    const SRC = readFileSync(
+      join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "areas.ts"), "utf8");
+    /* the baseline-served city marks the background fetch quiet... */
+    assert.match(SRC, /const quiet = baselineRaw\(cityId\)\.length > 0;/);
+    assert.match(SRC, /overpassFetch\(cityId, quiet\)/);
+    assert.match(SRC, /googleFetch\(cityId, quiet\)/);
+    /* ...and every warn on the failure paths is guarded by it */
+    assert.match(SRC, /if \(!quiet\)\s*\n?\s*console\.warn\(`\[areas\] every Overpass mirror failed/);
+    assert.match(SRC, /if \(!warnedNoKey && !quiet\)/);
   });
 });
