@@ -57,9 +57,9 @@ export async function summarizeQuestion(question: string, context?: { city: stri
               "\"someone to go grocery shopping with this weekend\". Never a generic description " +
               "of the person, never a persona summary, never advice, no emoji, no quotes. " +
               "Never summarize the CONTEXT or let it replace the MESSAGE. If the MESSAGE is a " +
-              "question, restate the question itself. If the MESSAGE is unclear or meaningless " +
-              "(test input like \"ABC ABC\"), say exactly: \"The message is unclear - please " +
-              "rephrase what you are looking for.\"",
+              "question, restate the question itself. If the MESSAGE is junk or too short to " +
+              "carry a meaning (test input like \"ABC ABC\"), the summary must be exactly: " +
+              "\"User input insufficient for summary generation.\"",
           },
           { role: "user", content: `MESSAGE: "${text}"${ctx}` },
         ],
@@ -78,7 +78,15 @@ export async function summarizeQuestion(question: string, context?: { city: stri
   }
 }
 
+/** PM 2026-12-16: when the input is junk and no meaningful summary can be
+ *  drawn, the summary says exactly this - never a persona line, never blank. */
+export const INSUFFICIENT_INPUT_SUMMARY = "User input insufficient for summary generation.";
+
 function fallbackSummary(text: string): string {
+  /* No key, and the input itself carries no meaning (junk / test input):
+     the same fixed sentence, so the agree step never shows a persona line. */
+  const words = text.split(/\s+/).filter((w) => /[a-z]/i.test(w));
+  if (words.length < 2) return INSUFFICIENT_INPUT_SUMMARY;
   const first = text.split(/(?<=[.!?])\s/)[0] ?? text;
   return first.length > 140 ? `${first.slice(0, 137)}…` : first;
 }

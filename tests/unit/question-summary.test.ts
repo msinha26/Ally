@@ -10,7 +10,7 @@ import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { summarizeQuestion, setSummaryFetcherForTests } from "../../src/frontend/lib/questionSummary.ts";
+import { summarizeQuestion, setSummaryFetcherForTests, INSUFFICIENT_INPUT_SUMMARY } from "../../src/frontend/lib/questionSummary.ts";
 
 const SRC = readFileSync(
   join(import.meta.dirname, "..", "..", "src/frontend/lib/questionSummary.ts"), "utf8");
@@ -39,7 +39,7 @@ describe("the prompt makes the model restate the user's own ask", () => {
       "the forced generic prefix is gone");
     assert.match(SRC, /restate what THEY/);
     assert.match(SRC, /Never summarize the CONTEXT or let it replace the MESSAGE/);
-    assert.match(SRC, /The message is unclear/);
+    assert.match(SRC, /User input insufficient for summary generation/);
     assert.match(SRC, /Never a generic description/);
   });
 
@@ -78,5 +78,20 @@ describe("the prompt makes the model restate the user's own ask", () => {
     setSummaryFetcherForTests(mistralSaying("word ".repeat(80)));
     const out = await summarizeQuestion("any good biryani within 5 km?");
     assert.ok(out.length <= 161, `capped, got ${out.length}`);
+  });
+});
+
+describe("junk input gets the fixed insufficient-input summary (PM 2026-12-16)", () => {
+  test("with a model, the prompt demands the exact sentence", async () => {
+    setSummaryFetcherForTests(mistralSaying(INSUFFICIENT_INPUT_SUMMARY));
+    const out = await summarizeQuestion("ABC ABC", { city: "Vijayawada", personality: "steady" });
+    assert.equal(out, "User input insufficient for summary generation.");
+  });
+
+  test("without a key, junk input also gets the fixed sentence - never a persona line", async () => {
+    delete process.env.MISTRAL_API_KEY;
+    assert.equal(await summarizeQuestion("ABC ABC"), INSUFFICIENT_INPUT_SUMMARY);
+    assert.equal(await summarizeQuestion("..."), INSUFFICIENT_INPUT_SUMMARY);
+    assert.notEqual(await summarizeQuestion("any good biryani within 5 km?"), INSUFFICIENT_INPUT_SUMMARY);
   });
 });
