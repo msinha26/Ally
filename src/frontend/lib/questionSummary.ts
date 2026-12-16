@@ -86,7 +86,11 @@ function fallbackSummary(text: string): string {
   /* No key, and the input itself carries no meaning (junk / test input):
      the same fixed sentence, so the agree step never shows a persona line. */
   const words = text.split(/\s+/).filter((w) => /[a-z]/i.test(w));
-  if (words.length < 2) return INSUFFICIENT_INPUT_SUMMARY;
+  /* Junk / test input ("ABC ABC", "..."): too few words, or all very short
+     (test-like), carries no meaning to summarize. */
+  if (words.length < 2 || (words.length <= 3 && words.every((w) => w.length <= 3))) {
+    return INSUFFICIENT_INPUT_SUMMARY;
+  }
   const first = text.split(/(?<=[.!?])\s/)[0] ?? text;
   return first.length > 140 ? `${first.slice(0, 137)}…` : first;
 }
