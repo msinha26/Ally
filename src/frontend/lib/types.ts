@@ -432,7 +432,13 @@ export interface AllyRequest {
   status: RequestStatus;
   routerLabel: RequestKind | null;
   needsLocalJudgement: boolean;
-  answer: Array<{ text: string; source: Source }> | null;
+  answer: Array<{
+    text: string;
+    source: Source;
+    /** Every citation the answer rests on (PM 2026-12-16: city answers
+     *  display the credible sources they were built from, not one). */
+    sources?: Array<{ name: string; url: string }>;
+  }> | null;
   picks: Pick[];
   createdAt: string;
   /** WHAT TO FETCH, stated outright rather than guessed from the wording.

@@ -79,6 +79,12 @@ export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v2.md";
    fetched for the person's own city with today's date in the request.
    v1 is its first version. */
 export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
+/* The home-page chatbot's city-answer call's live version (PM 2026-12-16:
+   a fact question must be answered from the latest credible information
+   about the person's city as of today, with citations — the old loose
+   title matcher answered an ice-cream question with the housing item).
+   v1 is its first version. */
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v1.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

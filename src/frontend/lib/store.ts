@@ -47,6 +47,7 @@ import { summarizeQuestion } from "./questionSummary.ts";
 import { vetChatbotQuestion } from "./chatbot.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 import { weatherForCity } from "./weather.ts";
+import { answerCityQuestion } from "./cityAnswer.ts";
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -416,7 +417,9 @@ export async function chatbotAsk(question: string): Promise<void> {
     return;
   }
   const a = request.answer![0];
-  push("ally", a.text, [{ name: a.source.name, url: a.source.openUrl }], request.id);
+  /* PM 2026-12-16: a city answer displays EVERY citation it rests on, not
+     just the first source. */
+  push("ally", a.text, a.sources ?? [{ name: a.source.name, url: a.source.openUrl }], request.id);
 }
 
 export function currentUser(): User {
@@ -844,11 +847,51 @@ async function answerFromCheckedContent(req: AllyRequest): Promise<void> {
   const today = seed.TODAY();
   const cityName = myCityNameOf(userId);
   const record = cityPlanRecords().find((r) => r.userId === userId && r.asOf === today);
+
+  /* PM 2026-12-16: a fact question is answered FIRST from the latest
+     credible information about the person's own city as of TODAY, with the
+     citations the answer rests on (lib/cityAnswer.ts, the chatbot-city-
+     answer prompt). The old flow matched the question's words loosely
+     against the plan items' titles, so "where to get the best icecreams"
+     matched the housing item and answered with its text. With no key or on
+     any failure the checked-content fallback below still answers. */
+  const ai = await answerCityQuestion(req.questionText, cityName, today);
+  if (ai) {
+    const primary = ai.sources[0] ?? null;
+    const [sf] = collectSources(req.id, [
+      {
+        kind: "checked_content",
+        name: primary?.name ?? `Ally checked content, ${cityName}`,
+        url: primary?.url ?? `https://example.in/ally/checked/${cityName}`,
+      },
+    ]);
+    const conf = rules.computeConfidence({
+      fitScore: 0.8, sourceCount: Math.max(1, ai.sources.length), reviewCount: null, verifiedFlagCount: null, unbacked: ai.sources.length === 0,
+    });
+    req.answer = [{
+      text: ai.text,
+      source: {
+        name: sf.name, date: today,
+        confidence: conf.level, confidenceReason: conf.reason, whyRecommended: conf.why,
+        openUrl: primary?.url ?? sf.url ?? "#",
+      },
+      sources: ai.sources,
+    }];
+    req.status = "answered";
+    return;
+  }
+
   const q = req.questionText.toLowerCase();
-  const item = seed.contentItems.find(
-    (c) => q.split(/\s+/).some((w) => w.length > 3 && c.title.toLowerCase().includes(w)) ||
-           c.bodyMd.toLowerCase().includes(q.slice(0, 18)),
-  );
+  const qWords = q.split(/\s+/).filter((w) => w.length > 3);
+  /* The fallback matcher needs the question to share at least TWO of its
+     own words with the item's title (or the item's body to contain a real
+     18-character slice of the question) — one shared word matched anything
+     ("where" matched the housing item) and answered the wrong question. */
+  const item = seed.contentItems.find((c) => {
+    const title = c.title.toLowerCase();
+    const hits = qWords.filter((w) => title.includes(w)).length;
+    return hits >= 2 || c.bodyMd.toLowerCase().includes(q.slice(0, 18));
+  });
 
   if (!item) {
     // No source, so no answer. "I don't know" is a correct output (PRD 11.6).
