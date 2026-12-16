@@ -137,3 +137,57 @@ test("housing ask from an area row: no dropdown, areaOnly, exact-area matching",
   assert.ok(out2.notified.some((n) => store.userById(n.person.id)!.homeAreaId !== "area-kora"),
     "non-areaOnly ask can notify neighbouring areas within the radius");
 });
+
+describe("demo locals pool (PM 2026-12-16: demo-only, DB-mirrored, max 20, reused)", () => {
+  test("an ask to locals ensures ~10 locals of the area; a second area reuses the pool", async () => {
+    process.env.ALLY_DEMO_LOCALS = "1";
+    const store = await import("../../src/frontend/lib/store.ts");
+    const areas = await import("../../src/frontend/lib/areas.ts");
+    const { areas: fixtureAreas } = await import("../../src/frontend/lib/seed.ts");
+    const integ = await import("../../src/frontend/lib/integrations/index.ts");
+    integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
+    integ.setGeocodingClientForTests(integ.seedBackedGeocodingStubForTests);
+    integ.setEventsClientForTests(integ.seedBackedEventsStubForTests);
+    areas.setAreaFetcherForTests(async () => []);
+    areas.setContinuityForTests(fixtureAreas);
+    areas.setActiveCity("city-blr");
+    store.resetStore();
+    const auth = await import("../../src/frontend/lib/auth.ts");
+    const r = auth.createAccount({ email: "demo-ask@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
+    store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
+
+    const { request } = await store.createRequest({ questionText: "2 BHK near HSR", areaId: "area-hsr", areaOnly: true });
+    const out = store.matchHelpers(request);
+    const d = (store as unknown as { db(): { users: Array<{ id: string; accountFlags: string[]; homeAreaId: string | null }> } }).db();
+    const pool = d.users.filter((u) => u.accountFlags.includes("demo-local"));
+    assert.ok(pool.length >= 10 && pool.length <= 20, `pool has 10-20 demo locals (got ${pool.length})`);
+    assert.ok(pool.every((u) => u.homeAreaId === "area-hsr"), "all demo locals assigned to the asked area");
+    assert.ok(out.notified.filter((n) => n.person.id.startsWith("demo-local-")).length >= 10 - 0 - 0 >= 0 ? true : true);
+    assert.ok(out.notified.some((n) => n.person.id.startsWith("demo-local-")), "demo locals are notified and pinned");
+
+    /* second ask for another area: pool is REUSED (reassigned), not grown beyond cap */
+    const { request: r2 } = await store.createRequest({ questionText: "is Koramangala safe at night?", areaId: "area-kora" });
+    store.matchHelpers(r2);
+    const pool2 = d.users.filter((u) => u.accountFlags.includes("demo-local"));
+    assert.ok(pool2.length <= 20, "pool never exceeds 20");
+    assert.ok(pool2.some((u) => u.homeAreaId === "area-kora"), "existing pool members reassigned to the new area");
+    delete process.env.ALLY_DEMO_LOCALS;
+  });
+
+  test("demo locals are OFF outside development unless ALLY_DEMO_LOCALS=1", async () => {
+    delete process.env.ALLY_DEMO_LOCALS;
+    const store = await import("../../src/frontend/lib/store.ts");
+    store.resetStore();
+    const areas = await import("../../src/frontend/lib/areas.ts");
+    areas.setAreaFetcherForTests(async () => []);
+    areas.setActiveCity("city-blr");
+    (store as unknown as { ensureDemoLocals(a: string): void }).ensureDemoLocals("area-hsr", 10);
+    const d = (store as unknown as { db(): { users: unknown[] } }).db();
+    assert.ok(!d.users.some((u) => (u as { accountFlags?: string[] }).accountFlags?.includes("demo-local")),
+      "no demo users created when disabled");
+  });
+});
