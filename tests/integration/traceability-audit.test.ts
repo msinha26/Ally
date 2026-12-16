@@ -1,0 +1,103 @@
+/* CONSTITUTIONAL AUDIT (PM 2026-12-16): everything must be traceable in the
+   database - session created on this date, user logged in, area searched,
+   curation displayed, likes/dislikes/bookmarks with date-time, response
+   votes. This file pins the persistence wiring for each link of the chain
+   and runs one full journey end to end.
+
+   Run: node --test tests/integration/traceability-audit.test.ts */
+
+import { test, describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
+import * as areas from "../../src/frontend/lib/areas.ts";
+import * as integ from "../../src/frontend/lib/integrations/index.ts";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
+
+process.env.ALLY_DEMO_LOCALS = "1";
+integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
+integ.setGeocodingClientForTests(integ.seedBackedGeocodingStubForTests);
+integ.setEventsClientForTests(integ.seedBackedEventsStubForTests);
+areas.setAreaFetcherForTests(async () => []);
+areas.setContinuityForTests(fixtureAreas);
+areas.setActiveCity("city-blr");
+
+const STORE = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+const AUTH = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/auth.ts"), "utf8");
+const PERSIST = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+const ACTIONS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
+
+async function asNewcomer() {
+  const r = auth.createAccount({ email: `audit-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+  await store.establishCity("Bengaluru");
+  await areas.getAreas();
+  store.setSearchArea("area-hsr", 1);
+}
+
+beforeEach(async () => {
+  store.resetStore();
+  await asNewcomer();
+});
+
+describe("the persistence wiring for every link of the trace", () => {
+  test("session created on login is stored with its date-time", () => {
+    assert.match(AUTH, /persist\.mirror\(\(\) => persist\.persistSession\(account\.userId, token, createdAt\)\)/);
+    assert.match(PERSIST, /export async function persistSession\(/);
+    assert.match(PERSIST, /sbInsert\("sessions"/);
+  });
+
+  test("every 'where' gesture - dropdown, landmark, position - is stored", () => {
+    const calls = STORE.match(/persist\.persistSearchEvent\(/g) ?? [];
+    assert.equal(calls.length, 3, "setSearchArea, setSearchFromLandmark, setSearchFromPosition all persist");
+    assert.match(PERSIST, /export async function persistSearchEvent\(/);
+    assert.match(PERSIST, /sbInsert\("search_events"/);
+  });
+
+  test("the curation displayed on Home is stored (request + picks)", () => {
+    const calls = STORE.match(/persist\.persistCuration\(req, req\.picks\)/g) ?? [];
+    assert.equal(calls.length, 2, "both home rails (essentials and for-you) persist their curation");
+    assert.match(PERSIST, /export async function persistCuration\(/);
+    assert.match(PERSIST, /sbUpsert\("picks"/);
+  });
+
+  test("likes, dislikes, bookmarks and response votes are stored with date-time", () => {
+    assert.match(PERSIST, /sbInsert\("pick_feedback"/);
+    assert.match(PERSIST, /sbInsert\("saved_picks"|persistSavedPick/);
+    assert.match(PERSIST, /sbInsert\("response_feedback"/);
+    assert.match(ACTIONS, /responseFeedbackAction/);
+  });
+});
+
+describe("one full journey, end to end, every link timestamped", () => {
+  test("login -> search area -> curation -> like/dislike/bookmark", async () => {
+    /* 1. session */
+    const acc = store.db().accounts.find((a) => a.userId === store.actingUserId())!;
+    const token = auth.startSession(acc.id);
+    const session = store.db().sessions.find((s) => s.token === token)!;
+    assert.ok(session && !Number.isNaN(Date.parse(session.createdAt)), "session stored with createdAt");
+
+    /* 2. search origin */
+    store.setSearchArea("area-hsr", 2);
+    assert.equal(store.searchOrigin(), "area");
+    assert.equal(store.searchAreaId(), "area-hsr");
+
+    /* 3. curation displayed */
+    const picks = await store.forYou();
+    assert.ok(picks.length > 0, "a curation was built for the area");
+
+    /* 4. feedback on it, each with its own timestamp */
+    store.recordFeedback(picks[0].id, "like", null);
+    store.recordFeedback(picks[1].id, "not_for_me", "too_far");
+    store.recordFeedback(picks[2].id, "save", null);
+    const fb = store.feedbackForTests();
+    assert.equal(fb.length, 3);
+    for (const f of fb) assert.ok(!Number.isNaN(Date.parse(f.at)), "every feedback row carries its date-time");
+    assert.equal(store.isLiked(picks[0].id), true);
+    assert.equal(store.isDisliked(picks[1].id), true);
+    assert.equal(store.isSavedPick(picks[2].id), true);
+  });
+});

@@ -21,6 +21,7 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 import { db } from "./store.ts";
 import * as store from "./store.ts";
 import { sendConfirmationEmail } from "./mail.ts";
+import * as persist from "./persist.ts";
 import * as rules from "./rules.ts";
 import type { Account, User } from "./types";
 
@@ -225,7 +226,15 @@ export function authenticateGoogle(email: string):
 
 export function startSession(accountId: string): string {
   const token = randomBytes(32).toString("hex");
-  db().sessions.push({ token, accountId, createdAt: new Date().toISOString() });
+  const createdAt = new Date().toISOString();
+  db().sessions.push({ token, accountId, createdAt });
+  /* PM 2026-12-16 (constitutional audit): the login/session is stored in
+     the database with its date-time, so the trace starts at "user logged
+     in at this moment". */
+  const account = db().accounts.find((a) => a.id === accountId);
+  if (account) {
+    persist.mirror(() => persist.persistSession(account.userId, token, createdAt));
+  }
   return token;
 }
 

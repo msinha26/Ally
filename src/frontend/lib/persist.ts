@@ -353,6 +353,53 @@ export async function persistUnsavedPick(userId: string, pickId: string): Promis
   );
 }
 
+/** PM 2026-12-16 (constitutional audit): the SESSION itself is stored -
+ *  "this was the session created on this date, user logged in then". */
+export async function persistSession(userId: string, token: string, createdAt: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbInsert("sessions", [{
+    user_id: mirrorUuid(userId),
+    token,
+    created_at: createdAt,
+  }]);
+}
+
+/** PM 2026-12-16 (constitutional audit): every "where" gesture is stored -
+ *  dropdown area / landmark / shared position - with the moment, so the
+ *  trace reads "user logged in, then searched this area". */
+export async function persistSearchEvent(
+  userId: string, origin: string, areaId: string | null, landmark: string | null, at: string,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbInsert("search_events", [{
+    user_id: mirrorUuid(userId),
+    origin,
+    area_id: areaId,
+    landmark,
+    created_at: at,
+  }]);
+}
+
+/** PM 2026-12-16 (constitutional audit): the CURATION that was displayed is
+ *  stored - the request row plus its pick rows - so the trace reads "this
+ *  was the curation which was displayed" before any like/dislike on it. */
+export async function persistCuration(
+  req: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
+  picks: Array<{ id: string; rank: number; name: string; reason: string }>,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("requests", [requestRow(req)], "id");
+  if (picks.length > 0) {
+    await sbUpsert("picks", picks.map((p) => ({
+      id: mirrorUuid(p.id),
+      request_id: mirrorUuid(req.id),
+      rank: p.rank,
+      name: p.name,
+      reason: p.reason,
+    })), "id");
+  }
+}
+
 /** PM 2026-12-16: a like/dislike on a local's reply, stored as
  *  user -> question(request) -> response(message) -> like/dislike + the
  *  moment it was given. */

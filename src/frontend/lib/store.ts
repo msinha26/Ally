@@ -1581,6 +1581,10 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
   me.searchLandmark = t.length > 0 ? t : null;
   me.searchOrigin = t.length > 0 ? "landmark" : null;
   me.searchAreaId = areaId;
+  /* Constitutional audit 2026-12-16: the "where" gesture is stored in the
+     database with its date-time. */
+  persist.mirror(() => persist.persistSearchEvent(
+    me.id, me.searchOrigin ?? "cleared", areaId, me.searchLandmark, nowIso()));
   refreshForYou();
 }
 
@@ -1592,6 +1596,8 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): void
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "position" : null;
   me.searchAreaId = areaId;
+  persist.mirror(() => persist.persistSearchEvent(
+    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso()));
   refreshForYou();
 }
 
@@ -1696,6 +1702,8 @@ export function setSearchArea(areaId: string | null, seq?: number): void {
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "area" : null;
   me.searchAreaId = areaId;
+  persist.mirror(() => persist.persistSearchEvent(
+    me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso()));
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */
@@ -1961,6 +1969,12 @@ export async function forYou(): Promise<Pick[]> {
      recommendations vanish"). Any failure falls back to the last good list. */
   try {
     await buildPicksAsync(req, 11 * 60);
+    /* Constitutional audit 2026-12-16: the curation that was DISPLAYED is
+       stored in the database (request + pick rows), so the trace reads
+       "this was the curation shown" before any like/dislike on it. */
+    if (req.picks.length > 0) {
+      persist.mirror(() => persist.persistCuration(req, req.picks));
+    }
   } catch (e) {
     console.warn(`home list ${req.id} rebuild failed, serving last good list -`,
       e instanceof Error ? e.message : String(e));
@@ -1998,6 +2012,12 @@ export async function essentials(): Promise<Pick[]> {
      recommendations vanish"). Any failure falls back to the last good list. */
   try {
     await buildPicksAsync(req, 11 * 60);
+    /* Constitutional audit 2026-12-16: the curation that was DISPLAYED is
+       stored in the database (request + pick rows), so the trace reads
+       "this was the curation shown" before any like/dislike on it. */
+    if (req.picks.length > 0) {
+      persist.mirror(() => persist.persistCuration(req, req.picks));
+    }
   } catch (e) {
     console.warn(`home list ${req.id} rebuild failed, serving last good list -`,
       e instanceof Error ? e.message : String(e));
