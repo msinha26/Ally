@@ -64,7 +64,9 @@ test("a rail READS what the one before it took - it never builds it", () => {
 
   const page = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
-  assert.ok(page.indexOf("await essentials()") < page.indexOf("await forYou()"),
+  const eAt = page.indexOf("essentials()");
+  const fAt = page.indexOf("forYou()");
+  assert.ok(eAt !== -1 && fAt !== -1 && eAt < fAt,
     "Home builds Essentials first, which is what makes the list there to read");
 });
 

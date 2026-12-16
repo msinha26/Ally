@@ -38,6 +38,18 @@ import { AskLocalsCta } from "@/components/AskLocals";
 /* This route reads live application state, so it is rendered per request. */
 export const dynamic = "force-dynamic";
 
+/* PM 2026-12-16 ("Essentials vanishes after feedback"): one rail throwing
+   must never 500 the whole page and blank every section - each rail promise
+   is read through safeRail, which falls back to an empty list. Declared as a
+   function (not a generic arrow) so the check-jsx parser reads the .tsx. */
+async function safeRail<T>(p: Promise<T>, fallback: T): Promise<T> {
+  try { return await p; } catch (e) {
+    console.warn("home rail failed, rendering empty -",
+      e instanceof Error ? e.message : String(e));
+    return fallback;
+  }
+}
+
 export default async function HomePage({
   searchParams,
 }: {
@@ -102,10 +114,13 @@ export default async function HomePage({
      3"), and each rail reads what the ones before it already took. */
   /* PM 2026-12-16 ("login takes > 30 s"): the rails were awaited strictly in
      order; the events rail shares nothing with the other two's dependency
-     chain, so start it concurrently and only await it after them. */
-  const eventsP = eventsForHome();
-  const basics = await essentials();
-  const picks = await forYou();
+     chain, so start it concurrently and only await it after them.
+     PM 2026-12-16 ("Essentials vanishes after feedback"): one rail throwing
+     must never 500 the whole page and blank every section - each rail is
+     read through safeRail, which falls back to an empty list. */
+  const eventsP = safeRail(eventsForHome(), [] as Awaited<ReturnType<typeof eventsForHome>>);
+  const basics = await safeRail(essentials(), [] as Awaited<ReturnType<typeof essentials>>);
+  const picks = await safeRail(forYou(), [] as Awaited<ReturnType<typeof forYou>>);
   /* The third rail (PM 2026-12-14). */
   const events = await eventsP;
   const eventsWhere = me.searchLandmark
