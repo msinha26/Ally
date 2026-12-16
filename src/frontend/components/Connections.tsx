@@ -161,8 +161,11 @@ function Row({
             <span className="meta" style={{ display: "block", marginTop: 4 }}>Connected as {detail}</span>
           )}
         </span>
+        {/* PM 2026-12-16: the pill says the connection's own words -
+            "Connected" when it is, "Pending" when it is not - not a
+            generic On/Off. */}
         <span className={connected ? "pill pill-safe" : "pill pill-neutral"}>
-          {connected ? "On" : "Off"}
+          {connected ? "Connected" : "Pending"}
         </span>
       </div>
 
