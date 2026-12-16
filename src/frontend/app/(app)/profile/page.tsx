@@ -17,8 +17,8 @@ import { Avatar } from "@/components/Trust";
 import { LanternIcon } from "@/components/Lantern";
 import { LearningRow } from "../me/Controls";
 import { VerifyBadge } from "@/components/VerifyBadge";
-import { savePrivateSummaryAction } from "@/lib/actions";
 import { languageLine } from "@/lib/format";
+import { PrivateSummaryForm } from "./PrivateSummaryForm";
 
 /* PM rule 2026-12-09, verbatim: "Language data is incorrect: remove
    (conversational), also fix why invalid language such as pa and bn is
@@ -96,27 +96,10 @@ export default async function ProfilePage({
         <div role="status" className="notice notice-info">Saved. Your profile shows the new details.</div>
       )}
 
-      {/* ---------- how Ally sees you, EDITED IN PLACE ---------- */}
-      <form action={savePrivateSummaryAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <div className="row">
-          <strong className="h2">How Ally sees you</strong>
-          <span className="pill pill-neutral">Private to you</span>
-        </div>
-        <textarea
-          name="summaryPrivate"
-          className="textarea"
-          style={{ minHeight: 140, fontSize: 15, lineHeight: 1.6 }}
-          defaultValue={p.summaryPrivate}
-          aria-label="How Ally sees you, editable"
-        />
-        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
-          <span className="muted" style={{ fontSize: 12 }}>
-            Type over anything that isn&apos;t you — the same way as the review screen. Nothing here
-            is shown to anyone.
-          </span>
-          <button type="submit" className="btn2" style={{ minWidth: 100 }}>Save</button>
-        </div>
-      </form>
+      {/* ---------- how Ally sees you, EDITED IN PLACE ----------
+          PM 2026-12-16: Save shows only once the textbox has been edited -
+          the client component tracks that and renders the button on dirty. */}
+      <PrivateSummaryForm summary={p.summaryPrivate} />
 
       {/* ---------- summary at a glance, and the edit that changes it ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
