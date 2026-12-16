@@ -355,12 +355,18 @@ export async function persistUnsavedPick(userId: string, pickId: string): Promis
 
 /** PM 2026-12-16: EVERY feedback is saved in the database - and a toggle-off
  *  deletes exactly that (user, pick, action) row, so the in-memory ledger
- *  and the database never disagree about what the person answered. */
-export async function persistPickFeedbackRemoval(userId: string, pickId: string, action: string): Promise<void> {
+ *  and the database never disagree about what the person answered. The
+ *  delete matches the pick by its id OR by the place-keyed id used when the
+ *  pick row was already gone at insert time (a rebuilt list renumbers ids). */
+export async function persistPickFeedbackRemoval(
+  userId: string, pickId: string, action: string, placeId?: string | null,
+): Promise<void> {
   if (!supabaseOn()) return;
+  const ids = [pickId, ...(placeId ? [`place:${placeId}`] : [])].map((x) => mirrorUuid(x));
   await sbDelete(
     "pick_feedback",
-    `user_id=eq.${mirrorUuid(userId)}&pick_id=eq.${mirrorUuid(pickId)}&action=eq.${encodeURIComponent(action)}`,
+    `user_id=eq.${mirrorUuid(userId)}&action=eq.${encodeURIComponent(action)}` +
+    `&or=(${ids.map((i) => `pick_id=eq.${i}`).join(",")})`,
   );
 }
 

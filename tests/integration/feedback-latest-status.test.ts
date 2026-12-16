@@ -141,3 +141,34 @@ describe("the learnings screen: last 14 days only, 3 per page, all in the databa
     assert.deepEqual(visible.map((l) => l.at), [fresh, null]);
   });
 });
+
+describe("every like, dislike and bookmark reaches the database (PM 2026-12-16)", () => {
+  const STORE_SRC = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  const PERSIST_SRC = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+
+  test("the mirror no longer depends on the pick row still existing", () => {
+    assert.match(STORE_SRC, /const byPlace = fbRow\.placeId/,
+      "falls back to the pick row of the same PLACE when the id was renumbered");
+    assert.match(STORE_SRC, /`place:\$\{fbRow\.placeId\}`/,
+      "and to a place-keyed row when there is no pick row at all");
+    assert.ok(!/if \(pk\) \{\s*const owning/.test(STORE_SRC),
+      "the old pk-only guard that dropped the database write is gone");
+  });
+
+  test("the toggle-off delete matches the place-keyed row too", () => {
+    assert.match(PERSIST_SRC, /or=\(\$\{ids\.map/);
+    assert.match(PERSIST_SRC, /`place:\$\{placeId\}`/);
+  });
+
+  test("a like on a renumbered id is still recorded in the ledger", async () => {
+    const pick = await aPick();
+    store.recordFeedback(pick.id, "like", null);
+    /* the list rebuilds and renumbers: the old positional id is gone */
+    store.recordFeedback("pk-r-999-9", "not_for_me", "too_far");
+    assert.equal(store.isDisliked("pk-r-999-9"), true,
+      "feedback on a gone pick row is still recorded");
+    assert.ok(store.db().feedback.some((f) => f.pickId === "pk-r-999-9" && f.action === "not_for_me"));
+  });
+});

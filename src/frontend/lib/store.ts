@@ -2070,7 +2070,12 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
      that answer, exactly like the bookmark's unsave. Matched by place too,
      so a renumbered list still toggles off. */
   if (action === "like" && isLiked(pickId)) {
-    const placeId = pk?.placeId ?? null;
+    /* The place comes from the row being removed when the pick row itself
+       is gone (a rebuilt list renumbers ids), so the database delete can
+       still match the place-keyed row. */
+    const removed = db().feedback.filter((f) =>
+      f.action === "like" && (f.pickId === pickId || f.placeId === pk?.placeId));
+    const placeId = pk?.placeId ?? removed[0]?.placeId ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "like" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     db().likedPickIds = db().likedPickIds.filter((x) => x !== pickId);
@@ -2080,15 +2085,17 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     dropItemStatusLearning(placeId);
     /* PM 2026-12-16: every feedback is saved in the database - the toggle-
        off deletes exactly that row there too. */
-    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "like"));
+    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "like", placeId));
     return;
   }
   if (action === "not_for_me" && isDisliked(pickId)) {
-    const placeId = pk?.placeId ?? null;
+    const removed = db().feedback.filter((f) =>
+      f.action === "not_for_me" && (f.pickId === pickId || f.placeId === pk?.placeId));
+    const placeId = pk?.placeId ?? removed[0]?.placeId ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     dropItemStatusLearning(placeId);
-    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "not_for_me"));
+    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "not_for_me", placeId));
     return;
   }
   /* The moment they pressed it, carried all the way to the database row
@@ -2096,35 +2103,49 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   const at = nowIso();
   db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at });
   /* For this question, this was suggested, and this is what the person did
-     with it — the PM's ledger. */
-  if (pk) {
-    const owning = db().requests.find((r) => r.picks.some((x) => x.id === pickId));
+     with it — the PM's ledger.
+
+     PM 2026-12-16: EVERY like, dislike and bookmark is stored in the
+     DATABASE, even when the pick row is already gone (a like rebuilds the
+     lists and renumbers the positional ids). The mirror then falls back to
+     the pick row of the same PLACE, and if there is none, to a place-keyed
+     synthetic row on the person's latest request - the feedback row is
+     never dropped on the floor. */
+  {
+    const uid = actingUserId();
+    const fbRow = db().feedback[0];
+    const byPlace = fbRow.placeId
+      ? db().requests.flatMap((r) => r.picks).find((p) => p.placeId === fbRow.placeId)
+      : undefined;
+    const effPick = pk ?? byPlace ?? null;
+    const effId = effPick?.id ?? (fbRow.placeId ? `place:${fbRow.placeId}` : pickId);
+    const owning = db().requests.find((r) => r.picks.some((x) => x.id === effId))
+      ?? (effPick ? db().requests.find((r) => r.picks.some((x) => x.id === effPick.id)) : undefined)
+      ?? db().requests.find((r) => r.userId === uid);
     if (owning) {
+      const pickRow = {
+        id: effId,
+        requestId: owning.id,
+        rank: effPick?.rank ?? 0,
+        name: effPick?.name ?? fbRow.placeId ?? pickId,
+        reason: effPick?.reason ?? "",
+      };
       /* requests.user_id references users(id), so the person's row goes
          first or the whole chain (requests -> picks -> pick_feedback)
          400s and the like is never recorded. */
-      const uid = actingUserId();
       persist.mirror(async () => {
         await mirrorUserRow(uid);
-        await persist.persistPickFeedback(
-          uid,
-          { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
-          action, reason, owning, at
-        );
+        await persist.persistPickFeedback(uid, pickRow, action, reason, owning, at);
         /* The bookmark rides to its own table too, one row per (user,
            pick): bookmarking another item never removes this one, and
            un-saving deletes only this row (2026-12-15). The request row
            carries the area, so the row reads "for this user, for this
            area, this curation, bookmarked at this time". */
         if (action === "save") {
-          await persist.persistSavedPick(
-            uid,
-            { id: pk.id, requestId: owning.id, rank: pk.rank, name: pk.name, reason: pk.reason },
-            owning, at,
-          );
+          await persist.persistSavedPick(uid, pickRow, owning, at);
         }
         if (action === "unsave") {
-          await persist.persistUnsavedPick(uid, pk.id);
+          await persist.persistUnsavedPick(uid, effId);
         }
       });
     }
