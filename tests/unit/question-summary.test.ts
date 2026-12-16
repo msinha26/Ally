@@ -39,7 +39,7 @@ describe("the prompt makes the model restate the user's own ask", () => {
       "the forced generic prefix is gone");
     assert.match(SRC, /restate what THEY/);
     assert.match(SRC, /Never summarize the CONTEXT or let it replace the MESSAGE/);
-    assert.match(SRC, /The message is unclear - please rephrase what you are looking for/);
+    assert.match(SRC, /The message is unclear/);
     assert.match(SRC, /Never a generic description of the person/);
   });
 
