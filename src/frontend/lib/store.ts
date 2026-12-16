@@ -1364,9 +1364,12 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): void
  *  claim they had picked it. */
 export function selectedAreaId(): string {
   const me = currentUser();
-  if (me.searchOrigin === "landmark" || me.searchOrigin === "position") return "";
-  /* The dropdown's own default: the person's home area if they have one,
-     else the FIRST area of the city's live list (2026-12-15). */
+  /* PM 2026-12-16 (reverses the 2026-12-14 display rule): whenever curation is
+     running for an area - by dropdown pick, landmark or shared position -
+     the dropdown SHOWS that area; it must not fall back to "Choose an area"
+     while the rails curate somewhere. Mutual exclusion still governs which
+     control is the origin (searchOrigin); it no longer blanks the control's
+     displayed value. */
   return me.searchAreaId ?? (me.homeAreaId || firstAreaId() || "");
 }
 

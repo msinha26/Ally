@@ -127,11 +127,10 @@ export function AreaSelect({
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        /* The position becomes the origin, so the dropdown's own pick is
-           cleared HERE as well as on the server - otherwise the sync guard
-           above would rightly keep it (PM 2026-12-14: after "Where I am
-           now" the dropdown defaults to not selected). */
-        setChosen("");
+        /* PM 2026-12-16: the dropdown is NOT cleared here any more - it
+           keeps showing the area being curated while the position resolves
+           (the server sends the resolved area as `current`, which the sync
+           effect applies). */
         const seq = nextSeq();
         startTransition(() => {
           void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude, seq);
@@ -261,12 +260,9 @@ export function AreaSelect({
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            /* PM 2026-12-14: "If user selects landmark, then current
-               location (if fetched) should be reset." Typing here makes
-               the landmark the live origin, so the dropdown goes back to
-               nothing chosen straight away - the server does the same
-               when the label saves. */
-            onInput={() => { if (chosen !== "") setChosen(""); }}
+            /* PM 2026-12-16: typing a landmark does not blank the
+               dropdown - it keeps showing the area being curated; the
+               server sends the landmark's resolved area as `current`. */
             style={{
               minHeight: 36, width: 200, fontSize: 12, borderRadius: 999,
               padding: "0 12px", borderColor: "var(--border)",

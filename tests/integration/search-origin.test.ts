@@ -84,8 +84,10 @@ describe("only one of the three says where, at any time", () => {
     assert.equal(store.selectedAreaId(), area.id, "a pick from the dropdown shows there");
 
     store.setSearchFromLandmark("near Koramangala 5th block", area.id);
-    assert.equal(store.selectedAreaId(), "", "a landmark is not a pick from the dropdown");
-    assert.equal(store.searchAreaId(), area.id, "but curation still has an area to run on");
+    /* PM 2026-12-16: the dropdown SHOWS the area being curated, even when a
+       landmark is the origin (reverses the 2026-12-14 display rule). */
+    assert.equal(store.selectedAreaId(), area.id, "the dropdown shows the curated area");
+    assert.equal(store.searchAreaId(), area.id, "and curation still has an area to run on");
   });
 
   test("the current location clears the landmark and the dropdown", () => {
@@ -95,7 +97,8 @@ describe("only one of the three says where, at any time", () => {
 
     store.setSearchFromPosition(areas.areaByName("Indiranagar")!.id);
     assert.equal(store.currentUser().searchLandmark, null, "the landmark box is emptied");
-    assert.equal(store.selectedAreaId(), "", "and the dropdown shows nothing chosen");
+    assert.equal(store.selectedAreaId(), areas.areaByName("Indiranagar")!.id,
+      "the dropdown shows the located area being curated (PM 2026-12-16)");
     assert.equal(store.searchOrigin(), "position");
   });
 
@@ -328,14 +331,14 @@ describe("the Curation dropdown defaults to the first area of the city (2026-12-
     const { areaId } = await store.resolveLandmark("near Koramangala 5th block");
     store.setSearchFromLandmark("near Koramangala 5th block", areaId);
     assert.equal(store.searchAreaId(), areaId, "curation runs on the landmark area");
-    assert.equal(store.selectedAreaId(), "", "the dropdown itself shows not-selected");
+    assert.equal(store.selectedAreaId(), areaId, "and the dropdown shows that area (PM 2026-12-16)");
   });
 
   test("a fetched position curates for the resolved area while the dropdown shows nothing chosen", () => {
     const area = areas.areaByName("Indiranagar")!;
     store.setSearchFromPosition(area.id);
     assert.equal(store.searchAreaId(), area.id, "curation runs on the located area");
-    assert.equal(store.selectedAreaId(), "");
+    assert.equal(store.selectedAreaId(), area.id, "and the dropdown shows it (PM 2026-12-16)");
     assert.equal(store.searchOrigin(), "position");
   });
 
@@ -399,10 +402,10 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
       "a controlled select falls back to the first option when its value has no option - the snap-back");
   });
 
-  test("but 'Where I am now' still clears the dropdown (PM 2026-12-14)", () => {
+  test("'Where I am now' does NOT blank the dropdown any more (PM 2026-12-16 reversed 12-14)", () => {
     const pos = SRC.slice(SRC.indexOf("getCurrentPosition"));
-    assert.match(pos.slice(0, pos.indexOf("setSearchAreaFromPositionAction")), /setChosen\(""\)/,
-      "the local pick is cleared when a position becomes the origin");
+    assert.ok(!pos.slice(0, pos.indexOf("setSearchAreaFromPositionAction")).includes('setChosen("")'),
+      "the local pick is kept while the position resolves; the server's resolved area wins via `current`");
   });
 
   test("the store keeps the picked area across the re-render", async () => {
@@ -476,7 +479,7 @@ describe("origin actions carry a sequence number - the last gesture wins (PM 202
     /* A genuinely newer gesture still wins. */
     store.setSearchFromPosition(b.id, 3);
     assert.equal(store.searchOrigin(), "position");
-    assert.equal(store.selectedAreaId(), "");
+    assert.equal(store.selectedAreaId(), b.id, "the dropdown shows the curated area, not a placeholder");
     assert.equal(store.searchAreaId(), b.id);
     /* Stale landmark clear cannot clobber a pick either. */
     store.setSearchArea(a.id, 4);
