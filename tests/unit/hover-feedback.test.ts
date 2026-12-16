@@ -29,6 +29,20 @@ describe("like and dislike appear on hover, and stay once given", () => {
     assert.ok(TRUST.includes('className={`hover-reveal${answered ? " is-answered" : ""}`}'));
   });
 
+  test("pressed: only the thumb glyph is coloured, never the circle around it", () => {
+    /* PM 2026-12-16: "Only the area within the thumbs up and down must be
+       colored. NOT THE CIRCLE OUTSIDE IT." The pressed button keeps a
+       transparent background; the colour lands on the SVG fill only. */
+    assert.match(TRUST, /background: "transparent",/,
+      "the button background never fills");
+    assert.ok(!/background: isUp \?/.test(TRUST) && !/background: isDown \?/.test(TRUST),
+      "no pressed state fills the button");
+    assert.match(TRUST, /fill=\{isUp \? "currentColor" : "none"\}/, "the like glyph fills when pressed");
+    assert.match(TRUST, /fill=\{isDown \? "currentColor" : "none"\}/, "the dislike glyph fills when pressed");
+    assert.match(TRUST, /color: isUp \? "var\(--lantern-ink\)" : "var\(--ink-muted\)"/);
+    assert.match(TRUST, /color: isDown \? "var\(--danger\)" : "var\(--ink-muted\)"/);
+  });
+
   test("the card itself is the hover host", () => {
     assert.ok(/hover-host/.test(TRUST), "the whole card reveals, not just a corner of it");
   });

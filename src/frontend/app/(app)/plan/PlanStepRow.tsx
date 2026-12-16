@@ -55,6 +55,9 @@ export function PlanStepRow({ step }: { step: Step }) {
             left edge of the row. Slid right it is done (green, stamped
             with the completion date); slid back it is to do again. The
             submit carries the opposite status, so one tap flips it. */}
+        {/* PM 2026-12-16: DONE IS FINAL — once slid done the switch locks (the
+            store refuses the slide-back too), and the row says so: to repeat
+            the item the person adds a new one. */}
         <form action={planStepAction} style={{ display: "flex", alignItems: "center", paddingLeft: 12 }}>
           <input type="hidden" name="stepId" value={step.id} />
           <input type="hidden" name="status" value={isDone ? "todo" : "done"} />
@@ -62,13 +65,15 @@ export function PlanStepRow({ step }: { step: Step }) {
             type="submit"
             role="switch"
             aria-checked={isDone}
-            aria-label={isDone ? `Mark "${step.title}" as not done` : `Mark "${step.title}" as done`}
-            title={isDone ? "Slide to mark not done" : "Slide to mark done"}
+            disabled={isDone}
+            aria-label={isDone ? `"${step.title}" is done — done is final` : `Mark "${step.title}" as done`}
+            title={isDone ? "Done is final — to repeat it, add a new item" : "Slide to mark done"}
             style={{
               position: "relative", width: 44, height: 24, borderRadius: 999, flex: "0 0 auto",
               border: "1px solid " + (isDone ? "var(--done-line)" : "var(--border)"),
               background: isDone ? "var(--done-line)" : "var(--accent-soft)",
-              cursor: "pointer", padding: 0, transition: "background 120ms ease",
+              cursor: isDone ? "default" : "pointer", padding: 0, transition: "background 120ms ease",
+              opacity: isDone ? 0.85 : 1,
             }}
           >
             <span
@@ -110,6 +115,13 @@ export function PlanStepRow({ step }: { step: Step }) {
               {step.targetDate && !isDone && <> · by {dayMonth(step.targetDate)}</>}
               {isDone && step.completedAt && <> · done {dayMonth(step.completedAt.slice(0, 10))}</>}
             </span>
+            {/* PM 2026-12-16: the person is told at the moment it is done that
+                done cannot be undone — a new item is the way to repeat it. */}
+            {isDone && (
+              <span style={{ display: "block", fontSize: 12, color: "var(--ink-muted)" }}>
+                Done is final. To repeat it, add a new item below.
+              </span>
+            )}
             {step.hint && !isDone && (
               <span style={{ display: "block", fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
             )}

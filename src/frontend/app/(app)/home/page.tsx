@@ -272,7 +272,7 @@ export default async function HomePage({
                   "Events". */}
               <strong className="h2" style={{ fontSize: 15 }}>You might like to explore these</strong>
               <span className="muted" style={{ fontSize: 12 }}>in {areaName}</span>
-              <Link href="/settings" style={{ fontSize: 12 }}>What Ally knows</Link>
+              {/* PM 2026-12-16: the "What Ally knows" hyperlink is removed. */}
             </div>
 
             {/* PM 2026-12-07: "Thos subtext and link needs to be remove -->
@@ -370,7 +370,10 @@ export default async function HomePage({
               column is where Ally says where you are up to. It also never
               renders bare: the person has already said they haven't found a
               place, so the card always says what they can do, in the city
-              itself if the area list hasn't loaded yet. */}
+              itself if the area list hasn't loaded yet.
+              PM 2026-12-16, confirmed: when the area step is set DONE the
+              person HAS a place, so this section is correctly hidden - the
+              vanish after visiting other tabs was that, not a bug. */}
           {!p.hasPlace && p.stayLength !== "short" && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
               <strong className="h2" style={{ fontSize: 15 }}>Looking for a place?</strong>

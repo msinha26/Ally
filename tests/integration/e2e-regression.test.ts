@@ -146,9 +146,11 @@ async function scenarioPlan() {
   store.renamePlanStep(step!.id, "Dance class - drop-in");
   row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === step!.id);
   check("rename shows in the view", row?.title === "Dance class - drop-in");
-  store.setPlanStep(step!.id, "todo");
+  /* PM 2026-12-16: done is FINAL - sliding back is refused, a new item is
+     the way to repeat it. */
+  const back = store.setPlanStep(step!.id, "todo");
   row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === step!.id);
-  check("slide back clears completedAt", row?.completedAt === null);
+  check("done is final: slide-back refused, status and completedAt stay", back.note !== null && row?.status === "done" && !!row.completedAt);
 }
 
 /* ---- 8. reports: satisfaction email + score; rhythm follow-up email; no seeded chats ---- */

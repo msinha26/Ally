@@ -3648,9 +3648,16 @@ export function movePlanStepToGroup(stepId: string, group: string): boolean {
 export function setPlanStep(stepId: string, status: PlanStep["status"]): { note: string | null } {
   const s = db().planSteps.find((x) => x.id === stepId);
   if (!s) return { note: null };
+  /* PM 2026-12-16: DONE IS FINAL. Once a step is done it cannot be slid
+     back - the person adds a new item instead. Only "done" locks; todo and
+     skipped rows can still be changed. The caller tells the person this
+     when they mark it done. */
+  if (s.status === "done" && status !== "done") {
+    return { note: "Done is final. To do it again, add a new item." };
+  }
   s.status = status;
-  /* Sliding a row to done stamps the completion moment; sliding it back
-     clears it. The date is the person's own action, never Ally's. */
+  /* Sliding a row to done stamps the completion moment. The date is the
+     person's own action, never Ally's. */
   s.completedAt = status === "done" ? nowIso() : null;
 
   /* A re-rank always carries a user-visible reason. A silent reorder is a bug

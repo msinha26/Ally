@@ -205,9 +205,11 @@ async function j9() {
   const total = store.planView().progress.total;
   store.removePlanStep(first.id);
   check("delete hides the row", store.planView().progress.total === total - 1);
-  store.setPlanStep(custom!.id, "todo");
+  /* PM 2026-12-16: done is FINAL - the slide-back is refused and the row
+     keeps its done status and completion date. */
+  const back = store.setPlanStep(custom!.id, "todo");
   row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === custom!.id);
-  check("slide back clears completedAt", row?.completedAt === null);
+  check("done is final: slide-back refused, completedAt stays", back.note !== null && row?.status === "done" && !!row.completedAt);
 }
 
 /* J10 — reports: day count, satisfaction email + score, no seeded chats */

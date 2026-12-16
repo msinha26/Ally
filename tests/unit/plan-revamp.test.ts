@@ -86,15 +86,23 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
 });
 
 describe("the store stamps the completion date and honours renames", () => {
-  test("sliding to done records completedAt; sliding back clears it", () => {
+  test("sliding to done records completedAt; done is FINAL and cannot be slid back", () => {
     const s = stableStep();
     store.setPlanStep(s.id, "done");
     let row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === s.id);
     assert.equal(row?.status, "done");
     assert.ok(row?.completedAt, "completedAt is stamped when done");
-    store.setPlanStep(s.id, "todo");
+    /* PM 2026-12-16: once done, the step locks — a new item is the way to
+       repeat it, and the caller is told so. */
+    const back = store.setPlanStep(s.id, "todo");
+    assert.match(back.note ?? "", /final/i, "sliding back is refused with the reason");
     row = store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === s.id);
-    assert.equal(row?.completedAt, null, "completedAt clears when slid back");
+    assert.equal(row?.status, "done", "the status stays done");
+    assert.ok(row?.completedAt, "completedAt is NOT cleared");
+    /* a todo row can still be changed freely */
+    const s2 = stableStep();
+    store.setPlanStep(s2.id, "skipped");
+    assert.equal(store.planView().groups.flatMap((g) => g.steps).find((x) => x.id === s2.id)?.status, "skipped");
   });
 
   test("renaming changes the title in the view; empty rename is ignored", () => {

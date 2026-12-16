@@ -220,32 +220,30 @@ export function FeedbackButtons(
   }, [liked, disliked]);
   const answered = pressed !== null;
   /* PM 2026-12-15: thumbs are BORDER-ONLY until pressed, exactly like the
-     bookmark icon - unpressed, an outline in muted ink; pressed, the
-     button FILLS with that thumb's colour (lantern ink for like, danger
-     red for dislike) and the icon goes white. So the selected thumb is
-     unmistakable and the two are never the same colour, and each card
-     keeps its own state: liking item 1 never clears item 3's like. The
-     buttons are NOT disabled once answered - the person may switch from
-     like to dislike on the same item (the store clears the other answer
-     on that item only). */
+     bookmark icon - unpressed, an outline in muted ink.
+     PM 2026-12-16: pressed, ONLY THE THUMB GLYPH is coloured (lantern ink
+     for like, danger red for dislike) - the circle around it is NOT filled,
+     so the selected thumb is unmistakable and the two are never the same
+     colour. Each card keeps its own state: liking item 1 never clears item
+     3's like. The buttons are NOT disabled once answered - the person may
+     switch from like to dislike on the same item (the store clears the
+     other answer on that item only). */
   const base = {
     font: "inherit" as const, minHeight: 26, minWidth: 30, padding: "3px 0",
     display: "inline-flex" as const, alignItems: "center", justifyContent: "center",
-    borderRadius: 999, cursor: "pointer",
+    borderRadius: 999, cursor: "pointer", background: "transparent",
   };
   const isUp = pressed === "like";
   const isDown = pressed === "dislike";
   const upStyle = {
     ...base,
     border: `1px solid ${isUp ? "var(--lantern-ink)" : "var(--border)"}`,
-    background: isUp ? "var(--lantern-ink)" : "transparent",
-    color: isUp ? "#fff" : "var(--ink-muted)",
+    color: isUp ? "var(--lantern-ink)" : "var(--ink-muted)",
   };
   const downStyle = {
     ...base,
     border: `1px solid ${isDown ? "var(--danger)" : "var(--border)"}`,
-    background: isDown ? "var(--danger)" : "transparent",
-    color: isDown ? "#fff" : "var(--ink-muted)",
+    color: isDown ? "var(--danger)" : "var(--ink-muted)",
   };
   return (
     <span
@@ -265,7 +263,9 @@ export function FeedbackButtons(
              exactly like the bookmark toggle. */
           onClick={() => setPressed(pressed === "like" ? null : "like")}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          {/* PM 2026-12-16: pressed, the glyph itself fills with the thumb's
+              colour; the circle around it stays unfilled. */}
+          <svg width="14" height="14" viewBox="0 0 24 24" fill={isUp ? "currentColor" : "none"} stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z" />
             <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
@@ -284,7 +284,7 @@ export function FeedbackButtons(
           style={downStyle}
           onClick={() => setPressed(pressed === "dislike" ? null : "dislike")}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          <svg width="14" height="14" viewBox="0 0 24 24" fill={isDown ? "currentColor" : "none"} stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z" />
             <path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" />

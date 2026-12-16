@@ -145,18 +145,22 @@ test("bookmarks are mirrored to saved_picks with the click's own time, one row p
   assert.match(storeSrc, /if \(action === "unsave"\) \{\s*await persist\.persistUnsavedPick\(/);
 });
 
-test("thumbs are border-only until pressed, then filled - like the bookmark (PM 2026-12-15)", () => {
+test("thumbs are border-only; pressed, only the glyph fills - not the circle (PM 2026-12-15/16)", () => {
   const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  /* Unpressed: transparent background, plain border, muted ink. */
-  assert.match(bare, /background: isUp \? "var\(--lantern-ink\)" : "transparent"/);
-  assert.match(bare, /background: isDown \? "var\(--danger\)" : "transparent"/);
+  /* The button background NEVER fills - the circle outside the thumb stays
+     uncoloured even when pressed. */
+  assert.match(bare, /background: "transparent",/);
+  assert.ok(!/background: isUp \?/.test(bare) && !/background: isDown \?/.test(bare));
+  /* The colour lands on the SVG glyph only. */
+  assert.match(bare, /fill=\{isUp \? "currentColor" : "none"\}/);
+  assert.match(bare, /fill=\{isDown \? "currentColor" : "none"\}/);
+  assert.match(bare, /color: isUp \? "var\(--lantern-ink\)" : "var\(--ink-muted\)"/);
+  assert.match(bare, /color: isDown \? "var\(--danger\)" : "var\(--ink-muted\)"/);
   assert.match(bare, /border: `1px solid \$\{isUp \? "var\(--lantern-ink\)" : "var\(--border\)"\}`/);
   assert.match(bare, /border: `1px solid \$\{isDown \? "var\(--danger\)" : "var\(--border\)"\}`/);
   /* The two are never the same colour, and a pressed thumb is never disabled
      (the person may switch like <-> dislike on the SAME item). */
   assert.ok(!/disabled=\{answered\}/.test(bare), "switching on the same item must stay possible");
-  assert.ok(bare.includes('color: isUp ? "#fff" : "var(--ink-muted)"'), "pressed like fills white on lantern ink");
-  assert.ok(bare.includes('color: isDown ? "#fff" : "var(--ink-muted)"'), "pressed dislike fills white on danger");
 });
 
 /* PM report 2026-12-15 (second pass): like/dislike/bookmark state must
@@ -208,7 +212,7 @@ test("thumbs and bookmark fill the INSTANT they are clicked, before the server a
   assert.match(bare, /onClick=\{\(\) => setPressed\(pressed === "dislike" \? null : "dislike"\)\}/);
   /* The style reads the LOCAL pressed state, not the prop. */
   assert.match(bare, /const isUp = pressed === "like"/);
-  assert.match(bare, /background: isUp \? "var\(--lantern-ink\)" : "transparent"/);
+  assert.match(bare, /fill=\{isUp \? "currentColor" : "none"\}/);
   /* Bookmark likewise. */
   assert.match(bare, /const \[on, setOn\] = useState\(saved\)/);
   assert.match(bare, /onClick=\{\(\) => setOn\(\(v\) => !v\)\}/);
