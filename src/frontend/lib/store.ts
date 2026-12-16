@@ -908,6 +908,23 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
      so it never reaches the ranker (R-13, constitution 6). */
   const alreadyShown = new Set(req.excludePlaceIds ?? []);
   candidates = candidates.filter((c) => !alreadyShown.has(c.id));
+  /* HEALTH IS ESSENTIAL, NEVER EXPLORE. PM 2026-12-16: "Hospitals, clinics,
+     health related stores, mental health related centers are essentials -
+     why are they listed under explore?" The explore rail widens by taste
+     (and niche kinds like "store"/"community centre"), so a health place
+     CAN be returned by that call; its own types still say hospital/doctor/
+     pharmacy/medical_lab, which map to ESSENTIAL categories. A place belongs
+     to ONE rail, and that is decided by what the place IS, in code - so a
+     non-essential request drops every candidate that maps to an essential
+     category. A request that itself asks for essentials (the Essentials
+     rail, or a typed "dentist near me") is untouched. */
+  const asksEssential = asked.some((c) => (rules.ESSENTIAL_CATEGORIES as readonly string[]).includes(c));
+  if (!asksEssential) {
+    const essentialSet = new Set(rules.ESSENTIAL_CATEGORIES);
+    candidates = candidates.filter(
+      (c) => !allyCategoriesOf(c.categories ?? []).some((cat) => essentialSet.has(cat)),
+    );
+  }
 
   /* Everything the client returned, so nothing outside it can be shown. */
   db().candidateIds[req.id] = candidates.map((c) => c.id);

@@ -50,6 +50,13 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   bookshop: ["book_store"],
   grocery: ["grocery_store", "supermarket"],
   pharmacy: ["pharmacy"],
+  /* PM 2026-12-16: health - "hospitals, clinics, health related stores,
+     mental health related centers" - is ESSENTIAL ("provides health,
+     treatment, cure and physical/mental well being"). Dentist had no word in
+     the vocabulary; mental-health centers arrive typed as doctor or
+     medical_lab and so map to clinic below. "dentist" is a valid type in
+     both Places API generations (checked like the rest). */
+  dentist: ["dentist"],
   salon: ["hair_salon", "beauty_salon"],
   transport: ["transit_station"],
   /* PM 2026-12-14, naming the two lists outright: essentials are

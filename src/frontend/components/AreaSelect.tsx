@@ -165,6 +165,11 @@ export function AreaSelect({
       setProblem("This browser can't share a location.");
       return;
     }
+    /* The seq is stamped at the CLICK, not when the position arrives: a
+       slow geolocation resolving after a dropdown pick would otherwise
+       carry a NEWER seq and steal the origin, snapping the dropdown back
+       to "Choose an area" (PM report 2026-12-16, Peda Pulipaka). */
+    const seq = nextSeq();
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         /* The position becomes the origin, so the dropdown's own pick is
@@ -172,7 +177,6 @@ export function AreaSelect({
            I am now" the dropdown shows "Choose an area". */
         setChosen("");
         forgetPick();
-        const seq = nextSeq();
         startTransition(() => {
           void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude, seq);
         });

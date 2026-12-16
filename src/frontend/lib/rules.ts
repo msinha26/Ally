@@ -88,7 +88,7 @@ export const ESSENTIAL_CATEGORIES = [
   "school", "college",
   "grocery",
   "clothing",
-  "pharmacy", "clinic", "hospital", "physio",
+  "pharmacy", "clinic", "hospital", "physio", "dentist",
   "gym", "park",
 ];
 
