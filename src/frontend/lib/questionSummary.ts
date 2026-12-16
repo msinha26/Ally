@@ -31,8 +31,8 @@ export async function summarizeQuestion(question: string, context?: { city: stri
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
   if (!apiKey) return fallbackSummary(text);
   const ctx = context
-    ? ` Context: they are settling in ${context.city}` +
-      (context.personality ? `; their personality reads as ${context.personality}` : "") + "."
+    ? `\nCONTEXT (background only - never summarize this): settling in ${context.city}` +
+      (context.personality ? `; personality ${context.personality}` : "") + "."
     : "";
   try {
     const doFetch = fetcherForTests ?? fetch;
@@ -50,11 +50,18 @@ export async function summarizeQuestion(question: string, context?: { city: stri
           {
             role: "system",
             content:
-              "Summarize what a newcomer to a city is looking for in ONE short plain sentence " +
-              "(max 25 words), starting with 'A newcomer is looking for'. No emoji, no quotes, " +
-              "no advice - just the ask.",
+              "The user message has two parts: MESSAGE (the newcomer's own typed or spoken " +
+              "words) and CONTEXT (background). Summarize ONLY the MESSAGE: restate what THEY " +
+              "are asking for in ONE short plain sentence (max 25 words), in your plain words - " +
+              "e.g. MESSAGE \"hey anyone up for grocery shopping this weekend??\" becomes " +
+              "\"someone to go grocery shopping with this weekend\". Never a generic description " +
+              "of the person, never a persona summary, never advice, no emoji, no quotes. " +
+              "Never summarize the CONTEXT or let it replace the MESSAGE. If the MESSAGE is a " +
+              "question, restate the question itself. If the MESSAGE is unclear or meaningless " +
+              "(test input like \"ABC ABC\"), say exactly: \"The message is unclear - please " +
+              "rephrase what you are looking for.\"",
           },
-          { role: "user", content: text + ctx },
+          { role: "user", content: `MESSAGE: "${text}"${ctx}` },
         ],
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -62,7 +69,10 @@ export async function summarizeQuestion(question: string, context?: { city: stri
     if (!res.ok) throw new Error(`mistral ${res.status}`);
     const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
     const out = (data.choices?.[0]?.message?.content ?? "").trim().replace(/\s+/g, " ");
-    return out || fallbackSummary(text);
+    /* A rambling reply is capped, never shown whole (PM 2026-12-16: the
+       summary must be the user's ask, short and plain). */
+    const capped = out.length > 160 ? `${out.slice(0, 157)}…` : out;
+    return capped || fallbackSummary(text);
   } catch {
     return fallbackSummary(text);
   }
