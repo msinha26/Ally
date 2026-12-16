@@ -69,7 +69,10 @@ export interface Landmark {
 export interface PrivateAttributes {
   userId: string;
   gender: "woman" | "man" | "other" | "undisclosed";
-  ageBand: "18_24" | "25_34" | "35_44" | "45_plus";
+  /* Null until the person answers the age-group question (or an ID check
+     reads it off a document): a default band would be an invented answer
+     shown as theirs on the Profile screen (PM bug report, 2026-12). */
+  ageBand: "18_24" | "25_34" | "35_44" | "45_plus" | null;
   /* Optional because the seeded rows and the default row predate it. The
      person's own answer in onboarding fills it (PM request 2026-12-03):
      "Single or married?" used to reach only the summary's prose. */

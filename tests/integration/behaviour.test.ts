@@ -755,10 +755,15 @@ describe("helper impact reveals no individual (R-32)", () => {
 /* ------------------------------------------------------------------- me --- */
 
 describe("How Ally sees you (R-07)", () => {
-  test("gender and age appear in the owner's own view", async () => {
+  test("gender and age appear in the owner's own view once answered", async () => {
     const m = store.meView();
     assert.ok(m.privateAttributes.gender);
-    assert.ok(m.privateAttributes.ageBand);
+    /* No invented band: until the age-group question is answered the row is
+       null and the Profile screen says "not set" - a default band would be
+       an answer the person never gave, shown as theirs (PM bug report). */
+    assert.equal(m.privateAttributes.ageBand, null);
+    store.applyOnboardingAnswers({ age_band: "25 to 34" } as never, "");
+    assert.equal(store.meView().privateAttributes.ageBand, "25_34");
   });
 
   test("and in NO other person's view", async () => {
@@ -1943,8 +1948,10 @@ describe("the ID verification check reads the name and the date of birth (R-06)"
   const DOB_27 = "1999-06-15";
 
   test("a submission carries the document's name and DOB, and a mismatch is named", () => {
-    /* 1980 puts the person in 45_plus, where the seeded profile (25_34) is
-       not — so BOTH halves of the check, name and age, are seen to mismatch. */
+    /* 1980 puts the person in 45_plus, where the profile's own answer
+       (25_34, set here the way onboarding sets it) is not — so BOTH halves
+       of the check, name and age, are seen to mismatch. */
+    store.applyOnboardingAnswers({ age_band: "25 to 34" } as never, "");
     store.submitVerification(
       { type: "image/png", size: 1024 },
       { name: "Meha A Sinha", dob: "1980-01-01" }

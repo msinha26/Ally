@@ -1352,13 +1352,13 @@ export function initialsFor(displayName: string): string {
     agree. */
 export function idMismatchLine(
   id: { name: string; dob: string },
-  profile: { displayName: string; ageBand: string }
+  profile: { displayName: string; ageBand: string | null }
 ): string {
   const band = ageBandFromDob(id.dob);
   const bits: string[] = [];
   if (id.name.trim() !== profile.displayName.trim())
     bits.push(`ID name "${id.name.trim()}" differs from the profile name "${profile.displayName}"`);
-  if (band && band !== profile.ageBand)
+  if (band && profile.ageBand && band !== profile.ageBand)
     bits.push(`ID age group ${band} differs from the profile's ${profile.ageBand}`);
   return bits.join("; ");
 }

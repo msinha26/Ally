@@ -187,7 +187,7 @@ export default async function ProfilePage({
             this row is the person's own view of their own answer. */}
         <Row label="Single or married" value={MARITAL[m.privateAttributes.maritalStatus ?? "undisclosed"]} />
         <Row label="Gender" value={GENDER[m.privateAttributes.gender]} />
-        <Row label="Age group" value={AGE[m.privateAttributes.ageBand]} />
+        <Row label="Age group" value={m.privateAttributes.ageBand ? AGE[m.privateAttributes.ageBand] : "not set"} />
       </div>
 
       {/* ---------- likes and dislikes ---------- */}

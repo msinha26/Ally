@@ -385,7 +385,7 @@ export function provisionUser(userId: string, email: string): void {
 
   if (!d.privateAttributes.some((p) => p.userId === userId)) {
     /* Undisclosed until the person says otherwise. Never shown to anyone. */
-    d.privateAttributes.push({ userId, gender: "undisclosed", ageBand: "25_34" });
+    d.privateAttributes.push({ userId, gender: "undisclosed", ageBand: null });
   }
 
   if (!d.connections.some((c) => c.userId === userId)) {
@@ -3593,7 +3593,7 @@ export function meView() {
   const me = currentUser();
   const p = profile();
   const priv = db().privateAttributes.find((x) => x.userId === me.id)
-    ?? { userId: me.id, gender: "undisclosed" as const, ageBand: "25_34" as const };
+    ?? { userId: me.id, gender: "undisclosed" as const, ageBand: null };
   const hs = db().helperSettings.find((h) => h.userId === me.id) ?? null;
   const ck = db().checkins.find((c) => c.userId === me.id)!;
 
@@ -4067,15 +4067,30 @@ export function applyOnboardingAnswers(
   if (answers.marital_status === "Single" || answers.marital_status === "Married") {
     let priv = db().privateAttributes.find((x) => x.userId === p.userId);
     if (!priv) {
-      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: "25_34" as const };
+      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: null };
       db().privateAttributes.push(priv);
     }
     priv.maritalStatus = answers.marital_status === "Single" ? "single" : "married";
   }
+  /* Age group: same treatment as gender - the person's own choice answer,
+     validated against the question's options, never coerced. "Prefer not
+     to say"/a skip stores nothing, so the row stays null and the Profile
+     screen says "not set" rather than showing a band nobody chose. */
+  const AGE_BAND_CODE: Record<string, "18_24" | "25_34" | "35_44" | "45_plus"> = {
+    "18 to 24": "18_24", "25 to 34": "25_34", "35 to 44": "35_44", "45 or over": "45_plus",
+  };
+  if (answers.age_band && AGE_BAND_CODE[answers.age_band]) {
+    let priv = db().privateAttributes.find((x) => x.userId === p.userId);
+    if (!priv) {
+      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: null };
+      db().privateAttributes.push(priv);
+    }
+    priv.ageBand = AGE_BAND_CODE[answers.age_band];
+  }
   if (answers.gender === "Woman" || answers.gender === "Man" || answers.gender === "Other") {
     let priv = db().privateAttributes.find((x) => x.userId === p.userId);
     if (!priv) {
-      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: "25_34" as const };
+      priv = { userId: p.userId, gender: "undisclosed" as const, ageBand: null };
       db().privateAttributes.push(priv);
     }
     priv.gender = answers.gender === "Woman" ? "woman" : answers.gender === "Man" ? "man" : "other";
