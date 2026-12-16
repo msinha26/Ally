@@ -38,7 +38,7 @@ import {
 } from "./integrations/index.ts";
 import type {
   Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, CityPlanContentRecord, CityPlanItem, ConfirmToken, Confidence, ConnectionKey, Connections,
-  ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
+  ContentGroup, ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
   ChatDraft, ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
@@ -1989,6 +1989,38 @@ async function mirrorUserRow(uid: string): Promise<void> {
   });
 }
 
+/* ONE ROW PER ITEM, LATEST STATUS ONLY (PM 2026-12-16): liking, disliking,
+   re-liking, re-disliking the same place shows a single line - the latest
+   answer with the date and time it was given - not one row per press. Any
+   previous like/dislike learning for the same place is replaced here. */
+function recordItemStatusLearning(
+  kind: "like" | "dislike", placeId: string | null, name: string | null, at: string,
+): void {
+  const d = db();
+  const uid = actingUserId();
+  if (placeId) {
+    d.learnings = d.learnings.filter((l) =>
+      !(l.userId === uid && l.source === "feedback" && l.itemStatus && l.placeId === placeId));
+  }
+  const statement = name
+    ? (kind === "like" ? `Liked ${name}` : `Disliked ${name}`)
+    : (kind === "like" ? "Liked a suggestion" : "Turned down a suggestion");
+  d.learnings.unshift({
+    id: id("l"), userId: uid, statement, source: "feedback",
+    removedByUser: false, at, itemStatus: kind, placeId,
+  });
+}
+
+/* The toggle-off clears the answer, so the item's status row goes too -
+   the list shows the LATEST status, and no status is the latest when the
+   thumb was un-pressed (PM 2026-12-16). */
+function dropItemStatusLearning(placeId: string | null): void {
+  if (!placeId) return;
+  const uid = actingUserId();
+  db().learnings = db().learnings.filter((l) =>
+    !(l.userId === uid && l.source === "feedback" && l.itemStatus && l.placeId === placeId));
+}
+
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
@@ -2002,12 +2034,14 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     if (placeId != null) {
       db().likedSnapshots = db().likedSnapshots.filter((s) => s.placeId !== placeId);
     }
+    dropItemStatusLearning(placeId);
     return;
   }
   if (action === "not_for_me" && isDisliked(pickId)) {
     const placeId = pk?.placeId ?? null;
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
+    dropItemStatusLearning(placeId);
     return;
   }
   /* The moment they pressed it, carried all the way to the database row
@@ -2067,10 +2101,17 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       too_costly: "Finds places too expensive",
       other: "Turned down a suggestion",
     };
-    db().learnings.unshift({
-      id: id("l"), userId: actingUserId(),
-      statement: text[reason] ?? text.other, source: "feedback", removedByUser: false,
-    });
+    const statement = text[reason] ?? text.other;
+    /* The reason line is a PREFERENCE, so it is written once per reason,
+       not once per press (PM 2026-12-16: no repeated rows). */
+    if (!db().learnings.some((l) =>
+      l.userId === actingUserId() && l.source === "feedback" && !l.itemStatus && l.statement === statement)) {
+      db().learnings.unshift({
+        id: id("l"), userId: actingUserId(),
+        statement, source: "feedback", removedByUser: false, at,
+      });
+    }
+    recordItemStatusLearning("dislike", pk?.placeId ?? null, pk?.name ?? null, at);
   }
   if (action === "like") {
     /* THE LIKE IS KEPT WHETHER OR NOT THE PICK IS STILL THERE.
@@ -2096,10 +2137,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     refreshForYou();
     /* The learning needs the place's NAME, which only the row carries. */
     if (pk) {
-      db().learnings.unshift({
-        id: id("l"), userId: actingUserId(),
-        statement: `Liked ${pk.name}`, source: "feedback", removedByUser: false,
-      });
+      recordItemStatusLearning("like", pk.placeId, pk.name, at);
     }
   }
 
@@ -3539,6 +3577,28 @@ export function removePlanStep(stepId: string): boolean {
   const s = db().planSteps.find((x) => x.id === stepId && x.userId === actingUserId());
   if (!s) return false;
   s.removedAt = nowIso();
+  return true;
+}
+
+/** The plan's own section keys, in the plan's own display order. */
+export const PLAN_GROUPS: ContentGroup[] = [
+  "area", "home", "essentials", "everyday", "leisure", "transport", "formalities",
+];
+
+/** A step dragged onto another section (PM 2026-12-16: "any plan item can
+ *  be dragged up to any of the sections and placed"). The item lands at
+ *  the END of the section it was dropped on; only the person's own steps
+ *  move, and only into one of the plan's real sections - anything else is
+ *  refused, so a bad drop cannot invent a section or move someone else's. */
+export function movePlanStepToGroup(stepId: string, group: string): boolean {
+  const g = (PLAN_GROUPS as string[]).includes(group) ? (group as ContentGroup) : null;
+  if (!g) return false;
+  const d = db();
+  const s = d.planSteps.find((x) => x.id === stepId && x.userId === actingUserId() && !x.removedAt);
+  if (!s || s.group === g) return false;
+  const inGroup = d.planSteps.filter((x) => x.userId === actingUserId() && !x.removedAt && x.group === g);
+  s.group = g;
+  s.position = inGroup.reduce((m, x) => Math.max(m, x.position), 0) + 1;
   return true;
 }
 

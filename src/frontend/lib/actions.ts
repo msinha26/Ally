@@ -544,6 +544,21 @@ export async function planRenameStepAction(formData: FormData) {
   revalidatePath("/reports");
 }
 
+/** A plan item dropped onto another section (PM 2026-12-16: any item can
+ *  be dragged to any of the sections and placed there). The drop sends the
+ *  step and the target section; the store refuses anything that is not one
+ *  of the plan's real sections. */
+export async function planMoveStepAction(formData: FormData) {
+  await requireUser();
+  const stepId = String(formData.get("stepId") ?? "");
+  const group = String(formData.get("group") ?? "");
+  if (!stepId || !group) return;
+  store.movePlanStepToGroup(stepId, group);
+  revalidatePath("/plan");
+  revalidatePath("/home");
+  revalidatePath("/reports");
+}
+
 export async function planAddCustomAction(formData: FormData) {
   await requireUser();
   const title = String(formData.get("title") ?? "");

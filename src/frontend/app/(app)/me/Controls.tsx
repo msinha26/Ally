@@ -2,21 +2,40 @@
 
 import { useState } from "react";
 import { checkinsAction, helperOpenAction, publicSummaryAction, removeLearningAction } from "@/lib/actions";
+import { stamp } from "@/lib/when";
 
-/** Each learned line is individually correctable or removable (R-07). */
-export function LearningRow({ id, statement, source }: { id: string; statement: string; source: string }) {
+/** Each learned line from Ally's own review, check-ins or rhythm is
+    individually correctable or removable (R-07). A LIKE or DISLIKE line is
+    NOT: PM 2026-12-16 - "User must have NO OPTION TO REMOVE any of his
+    likes/dislikes from the setting page. He can only change it from the
+    curation page." So a feedback row shows its latest status with the
+    date and time it was given, and no Remove button; pressing the thumb
+    again on the curation card is the only way to change it. */
+export function LearningRow({
+  id, statement, source, at,
+}: {
+  id: string;
+  statement: string;
+  source: string;
+  at?: string | null;
+}) {
+  const when = at ? stamp(at) : "";
   return (
     <div className="row" style={{ fontSize: 14, gap: 12, alignItems: "flex-start" }}>
       <span style={{ minWidth: 0 }}>
         {statement}
-        <span className="muted" style={{ display: "block", fontSize: 11 }}>from your {source}</span>
+        <span className="muted" style={{ display: "block", fontSize: 11 }}>
+          from your {source}{when ? ` · ${when}` : ""}
+        </span>
       </span>
-      <form action={removeLearningAction}>
-        <input type="hidden" name="learningId" value={id} />
-        <button type="submit" className="chip" style={{ minHeight: 36, fontSize: 12 }}>
-          Remove
-        </button>
-      </form>
+      {source !== "feedback" && (
+        <form action={removeLearningAction}>
+          <input type="hidden" name="learningId" value={id} />
+          <button type="submit" className="chip" style={{ minHeight: 36, fontSize: 12 }}>
+            Remove
+          </button>
+        </form>
+      )}
     </div>
   );
 }

@@ -259,6 +259,14 @@ export interface Learning {
   statement: string;
   source: "feedback" | "review" | "checkin" | "rhythm";
   removedByUser: boolean;
+  /** When the line was written. Carried on like/dislike learnings so the
+   *  profile can show the date and time of the LATEST answer (PM
+   *  2026-12-16). */
+  at?: string | null;
+  /** For like/dislike learnings: the item's latest status. One row per
+   *  item, not one per press - a re-like or re-dislike replaces the row. */
+  itemStatus?: "like" | "dislike" | null;
+  placeId?: string | null;
 }
 
 /** One row per source actually fetched for one request. Nothing may be cited

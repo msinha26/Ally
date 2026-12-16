@@ -193,15 +193,12 @@ export default async function ProfilePage({
           </span>
         ) : (
           m.learnings.map((l) => (
-            <LearningRow key={l.id} id={l.id} statement={l.statement} source={l.source} />
+            <LearningRow key={l.id} id={l.id} statement={l.statement} source={l.source} at={l.at ?? null} />
           ))
         )}
-        {/* No help text under the learnings on purpose. The behaviour it
-            would describe — remove a line and Ally stops using it, and never
-            re-derives it from the same evidence — is a design rule (R-07),
-            not something the person needs spelled out; the Remove button on
-            each line says it. Rule references are for the code and the PRD,
-            never for a screen (the R-07 tag here was user-visible copy). */}
+        {/* No help text under the learnings on purpose. Like/dislike rows
+            carry no Remove button (PM 2026-12-16: feedback is changed only
+            from the curation page), so there is nothing here to explain. */}
       </div>
 
       {/* ---------- sign out ---------- */}
