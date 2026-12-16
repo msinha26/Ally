@@ -1769,6 +1769,8 @@ function reviveIfEmpty(req: AllyRequest): void {
   const good = lastGoodHomeLists.get(req.id);
   if (!good || good.length === 0) return;
   if (req.picks.length === 0) {
+    /* FIXED FOR GOOD (PM 2026-12-16): an empty rebuild never empties the
+       rail - the last good list for this exact list-id comes back. */
     req.picks = good;
     return;
   }

@@ -127,6 +127,7 @@ test("the housing answer screen carries no 'Also try' website backup section (re
     "utf8",
   );
   assert.ok(!/Also try/.test(askPage), "no Also-try block on the Find-a-place screen");
+  assert.ok(!/ModeChips/.test(askPage), "no Answer/Find-a-place/Find-company mode tabs on a single request screen");
   assert.ok(!/nobroker|housing\.com/i.test(askPage));
   /* the expected flow's map label and exact-area pins stay */
   const peoplePage = readFileSync(

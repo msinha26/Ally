@@ -14,7 +14,7 @@ import { notFound } from "next/navigation";
 import { isLiked, notifiedFor, pickWhyItFits, requestById, sourcesFor } from "@/lib/store";
 import { PickCard, SourceLink } from "@/components/Trust";
 import { NoLocals, NotSure } from "@/components/States";
-import { ModeChips, AskLocalsForm } from "./Controls";
+import { AskLocalsForm } from "./Controls";
 import { ASK_LOCALS_LABEL } from "@/components/AskLocals";
 
 export default async function AskResultPage({
@@ -53,7 +53,6 @@ export default async function AskResultPage({
 
       <div className="cols-r">
         <div className="col">
-          <ModeChips requestId={req.id} current={req.kind} />
 
           <div className="card flat" style={{ padding: "6px 16px", fontSize: 14 }}>
             <div className="row" style={{ padding: "12px 0", borderBottom: "1px solid var(--border)", gap: 16 }}>

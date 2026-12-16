@@ -43,26 +43,23 @@ export function CreateChatForm({
     setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
 
   const defaultAreaName = areas.find((a) => a.id === defaultAreaId)?.name ?? "—";
-  const onAreaChange = (e: { target: { value: string } }) => setPrefAreaId(e.target.value);
+  const onAreaChange = (e: { target: { value: string } }) => setPrefAreaId(e.target.value || null);
 
   return (
     <form action={createChatAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <label className="field">
         What are you looking for?
-        <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-          <textarea
-            name="question"
-            className="textarea"
-            placeholder="e.g. Anyone up for grocery shopping this Saturday? Or someone preparing for UPSC to brainstorm with?"
-            required
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            style={{ flex: 1 }}
-          />
-          {/* The mic is an input method, not a new pipeline: the transcript
-              lands in this same box and can be edited before asking. */}
-          <MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} />
-        </div>
+        <textarea
+          name="question"
+          className="textarea"
+          placeholder="e.g. Anyone up for grocery shopping this Saturday? Or someone preparing for UPSC to brainstorm with?"
+          required
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        {/* The mic sits BELOW the textbox, never at its side: the transcript
+            lands in the same box and can be edited before asking. */}
+        <div><MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} /></div>
       </label>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -105,33 +102,20 @@ export function CreateChatForm({
         </div>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="label" style={{ margin: 0 }}>Where? (optional)</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button
-            type="button"
-            className={prefAreaId === "" ? "chip chip-on" : "chip"}
-            aria-pressed={prefAreaId === ""}
-            onClick={() => setPrefAreaId("")}
-            style={{ minHeight: 38 }}
-          >
-            My current area ({defaultAreaName})
-          </button>
+      <label className="field">
+        Where? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
+        <select
+          name="prefAreaId"
+          className="select"
+          defaultValue=""
+          onChange={onAreaChange}
+        >
+          <option value="">My current area ({defaultAreaName})</option>
           {areas.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className={prefAreaId === a.id ? "chip chip-on" : "chip"}
-              aria-pressed={prefAreaId === a.id}
-              onClick={() => setPrefAreaId(a.id)}
-              style={{ minHeight: 38 }}
-            >
-              {a.name}
-            </button>
+            <option key={a.id} value={a.id}>{a.name}</option>
           ))}
-        </div>
-        <input type="hidden" name="prefAreaId" value={prefAreaId ?? ""} />
-      </div>
+        </select>
+      </label>
 
       {prefCount === 0 && (
         <span className="muted" style={{ fontSize: 12.5 }}>

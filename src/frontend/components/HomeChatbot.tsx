@@ -6,7 +6,9 @@
    Text only: no images or multimedia. Every exchange is also a question in
    the Chats tab. */
 
+import { useState } from "react";
 import { chatbotAskAction, chatbotToggleAction } from "@/lib/actions";
+import { MicButton } from "@/components/MicButton";
 import { LANGUAGE_NOTICE } from "@/lib/chatbot";
 
 interface Msg {
@@ -26,6 +28,7 @@ export function HomeChatbot({
   open: boolean;
   messages: Msg[];
 }) {
+  const [question, setQuestion] = useState("");
   if (!open) {
     return (
       <form action={chatbotToggleAction}>
@@ -109,14 +112,16 @@ export function HomeChatbot({
 
       {/* No Ask button: Enter sends, Shift+Enter makes a new line. The
           typing area is tall enough to read what you wrote. */}
-      <form action={chatbotAskAction} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
+      <form action={chatbotAskAction} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <textarea
           name="question"
           className="textarea"
           rows={5}
           required
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
           placeholder={`e.g. Which area of ${city} is best for a young professional?`}
-          style={{ flex: 1, resize: "vertical", minHeight: 110 }}
+          style={{ resize: "vertical", minHeight: 110 }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
@@ -124,6 +129,11 @@ export function HomeChatbot({
             }
           }}
         />
+        {/* The mic sits BELOW the textbox, never at its side; the transcript
+            lands in the same box, editable. */}
+        <div>
+          <MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} />
+        </div>
       </form>
     </div>
   );

@@ -66,7 +66,9 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
     assert.match(FORM, /name="question"/);
     assert.match(FORM, /name="gender"/);
     assert.match(FORM, /name="tag"/);
-    assert.match(FORM, /name="prefAreaId"/);
+    assert.match(FORM, /<select[\s\S]*?name="prefAreaId"/, "location preference is a dropdown, not chips");
+    assert.ok(!/chip chip-on\? : "chip"\}\n              aria-pressed=\{prefAreaId/.test(FORM), "no location chips");
+    assert.ok(FORM.indexOf("<MicButton") > FORM.indexOf('name="question"'), "mic is BELOW the textbox, not at its side");
     assert.match(FORM, /prefCount === 0/, "at-least-one-preference hint");
     assert.match(FORM, /disabled=\{!canAsk\}/, "Ask disabled until a preference is picked");
   });
