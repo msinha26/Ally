@@ -60,6 +60,7 @@ const base = {
   searchAreaId: null as string | null,
   searchLandmark: null as string | null,
   searchOrigin: null as "area" | "landmark" | "position" | null,
+  searchSeq: 0,
 };
 
 /* The demo credentials. Shown on the login screen, because a build whose

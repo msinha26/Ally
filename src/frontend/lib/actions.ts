@@ -285,7 +285,9 @@ export async function widenAction(requestId: string, radiusKm: number) {
 export async function setSearchAreaAction(formData: FormData) {
   await requireUser();
   const areaId = String(formData.get("areaId") ?? "");
-  store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId);
+  const seqRaw = Number(formData.get("seq"));
+  const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
+  store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId, seq);
   revalidatePath("/home");
 }
 
@@ -294,7 +296,7 @@ export async function setSearchAreaAction(formData: FormData) {
  * The coordinate is resolved to a neighbourhood and then dropped: what gets
  * written is an area id (PRD 8.3, R-05).
  */
-export async function setSearchAreaFromPositionAction(lat: number, lng: number) {
+export async function setSearchAreaFromPositionAction(lat: number, lng: number, seq?: number) {
   await requireUser();
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
   const { areaId, outsideCity } = await store.resolvePosition({ lat, lng });
@@ -305,7 +307,7 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number) 
      dropdown must default to not selected, and landmark value entered
      must be removed from the textbox." setSearchFromPosition does both,
      and curates from the resolved area. */
-  store.setSearchFromPosition(areaId);
+  store.setSearchFromPosition(areaId, seq);
   revalidatePath("/home");
 }
 
@@ -333,12 +335,16 @@ export async function setSearchLandmarkAction(formData: FormData) {
   const text = String(formData.get("landmark") ?? "").trim();
   if (!text) {
     /* Cleared the box: back to no origin at all, not to a stale area. */
-    store.setSearchFromLandmark("", null);
+    const seqRaw = Number(formData.get("seq"));
+    const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
+    store.setSearchFromLandmark("", null, seq);
     revalidatePath("/home");
     return;
   }
+  const seqRaw = Number(formData.get("seq"));
+  const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
   const { areaId } = await store.resolveLandmark(text);
-  store.setSearchFromLandmark(text, areaId);
+  store.setSearchFromLandmark(text, areaId, seq);
   revalidatePath("/home");
 }
 

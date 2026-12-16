@@ -1318,7 +1318,18 @@ export function setSearchLandmark(text: string | null): void {
 /** A typed landmark, already resolved to one of the city's areas. The
  *  area drives curation; the dropdown still shows nothing chosen,
  *  because the person did not choose from it. */
-export function setSearchFromLandmark(text: string, areaId: string | null): void {
+/* Every "where" gesture carries a sequence number; a setter whose seq is not
+   newer than the last applied one is a STALE action (e.g. a slow
+   geolocation resolving after the person already picked from the dropdown)
+   and is ignored - it must not steal the origin and reset the dropdown
+   (PM report 2026-12-16, Nuna). */
+function applySearchSeq(me: ReturnType<typeof currentUser>, seq?: number): boolean {
+  if (seq !== undefined && seq <= (me.searchSeq ?? 0)) return false;
+  me.searchSeq = seq ?? (me.searchSeq ?? 0) + 1;
+  return true;
+}
+
+export function setSearchFromLandmark(text: string, areaId: string | null, seq?: number): void {
   const me = currentUser();
   const t = text.trim().slice(0, SEARCH_LANDMARK_MAX);
   /* PM report 2026-12-16: an EMPTY clear arriving while the origin is a
@@ -1329,6 +1340,7 @@ export function setSearchFromLandmark(text: string, areaId: string | null): void
     me.searchLandmark = null;
     return;
   }
+  if (!applySearchSeq(me, seq)) return;
   me.searchLandmark = t.length > 0 ? t : null;
   me.searchOrigin = t.length > 0 ? "landmark" : null;
   me.searchAreaId = areaId;
@@ -1337,8 +1349,9 @@ export function setSearchFromLandmark(text: string, areaId: string | null): void
 
 /** The browser's position, resolved to an area. Clears the landmark box
  *  and leaves the dropdown unset. */
-export function setSearchFromPosition(areaId: string | null): void {
+export function setSearchFromPosition(areaId: string | null, seq?: number): void {
   const me = currentUser();
+  if (!applySearchSeq(me, seq)) return;
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "position" : null;
   me.searchAreaId = areaId;
@@ -1422,15 +1435,17 @@ export function searchOrigin(): "area" | "landmark" | "position" | null {
 }
 
 /** null means "use my home area". */
-export function setSearchArea(areaId: string | null): void {
+export function setSearchArea(areaId: string | null, seq?: number): void {
   /* A landmark belongs to the area it was typed for. Keeping it across a
      change would caption the new area with the old one's landmark.
      PM 2026-12-14: picking from the dropdown is one of the three ways to
      say where, so it clears the other two outright - not only when the
      area id happens to differ. */
-  currentUser().searchLandmark = null;
-  currentUser().searchOrigin = areaId ? "area" : null;
-  currentUser().searchAreaId = areaId;
+  const me = currentUser();
+  if (!applySearchSeq(me, seq)) return;
+  me.searchLandmark = null;
+  me.searchOrigin = areaId ? "area" : null;
+  me.searchAreaId = areaId;
   /* The two home lists are area-scoped, so they are rebuilt rather than
      relabelled: a pick's distance has to stay true to the area it was found
      in (PRD 8.1). */

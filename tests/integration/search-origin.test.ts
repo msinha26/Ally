@@ -451,3 +451,37 @@ describe("a dropdown pick survives a stale landmark blur (PM 2026-12-16)", () =>
     assert.equal(store.searchAreaId(), a.id);
   });
 });
+
+describe("origin actions carry a sequence number - the last gesture wins (PM 2026-12-16, Nuna)", () => {
+  test("a stale position/landmark action arriving after a dropdown pick is ignored", async () => {
+    areas.resetAreasForTests("city-blr", []);
+    areas.setAreaFetcherForTests(async () => [
+      { osmId: 77, name: "Koramangala", lat: 12.93, lng: 77.62 },
+      { osmId: 78, name: "Indiranagar", lat: 12.97, lng: 77.64 },
+    ]);
+    store.resetStore();
+    const acc = auth.createAccount({ email: "seq@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(acc.token);
+    store.setActingUser(acc.account.userId);
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
+    const a = areas.areaByName("Koramangala")!;
+    const b = areas.areaByName("Indiranagar")!;
+    /* The person taps "Where I am now" (seq 1, slow), then picks from the
+       dropdown (seq 2). The position action lands LAST but is stale. */
+    store.setSearchArea(a.id, 2);
+    store.setSearchFromPosition(a.id, 1);
+    assert.equal(store.searchOrigin(), "area", "the stale position action must not steal the origin");
+    assert.equal(store.selectedAreaId(), a.id, "the dropdown keeps the picked area");
+    /* A genuinely newer gesture still wins. */
+    store.setSearchFromPosition(b.id, 3);
+    assert.equal(store.searchOrigin(), "position");
+    assert.equal(store.selectedAreaId(), "");
+    assert.equal(store.searchAreaId(), b.id);
+    /* Stale landmark clear cannot clobber a pick either. */
+    store.setSearchArea(a.id, 4);
+    store.setSearchFromLandmark("", null, 3);
+    assert.equal(store.searchOrigin(), "area");
+    assert.equal(store.selectedAreaId(), a.id);
+  });
+});

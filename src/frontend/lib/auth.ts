@@ -118,6 +118,7 @@ function newcomerFor(email: string): User {
     searchAreaId: null,
     searchLandmark: null,
     searchOrigin: null,
+    searchSeq: 0,
     status: "pending_consent",
     memberKind: "newcomer",
     staffRole: null,

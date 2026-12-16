@@ -123,6 +123,12 @@ export interface User {
       this only says where it came from, so the dropdown reads "Choose an
       area" when the person chose a landmark or their position instead. */
   searchOrigin: "area" | "landmark" | "position" | null;
+  /** Monotonic token of the LAST "where" gesture (dropdown pick, landmark,
+      position). Server actions can arrive out of order (a slow geolocation
+      resolving after a dropdown pick), so a setter carrying a seq is
+      ignored when it is not the newest gesture - the dropdown then cannot
+      be reset by a stale action (PM report 2026-12-16, Nuna). */
+  searchSeq: number;
   status: UserStatus;
   memberKind: MemberKind;
   staffRole: StaffRole | null;

@@ -70,6 +70,13 @@ export function AreaSelect({
 }) {
   const areaFormRef = useRef<HTMLFormElement>(null);
   const landmarkRef = useRef<HTMLInputElement>(null);
+  /* Sequence number of the LAST "where" gesture, sent with every action so
+     the server can ignore a stale one (a slow geolocation resolving after
+     a dropdown pick must not reset the dropdown - PM 2026-12-16, Nuna). */
+  const seqRef = useRef(0);
+  const seqInputRef = useRef<HTMLInputElement>(null);
+  const landmarkSeqRef = useRef<HTMLInputElement>(null);
+  const nextSeq = () => ++seqRef.current;
   /* Set when the area dropdown is used: the landmark box's blur fires as
      focus moves to the dropdown, and that stale submit can reach the
      server AFTER the area action, stealing the origin and snapping the
@@ -125,8 +132,9 @@ export function AreaSelect({
            above would rightly keep it (PM 2026-12-14: after "Where I am
            now" the dropdown defaults to not selected). */
         setChosen("");
+        const seq = nextSeq();
         startTransition(() => {
-          void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude);
+          void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude, seq);
         });
       },
       () => setProblem("Ally couldn't get your location."),
@@ -143,6 +151,7 @@ export function AreaSelect({
           action={setSearchAreaAction}
           style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
         >
+          <input type="hidden" name="seq" ref={seqInputRef} defaultValue="" />
           <label className="sr-only" htmlFor="search-area">Where should Ally look?</label>
           <select
             id="search-area"
@@ -164,6 +173,7 @@ export function AreaSelect({
                  dropdown to "Choose an area". */
               suppressLandmarkBlur.current = true;
               if (landmarkRef.current) landmarkRef.current.value = "";
+              if (seqInputRef.current) seqInputRef.current.value = String(nextSeq());
               setChosen(e.target.value);
               setChosenName(e.target.selectedOptions[0]?.text ?? "");
               areaFormRef.current?.requestSubmit();
@@ -223,6 +233,7 @@ export function AreaSelect({
           action={setSearchLandmarkAction}
           style={{ display: "inline-flex", alignItems: "center" }}
         >
+          <input type="hidden" name="seq" ref={landmarkSeqRef} defaultValue="" />
           <label className="sr-only" htmlFor="search-landmark">Nearest landmark</label>
           <input
             id="search-landmark"
@@ -245,7 +256,10 @@ export function AreaSelect({
                 suppressLandmarkBlur.current = false;
                 return;
               }
-              if (e.target.value !== (landmark ?? "")) e.currentTarget.form?.requestSubmit();
+              if (e.target.value !== (landmark ?? "")) {
+                if (landmarkSeqRef.current) landmarkSeqRef.current.value = String(nextSeq());
+                e.currentTarget.form?.requestSubmit();
+              }
             }}
             /* PM 2026-12-14: "If user selects landmark, then current
                location (if fetched) should be reset." Typing here makes
