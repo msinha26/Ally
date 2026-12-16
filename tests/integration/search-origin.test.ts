@@ -572,3 +572,15 @@ describe("the gesture sequence survives remounts and reloads (PM 2026-12-16, Ain
       "a component-scoped counter would reset on remount/reload and the fresh pick would be ignored as stale");
   });
 });
+
+describe("the dropdown pick survives remounts and reloads via sessionStorage (PM 2026-12-16)", () => {
+  test("the pick is remembered on change and restored when the server sends none; landmark/position forget it", () => {
+    const src = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
+    assert.match(src, /const PICK_KEY = "ally:area-pick";/);
+    assert.match(src, /rememberPick\(e\.target\.value, label\)/, "a dropdown pick is stored");
+    assert.match(src, /return storedPick\(\)\?\.id \?\? "";/, "restored on mount when `current` is empty");
+    assert.match(src, /if \(e\.target\.value\.trim\(\)\) forgetPick\(\);/, "a landmark submit forgets it");
+    assert.match(src, /setChosen\(""\);\s*forgetPick\(\);/, "a position gesture forgets it");
+  });
+});

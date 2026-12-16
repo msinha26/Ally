@@ -66,6 +66,27 @@ function nextSeq(): number {
   return lastSeq;
 }
 
+/* The last area picked FROM THIS DROPDOWN, kept in sessionStorage so a
+   remount or full reload cannot blank the control (PM 2026-12-16: "the value
+   was not set in the dropdown" after the curation loaded). Restored only when
+   the server sends no current area; a landmark or a shared position clears
+   it, so those still reset the dropdown (12-14 rule). */
+const PICK_KEY = "ally:area-pick";
+function storedPick(): { id: string; name: string } | null {
+  try {
+    const raw = sessionStorage.getItem(PICK_KEY);
+    if (!raw) return null;
+    const p = JSON.parse(raw) as { id?: unknown; name?: unknown };
+    return typeof p.id === "string" && p.id ? { id: p.id, name: typeof p.name === "string" ? p.name : p.id } : null;
+  } catch { return null; }
+}
+function rememberPick(id: string, name: string): void {
+  try { sessionStorage.setItem(PICK_KEY, JSON.stringify({ id, name })); } catch { /* private mode */ }
+}
+function forgetPick(): void {
+  try { sessionStorage.removeItem(PICK_KEY); } catch { /* private mode */ }
+}
+
 export function AreaSelect({
   areas, current, landmark, landmarkPlaced = true, cityName,
 }: {
@@ -99,14 +120,23 @@ export function AreaSelect({
      state means the person's choice stays on screen the instant they make
      it, and `useEffect` re-syncs if the server comes back with something
      different. */
-  const [chosen, setChosen] = useState(current);
+  const [chosen, setChosen] = useState(() => {
+    if (current) return current;
+    /* Server has no area (fresh load / lost state): fall back to the last
+       pick made from this dropdown in this browser session. */
+    return storedPick()?.id ?? "";
+  });
   /* The picked area's NAME, kept locally: the option list is fetched live
      and a re-render can land on a list that does not contain the picked id,
      and a <select> whose value matches no option displays the FIRST one -
      i.e. "Choose an area". The fallback option below renders the pick
      itself, so the control can always show what the person chose. */
-  const [chosenName, setChosenName] = useState(
-    areas.find((a) => a.id === current)?.name ?? "");
+  const [chosenName, setChosenName] = useState(() => {
+    const hit = areas.find((a) => a.id === current)?.name;
+    if (hit) return hit;
+    const saved = storedPick();
+    return saved && saved.id === (current || saved.id) ? saved.name : "";
+  });
   /* PM report 2026-12-15: after the curation for a picked area came back,
      the dropdown snapped back to "Choose an area". The server value is
      authoritative for landmark/position (those flows clear the local pick
@@ -141,6 +171,7 @@ export function AreaSelect({
            cleared here (PM 2026-12-14, reaffirmed 2026-12-16): after "Where
            I am now" the dropdown shows "Choose an area". */
         setChosen("");
+        forgetPick();
         const seq = nextSeq();
         startTransition(() => {
           void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude, seq);
@@ -184,7 +215,10 @@ export function AreaSelect({
               if (landmarkRef.current) landmarkRef.current.value = "";
               if (seqInputRef.current) seqInputRef.current.value = String(nextSeq());
               setChosen(e.target.value);
-              setChosenName(e.target.selectedOptions[0]?.text ?? "");
+              const label = e.target.selectedOptions[0]?.text ?? "";
+              setChosenName(label);
+              if (e.target.value) rememberPick(e.target.value, label);
+              else forgetPick();
               areaFormRef.current?.requestSubmit();
             }}
             style={{
@@ -267,6 +301,7 @@ export function AreaSelect({
               }
               if (e.target.value !== (landmark ?? "")) {
                 if (landmarkSeqRef.current) landmarkSeqRef.current.value = String(nextSeq());
+                if (e.target.value.trim()) forgetPick();
                 e.currentTarget.form?.requestSubmit();
               }
             }}
@@ -274,7 +309,7 @@ export function AreaSelect({
                the landmark the live origin, so the dropdown goes back to
                "Choose an area" straight away - the server does the same
                when the label saves. */
-            onInput={() => { if (chosen !== "") setChosen(""); }}
+            onInput={() => { if (chosen !== "") { setChosen(""); forgetPick(); } }}
             style={{
               minHeight: 36, width: 200, fontSize: 12, borderRadius: 999,
               padding: "0 12px", borderColor: "var(--border)",
