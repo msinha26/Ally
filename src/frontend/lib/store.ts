@@ -46,6 +46,7 @@ import * as planContent from "./planContent.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
 import { vetChatbotQuestion } from "./chatbot.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
+import { weatherForCity } from "./weather.ts";
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -377,6 +378,25 @@ export async function chatbotAsk(question: string): Promise<void> {
   const verdict = vetChatbotQuestion(question, cityName, others);
   if (!verdict.ok) {
     push("ally", verdict.message);
+    return;
+  }
+
+  /* Weather in the settled-in city is answerable from today's public
+     reading, with the source linked for verification. */
+  if (/\b(weather|rain|raining|temperature|forecast|monsoon|sunny|cloudy|umbrella|hot|cold)\b/i.test(question)) {
+    const city = cities.cityById(currentUser().cityId ?? "");
+    const w = city
+      ? await weatherForCity(city.name, (city.bbox.south + city.bbox.north) / 2, (city.bbox.west + city.bbox.east) / 2)
+      : null;
+    if (w) {
+      push("ally",
+        `In ${w.city} today (${w.asOf}): ${w.condition}, ${w.temperatureC}°C` +
+        (w.rainMm !== null && w.rainMm > 0 ? `, ${w.rainMm} mm of rain` : ", no rain") +
+        (w.windKmh !== null ? `, wind ${w.windKmh} km/h` : "") + ".",
+        [{ name: w.sourceName, url: w.sourceUrl }]);
+      return;
+    }
+    push("ally", chatbotFallback);
     return;
   }
 

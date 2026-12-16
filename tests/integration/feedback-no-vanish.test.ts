@@ -5,6 +5,8 @@
    picks = []. */
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as areas from "../../src/frontend/lib/areas.ts";
@@ -96,4 +98,40 @@ test("PM 2026-12-16: a rebuild that comes back SHORTER after a toggle must not l
   const fy2 = await store.forYou(); /* rebuild: stub now returns 1 */
   assert.ok(fy2.length >= before, `no card may vanish after a toggle (had ${before}, got ${fy2.length})`);
   integ.setPlacesClientForTests((await import("../../src/frontend/lib/integrations/index.ts")).seedBackedPlacesStubForTests);
+});
+
+test("a flaky rebuild after feedback (empty or throwing fetch) never empties the rails (PM: curation vanished again)", async () => {
+  const { setPlacesClientForTests, seedBackedPlacesStubForTests } = await import("../../src/frontend/lib/integrations/index.ts");
+  const fy0 = await store.forYou();
+  const es0 = await store.essentials();
+  assert.ok(fy0.length > 0 && es0.length > 0);
+  /* like -> refreshForYou saves last-good and clears the cache */
+  store.recordFeedback(fy0[0].id, "like", null);
+  /* the rebuild now comes back EMPTY (provider flake) */
+  setPlacesClientForTests({ search: async () => ({ places: [] }), placeDetails: async () => null } as never);
+  const fy1 = await store.forYou();
+  const es1 = await store.essentials();
+  assert.ok(fy1.length > 0, "forYou rail restored from last-good, not vanished");
+  assert.ok(es1.length > 0, "essentials rail restored from last-good, not vanished");
+  /* and a THROWING rebuild is equally covered */
+  store.recordFeedback(fy1[0].id, "not_for_me", null);
+  setPlacesClientForTests({ search: async () => { throw new Error("429"); }, placeDetails: async () => null } as never);
+  const fy2 = await store.forYou();
+  assert.ok(fy2.length > 0, "throwing rebuild also falls back to last-good");
+  setPlacesClientForTests(seedBackedPlacesStubForTests);
+});
+
+test("the housing answer screen carries no 'Also try' website backup section (redundant)", () => {
+  const askPage = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "ask", "[requestId]", "page.tsx"),
+    "utf8",
+  );
+  assert.ok(!/Also try/.test(askPage), "no Also-try block on the Find-a-place screen");
+  assert.ok(!/nobroker|housing\.com/i.test(askPage));
+  /* the expected flow's map label and exact-area pins stay */
+  const peoplePage = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "requests", "[requestId]", "people", "page.tsx"),
+    "utf8",
+  );
+  assert.match(peoplePage, /of \$\{areaName\} were asked \(housing: this area only\)/);
 });

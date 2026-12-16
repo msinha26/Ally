@@ -18,6 +18,7 @@ import * as areas from "../../src/frontend/lib/areas.ts";
 import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import * as integ from "../../src/frontend/lib/integrations/index.ts";
 import { vetChatbotQuestion, FALLBACK, COMPANION_REDIRECT, LANGUAGE_NOTICE } from "../../src/frontend/lib/chatbot.ts";
+import { setWeatherFetcherForTests } from "../../src/frontend/lib/weather.ts";
 
 integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
 integ.setGeocodingClientForTests(integ.seedBackedGeocodingStubForTests);
@@ -109,6 +110,31 @@ describe("a chatbot exchange", () => {
     assert.match(FALLBACK, /How about you asking this question in the chat/);
   });
 
+  test("weather in the settled-in city is answered from today's reading, with the source link", async () => {
+    setWeatherFetcherForTests((async () => new Response(JSON.stringify({
+      current: { time: "2026-12-16T10:00:00", temperature_2m: 27.4, precipitation: 0, wind_speed_10m: 12, weather_code: 2 },
+    }), { status: 200 })) as never);
+    await store.chatbotAsk("what's the weather in Bengaluru today?");
+    const last = store.chatbotSession().messages.at(-1)!;
+    assert.match(last.text, /27°C/);
+    assert.match(last.text, /partly cloudy/);
+    assert.ok(last.sources && last.sources[0].url.includes("open-meteo.com"), "source link present");
+    setWeatherFetcherForTests(null);
+  });
+
+  test("weather about ANOTHER city is refused by the city guard first", async () => {
+    await store.chatbotAsk("what's the weather in Mumbai today?");
+    const last = store.chatbotSession().messages.at(-1)!;
+    assert.match(last.text, /only answer about Bengaluru/);
+  });
+
+  test("no credible reading available → the polite fallback", async () => {
+    setWeatherFetcherForTests((async () => new Response("nope", { status: 500 })) as never);
+    await store.chatbotAsk("will it rain in Bengaluru today?");
+    assert.equal(store.chatbotSession().messages.at(-1)!.text, FALLBACK);
+    setWeatherFetcherForTests(null);
+  });
+
   test("crossing the chat out ends the session; messages stay", async () => {
     await store.chatbotAsk("which area of Bengaluru is good?");
     store.setChatbotOpen(false);
@@ -127,7 +153,11 @@ describe("the UI pins", () => {
     assert.match(bare, /aria-label="Close the chat"/, "✕ ends the session");
     assert.ok(!/type="file"/.test(bare), "no image/multimedia upload");
     assert.match(bare, /name="question"/, "text input only");
+    assert.ok(!/>Ask</.test(bare), "no Ask button — Enter sends");
+    assert.match(bare, /rows=\{5\}/, "the typing area is tall");
+    assert.match(bare, /requestSubmit/, "Enter submits the form");
     assert.match(bare, /LANGUAGE_NOTICE/, "the rules are shown upfront");
     assert.match(bare, /Source: \{s\.name\}/, "answers carry a source link");
+    assert.ok(!/Seen in your questions/.test(bare), "no 'Seen in your questions' hyperlink");
   });
 });

@@ -223,17 +223,6 @@ export default async function AskResultPage({
               <span className="muted" style={{ fontSize: 12 }}>
                 Nobody is contacted until you tap this.
               </span>
-
-              {req.kind === "housing" && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 13, marginTop: 4 }}>
-                  <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>Also try</strong>
-                  <span className="muted">
-                    Credible housing websites, as a backup. Ally never shows listings itself.
-                  </span>
-                  <a href="https://www.nobroker.in" target="_blank" rel="noreferrer">NoBroker</a>
-                  <a href="https://housing.com" target="_blank" rel="noreferrer">Housing.com</a>
-                </div>
-              )}
             </div>
           )}
         </div>

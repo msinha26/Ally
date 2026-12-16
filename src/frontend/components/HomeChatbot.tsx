@@ -103,25 +103,27 @@ export function HomeChatbot({
                 ))}
               </span>
             )}
-            {m.requestId && (
-              <span style={{ display: "block", marginTop: 4, fontSize: 11 }}>
-                <a href={`/chats#q-${m.requestId}`}>Seen in your questions →</a>
-              </span>
-            )}
           </div>
         ))}
       </div>
 
+      {/* No Ask button: Enter sends, Shift+Enter makes a new line. The
+          typing area is tall enough to read what you wrote. */}
       <form action={chatbotAskAction} style={{ display: "flex", gap: 8, alignItems: "flex-end" }}>
         <textarea
           name="question"
           className="textarea"
-          rows={2}
+          rows={5}
           required
           placeholder={`e.g. Which area of ${city} is best for a young professional?`}
-          style={{ flex: 1, resize: "vertical" }}
+          style={{ flex: 1, resize: "vertical", minHeight: 110 }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
         />
-        <button type="submit" className="btn" style={{ minHeight: 40 }}>Ask</button>
       </form>
     </div>
   );
