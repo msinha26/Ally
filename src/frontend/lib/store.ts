@@ -1370,12 +1370,12 @@ export function setSearchFromPosition(areaId: string | null, seq?: number): void
  *  claim they had picked it. */
 export function selectedAreaId(): string {
   const me = currentUser();
-  /* PM 2026-12-16 (reverses the 2026-12-14 display rule): whenever curation is
-     running for an area - by dropdown pick, landmark or shared position -
-     the dropdown SHOWS that area; it must not fall back to "Choose an area"
-     while the rails curate somewhere. Mutual exclusion still governs which
-     control is the origin (searchOrigin); it no longer blanks the control's
-     displayed value. */
+  /* PM 2026-12-14 (reaffirmed 2026-12-16): a landmark or a shared position
+     is NOT a pick from this control, so the dropdown shows "Choose an area"
+     while curation runs on the resolved area. A DROPDOWN pick is retained:
+     it sets origin "area" and the seq guard (searchSeq) stops any stale
+     landmark/position action from stealing the origin afterwards. */
+  if (me.searchOrigin === "landmark" || me.searchOrigin === "position") return "";
   return me.searchAreaId ?? (me.homeAreaId || firstAreaId() || "");
 }
 

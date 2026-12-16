@@ -109,6 +109,9 @@ export function AreaSelect({
   useEffect(() => {
     setChosen((prev) => (current === "" && prev !== "" ? prev : current));
   }, [current]);
+  /* NOTE: the guard above is kept for a remount where `current` is "" while
+     a pick is visible; with the seq guard on the server a stale action can
+     no longer produce that state from a dropdown pick. */
   useEffect(() => {
     const hit = areas.find((a) => a.id === current)?.name;
     if (hit) setChosenName(hit);
@@ -127,10 +130,10 @@ export function AreaSelect({
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        /* PM 2026-12-16: the dropdown is NOT cleared here any more - it
-           keeps showing the area being curated while the position resolves
-           (the server sends the resolved area as `current`, which the sync
-           effect applies). */
+        /* The position becomes the origin, so the dropdown's own pick is
+           cleared here (PM 2026-12-14, reaffirmed 2026-12-16): after "Where
+           I am now" the dropdown shows "Choose an area". */
+        setChosen("");
         const seq = nextSeq();
         startTransition(() => {
           void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude, seq);
@@ -260,9 +263,11 @@ export function AreaSelect({
                 e.currentTarget.form?.requestSubmit();
               }
             }}
-            /* PM 2026-12-16: typing a landmark does not blank the
-               dropdown - it keeps showing the area being curated; the
-               server sends the landmark's resolved area as `current`. */
+            /* PM 2026-12-14, reaffirmed 2026-12-16: typing a landmark makes
+               the landmark the live origin, so the dropdown goes back to
+               "Choose an area" straight away - the server does the same
+               when the label saves. */
+            onInput={() => { if (chosen !== "") setChosen(""); }}
             style={{
               minHeight: 36, width: 200, fontSize: 12, borderRadius: 999,
               padding: "0 12px", borderColor: "var(--border)",

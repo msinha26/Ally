@@ -14,6 +14,7 @@
 
 import * as areas from "../areas.ts";
 import { areaForPosition } from "../map.ts";
+import { nominatimSearchFirst } from "../nominatim.ts";
 import type { GeocodingClient } from "./types.ts";
 
 /**
@@ -219,8 +220,19 @@ const notConfigured: GeocodingClient = {
   async reverseToArea(point) {
     return resolve(point);
   },
-  async forwardToArea(text) {
-    return forwardWithoutKey(text);
+  async forwardToArea(text, cityName) {
+    /* By name first (deterministic, no network). A landmark that names no
+       known area - "Iskcon Vijayawada" - is then GEOCODED keylessly via
+       Nominatim (PM 2026-12-16: curation must run on the landmark the person
+       entered, and that cannot depend on a Google key) and resolved to the
+       nearest runtime area; the point is used once and dropped. */
+    const hit = forwardWithoutKey(text);
+    if (hit.areaId) return hit;
+    const q = [text, cityName, "India"].filter(Boolean).join(", ");
+    const point = await nominatimSearchFirst(q);
+    if (!point) return { areaId: null, areaName: null, notFound: true, outsideCity: false };
+    const r = resolve(point);
+    return { areaId: r.areaId, areaName: r.areaName, notFound: !r.areaId, outsideCity: r.outsideCity };
   },
 };
 
