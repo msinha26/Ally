@@ -15,6 +15,7 @@ import { join } from "node:path";
 const F = (...p: string[]) => readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...p), "utf8");
 const STORE = F("lib", "store.ts");
 const CHATS = F("app", "(app)", "chats", "page.tsx");
+const LIST = F("app", "(app)", "chats", "QuestionsList.tsx");
 const HOME = F("app", "(app)", "home", "page.tsx");
 const ACTIONS = F("lib", "actions.ts");
 
@@ -53,9 +54,9 @@ describe("the chat screen", () => {
   });
 
   test("both dates are shown and labelled", () => {
-    assert.match(CHATS, /Posted \{stamp\(q\.postedAt\)\}/);
-    assert.match(CHATS, /Updated \{stamp\(q\.updatedAt\)\}/);
-    assert.match(CHATS, /Not updated yet/);
+    assert.match(LIST, /Posted \{stamp\(q\.postedAt\)\}/);
+    assert.match(LIST, /Updated \{stamp\(q\.updatedAt\)\}/);
+    assert.match(LIST, /Not updated yet/);
   });
 
   test("who it went to is named either way", () => {
@@ -67,8 +68,8 @@ describe("the chat screen", () => {
   });
 
   test("each local's replies are visibly separated", () => {
-    assert.match(CHATS, /borderLeft: "3px solid var\(--accent-mid\)"/);
-    assert.match(CHATS, /g\.person!\.displayName/);
+    assert.match(LIST, /borderLeft: "3px solid var\(--accent-mid\)"/);
+    assert.match(LIST, /g\.person!\.displayName/);
   });
 });
 
@@ -92,7 +93,7 @@ describe("getting there", () => {
   });
 
   test("one formatter, so Home and the chat screen cannot disagree", () => {
-    for (const f of [HOME, CHATS]) assert.match(f, /from "@\/lib\/when"/);
+    for (const f of [HOME, LIST]) assert.match(f, /from "@\/lib\/when"/);
     assert.ok(!/function relative\(iso: string\)/.test(HOME), "the local copy is gone");
   });
 });

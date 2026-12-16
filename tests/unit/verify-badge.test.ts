@@ -75,7 +75,7 @@ describe("the icons sit next to the user's name on every surface", () => {
   test("the other name surfaces keep the badge beside the name", () => {
     const sites = [
       ["app/(app)/chats/[threadId]/page.tsx", "{person.displayName}"],
-      ["app/(app)/chats/page.tsx", "g.person!.displayName"],
+      ["app/(app)/chats/QuestionsList.tsx", "g.person!.displayName"],
       ["components/Trust.tsx", "{person.displayName}"],
       ["app/(app)/requests/[requestId]/people/RadiusFinder.tsx", "{c.person.displayName}"],
       ["app/(app)/me/reports/page.tsx", "{subjectPerson.displayName}"],

@@ -25,8 +25,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { myQuestions } from "@/lib/store";
 import { Empty } from "@/components/States";
-import { VerifyBadge } from "@/components/VerifyBadge";
-import { stamp, relative } from "@/lib/when";
+import { QuestionsList } from "./QuestionsList";
 
 export default async function ChatsPage() {
   await requireUser();
@@ -59,75 +58,7 @@ export default async function ChatsPage() {
           action={{ label: "Ask a new question", href: "/chats/new" }}
         />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {questions.map((q) => (
-            /* id so Home's history can link straight at one question. */
-            <div
-              key={q.request.id}
-              id={`q-${q.request.id}`}
-              className="card"
-              style={{ display: "flex", flexDirection: "column", gap: 12 }}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <strong className="h2" style={{ fontSize: 15 }}>{q.questionText}</strong>
-
-                {/* Both dates, always, and labelled. Six questions asked in
-                    one sitting all read "just now" otherwise. */}
-                <span className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
-                  Posted {stamp(q.postedAt)}
-                  {q.updatedAt
-                    ? <> · Updated {stamp(q.updatedAt)} <span>({relative(q.updatedAt)})</span></>
-                    : <> · Not updated yet</>}
-                </span>
-
-                <span className="muted" style={{ fontSize: 12 }}>
-                  Posted to {q.postedTo}
-                </span>
-              </div>
-
-              {q.responses.length === 0 ? (
-                <span className="muted" style={{ fontSize: 13 }}>
-                  No replies yet. Ally will tell you the moment someone answers.
-                </span>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <span className="meta">
-                    {q.replyCount} {q.replyCount === 1 ? "reply" : "replies"}
-                    {q.localCount > 1 && ` from ${q.localCount} locals`}
-                  </span>
-
-                  {/* One block per local, visibly separated: a question put
-                      to a whole area comes back in several voices and the
-                      person must be able to tell whose is whose. */}
-                  {q.responses.map((g) => (
-                    <div
-                      key={g.threadId}
-                      style={{
-                        borderLeft: "3px solid var(--accent-mid)",
-                        paddingLeft: 12,
-                        display: "flex", flexDirection: "column", gap: 6,
-                      }}
-                    >
-                      <div className="row" style={{ gap: 6, alignItems: "center" }}>
-                        <strong style={{ fontSize: 13.5 }}>{g.person!.displayName}</strong>
-                        <VerifyBadge verified={g.person!.verified} />
-                        <Link href={`/chats/${g.threadId}`} style={{ fontSize: 12, marginLeft: "auto" }}>
-                          Open chat
-                        </Link>
-                      </div>
-                      {g.messages.map((m) => (
-                        <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                          <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>{m.body}</span>
-                          <span className="muted" style={{ fontSize: 11.5 }}>{stamp(m.createdAt)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
+        <QuestionsList questions={questions} />
       )}
     </div>
   );

@@ -299,6 +299,12 @@ export const ANCHOR_PREFERRED_KM = 10;
  *  spec). Never used when that question was not shown. */
 export const HOUSING_FAR_KM = 20;
 
+/* PM 2026-12-16: a report popup takes up to 2 screenshots as proof, each at
+   most 5 MB. One set of constants so the client dialog, the server action
+   and the tests all enforce the same limit. */
+export const REPORT_MAX_SHOTS = 2;
+export const REPORT_MAX_SHOT_BYTES = 5 * 1024 * 1024;
+
 const EARTH_M = 6_371_008.8;
 
 export function metresBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {

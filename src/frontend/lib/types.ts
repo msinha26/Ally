@@ -648,6 +648,10 @@ export interface Report {
   createdAt: string;
   status: "received" | "under_review" | "decided";
   outcome: string | null;
+  /** Screenshot proof attached to the report (PM 2026-12-16: the popup takes
+   *  up to 2 images, each at most 5 MB). Metadata is stored; the bytes are
+   *  validated at the action and held by the storage layer. */
+  attachments?: Array<{ name: string; size: number; type: string }>;
 }
 
 export interface ModerationCase {
