@@ -8,7 +8,6 @@
 
 import { useState } from "react";
 import { chatbotAskAction, chatbotToggleAction } from "@/lib/actions";
-import { MicButton } from "@/components/MicButton";
 import { LANGUAGE_NOTICE } from "@/lib/chatbot";
 
 interface Msg {
@@ -129,11 +128,8 @@ export function HomeChatbot({
             }
           }}
         />
-        {/* The mic sits BELOW the textbox, never at its side; the transcript
-            lands in the same box, editable. */}
-        <div>
-          <MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} />
-        </div>
+        {/* PM 2026-12-16: the home-page chat is TEXT ONLY - no mic, no speak
+            option here (the mic stays on onboarding and /chats/new). */}
       </form>
     </div>
   );

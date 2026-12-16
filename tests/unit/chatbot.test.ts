@@ -161,3 +161,8 @@ describe("the UI pins", () => {
     assert.ok(!/Seen in your questions/.test(bare), "no 'Seen in your questions' hyperlink");
   });
 });
+
+test("the home chatbot is text-only - no mic / speak option (PM 2026-12-16)", () => {
+  assert.ok(!CHATBOT.includes("MicButton"), "no MicButton in the home chatbot");
+  assert.ok(!/speak|voice/i.test(CHATBOT.replace(/\/\*[\s\S]*?\*\//g, "")), "no speak/voice wording");
+});
