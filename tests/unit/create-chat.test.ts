@@ -56,8 +56,8 @@ async function setup(): Promise<void> {
 
 describe("create-chat: the chat list offers Create, the screen is mic-first", () => {
   test("the chat list has a Create CTA to /chats/new", () => {
-    assert.match(CHATS_PAGE, /href="\/chats\/new"[^>]*>\+ Create/);
-    assert.match(CHATS_PAGE, /action=\{\{ label: "Create a question", href: "\/chats\/new" \}\}/);
+    assert.match(CHATS_PAGE, /href="\/chats\/new"[^>]*>\+ Ask New/);
+    assert.match(CHATS_PAGE, /action=\{\{ label: "Ask a new question", href: "\/chats\/new" \}\}/);
   });
 
   test("the new screen has a mic that fills the question box, and preference chips", () => {
