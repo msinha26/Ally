@@ -3,8 +3,8 @@
    The routine half of "Settled by day 90". Two things here are requirements
    rather than choices:
 
-     - no per-slot "did you go?" is ever sent. Only a monthly "still going?",
-       and only inside the weekly check-in.
+     - after a slot's end time passes, one "did you make it?" email goes
+       out; the answer is what marks the day done or missed.
      - a calendar write is its own explicit consent, per write. A slot existing
        does not imply it.
 
@@ -22,6 +22,7 @@ import { cityById } from "@/lib/cities";
 import { feedbackAction } from "@/lib/actions";
 import { busyAsWeekly } from "@/lib/rules";
 import { calendarConfigured } from "@/lib/google-calendar";
+import { ensureRhythmFollowupEmails } from "@/lib/mail";
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
 import { SlotCard } from "./SlotCard";
@@ -35,6 +36,11 @@ export default async function RhythmPage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
+
+  /* The "did you make it?" emails go out from here once a slot's end time
+     has passed (PM: after the event, an email asks attended or not, and the
+     rhythm report is built from the answers). */
+  ensureRhythmFollowupEmails();
 
   const { calendar, add, title } = await searchParams;
 

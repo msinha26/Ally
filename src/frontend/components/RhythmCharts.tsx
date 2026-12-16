@@ -9,17 +9,13 @@
    Hand-rolled SVG: three small charts do not justify a charting library, and
    the numbers are repeated as text so nothing is carried by the picture alone. */
 
-const DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
 export function RhythmCharts({
-  perWeekday, withCalendar, total, streakWeeks,
+  withCalendar, total, streakWeeks,
 }: {
-  perWeekday: number[];
   withCalendar: number;
   total: number;
   streakWeeks: number;
 }) {
-  const peak = Math.max(1, ...perWeekday);
   const reminderOnly = total - withCalendar;
 
   return (
@@ -35,44 +31,7 @@ export function RhythmCharts({
         </span>
       ) : (
         <>
-          {/* ---- 1. slots across the week ---- */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <span className="label" style={{ margin: 0 }}>Across your week</span>
-            <svg viewBox="0 0 280 72" width="100%" height="72" aria-hidden="true" style={{ overflow: "visible" }}>
-              {perWeekday.map((n, d) => {
-                const h = n === 0 ? 2 : Math.round((n / peak) * 44);
-                return (
-                  <g key={d}>
-                    <rect
-                      x={d * 40 + 8}
-                      y={52 - h}
-                      width={24}
-                      height={h}
-                      rx={4}
-                      fill={n === 0 ? "var(--border)" : "var(--accent-mid)"}
-                    />
-                    <text
-                      x={d * 40 + 20}
-                      y={66}
-                      textAnchor="middle"
-                      fontSize="9"
-                      fill="var(--ink-muted)"
-                    >
-                      {DAY[d].slice(0, 1)}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-            <span className="muted" style={{ fontSize: 12 }}>
-              {perWeekday
-                .map((n, d) => (n > 0 ? `${DAY[d]} ${n}` : null))
-                .filter(Boolean)
-                .join(" · ")}
-            </span>
-          </div>
-
-          {/* ---- 2. how Ally reminds you ---- */}
+          {/* ---- 1. how Ally reminds you ---- */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span className="label" style={{ margin: 0 }}>How you&apos;re reminded</span>
             <svg viewBox="0 0 280 14" width="100%" height="14" aria-hidden="true">

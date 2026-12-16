@@ -3573,14 +3573,12 @@ export function removeFromCalendar(slotId: string): void {
  * different numbers for one thing.
  */
 export function rhythmProgress(): {
-  perWeekday: number[];
   withCalendar: number;
   total: number;
   streakWeeks: number;
 } {
   const slots = rhythm();
   return {
-    perWeekday: Array.from({ length: 7 }, (_, d) => slots.filter((s) => s.weekday === d).length),
     withCalendar: slots.filter((s) => s.calendarEventId !== null).length,
     total: slots.length,
     /* Whole weeks since the earliest slot still standing was added. NOT weeks
@@ -3777,15 +3775,29 @@ export function progressView() {
   };
 }
 
+/** The person's latest satisfaction rating — the email check-ins at day
+ *  30, 60 and 90. Shown as the satisfaction score on the Reports tab;
+ *  null until the person has rated at least once. */
+export function satisfactionView() {
+  const mine = db().surveys.filter((s) => s.userId === actingUserId() && s.instrument === "satisfaction");
+  const latest = [...mine].sort((a, b) => (b.dayIndex ?? 0) - (a.dayIndex ?? 0))[0] ?? null;
+  return {
+    score: latest?.score ?? null,
+    dayIndex: latest?.dayIndex ?? null,
+    askedDays: ([30, 60, 90] as const).filter((day) => dayCount() >= day),
+    scoreForDay: (day: number) => mine.find((s) => s.dayIndex === day)?.score ?? null,
+  };
+}
+
 export function answerSurvey(input: {
   instrument: SurveyResponse["instrument"];
   part: SurveyResponse["part"];
   dayIndex: SurveyResponse["dayIndex"];
   score: number;
 }): void {
-  // One answer per question per checkpoint.
+  // One answer per question per checkpoint, per person.
   const existing = db().surveys.find(
-    (s) => s.instrument === input.instrument && s.part === input.part && s.dayIndex === input.dayIndex,
+    (s) => s.userId === actingUserId() && s.instrument === input.instrument && s.part === input.part && s.dayIndex === input.dayIndex,
   );
   if (existing) { existing.score = input.score; return; }
   db().surveys.push({ id: id("sv"), userId: actingUserId(), ...input, note: null });

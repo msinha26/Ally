@@ -6,9 +6,10 @@
    time.
 
    THREE outcomes, not two. A day the person has not marked is drawn as
-   outstanding, never as missed: Ally never asks "did you go?" (R-25), so it
-   does not know, and a bar that says "missed" when nobody said so would be a
-   stated fact with no source behind it (PRD 8.1). */
+   outstanding, never as missed: a day is missed only when the person said
+   so (the follow-up email after the slot), and a bar that said "missed"
+   when nobody said so would be a stated fact with no source behind it
+   (PRD 8.1). */
 
 import Link from "next/link";
 import type { RhythmDay } from "@/lib/store";
@@ -152,9 +153,9 @@ export function RhythmProgress({
       </div>
 
       <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
-        You mark these yourself, and only if you want to. Ally never sends a &ldquo;did you
-        go?&rdquo; after a slot, and a day you haven&apos;t marked counts as neither kept nor
-        missed.
+        After a slot&apos;s end time passes, Ally emails you one &ldquo;did you make it?&rdquo;
+        — answer it and the day counts as done or missed here. A day you leave unanswered counts
+        as neither kept nor missed.
       </span>
     </div>
   );

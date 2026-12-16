@@ -629,6 +629,21 @@ export async function markRhythmAction(formData: FormData) {
   revalidatePath("/reports");
 }
 
+/** The answer from the follow-up email ("Did you make it?"): mark the
+     occurrence, then land on the Reports tab where the rhythm report is
+     built from these answers. */
+export async function rhythmEmailAnswerAction(formData: FormData) {
+  await requireUser();
+  const slotId = String(formData.get("slotId") ?? "");
+  const date = String(formData.get("date") ?? "");
+  const outcome = String(formData.get("outcome") ?? "");
+  if (!slotId || !date || (outcome !== "done" && outcome !== "missed")) return;
+  store.markRhythm(slotId, date, outcome);
+  revalidatePath("/rhythm");
+  revalidatePath("/reports");
+  redirect("/reports");
+}
+
 /** Move an existing slot. Its own id is passed to the clash check too, so
     a slot never reports clashing with itself (PM 2026-12-07). */
 export async function updateSlotAction(formData: FormData) {
@@ -669,6 +684,8 @@ export async function surveyAction(formData: FormData) {
     score,
   });
   revalidatePath("/me/progress");
+  /* The satisfaction score on Reports is read from the same surveys. */
+  revalidatePath("/reports");
 }
 
 /* -------------------------------------------------------------------- me --- */

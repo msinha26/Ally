@@ -35,7 +35,7 @@ export type ReportReason =
   | "unsafe_behaviour" | "spam" | "other";
 export type FeedbackAction =
   | "accept" | "reject" | "like" | "save" | "went" | "not_for_me" | "wrong";
-export type SurveyInstrument = "settled" | "nps" | "helper_nps";
+export type SurveyInstrument = "settled" | "nps" | "helper_nps" | "satisfaction";
 export type SurveyPart = "finding" | "routine" | "company" | "belonging";
 
 export interface City { id: string; name: string; country: string; timezone: string; live: boolean; }

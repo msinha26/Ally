@@ -16,7 +16,9 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
   IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView, rhythmDays, rhythmProgress,
+  satisfactionView,
 } from "@/lib/store";
+import { ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
 import { cityById } from "@/lib/cities";
 import { RhythmCharts } from "@/components/RhythmCharts";
 import { RhythmProgress } from "@/components/RhythmProgress";
@@ -35,12 +37,20 @@ export default async function ReportsPage({
      it has said who it is reading for. */
   await requireUser();
 
+  /* The satisfaction check-in emails (day 30 / 60 / 90) go out from here,
+     once per reached day, until the person has rated that day. */
+  ensureSatisfactionEmails();
+  /* The rhythm follow-up emails ("did you make it?") go out from here too,
+     once per passed slot, until that day is marked. */
+  ensureRhythmFollowupEmails();
+
   const { week } = await searchParams;
   const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
 
   const v = progressView();
   const plan = planView();
   const impact = impactView();
+  const satisfaction = satisfactionView();
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
 
   return (
@@ -92,8 +102,9 @@ export default async function ReportsPage({
 
         {impact.peopleHelped < IMPACT_MIN_COHORT ? (
           <span className="notice notice-info" style={{ fontSize: 13 }}>
-            How the people you helped are getting on appears once you have helped a few more. Below
-            that, a breakdown would point at one person (R-32).
+            Once you have helped a few more people, you will see here how they are getting on. Until
+            then a per-person breakdown is held back, because with only one or two it would point at
+            a specific person.
           </span>
         ) : (
           <Link href="/me/impact" style={{ fontSize: 13 }}>See the full breakdown</Link>
@@ -115,6 +126,29 @@ export default async function ReportsPage({
         <span className="meta">
           Next: {plan.groups.flatMap((g) => g.steps).find((s) => s.status === "todo")?.title ?? "all done"}
         </span>
+      </div>
+
+      {/* ═══════════ satisfaction score ═══════════ */}
+      <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div className="row">
+          <strong className="h2" style={{ fontSize: 15 }}>Your satisfaction score</strong>
+          {satisfaction.score !== null && (
+            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 30, lineHeight: 1.1, color: "var(--accent-deep)" }}>
+              {satisfaction.score}<span className="muted" style={{ fontSize: 15 }}>/5</span>
+            </strong>
+          )}
+        </div>
+        {satisfaction.score !== null ? (
+          <span className="meta">
+            Your latest rating, from the day-{satisfaction.dayIndex} check-in email. You can change it any time.
+          </span>
+        ) : (
+          <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
+            Not rated yet. An email goes out at day 30, 60 and 90 after you arrive asking you to rate
+            Ally from 1 to 5 — your latest rating is shown here. (In development the email lands in the{" "}
+            <Link href="/dev/mail" style={{ fontSize: 13 }}>dev mailbox</Link>.)
+          </span>
+        )}
       </div>
 
       {v.checkpoints.length === 0 ? (
@@ -147,32 +181,7 @@ export default async function ReportsPage({
 
       {v.npsDue && <NpsCard />}
 
-      <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <strong className="h2" style={{ fontSize: 15 }}>Your month so far</strong>
-        <Row label="Regular places" value={v.report.regularPlaces.length ? v.report.regularPlaces.join(", ") : "none yet"} />
-        <Row label="People you've talked to" value={v.report.peopleMet.length ? v.report.peopleMet.join(", ") : "nobody yet"} />
-        <Row label="Conversations that helped" value={String(v.report.helped)} />
-      </div>
-
-      {/* a suggestion per gap */}
-      {v.gaps.length > 0 && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <p className="label">Where Ally could help</p>
-          {v.gaps.map((g) => (
-            <Link
-              key={g.kind}
-              href={g.href}
-              className="card flat row"
-              style={{ textDecoration: "none", color: "var(--ink)" }}
-            >
-              <span style={{ fontSize: 14 }}>{g.suggestion}</span>
-              <span style={{ color: "var(--accent-deep)", fontSize: 13, whiteSpace: "nowrap" }}>Open</span>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* ═══════════ 3. rhythm report ═══════════ */}
+      {/* ═══════════ 3. rhythm report, with the graph view ═══════════ */}
       <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
         Rhythm
       </p>

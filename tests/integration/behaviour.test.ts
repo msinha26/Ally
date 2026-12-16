@@ -1259,12 +1259,10 @@ describe("a calendar write and its removal are never offered together (item 18)"
 });
 
 describe("rhythm progress is about the rhythm, not settling in (item 19)", () => {
-  test("it reports slots per weekday, the calendar-backed count and the total", async () => {
+  test("it reports the calendar-backed count and the total", async () => {
     const p = store.rhythmProgress();
-    assert.equal(p.perWeekday.length, 7);
     assert.equal(p.total, store.rhythm().length);
     assert.ok(p.withCalendar <= p.total);
-    assert.equal(p.perWeekday.reduce((a, b) => a + b, 0), p.total);
   });
 
   test("it carries no settle-in figure: that belongs to the plan screen", async () => {
