@@ -35,9 +35,14 @@
 
 import { composeSystemPrompt, PICKS_WRITER_PROMPT } from "./prompts/compose.ts";
 
-const API_KEY = process.env.MISTRAL_API_KEY?.trim() || "";
+/* The key is read PER CALL, not at module load (the same rule as the
+   clarify and summarize routes): a key added to .env.local is picked up
+   without restarting the process. */
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
-const TIMEOUT_MS = 8000;
+/* Was 8 s: a healthy reply was being aborted as "down" and the whole
+   chain fell back, same as the mirrors (PM 2026-12-16 logs show the ranking
+   failing on every call). The reply budget below also needs room to finish. */
+const TIMEOUT_MS = 20_000;
 
 export interface RankCandidate {
   id: string;
@@ -155,20 +160,25 @@ function orderSchema() {
   };
 }
 
-async function callMistral(candidates: RankCandidate[], person: RankPerson): Promise<unknown> {
+async function callMistral(apiKey: string, candidates: RankCandidate[], person: RankPerson): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${API_KEY}`,
+        "Authorization": `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
         model: MODEL,
         temperature: 0,
-        max_tokens: 800,
+        /* PM 2026-12-16 log: "ranking failed ... Unterminated string in JSON
+           at position ~1464" on EVERY call - the strict json_schema reply
+           (order + a why row per candidate) was truncated at max_tokens 800
+           mid-string, so JSON.parse always failed and Ally's fallback order
+           always stood. The budget now scales with the candidate list. */
+        max_tokens: Math.min(8192, 512 + candidates.length * 160),
         messages: [
           { role: "system", content: composeSystemPrompt(PICKS_WRITER_PROMPT) },
           { role: "user", content: userMessage(candidates, person) },
@@ -240,9 +250,10 @@ export async function rankPicks(
   person: RankPerson,
 ): Promise<{ order: string[]; why: Map<string, string> }> {
   const ids = candidates.map((c) => c.id);
-  if (!API_KEY || candidates.length < 2) return { order: ids, why: new Map() };
+  const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
+  if (!apiKey || candidates.length < 2) return { order: ids, why: new Map() };
   try {
-    const raw = await callMistral(candidates, person);
+    const raw = await callMistral(apiKey, candidates, person);
     return { order: applyOrder(ids, raw), why: reasonsFrom(ids, raw) };
   } catch (e) {
     console.warn(

@@ -97,7 +97,9 @@ describe("where it sits, and what happens when it cannot run", () => {
   });
 
   test("with no key it returns the order it was given, which is the old behaviour", () => {
-    assert.match(WRITER, /if \(!API_KEY \|\| candidates\.length < 2\) return \{ order: ids, why: new Map\(\) \};/);
+    assert.match(WRITER, /const apiKey = process\.env\.MISTRAL_API_KEY\?\.trim\(\) \|\| "";/);
+    assert.match(WRITER, /if \(!apiKey \|\| candidates\.length < 2\) return \{ order: ids, why: new Map\(\) \};/);
+    assert.match(WRITER, /max_tokens: Math\.min\(8192, 512 \+ candidates\.length \* 160\)/, "the reply budget must scale with the candidate list - 800 truncated the JSON mid-string");
   });
 
   test("a failure falls back rather than dropping the list", () => {
