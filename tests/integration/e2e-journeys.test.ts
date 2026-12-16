@@ -256,6 +256,31 @@ async function j11() {
   check("age band from the ID's dob lands on the profile", priv.ageBand !== null && priv.ageBand === (await import("../../src/frontend/lib/rules.ts")).ageBandFromDob("1995-06-15"));
 }
 
+
+/* J12 — home chatbot: city-scoped, guardrails, visible in /chats */
+async function j12() {
+  await signup("j12@example.in");
+  check("chatbot starts closed (icon only)", store.chatbotSession().open === false);
+  store.setChatbotOpen(true);
+  check("opening shows the session", store.chatbotSession().open === true);
+  await store.chatbotAsk("which area of Mumbai is best?");
+  let s = store.chatbotSession();
+  check("other-city question refused", /only answer about Bengaluru/.test(s.messages.at(-1)!.text));
+  await store.chatbotAsk("where can I meet people for drinks?");
+  s = store.chatbotSession();
+  check("companionship redirected to chat Create", /chat screen/.test(s.messages.at(-1)!.text));
+  await store.chatbotAsk("my aadhaar is 1234 5678 9012, what now");
+  s = store.chatbotSession();
+  check("PII refused", /don't share personal ID details/i.test(s.messages.at(-1)!.text));
+  await store.chatbotAsk("which area of Bengaluru is good for a young professional?");
+  s = store.chatbotSession();
+  const last = s.messages.at(-1)!;
+  check("city question answered (or polite fallback), tied to a request", !!last.requestId);
+  check("exchange visible in the chat list", store.myQuestions().some((q) => q.request.id === last.requestId));
+  store.setChatbotOpen(false);
+  check("crossing out ends the session, messages kept", !store.chatbotSession().open && store.chatbotSession().messages.length >= 8);
+}
+
 test("J1 signup → onboarding → home rails", j1);
 test("J2 search origins: dropdown / landmark / where-am-I", j2);
 test("J3 like / dislike / save / hide on curation", j3);
@@ -267,6 +292,7 @@ test("J8 rhythm: follow-up email + mark → report", j8);
 test("J9 plan: slide done / rename / delete / add", j9);
 test("J10 reports: satisfaction flow, clean boot", j10);
 test("J11 settings: gmail/calendar connect + KYC verify", j11);
+test("J12 home chatbot: guardrails + chats visibility", j12);
 
 test("the home page no longer carries the chat history list", () => {
   const home = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "home", "page.tsx"), "utf8");
