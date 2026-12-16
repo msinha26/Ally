@@ -118,6 +118,16 @@ interface State {
   idUploads: Array<{ type: string; size: number; at: string }>;
   blocks: Array<{ blockerId: string; blockedId: string }>;
   lanternEvents: Array<{ userId: string; delta: number; reason: string; threadId: string | null }>;
+  /** PM 2026-12-16: a like/dislike on a LOCAL'S REPLY, stored as
+   *  user -> question(request) -> response(message) -> like/dislike + the
+   *  moment it was given, and mirrored to the database. */
+  responseFeedback: Array<{
+    userId: string;
+    requestId: string | null;
+    messageId: string;
+    action: "like" | "dislike";
+    at: string;
+  }>;
   /** Append-only, per user: every profile version, who changed it and when
       (the PM's continuity rule). The live profile row is the newest
       version; this is the proof of what changed. */
@@ -205,6 +215,7 @@ function build(): State {
     lanternEvents: [],
     profileHistory: [],
     feedback: [],
+    responseFeedback: [],
     strikes: [],
     consent: null,
     onboardingAnswers: {},
@@ -2921,7 +2932,12 @@ export function myQuestions() {
           const msgs = db().messages
             .filter((m) => m.threadId === t.id && m.status !== "blocked" && m.senderId !== me)
             .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-          return { threadId: t.id, person: otherId ? publicPerson(otherId) : null, messages: msgs };
+          return {
+            threadId: t.id,
+            person: otherId ? publicPerson(otherId) : null,
+            /* each reply carries the acting person's vote on it, if any */
+            messages: msgs.map((m) => ({ ...m, vote: responseVoteOf(m.id) })),
+          };
         })
         .filter((g) => g.person !== null && g.messages.length > 0)
         .sort((a, b) =>
@@ -2974,6 +2990,60 @@ export function myQuestions() {
 export function threadById(tid: string): Thread | undefined {
   freezeStaleThreads();
   return db().threads.find((t) => t.id === tid);
+}
+
+/** The acting person's vote on one reply, if any (PM 2026-12-16). */
+export function responseVoteOf(messageId: string): "like" | "dislike" | null {
+  const f = db().responseFeedback.find((x) => x.messageId === messageId && x.userId === actingUserId());
+  return f ? f.action : null;
+}
+
+/** A like or dislike on a local's reply (PM 2026-12-16): the vote is stored
+ *  as user -> question -> response -> like/dislike + datetime and mirrored
+ *  to the database; a LIKE also awards the replying local a Lantern (an
+ *  un-like reverses it), a dislike is recorded without a Lantern. Pressing
+ *  the same thumb again takes the vote back. One person cannot vote on
+ *  their own message. */
+export function recordResponseFeedback(messageId: string, action: "like" | "dislike"): void {
+  const m = db().messages.find((x) => x.id === messageId);
+  if (!m) return;
+  const me = actingUserId();
+  if (m.senderId === me) return;
+  const t = threadById(m.threadId);
+  const requestId = t?.requestId ?? null;
+  const at = nowIso();
+
+  const existing = db().responseFeedback.find((f) => f.messageId === messageId && f.userId === me);
+  if (existing && existing.action === action) {
+    /* toggle-off */
+    db().responseFeedback = db().responseFeedback.filter((f) => f !== existing);
+    if (action === "like") {
+      db().lanternEvents.push({ userId: m.senderId, delta: -1, reason: "response_unliked", threadId: m.threadId });
+    }
+    persist.mirror(async () => {
+      await mirrorUserRow(me);
+      await persist.persistResponseFeedbackRemoval(me, messageId, action);
+    });
+    return;
+  }
+  if (existing) {
+    db().responseFeedback = db().responseFeedback.filter((f) => f !== existing);
+    if (existing.action === "like") {
+      db().lanternEvents.push({ userId: m.senderId, delta: -1, reason: "response_unliked", threadId: m.threadId });
+    }
+    persist.mirror(() => persist.persistResponseFeedbackRemoval(me, messageId, existing.action));
+  }
+  db().responseFeedback.push({ userId: me, requestId, messageId, action, at });
+  if (action === "like") {
+    db().lanternEvents.push({ userId: m.senderId, delta: 1, reason: "response_liked", threadId: m.threadId });
+  }
+  persist.mirror(async () => {
+    await mirrorUserRow(me);
+    await persist.persistResponseFeedback(me, requestId, messageId, action, at);
+    if (action === "like") {
+      await persist.persistLanternEvent(m.senderId, 1, "response_liked", m.threadId);
+    }
+  });
 }
 
 export function messagesIn(tid: string): Message[] {

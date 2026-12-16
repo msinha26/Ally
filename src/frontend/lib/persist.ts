@@ -353,6 +353,34 @@ export async function persistUnsavedPick(userId: string, pickId: string): Promis
   );
 }
 
+/** PM 2026-12-16: a like/dislike on a local's reply, stored as
+ *  user -> question(request) -> response(message) -> like/dislike + the
+ *  moment it was given. */
+export async function persistResponseFeedback(
+  userId: string, requestId: string | null, messageId: string, action: string, at: string,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbInsert("response_feedback", [{
+    user_id: mirrorUuid(userId),
+    request_id: requestId ? mirrorUuid(requestId) : null,
+    message_id: mirrorUuid(messageId),
+    action: action as never,
+    created_at: at,
+  }]);
+}
+
+/** The toggle-off / switch-away delete: exactly that (user, message, action)
+ *  row, nothing else. */
+export async function persistResponseFeedbackRemoval(
+  userId: string, messageId: string, action: string,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbDelete(
+    "response_feedback",
+    `user_id=eq.${mirrorUuid(userId)}&message_id=eq.${mirrorUuid(messageId)}&action=eq.${encodeURIComponent(action)}`,
+  );
+}
+
 /** PM 2026-12-16: EVERY feedback is saved in the database - and a toggle-off
  *  deletes exactly that (user, pick, action) row, so the in-memory ledger
  *  and the database never disagree about what the person answered. The

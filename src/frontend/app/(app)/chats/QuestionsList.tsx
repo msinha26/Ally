@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { VerifyBadge } from "@/components/VerifyBadge";
 import { stamp, relative } from "@/lib/when";
+import { responseFeedbackAction } from "@/lib/actions";
 import type * as store from "@/lib/store";
 
 type Q = ReturnType<typeof store.myQuestions>[number];
@@ -12,17 +13,120 @@ type Q = ReturnType<typeof store.myQuestions>[number];
    shown before pagination; "Show more" reveals the next page of 6. */
 export const QUESTIONS_PAGE = 6;
 
+/** Thumbs up/down on ONE reply, the way it is in the curation list.
+ *  PM 2026-12-16: no share on responses - only like / dislike, stored as
+ *  user -> question -> response -> like/dislike + datetime; a like awards
+ *  the replying local a Lantern. Optimistic, like the curation thumbs. */
+function ResponseVote({
+  messageId, threadId, initial,
+}: {
+  messageId: string;
+  threadId: string;
+  initial: "like" | "dislike" | null;
+}) {
+  const [vote, setVote] = useState<"like" | "dislike" | null>(initial);
+  const baseBtn = {
+    font: "inherit" as const, minHeight: 24, minWidth: 28, padding: "2px 0",
+    display: "inline-flex" as const, alignItems: "center", justifyContent: "center",
+    borderRadius: 999, cursor: "pointer", background: "transparent",
+  };
+  const up = vote === "like";
+  const down = vote === "dislike";
+  return (
+    <span style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+      <form action={responseFeedbackAction} style={{ display: "inline-flex" }}>
+        <input type="hidden" name="messageId" value={messageId} />
+        <input type="hidden" name="threadId" value={threadId} />
+        <input type="hidden" name="action" value="like" />
+        <button
+          type="submit"
+          aria-pressed={up}
+          aria-label={up ? "Liked this reply" : "Like this reply"}
+          title={up ? "Liked" : "Like"}
+          onClick={() => setVote(vote === "like" ? null : "like")}
+          style={{
+            ...baseBtn,
+            border: `1px solid ${up ? "var(--lantern-ink)" : "var(--border)"}`,
+            color: up ? "var(--lantern-ink)" : "var(--ink-muted)",
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill={up ? "currentColor" : "none"} stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z" />
+            <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+          </svg>
+        </button>
+      </form>
+      <form action={responseFeedbackAction} style={{ display: "inline-flex" }}>
+        <input type="hidden" name="messageId" value={messageId} />
+        <input type="hidden" name="threadId" value={threadId} />
+        <input type="hidden" name="action" value="dislike" />
+        <button
+          type="submit"
+          aria-pressed={down}
+          aria-label={down ? "Disliked this reply" : "Dislike this reply"}
+          title="Not helpful"
+          onClick={() => setVote(vote === "dislike" ? null : "dislike")}
+          style={{
+            ...baseBtn,
+            border: `1px solid ${down ? "var(--danger)" : "var(--border)"}`,
+            color: down ? "var(--danger)" : "var(--ink-muted)",
+          }}
+        >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill={down ? "currentColor" : "none"} stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z" />
+            <path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" />
+          </svg>
+        </button>
+      </form>
+    </span>
+  );
+}
+
 export function QuestionsList({ questions }: { questions: Q[] }) {
   const [pages, setPages] = useState(1);
+  /* PM 2026-12-16: the replies start COLLAPSED; clicking the reply-count
+     pill expands them (name, date-time, text, thumbs). */
+  const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const visible = questions.slice(0, pages * QUESTIONS_PAGE);
   const remaining = questions.length - visible.length;
+  const toggle = (id: string) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {visible.map((q) => (
+        <QuestionCard key={q.request.id} q={q} open={openIds.has(q.request.id)} onToggle={toggle} />
+      ))}
+      {remaining > 0 && (
+        <button
+          type="button"
+          className="chip"
+          style={{ minHeight: 36, fontSize: 12, alignSelf: "flex-start" }}
+          onClick={() => setPages((p) => p + 1)}
+        >
+          Show more ({remaining} more)
+        </button>
+      )}
+    </div>
+  );
+}
+
+function QuestionCard({
+  q, open, onToggle,
+}: {
+  q: Q;
+  open: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
         /* id so Home's history can link straight at one question. */
         <div
-          key={q.request.id}
           id={`q-${q.request.id}`}
           className="card"
           style={{ display: "flex", flexDirection: "column", gap: 12 }}
@@ -50,53 +154,70 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
               No replies yet. Ally will tell you the moment someone answers.
             </span>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <span className="meta">
-                {q.replyCount} {q.replyCount === 1 ? "reply" : "replies"}
+            <>
+              {/* PM 2026-12-16: the reply count is a pill with a bubble icon
+                  and the number - NOT a blue filled circle - and clicking it
+                  expands / collapses the replies. */}
+              <button
+                type="button"
+                className="pill pill-neutral"
+                onClick={() => onToggle(q.request.id)}
+                aria-expanded={open}
+                aria-label={open ? "Hide replies" : `Show ${q.replyCount} ${q.replyCount === 1 ? "reply" : "replies"}`}
+                title={open ? "Hide replies" : "Show replies"}
+                style={{
+                  display: "inline-flex", gap: 6, alignItems: "center", alignSelf: "flex-start",
+                  border: "1px solid var(--border)", borderRadius: 999, padding: "4px 12px",
+                  background: "transparent", color: "var(--ink-muted)", cursor: "pointer",
+                  font: "inherit", fontSize: 12.5,
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                </svg>
+                {q.replyCount}
                 {q.localCount > 1 && ` from ${q.localCount} locals`}
-              </span>
+              </button>
 
-              {/* One block per local, visibly separated: a question put
-                  to a whole area comes back in several voices and the
-                  person must be able to tell whose is whose. */}
-              {q.responses.map((g) => (
-                <div
-                  key={g.threadId}
-                  style={{
-                    borderLeft: "3px solid var(--accent-mid)",
-                    paddingLeft: 12,
-                    display: "flex", flexDirection: "column", gap: 6,
-                  }}
-                >
-                  <div className="row" style={{ gap: 6, alignItems: "center" }}>
-                    <strong style={{ fontSize: 13.5 }}>{g.person!.displayName}</strong>
-                    <VerifyBadge verified={g.person!.verified} />
-                    <Link href={`/chats/${g.threadId}`} style={{ fontSize: 12, marginLeft: "auto" }}>
-                      Open chat
-                    </Link>
-                  </div>
-                  {g.messages.map((m) => (
-                    <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>{m.body}</span>
-                      <span className="muted" style={{ fontSize: 11.5 }}>{stamp(m.createdAt)}</span>
+              {open && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {/* One block per local, visibly separated: a question put
+                      to a whole area comes back in several voices and the
+                      person must be able to tell whose is whose. Each reply
+                      shows who answered, when, what they said, and thumbs to
+                      like / dislike it - no share on responses. */}
+                  {q.responses.map((g) => (
+                    <div
+                      key={g.threadId}
+                      style={{
+                        borderLeft: "3px solid var(--accent-mid)",
+                        paddingLeft: 12,
+                        display: "flex", flexDirection: "column", gap: 6,
+                      }}
+                    >
+                      <div className="row" style={{ gap: 6, alignItems: "center" }}>
+                        <strong style={{ fontSize: 13.5 }}>{g.person!.displayName}</strong>
+                        <VerifyBadge verified={g.person!.verified} />
+                        <Link href={`/chats/${g.threadId}`} style={{ fontSize: 12, marginLeft: "auto" }}>
+                          Open chat
+                        </Link>
+                      </div>
+                      {g.messages.map((m) => (
+                        <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                          <span style={{ fontSize: 13.5, lineHeight: 1.55 }}>{m.body}</span>
+                          <span className="muted" style={{ fontSize: 11.5 }}>
+                            {stamp(m.createdAt)}
+                          </span>
+                          <ResponseVote messageId={m.id} threadId={g.threadId} initial={m.vote ?? null} />
+                        </div>
+                      ))}
                     </div>
                   ))}
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )}
         </div>
-      ))}
-      {remaining > 0 && (
-        <button
-          type="button"
-          className="chip"
-          style={{ minHeight: 36, fontSize: 12, alignSelf: "flex-start" }}
-          onClick={() => setPages((p) => p + 1)}
-        >
-          Show more ({remaining} more)
-        </button>
-      )}
-    </div>
   );
 }

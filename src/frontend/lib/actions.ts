@@ -507,6 +507,22 @@ export async function reportAction(formData: FormData) {
   redirect("/me/reports?filed=1");
 }
 
+/** PM 2026-12-16: a like/dislike on a local's reply, from Your Questions.
+ *  Stored as user -> question -> response -> like/dislike + datetime and
+ *  mirrored to the database; a like awards the replying local a Lantern. */
+export async function responseFeedbackAction(formData: FormData) {
+  await requireUser();
+  const messageId = String(formData.get("messageId") ?? "");
+  const action = String(formData.get("action") ?? "");
+  if (!messageId || (action !== "like" && action !== "dislike")) return;
+  store.recordResponseFeedback(messageId, action);
+  revalidatePath("/chats");
+  revalidatePath("/home");
+  revalidatePath("/profile");
+  const threadId = String(formData.get("threadId") ?? "");
+  if (threadId) revalidatePath(`/chats/${threadId}`);
+}
+
 /* ------------------------------------------------------------------ plan --- */
 
 export async function planStepAction(formData: FormData) {
