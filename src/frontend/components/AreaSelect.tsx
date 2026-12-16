@@ -189,6 +189,13 @@ export function AreaSelect({
         <form
           ref={areaFormRef}
           action={setSearchAreaAction}
+          /* Every submit stamps a fresh wall-clock seq here, so a queued
+             or Enter-key submit carries a token too - without it the server
+             guard sees seq undefined and always applies the action, and a
+             stale submit can steal the origin after a dropdown pick
+             (PM report 2026-12-16: dropdown reset to "Choose an area"
+             after the curation loaded). */
+          onSubmit={() => { if (seqInputRef.current) seqInputRef.current.value = String(nextSeq()); }}
           style={{ display: "inline-flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
         >
           <input type="hidden" name="seq" ref={seqInputRef} defaultValue="" />
@@ -274,6 +281,11 @@ export function AreaSelect({
 
         <form
           action={setSearchLandmarkAction}
+          /* Same as the area form: stamp the seq on EVERY submit (Enter in
+             the landmark box included), never only on blur - an unstamped
+             submit is always applied server-side and can steal the origin
+             from a newer dropdown pick. */
+          onSubmit={() => { if (landmarkSeqRef.current) landmarkSeqRef.current.value = String(nextSeq()); }}
           style={{ display: "inline-flex", alignItems: "center" }}
         >
           <input type="hidden" name="seq" ref={landmarkSeqRef} defaultValue="" />
