@@ -100,10 +100,14 @@ export default async function HomePage({
   /* ESSENTIALS FIRST, and deliberately: a place it shows is off the
      other two rails (PM 2026-12-14, "It can be part of only 1 of these
      3"), and each rail reads what the ones before it already took. */
+  /* PM 2026-12-16 ("login takes > 30 s"): the rails were awaited strictly in
+     order; the events rail shares nothing with the other two's dependency
+     chain, so start it concurrently and only await it after them. */
+  const eventsP = eventsForHome();
   const basics = await essentials();
   const picks = await forYou();
   /* The third rail (PM 2026-12-14). */
-  const events = await eventsForHome();
+  const events = await eventsP;
   const eventsWhere = me.searchLandmark
     ?? areas.areaById(searchAreaId())?.name
     ?? cityName

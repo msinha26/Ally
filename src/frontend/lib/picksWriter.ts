@@ -39,10 +39,12 @@ import { composeSystemPrompt, PICKS_WRITER_PROMPT } from "./prompts/compose.ts";
    clarify and summarize routes): a key added to .env.local is picked up
    without restarting the process. */
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
-/* Was 8 s: a healthy reply was being aborted as "down" and the whole
-   chain fell back, same as the mirrors (PM 2026-12-16 logs show the ranking
-   failing on every call). The reply budget below also needs room to finish. */
-const TIMEOUT_MS = 20_000;
+/* 10 s: the 2026-12-16 truncation bug was max_tokens, not the timeout - the
+   reply budget below now scales, so a healthy reply finishes well inside this.
+   Keeping the timeout tight matters because /home awaits the ranker on the
+   login path (PM 2026-12-16: "User Login takes > 30 seconds"; a hanging
+   endpoint must not cost 20 s per rail). */
+const TIMEOUT_MS = 10_000;
 
 export interface RankCandidate {
   id: string;
