@@ -975,6 +975,10 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   const attachedAreaId = req.areaId ?? "";
   const members = kept.filter((k) => areaNearest(k.result.location)?.id === attachedAreaId);
   const verified = members.length > 0 ? members : kept;
+  /* Remember when the area-membership filter actually bit: in that case a
+     shorter rebuilt list is a LEGITIMATE filter, not a thin fetch, and the
+     backfill below must not undo it. */
+  if (members.length > 0) areaFilteredRequests.add(req.id); else areaFilteredRequests.delete(req.id);
 
   /* 3. Travel time from the area being searched, one batched call. */
   const travel = await routesClient().travelTimes({
@@ -1653,6 +1657,8 @@ export function isHomeListRequest(id: string): boolean {
    the rails - "all the recommendations vanish" after a like/dislike
    (PM 2026-12-16). The old row is still dropped; this is the fallback. */
 const lastGoodHomeLists = new Map<string, Pick[]>();
+/* Request ids whose latest build enforced area membership (members non-empty). */
+const areaFilteredRequests = new Set<string>();
 
 export function refreshForYou(): void {
   for (const r of db().requests) {
@@ -1666,9 +1672,33 @@ export function refreshForYou(): void {
 /** After a rebuild: an empty result falls back to the last good list for
  *  that rail, so a feedback action never empties the screen. */
 function reviveIfEmpty(req: AllyRequest): void {
+  const good = lastGoodHomeLists.get(req.id);
+  if (!good || good.length === 0) return;
   if (req.picks.length === 0) {
-    const good = lastGoodHomeLists.get(req.id);
-    if (good && good.length > 0) req.picks = good;
+    req.picks = good;
+    return;
+  }
+  /* PM 2026-12-16: "liked a few, went back, toggled a like/dislike on an
+     already-answered one - the recommendation BELOW it vanished." The
+     feedback-triggered rebuild is a fresh fetch and can come back SHORTER
+     (prominence varies call to call); the old guard only covered the empty
+     case. Backfill from the last good list so no card ever vanishes - a
+     disliked card stays by design, and a liked one too.
+
+     BUT a shorter list is not always a thin fetch: when this build
+     enforced area membership, or the person crossed a place out, the missing
+     cards were removed by a HARD FILTER and must stay removed. */
+  if (req.picks.length < good.length && !areaFilteredRequests.has(req.id)) {
+    const seen = new Set(req.picks.map((p) => p.placeId ?? p.id));
+    const hidden = new Set(db().hiddenPlaceIds);
+    const nos = profile().absoluteNos;
+    for (const g of good) {
+      const key = g.placeId ?? g.id;
+      if (seen.has(key)) continue;
+      if (g.placeId && hidden.has(g.placeId)) continue;
+      if (rules.stripAbsoluteNos([{ categories: g.categories, name: g.name }], nos).length === 0) continue;
+      req.picks.push(g);
+    }
   }
 }
 

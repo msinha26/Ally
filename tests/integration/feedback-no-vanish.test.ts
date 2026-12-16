@@ -66,3 +66,34 @@ test("like, dislike, like, then SWITCH the disliked one to like: rails stay popu
   const fy = await store.forYou();
   assert.ok(fy.length > 0, "rails must not vanish after the switch");
 });
+
+test("PM 2026-12-16: a rebuild that comes back SHORTER after a toggle must not lose cards", async () => {
+  /* The places stub answers 3 places on the first call, then only 1 -
+     like a prominence-thinned live answer. Feedback wipes the home rails,
+     the rebuild gets 1, and the last good list must backfill the rest. */
+  const mk = (id: string, name: string) => ({
+    id, displayName: name, location: { lat: 12.935, lng: 77.62 },
+    distanceM: 500, rating: 4.5, userRatingCount: 100, priceLevelMinor: 200,
+    openingHours: { 0: ["00:00", "23:59"], 1: ["00:00", "23:59"], 2: ["00:00", "23:59"], 3: ["00:00", "23:59"], 4: ["00:00", "23:59"], 5: ["00:00", "23:59"], 6: ["00:00", "23:59"] } as never,
+    reviewSummary: null, qualities: [], categories: ["cafe"],
+  });
+  let thin = false;
+  const thinning = {
+    async searchNearby() {
+      const all = [mk("p1", "Cafe One"), mk("p2", "Cafe Two"), mk("p3", "Cafe Three")];
+      return { places: thin ? all.slice(0, 1) : all, sourceName: "t", attributionUrl: "", degraded: false };
+    },
+  };
+  const integ = await import("../../src/frontend/lib/integrations/index.ts");
+  integ.setPlacesClientForTests(thinning as never);
+  const { request } = await store.createRequest({ questionText: "cafes and parks", arriveAtMinutes: 11 * 60 });
+  const fy1 = await store.forYou();
+  const before = fy1.length;
+  assert.ok(before >= 2, `first build has several picks (got ${before})`);
+  thin = true; /* the next fetch comes back prominence-thinned */
+  store.recordFeedback(request.picks[0].id, "like", null);
+  store.recordFeedback(request.picks[0].id, "like", null); /* toggle off */
+  const fy2 = await store.forYou(); /* rebuild: stub now returns 1 */
+  assert.ok(fy2.length >= before, `no card may vanish after a toggle (had ${before}, got ${fy2.length})`);
+  integ.setPlacesClientForTests((await import("../../src/frontend/lib/integrations/index.ts")).seedBackedPlacesStubForTests);
+});
