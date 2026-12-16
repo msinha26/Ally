@@ -52,15 +52,17 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
         </span>
       </label>
 
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+      {/* PM 2026-12-16: the toggle sits at the RIGHT edge of its row, label
+          on the left - the settings pattern, not a box before the words. */}
+      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+        <span>Show this summary to others</span>
         <input
           type="checkbox"
           name="visible"
           checked={on}
           onChange={(e) => setOn(e.target.checked)}
-          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }}
+          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
         />
-        Show this summary to others
       </label>
 
       <button type="submit" className="btn2">Save</button>
@@ -106,16 +108,16 @@ export function HelperToggle({
         </span>
       </div>
 
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+        <span>Yes, Ally can ask me to help</span>
         <input
           type="checkbox"
           name="open"
           checked={on}
           onChange={(e) => setOn(e.target.checked)}
-          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }}
+          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
           aria-label="Open to being a helper"
         />
-        Yes, Ally can ask me to help
       </label>
 
       {/* The kind rows only exist once the person has said yes. Unchecking
@@ -126,41 +128,42 @@ export function HelperToggle({
 
           {/* ONE row for company, with the "who" beside the checkbox —
               men / women, men only, women only are choices, not rows. */}
-          <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
-            <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+            <span>Being company for</span>
+            <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <select
+                name="companyFor"
+                value={who}
+                onChange={(e) => setWho(e.target.value as "any" | "men" | "women")}
+                disabled={!company}
+                className="input"
+                style={{ width: "auto", fontSize: 13, padding: "4px 8px" }}
+                aria-label="Who you are company for"
+              >
+                <option value="any">men / women</option>
+                <option value="men">men only</option>
+                <option value="women">women only</option>
+              </select>
               <input
                 type="checkbox"
                 name="company"
                 checked={company}
                 onChange={(e) => setCompany(e.target.checked)}
-                style={{ width: 18, height: 18, accentColor: "var(--accent-deep)" }}
+                style={{ width: 18, height: 18, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
+                aria-label="Being company for"
               />
-              Being company for
-            </label>
-            <select
-              name="companyFor"
-              value={who}
-              onChange={(e) => setWho(e.target.value as "any" | "men" | "women")}
-              disabled={!company}
-              className="input"
-              style={{ width: "auto", fontSize: 13, padding: "4px 8px" }}
-              aria-label="Who you are company for"
-            >
-              <option value="any">men / women</option>
-              <option value="men">men only</option>
-              <option value="women">women only</option>
-            </select>
+            </span>
           </div>
 
-          <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+          <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+            <span>Responding to questions</span>
             <input
               type="checkbox"
               name="questions"
               checked={questions}
               onChange={(e) => setQuestions(e.target.checked)}
-              style={{ width: 18, height: 18, accentColor: "var(--accent-deep)" }}
+              style={{ width: 18, height: 18, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
             />
-            Responding to questions
           </label>
         </fieldset>
       )}
@@ -187,14 +190,14 @@ export function CheckinSettingsForm({
     <form action={checkinsAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <strong className="h2">Check-ins</strong>
 
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
-        <input type="checkbox" name="daily" defaultChecked={daily} style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }} />
-        Daily: how are you feeling?
+      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+        <span>Daily: how are you feeling?</span>
+        <input type="checkbox" name="daily" defaultChecked={daily} style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }} />
       </label>
 
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
-        <input type="checkbox" name="weekly" defaultChecked={weekly} style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }} />
-        Weekly: what&apos;s done, what&apos;s next
+      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+        <span>Weekly: what&apos;s done, what&apos;s next</span>
+        <input type="checkbox" name="weekly" defaultChecked={weekly} style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }} />
       </label>
 
       <label className="field">
@@ -226,7 +229,13 @@ export function CheckinSettingsForm({
       <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
         <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>How?</legend>
         {[["whatsapp", "WhatsApp"], ["email", "Email"], ["app", "In the app"]].map(([v, label]) => (
-          <label key={v} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
+          <label key={v} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
+            <span>
+              {label}
+              {v === "whatsapp" && (
+                <span className="muted" style={{ fontSize: 12 }}> (not connected yet)</span>
+              )}
+            </span>
             <input
               type="checkbox"
               name="channels"
@@ -236,12 +245,8 @@ export function CheckinSettingsForm({
                  connected yet, so the box cannot be ticked. */
               disabled={v === "whatsapp"}
               title={v === "whatsapp" ? "WhatsApp is not connected yet" : undefined}
-              style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", opacity: v === "whatsapp" ? 0.45 : 1 }}
+              style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", opacity: v === "whatsapp" ? 0.45 : 1, flex: "0 0 auto" }}
             />
-            {label}
-            {v === "whatsapp" && (
-              <span className="muted" style={{ fontSize: 12 }}>(not connected yet)</span>
-            )}
           </label>
         ))}
       </fieldset>
