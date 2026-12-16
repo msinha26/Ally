@@ -275,6 +275,24 @@ describe("nothing is notified without the go-ahead (PRD 8.7)", () => {
 
 /* ------------------------------------------------------------- matching --- */
 
+describe("the chats list order (PM 2026-12-16)", () => {
+  test("no replies: newest question first; a reply to the OLDEST moves it to the top", async () => {
+    const q1 = (await store.createRequest({ questionText: "first question about parking", areaId: "area-kora" })).request;
+    const q2 = (await store.createRequest({ questionText: "second question about brokers", areaId: "area-kora" })).request;
+    let list = store.myQuestions().map((q) => q.request.id);
+    assert.deepEqual(list, [q2.id, q1.id], "no replies yet: latest creation on top");
+    /* a local replies to the OLDER question */
+    const out = store.matchHelpers(q1);
+    const helperId = out.notified[0].person.id;
+    const t = store.openThread(q1.id, helperId);
+    store.sendMessage(t.id, "Yes, parking is available behind the building");
+    list = store.myQuestions().map((q) => q.request.id);
+    assert.deepEqual(list, [q1.id, q2.id], "the answered question moved to the top by its response time");
+    const answered = store.myQuestions()[0];
+    assert.ok(answered.updatedAt, "updatedAt is the moment the response was received");
+  });
+});
+
 describe("matching: hard filters, with a reason for each rejection", () => {
   test("a helper beyond 20 km of the area asked about is filtered out", async () => {
     const { request } = await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" });
