@@ -215,8 +215,16 @@ export interface RawCityArea { osmId: number | null; name: string; lat: number; 
  *  like the store. */
 const g = globalThis as unknown as {
   __allyAreasByCity?: Map<string, { at: number; list: Area[] }>;
+  __allyTypedAreasByCity?: Map<string, Area[]>;
 };
 const cacheMap = () => (g.__allyAreasByCity ??= new Map());
+/* Areas a person TYPED in onboarding and that were geocoded into real pins
+   (registerTypedArea). Kept apart from the fetch cache because the live
+   refresh REBUILDS that cache from Overpass + baseline - without this
+   registry the typed area would vanish from the dropdown the moment the
+   background refresh landed (PM report 2026-12-16: "Devinagar vanished
+   again"). */
+const typedMap = () => (g.__allyTypedAreasByCity ??= new Map<string, Area[]>());
 
 /** Tests inject a fetcher here so the merge logic is pinned without network. */
 let fetcherForTests: (() => Promise<RawCityArea[] | null>) | null = null;
@@ -684,6 +692,17 @@ export function mergeCityAreas(raw: RawCityArea[], forCity?: string): Area[] {
      area-osm-<id>, and React then crashes on two children with one key. */
   const seenIds = new Set(continuity.map((a) => a.id));
   const list: Area[] = [...continuity];
+  /* Typed areas ride along with every rebuild of the list (baseline serve,
+     live refresh, cache hit): a person's own typed neighbourhood is a fact
+     about their city and must not disappear when the sources are re-merged. */
+  for (const t of typedMap().get(cityId) ?? []) {
+    const tKey = nameKey(t.name);
+    if (!seen.has(tKey) && !seenIds.has(t.id)) {
+      seen.add(tKey);
+      seenIds.add(t.id);
+      list.push(t);
+    }
+  }
   for (const r of raw) {
     const key = nameKey(r.name);
     if (!key || seen.has(key) || !looksLikeAnArea(r.name)) continue;
@@ -825,6 +844,12 @@ export async function registerTypedArea(name: string): Promise<Area | null> {
     centroid: { lat: point.lat, lng: point.lng },
     plot: plotFor(point.lat, point.lng, cityId),
   };
+  /* Record in the typed registry FIRST, so the next list rebuild (the
+     background refresh) re-merges it instead of dropping it. */
+  const registry = typedMap().get(cityId) ?? [];
+  if (!registry.some((a) => a.id === area.id)) {
+    typedMap().set(cityId, [...registry, area]);
+  }
   const cached = cacheMap().get(cityId);
   if (cached) {
     /* Guard the id too: the typed name is checked above by name, but a
@@ -891,6 +916,7 @@ export function setContinuityForTests(list: Area[]): void {
 export function resetAreasForTests(cityId: string, continuity: Area[] = []): void {
   continuityForTests = continuity;
   g.__allyAreasByCity = undefined;
+  g.__allyTypedAreasByCity = undefined;
   /* The city is REQUIRED, with no default. It defaulted to Bengaluru,
      which was the last Bengaluru default left anywhere in this file
      (PM 2026-12-14: "REMOVE ALL BANGALORE . BENGALURU SEED DATA FOR

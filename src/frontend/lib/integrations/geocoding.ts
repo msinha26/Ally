@@ -135,6 +135,27 @@ function forwardWithoutKey(text: string) {
     : { areaId: null, areaName: null, notFound: true, outsideCity: false };
 }
 
+/* Keyless geocoding of a landmark via Nominatim, tried with the city and
+   once more without it (a short landmark like "ISKON" plus a city name can
+   miss while the plain place query lands). Used by the keyless client AND
+   as the fallback of the keyed client - PM 2026-12-16: "no curation when
+   user entered ISKON in landmark" happened because the Google path
+   declared ZERO_RESULTS/not-a-landmark without ever asking Nominatim. */
+async function forwardViaNominatim(text: string, cityName?: string) {
+  const queries = [
+    [text, cityName, "India"].filter(Boolean).join(", "),
+    [text, "India"].filter(Boolean).join(", "),
+  ];
+  for (const q of queries) {
+    const point = await nominatimSearchFirst(q);
+    if (point) {
+      const r = resolve(point);
+      return { areaId: r.areaId, areaName: r.areaName, notFound: !r.areaId, outsideCity: r.outsideCity };
+    }
+  }
+  return { areaId: null, areaName: null, notFound: true, outsideCity: false };
+}
+
 const stub: GeocodingClient = {
   async reverseToArea(point) {
     return resolve(point);
@@ -174,19 +195,21 @@ function live(key: string): GeocodingClient {
       let body: unknown;
       try {
         const res = await fetch(url);
-        /* Google down, key refused, quota: not the person's fault, so the
-           name match answers rather than telling them their landmark does
-           not exist. */
-        if (!res.ok) return forwardWithoutKey(text);
+        /* Google down, key refused, quota: not the person's fault - the
+           keyless geocoder answers rather than telling them their landmark
+           does not exist. */
+        if (!res.ok) return forwardViaNominatim(text, cityName);
         body = await res.json();
       } catch {
-        return forwardWithoutKey(text);
+        return forwardViaNominatim(text, cityName);
       }
       const status = (body as { status?: string }).status;
-      if (status === "ZERO_RESULTS") return { areaId: null, areaName: null, notFound: true, outsideCity: false };
-      if (status !== "OK") return forwardWithoutKey(text);
+      /* ZERO_RESULTS for a short landmark like "ISKON" is not proof the
+         place does not exist: ask Nominatim before saying so. */
+      if (status === "ZERO_RESULTS") return forwardViaNominatim(text, cityName);
+      if (status !== "OK") return forwardViaNominatim(text, cityName);
       /* OK, but only because Google fell back to the city in the query. */
-      if (!isRealLandmark(body)) return { areaId: null, areaName: null, notFound: true, outsideCity: false };
+      if (!isRealLandmark(body)) return forwardViaNominatim(text, cityName);
 
       /* Google's own named area first, when Ally covers it. */
       const name = matchAreaName(body);
@@ -196,7 +219,7 @@ function live(key: string): GeocodingClient {
       /* Otherwise the point, used once to find the nearest area Ally
          covers, and then dropped - it is never returned or stored. */
       const point = pointOf(body);
-      if (!point) return forwardWithoutKey(text);
+      if (!point) return forwardViaNominatim(text, cityName);
       const r = resolve(point);
       return { areaId: r.areaId, areaName: r.areaName, notFound: false, outsideCity: r.outsideCity };
     },
@@ -228,11 +251,7 @@ const notConfigured: GeocodingClient = {
        nearest runtime area; the point is used once and dropped. */
     const hit = forwardWithoutKey(text);
     if (hit.areaId) return hit;
-    const q = [text, cityName, "India"].filter(Boolean).join(", ");
-    const point = await nominatimSearchFirst(q);
-    if (!point) return { areaId: null, areaName: null, notFound: true, outsideCity: false };
-    const r = resolve(point);
-    return { areaId: r.areaId, areaName: r.areaName, notFound: !r.areaId, outsideCity: r.outsideCity };
+    return forwardViaNominatim(text, cityName);
   },
 };
 

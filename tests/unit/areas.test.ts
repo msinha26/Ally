@@ -431,3 +431,25 @@ describe("the area query covers small towns (PM 2026-12-15, Along)", () => {
     assert.match(q, /node\["place"~"\^\(suburb\|quarter\|hamlet\|village\)\$"\]/);
   });
 });
+
+describe("a typed area survives a list rebuild (PM 2026-12-16: 'Devinagar vanished again')", () => {
+  test("the background refresh re-merges the typed area instead of dropping it", async () => {
+    const { registerTypedArea } = await import("../../src/frontend/lib/areas.ts");
+    const { setNominatimFetcherForTests } = await import("../../src/frontend/lib/nominatim.ts");
+    /* A real pin inside Bengaluru's box for the typed name. */
+    setNominatimFetcherForTests(async (q) =>
+      q.toLowerCase().includes("devinagar") ? { lat: 12.95, lng: 77.6, displayName: "Devinagar, Bengaluru" } : null);
+    const placed = await registerTypedArea("Devinagar");
+    assert.ok(placed, "the typed area gets a real pin");
+    assert.ok(areaByName("Devinagar"), "and is in the list");
+    /* Now the background refresh lands and REBUILDS the cache from the
+       sources alone (empty live answer): the typed area must still be
+       there. */
+    setAreaFetcherForTests(async () => []);
+    await getAreas();
+    await flushAreaRefreshesForTests();
+    assert.ok(areaByName("Devinagar"), "the typed area survives the refresh");
+    assert.ok(areasSnapshot().some((a) => a.id === placed!.id));
+    setNominatimFetcherForTests(null);
+  });
+});
