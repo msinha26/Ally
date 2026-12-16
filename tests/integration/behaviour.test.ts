@@ -1010,11 +1010,13 @@ describe("liking a pick is feedback the person can correct (item 6)", () => {
     assert.ok(store.meView().learnings.some((l) => l.statement.includes(pick.name)));
   });
 
-  test("liking twice does not double-count", async () => {
+  test("liking twice TOGGLES the like off (PM 2026-12-16) - it never double-counts", async () => {
     const pick = (await store.forYou())[0];
     store.recordFeedback(pick.id, "like", null);
+    assert.equal(store.isLiked(pick.id), true);
     store.recordFeedback(pick.id, "like", null);
-    assert.equal(store.db().likedPickIds.filter((id) => id === pick.id).length, 1);
+    assert.equal(store.isLiked(pick.id), false, "second press deselects, never double-counts");
+    assert.equal(store.db().likedPickIds.filter((id) => id === pick.id).length, 0);
   });
 
   test("an unliked pick is not liked", async () => {

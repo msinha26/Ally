@@ -19,7 +19,7 @@ test("the bookmark is the drawn shape, not an emoji", () => {
   const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/\\u\{1F516\}/.test(bare), "the emoji renders differently on every platform");
   assert.match(bare, /M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z/, "the bookmark outline");
-  assert.match(bare, /fill=\{saved \? "currentColor" : "none"\}/,
+  assert.match(bare, /fill=\{on \? "currentColor" : "none"\}/,
     "filled once saved, so the state is the shape itself");
 });
 
@@ -148,15 +148,15 @@ test("bookmarks are mirrored to saved_picks with the click's own time, one row p
 test("thumbs are border-only until pressed, then filled - like the bookmark (PM 2026-12-15)", () => {
   const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   /* Unpressed: transparent background, plain border, muted ink. */
-  assert.match(bare, /background: liked \? "var\(--lantern-ink\)" : "transparent"/);
-  assert.match(bare, /background: disliked \? "var\(--danger\)" : "transparent"/);
-  assert.match(bare, /border: `1px solid \$\{liked \? "var\(--lantern-ink\)" : "var\(--border\)"\}`/);
-  assert.match(bare, /border: `1px solid \$\{disliked \? "var\(--danger\)" : "var\(--border\)"\}`/);
+  assert.match(bare, /background: isUp \? "var\(--lantern-ink\)" : "transparent"/);
+  assert.match(bare, /background: isDown \? "var\(--danger\)" : "transparent"/);
+  assert.match(bare, /border: `1px solid \$\{isUp \? "var\(--lantern-ink\)" : "var\(--border\)"\}`/);
+  assert.match(bare, /border: `1px solid \$\{isDown \? "var\(--danger\)" : "var\(--border\)"\}`/);
   /* The two are never the same colour, and a pressed thumb is never disabled
      (the person may switch like <-> dislike on the SAME item). */
   assert.ok(!/disabled=\{answered\}/.test(bare), "switching on the same item must stay possible");
-  assert.ok(bare.includes('color: liked ? "#fff" : "var(--ink-muted)"'), "pressed like fills white on lantern ink");
-  assert.ok(bare.includes('color: disliked ? "#fff" : "var(--ink-muted)"'), "pressed dislike fills white on danger");
+  assert.ok(bare.includes('color: isUp ? "#fff" : "var(--ink-muted)"'), "pressed like fills white on lantern ink");
+  assert.ok(bare.includes('color: isDown ? "#fff" : "var(--ink-muted)"'), "pressed dislike fills white on danger");
 });
 
 /* PM report 2026-12-15 (second pass): like/dislike/bookmark state must
@@ -197,4 +197,36 @@ describe("feedback state is keyed by place, so a rebuild cannot wipe it", () => 
     assert.ok(!/r\.picks = r\.picks\.filter\(\(x\) => x\.id !== pickId\)/.test(bare),
       "not_for_me must not remove the pick row - the card and its thumb stay");
   });
+});
+
+test("thumbs and bookmark fill the INSTANT they are clicked, before the server answers (PM 2026-12-16)", () => {
+  const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  /* Optimistic local state in FeedbackButtons, re-synced from props. */
+  assert.match(bare, /const \[pressed, setPressed\] = useState\(null as "like" \| "dislike" \| null\)/);
+  assert.match(bare, /setPressed\(liked \? "like" : disliked \? "dislike" : null\)/);
+  assert.match(bare, /onClick=\{\(\) => setPressed\(pressed === "like" \? null : "like"\)\}/);
+  assert.match(bare, /onClick=\{\(\) => setPressed\(pressed === "dislike" \? null : "dislike"\)\}/);
+  /* The style reads the LOCAL pressed state, not the prop. */
+  assert.match(bare, /const isUp = pressed === "like"/);
+  assert.match(bare, /background: isUp \? "var\(--lantern-ink\)" : "transparent"/);
+  /* Bookmark likewise. */
+  assert.match(bare, /const \[on, setOn\] = useState\(saved\)/);
+  assert.match(bare, /onClick=\{\(\) => setOn\(\(v\) => !v\)\}/);
+  assert.match(bare, /fill=\{on \? "currentColor" : "none"\}/);
+});
+
+test("pressing an already-pressed thumb toggles it OFF (PM 2026-12-16)", () => {
+  store.recordFeedback("pk-t", "like", null);
+  assert.equal(store.isLiked("pk-t"), true);
+  store.recordFeedback("pk-t", "like", null);
+  assert.equal(store.isLiked("pk-t"), false, "second press deselects the like");
+  store.recordFeedback("pk-d", "not_for_me", null);
+  assert.equal(store.isDisliked("pk-d"), true);
+  store.recordFeedback("pk-d", "not_for_me", null);
+  assert.equal(store.isDisliked("pk-d"), false, "second press deselects the dislike");
+  /* And the other answer on the same item is still exclusive. */
+  store.recordFeedback("pk-e", "like", null);
+  store.recordFeedback("pk-e", "not_for_me", null);
+  assert.equal(store.isLiked("pk-e"), false);
+  assert.equal(store.isDisliked("pk-e"), true);
 });

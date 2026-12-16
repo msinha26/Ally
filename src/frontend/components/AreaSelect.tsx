@@ -63,6 +63,11 @@ export function AreaSelect({
 }) {
   const areaFormRef = useRef<HTMLFormElement>(null);
   const landmarkRef = useRef<HTMLInputElement>(null);
+  /* Set when the area dropdown is used: the landmark box's blur fires as
+     focus moves to the dropdown, and that stale submit can reach the
+     server AFTER the area action, stealing the origin and snapping the
+     dropdown back to "Choose an area" (PM report 2026-12-16). */
+  const suppressLandmarkBlur = useRef(false);
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
 
@@ -145,7 +150,13 @@ export function AreaSelect({
               /* PM report 2026-12-15: picking an area took ~30 s to come
                  back with the curation. The pick is shown instantly and the
                  FetchingNote inside this form (useFormStatus) says work is
-                 being done for the whole round-trip. */
+                 being done for the whole round-trip.
+                 PM report 2026-12-16: picking from the dropdown also clears
+                 the landmark box and suppresses its blur-submit, so a stale
+                 landmark action cannot land after this one and reset the
+                 dropdown to "Choose an area". */
+              suppressLandmarkBlur.current = true;
+              if (landmarkRef.current) landmarkRef.current.value = "";
               setChosen(e.target.value);
               setChosenName(e.target.selectedOptions[0]?.text ?? "");
               areaFormRef.current?.requestSubmit();
@@ -220,6 +231,13 @@ export function AreaSelect({
             /* No submit button. The label saves when the person is done with
                it: on Enter, or on moving focus elsewhere. */
             onBlur={(e) => {
+              /* A blur caused by opening the area dropdown is not the
+                 person finishing a landmark - never submit it (the flag is
+                 set by the dropdown's onChange, 2026-12-16). */
+              if (suppressLandmarkBlur.current) {
+                suppressLandmarkBlur.current = false;
+                return;
+              }
               if (e.target.value !== (landmark ?? "")) e.currentTarget.form?.requestSubmit();
             }}
             /* PM 2026-12-14: "If user selects landmark, then current

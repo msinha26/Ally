@@ -34,7 +34,7 @@ describe("like and dislike appear on hover, and stay once given", () => {
   });
 
   test("ONCE LIKED OR DISLIKED IT STAYS - is-answered opts out of hiding", () => {
-    assert.ok(TRUST.includes("const answered = liked || disliked;"));
+    assert.ok(TRUST.includes("const answered = pressed !== null;"));
     assert.match(CSS, /:not\(\.is-answered\)/,
       "an answered card is never hidden again, hover or no hover");
   });

@@ -82,14 +82,14 @@ describe("the bookmark", () => {
   test("it is the SAVE that already fed the rhythm screen's saved section", () => {
     assert.match(RHYTHM, /savedPicks/, "the section was always there; the icon is new");
     assert.ok(TRUST.includes("export function BookmarkButton"));
-    assert.ok(TRUST.includes('name="action" value={saved ? "unsave" : "save"}'));
+    assert.ok(TRUST.includes('name="action" value={on ? "unsave" : "save"}'));
   });
 
   test("it stays highlighted once set", () => {
     const at = TRUST.indexOf("export function BookmarkButton");
     const block = TRUST.slice(at, at + 1400);
-    assert.ok(/aria-pressed={saved}/.test(block));
-    assert.ok(/saved \? "var\(--lantern-ink\)"/.test(block), "filled when saved");
+    assert.ok(/aria-pressed={on}/.test(block));
+    assert.ok(/on \? "var\(--lantern-ink\)"/.test(block), "filled when saved");
   });
 });
 

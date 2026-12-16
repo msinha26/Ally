@@ -413,3 +413,34 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
     assert.equal(store.searchAreaId(), a.id);
   });
 });
+
+describe("a dropdown pick survives a stale landmark blur (PM 2026-12-16)", () => {
+  test("the dropdown's onChange suppresses the landmark box's blur-submit", () => {
+    const src = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
+    assert.match(src, /suppressLandmarkBlur\.current = true;/,
+      "picking an area must flag the imminent landmark blur");
+    assert.match(src, /if \(suppressLandmarkBlur\.current\) \{\s*suppressLandmarkBlur\.current = false;\s*return;/,
+      "and the blur handler must consume the flag instead of submitting");
+  });
+
+  test("an empty landmark clear does not clobber a dropdown pick", async () => {
+    areas.resetAreasForTests("city-blr", []);
+    areas.setAreaFetcherForTests(async () => [
+      { osmId: 77, name: "Koramangala", lat: 12.93, lng: 77.62 },
+    ]);
+    store.resetStore();
+    const acc = auth.createAccount({ email: "race@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(acc.token);
+    store.setActingUser(acc.account.userId);
+    await store.establishCity("Bengaluru");
+    await areas.getAreas();
+    const a = areas.areaByName("Koramangala")!;
+    store.setSearchArea(a.id);
+    /* The stale blur-submit lands AFTER the area action: empty clear. */
+    store.setSearchFromLandmark("", null);
+    assert.equal(store.searchOrigin(), "area", "the pick keeps the origin");
+    assert.equal(store.selectedAreaId(), a.id, "the dropdown keeps showing the picked area");
+    assert.equal(store.searchAreaId(), a.id);
+  });
+});

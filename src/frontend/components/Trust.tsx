@@ -209,7 +209,16 @@ export function FeedbackButtons(
   { pickId, liked, disliked, back }:
   { pickId: string; liked: boolean; disliked: boolean; back?: string },
 ) {
-  const answered = liked || disliked;
+  /* PM report 2026-12-16: the thumb must fill the INSTANT it is clicked, not
+     5-10 s later when the server action and the /home revalidation land
+     (a like clears the cached lists, so the re-render rebuilds them). The
+     pressed state is therefore local and optimistic; the props re-sync it
+     when the server truth arrives. */
+  const [pressed, setPressed] = useState(null as "like" | "dislike" | null);
+  useEffect(() => {
+    setPressed(liked ? "like" : disliked ? "dislike" : null);
+  }, [liked, disliked]);
+  const answered = pressed !== null;
   /* PM 2026-12-15: thumbs are BORDER-ONLY until pressed, exactly like the
      bookmark icon - unpressed, an outline in muted ink; pressed, the
      button FILLS with that thumb's colour (lantern ink for like, danger
@@ -224,17 +233,19 @@ export function FeedbackButtons(
     display: "inline-flex" as const, alignItems: "center", justifyContent: "center",
     borderRadius: 999, cursor: "pointer",
   };
+  const isUp = pressed === "like";
+  const isDown = pressed === "dislike";
   const upStyle = {
     ...base,
-    border: `1px solid ${liked ? "var(--lantern-ink)" : "var(--border)"}`,
-    background: liked ? "var(--lantern-ink)" : "transparent",
-    color: liked ? "#fff" : "var(--ink-muted)",
+    border: `1px solid ${isUp ? "var(--lantern-ink)" : "var(--border)"}`,
+    background: isUp ? "var(--lantern-ink)" : "transparent",
+    color: isUp ? "#fff" : "var(--ink-muted)",
   };
   const downStyle = {
     ...base,
-    border: `1px solid ${disliked ? "var(--danger)" : "var(--border)"}`,
-    background: disliked ? "var(--danger)" : "transparent",
-    color: disliked ? "#fff" : "var(--ink-muted)",
+    border: `1px solid ${isDown ? "var(--danger)" : "var(--border)"}`,
+    background: isDown ? "var(--danger)" : "transparent",
+    color: isDown ? "#fff" : "var(--ink-muted)",
   };
   return (
     <span
@@ -246,10 +257,13 @@ export function FeedbackButtons(
         {back && <input type="hidden" name="back" value={back} />}
         <button
           type="submit"
-          aria-pressed={liked}
-          aria-label={liked ? "Liked. Ally is using this." : "Like this, so Ally suggests more like it"}
-          title={liked ? "Liked" : "Like"}
+          aria-pressed={isUp}
+          aria-label={isUp ? "Liked. Ally is using this." : "Like this, so Ally suggests more like it"}
+          title={isUp ? "Liked" : "Like"}
           style={upStyle}
+          /* PM 2026-12-16: pressing the already-pressed thumb deselects it,
+             exactly like the bookmark toggle. */
+          onClick={() => setPressed(pressed === "like" ? null : "like")}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -264,10 +278,11 @@ export function FeedbackButtons(
         {back && <input type="hidden" name="back" value={back} />}
         <button
           type="submit"
-          aria-pressed={disliked}
-          aria-label={disliked ? "Not for you. Ally will suggest fewer like it." : "Not for me, so Ally suggests fewer like it"}
-          title={disliked ? "Not for me" : "Not for me"}
+          aria-pressed={isDown}
+          aria-label={isDown ? "Not for you. Ally will suggest fewer like it." : "Not for me, so Ally suggests fewer like it"}
+          title={isDown ? "Not for me" : "Not for me"}
           style={downStyle}
+          onClick={() => setPressed(pressed === "dislike" ? null : "dislike")}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
             strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -292,20 +307,26 @@ export function FeedbackButtons(
 export function BookmarkButton(
   { pickId, saved, back }: { pickId: string; saved: boolean; back?: string },
 ) {
+  /* PM report 2026-12-16: the bookmark fills the INSTANT it is clicked, not
+     after the server round-trip - local optimistic state, re-synced from
+     the server prop. The hidden action field flips with it. */
+  const [on, setOn] = useState(saved);
+  useEffect(() => { setOn(saved); }, [saved]);
   return (
     <form action={feedbackAction} style={{ display: "inline-flex" }}>
       <input type="hidden" name="pickId" value={pickId} />
-      <input type="hidden" name="action" value={saved ? "unsave" : "save"} />
+      <input type="hidden" name="action" value={on ? "unsave" : "save"} />
       {back && <input type="hidden" name="back" value={back} />}
       <button
         type="submit"
-        aria-pressed={saved}
-        title={saved ? "Saved. It is in Rhythm & Bookmark." : "Bookmark this"}
-        aria-label={saved ? "Saved. Remove the bookmark." : "Bookmark this, to find it in Rhythm & Bookmark"}
+        aria-pressed={on}
+        title={on ? "Saved. It is in Rhythm & Bookmark." : "Bookmark this"}
+        aria-label={on ? "Saved. Remove the bookmark." : "Bookmark this, to find it in Rhythm & Bookmark"}
+        onClick={() => setOn((v) => !v)}
         style={{
           font: "inherit", fontSize: 13, lineHeight: 1, minHeight: 24, padding: "4px 2px",
           border: "none", background: "none", cursor: "pointer",
-          color: saved ? "var(--lantern-ink)" : "var(--accent-deep)",
+          color: on ? "var(--lantern-ink)" : "var(--accent-deep)",
         }}
       >
         {/* PM 2026-12-14: "Use bookmark icon as above having the same
@@ -315,7 +336,7 @@ export function BookmarkButton(
             is the shape itself, not a colour alone. */}
         <svg
           width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"
-          fill={saved ? "currentColor" : "none"}
+          fill={on ? "currentColor" : "none"}
           stroke="currentColor" strokeWidth="2"
           strokeLinecap="round" strokeLinejoin="round"
         >

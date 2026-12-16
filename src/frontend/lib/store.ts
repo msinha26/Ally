@@ -1321,6 +1321,14 @@ export function setSearchLandmark(text: string | null): void {
 export function setSearchFromLandmark(text: string, areaId: string | null): void {
   const me = currentUser();
   const t = text.trim().slice(0, SEARCH_LANDMARK_MAX);
+  /* PM report 2026-12-16: an EMPTY clear arriving while the origin is a
+     dropdown pick must not undo it - the landmark box's blur can fire as
+     focus moves to the dropdown, and that stale submit can reach the
+     server after the area action. The pick stands. */
+  if (t.length === 0 && areaId === null && me.searchOrigin === "area" && me.searchAreaId) {
+    me.searchLandmark = null;
+    return;
+  }
   me.searchLandmark = t.length > 0 ? t : null;
   me.searchOrigin = t.length > 0 ? "landmark" : null;
   me.searchAreaId = areaId;
@@ -1704,6 +1712,25 @@ async function mirrorUserRow(uid: string): Promise<void> {
 
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
+  /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
+     that answer, exactly like the bookmark's unsave. Matched by place too,
+     so a renumbered list still toggles off. */
+  if (action === "like" && isLiked(pickId)) {
+    const placeId = pk?.placeId ?? null;
+    db().feedback = db().feedback.filter((f) =>
+      !(f.action === "like" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
+    db().likedPickIds = db().likedPickIds.filter((x) => x !== pickId);
+    if (placeId != null) {
+      db().likedSnapshots = db().likedSnapshots.filter((s) => s.placeId !== placeId);
+    }
+    return;
+  }
+  if (action === "not_for_me" && isDisliked(pickId)) {
+    const placeId = pk?.placeId ?? null;
+    db().feedback = db().feedback.filter((f) =>
+      !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
+    return;
+  }
   /* The moment they pressed it, carried all the way to the database row
      (PM 2026-12-14) - not the moment the mirror got round to writing. */
   const at = nowIso();
