@@ -54,6 +54,18 @@ function FetchingNote({
   );
 }
 
+/* Sequence token of the LAST "where" gesture, sent with every action so the
+   server can ignore a stale one (a slow geolocation resolving after a
+   dropdown pick must not reset the dropdown - PM 2026-12-16, Nuna).
+   MODULE-LEVEL and wall-clock based: a component-scoped counter reset on
+   remount (or a full page reload) would send seq=1 again while the server's
+   searchSeq is higher, and the fresh pick would be wrongly ignored. */
+let lastSeq = 0;
+function nextSeq(): number {
+  lastSeq = Math.max(Date.now(), lastSeq + 1);
+  return lastSeq;
+}
+
 export function AreaSelect({
   areas, current, landmark, landmarkPlaced = true, cityName,
 }: {
@@ -70,13 +82,8 @@ export function AreaSelect({
 }) {
   const areaFormRef = useRef<HTMLFormElement>(null);
   const landmarkRef = useRef<HTMLInputElement>(null);
-  /* Sequence number of the LAST "where" gesture, sent with every action so
-     the server can ignore a stale one (a slow geolocation resolving after
-     a dropdown pick must not reset the dropdown - PM 2026-12-16, Nuna). */
-  const seqRef = useRef(0);
   const seqInputRef = useRef<HTMLInputElement>(null);
   const landmarkSeqRef = useRef<HTMLInputElement>(null);
-  const nextSeq = () => ++seqRef.current;
   /* Set when the area dropdown is used: the landmark box's blur fires as
      focus moves to the dropdown, and that stale submit can reach the
      server AFTER the area action, stealing the origin and snapping the

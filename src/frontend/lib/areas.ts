@@ -200,11 +200,12 @@ export const OVERPASS_USER_AGENT = "Ally/1.0 (area lookup; https://github.com/ms
 
 /** How long a fetched list is trusted before a background refetch is due. */
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-/** A dropdown must not hang behind a slow mirror - but 9 s was under the
- *  mirrors' own answer time for a city-sized bbox (the query itself asks
- *  for [timeout:25]), so a healthy mirror was being aborted as "down"
- *  and the whole chain fell through to Google. */
-const FETCH_TIMEOUT_MS = 20_000;
+/** Per-mirror timeout. 20 s was measured when mirrors were tried ONE AT A
+ *  TIME - 4 mirrors x 2 passes could then block a page for minutes (PM
+ *  2026-12-16: "User Login takes > 30 seconds" - the post-login /home render
+ *  waited on exactly this chain). Mirrors are now raced IN PARALLEL, so the
+ *  wait is one timeout, not the sum: 10 s is generous for a city bbox. */
+const FETCH_TIMEOUT_MS = 10_000;
 
 /** What the live source returns for one area. `osmId` is null when the
  *  area came from the Google fallback, whose ids are minted from the name. */
@@ -279,6 +280,33 @@ export async function getAreas(forCity?: string): Promise<Area[]> {
   const cached = cache.get(cityId);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.list;
 
+  /* PM 2026-12-16 ("User Login takes > 30 seconds"): a page must never wait
+     on the area network. When the committed baseline has the city (43
+     cities), it is served INSTANTLY - it is real OSM data, the same floor
+     the failure path already used - and the live fetch runs in the
+     BACKGROUND to enrich it. The cache entry is marked just-stale so the
+     background refresh replaces it. */
+  const base0 = baselineRaw(cityId);
+  if (base0.length > 0) {
+    const served = mergeCityAreas(base0, cityId);
+    cache.set(cityId, { at: Date.now() - CACHE_TTL_MS + 60_000, list: served });
+    const refresh = (async () => {
+      try {
+        const raw = await fetchCityAreas(cityId);
+        if (!raw) return;
+        /* Only replace if the cache still holds the baseline entry we just
+           wrote (a fresher explicit fetch may have landed meanwhile). */
+        const cur = cache.get(cityId);
+        if (cur && cur.list === served) {
+          cache.set(cityId, { at: Date.now(), list: mergeCityAreas(withBaseline(raw, cityId), cityId) });
+        }
+      } catch { /* background refresh is best-effort */ }
+    })();
+    pendingRefreshes.add(refresh);
+    void refresh.finally(() => pendingRefreshes.delete(refresh));
+    return served;
+  }
+
   const raw = await fetchCityAreas(cityId);
   if (raw) {
     /* The baseline joins the live answer rather than being replaced by it:
@@ -319,6 +347,12 @@ export async function getAreas(forCity?: string): Promise<Area[]> {
     });
   }
   return cache.get(cityId)!.list;
+}
+
+/** Test hook: wait for every background baseline refresh in flight. */
+const pendingRefreshes = new Set<Promise<void>>();
+export async function flushAreaRefreshesForTests(): Promise<void> {
+  await Promise.all([...pendingRefreshes]);
 }
 
 /** Drop a city's cached area list, so the next getAreas fetches again.
@@ -566,16 +600,19 @@ async function overpassFetch(cityId: string): Promise<RawCityArea[] | null> {
      answers 1, and a later pass never discards an earlier good answer. */
   let best: RawCityArea[] | null = null as RawCityArea[] | null;
   for (let pass = 1; pass <= OVERPASS_PASSES; pass++) {
-    for (const endpoint of OVERPASS_ENDPOINTS) {
-      const r = await overpassAttempt(endpoint, cityId);
+    /* PM 2026-12-16: the mirrors are RACED, not walked - one slow mirror
+       must not add its full timeout to the page. Worst case is now one
+       timeout per pass, not mirrors x passes x timeout. */
+    const results = await Promise.all(
+      OVERPASS_ENDPOINTS.map((endpoint) => overpassAttempt(endpoint, cityId)),
+    );
+    results.forEach((r, i) => {
       if ("areas" in r) {
         if (!best || r.areas.length > best.length) best = r.areas;
-        /* Credible enough to stop paying for more requests. */
-        if (best.length >= MIN_CREDIBLE_AREAS) return best;
       } else {
-        statuses.push(`${endpoint} (pass ${pass}): ${r.status}`);
+        statuses.push(`${OVERPASS_ENDPOINTS[i]} (pass ${pass}): ${r.status}`);
       }
-    }
+    });
     if (best && best.length >= MIN_CREDIBLE_AREAS) return best;
     if (pass < OVERPASS_PASSES) {
       await new Promise((r) => setTimeout(r, OVERPASS_RETRY_PAUSE_MS));

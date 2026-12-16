@@ -10,7 +10,8 @@ import assert from "node:assert/strict";
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
   nearestAreas, nearestAreasWithDistance, OVERPASS_USER_AGENT, overpassQuery, resetAreasForTests,
-  setAreaFetcherForTests, committedBaseline, setAreaBaselineForTests, setActiveCity, type RawCityArea,
+  setAreaFetcherForTests, committedBaseline, setAreaBaselineForTests, setActiveCity,
+  flushAreaRefreshesForTests, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
 import { areas as continuityAreas } from "../../src/frontend/lib/seed.ts";
 
@@ -250,6 +251,10 @@ describe("the fetch: live when it can be, honest when it cannot", () => {
     setAreaFetcherForTests(async () => [
       { osmId: 999, name: "Bellandur", lat: 12.935, lng: 77.668 },
     ]);
+    /* PM 2026-12-16: with a baseline present, getAreas serves it instantly
+       and refreshes live in the BACKGROUND - flush that before asserting. */
+    await getAreas();
+    await flushAreaRefreshesForTests();
     const list = await getAreas();
     const base = committedBaseline("city-blr");
     assert.ok(list.some((a) => a.id === "area-osm-999"), "the live area is present");

@@ -563,3 +563,12 @@ describe("the three 'where' rules, as one contract (PM 2026-12-16, restated)", (
     assert.equal(store.searchAreaId(), hsr.id, "RULE: curation on the geocoordinate-resolved area");
   });
 });
+
+describe("the gesture sequence survives remounts and reloads (PM 2026-12-16, Ainavolu)", () => {
+  test("nextSeq is a module-level wall-clock counter, not component state", () => {
+    const src = readFileSync(
+      join(import.meta.dirname, "..", "..", "src/frontend/components/AreaSelect.tsx"), "utf8");
+    assert.match(src, /let lastSeq = 0;\nfunction nextSeq\(\): number \{\s*lastSeq = Math\.max\(Date\.now\(\), lastSeq \+ 1\);/,
+      "a component-scoped counter would reset on remount/reload and the fresh pick would be ignored as stale");
+  });
+});
