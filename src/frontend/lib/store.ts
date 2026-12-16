@@ -3239,12 +3239,16 @@ export function fileReport(input: {
   details: string | null;
   conversationShared: boolean;
   blockToo: boolean;
+  /** Screenshot proof attached in the popup (PM 2026-12-16: max 2, each at
+   *  most 5 MB, images only - validated at the action). */
+  attachments?: Array<{ name: string; size: number; type: string }>;
 }): Report {
   const r: Report = {
     id: id("rep"), reporterId: actingUserId(), subjectId: input.subjectId,
     threadId: input.threadId, reason: input.reason, details: input.details,
     conversationShared: input.conversationShared && input.threadId !== null,
     createdAt: nowIso(), status: "received", outcome: null,
+    attachments: input.attachments && input.attachments.length > 0 ? input.attachments : undefined,
   };
   db().reports.unshift(r);
 

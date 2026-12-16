@@ -476,6 +476,21 @@ export async function reportAction(formData: FormData) {
   const reason = String(formData.get("reason") ?? "other") as Report["reason"];
   if (!subjectId) return;
 
+  /* PM 2026-12-16: the report popup attaches screenshot proof - at most
+     REPORT_MAX_SHOTS images, each at most REPORT_MAX_SHOT_BYTES. Validated
+     HERE (never trust the client's own check): over-limit or non-image
+     files are dropped, never stored. */
+  const attachments: Array<{ name: string; size: number; type: string }> = [];
+  for (const raw of formData.getAll("screenshots")) {
+    if (typeof raw === "string" || !raw || typeof raw.size !== "number") continue;
+    const f = raw as File;
+    if (f.size === 0) continue;
+    if (attachments.length >= rules.REPORT_MAX_SHOTS) break;
+    if (f.size > rules.REPORT_MAX_SHOT_BYTES) continue;
+    if (!/^image\//.test(f.type)) continue;
+    attachments.push({ name: f.name.slice(0, 120), size: f.size, type: f.type });
+  }
+
   store.fileReport({
     subjectId,
     threadId: String(formData.get("threadId") ?? "") || null,
@@ -484,6 +499,7 @@ export async function reportAction(formData: FormData) {
     // Explicit, and the gate on all moderator thread access (PRD 9.4).
     conversationShared: formData.get("conversationShared") === "on",
     blockToo: formData.get("blockToo") === "on",
+    attachments,
   });
 
   revalidatePath("/me/reports");

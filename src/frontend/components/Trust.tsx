@@ -19,6 +19,7 @@ import { LanternIcon } from "./Lantern";
 import type { Source, SafetyFlagView } from "@/lib/types";
 import { formatDistance, formatTravel, languageLine } from "@/lib/format";
 import { VerifyBadge } from "./VerifyBadge";
+import { ReportDialog } from "./ReportDialog";
 
 /** An event's date, substituted in code. A fact never reaches a card through
     a writer-produced string (PRD 13.2). */
@@ -658,11 +659,11 @@ export function SafetyMenu({
       nobody is in danger mid-chat and Block is enough there (item 11). */
   showEmergency?: boolean;
 }) {
-  const reportHref = `/me/reports?subject=${subjectId}${threadId ? `&thread=${threadId}` : ""}`;
-
+  /* PM 2026-12-16: Report opens a POPUP (ReportDialog), not another screen -
+     the report form, with screenshot proof, sits in an overlay. */
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <Link href={reportHref} className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>Report</Link>
+      <ReportDialog subjectId={subjectId} threadId={threadId} label="Report" />
       {onBlock && (
         <button type="button" onClick={onBlock} className="btn2" style={{ flex: 1, minWidth: 96, fontSize: 14 }}>
           Block
