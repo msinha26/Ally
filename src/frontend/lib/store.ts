@@ -644,6 +644,7 @@ export async function createRequest(input: {
   /** PM 2026-12-16: an ask made FROM a pick (D-Mart, a cafe, a hospital)
      notifies locals within 10 km of that place, not the default 20. */
   radiusKm?: number;
+  areaOnly?: boolean;
 }): Promise<AskResult> {
   const me = currentUser();
   const p = profile();
@@ -683,6 +684,7 @@ export async function createRequest(input: {
     questionText: input.questionText.trim(),
     areaId,
     radiusKm: input.radiusKm ?? 20,
+    areaOnly: input.areaOnly ?? false,
     budgetMinor: input.budgetMinor ?? p.budgetDefaultMinor,
     audience: input.audience ?? "anyone",
     audienceText: input.audienceText ?? null,
@@ -2306,8 +2308,13 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
         { cityId: questionArea.cityId, centroid: questionArea.centroid },
       );
       if (!ok) { filteredOut.push({ name: u.displayName, reason: "outside the city, or more than 20 km away" }); continue; }
+    } else if (!cityWide && req.areaOnly && theirArea.id !== questionArea.id) {
+      /* PM 2026-12-16: a housing ask from an area row notifies only locals
+         OF that area - Ashok Nagar's row asks Ashok Nagar, not a radius. */
+      filteredOut.push({ name: u.displayName, reason: `not in ${questionArea.name}` });
+      continue;
     } else if (!cityWide && !rules.localAskable(theirArea, questionArea, req.radiusKm)) {
-      filteredOut.push({ name: u.displayName, reason: `more than 20 km from ${questionArea.name}` });
+      filteredOut.push({ name: u.displayName, reason: `more than ${req.radiusKm} km from ${questionArea.name}` });
       continue;
     }
 

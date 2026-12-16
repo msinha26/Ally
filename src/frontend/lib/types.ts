@@ -382,6 +382,10 @@ export interface AllyRequest {
   questionText: string;
   areaId: string | null;
   radiusKm: number;
+  /** PM 2026-12-16: a HOUSING ask from an area row notifies only locals OF
+      that exact area (Ashok Nagar), not a radius - unlike an ask from a
+      pick, which is 10 km around the place. */
+  areaOnly?: boolean;
   budgetMinor: number | null;
   audience: Audience;
   audienceText: string | null;

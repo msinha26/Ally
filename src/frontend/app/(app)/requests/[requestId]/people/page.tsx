@@ -180,8 +180,12 @@ export default async function PeoplePage({
         <div>
           <h1 className="h1" style={{ fontSize: 26 }}>{req.questionText}</h1>
           <span className="meta">
-            {people.length} {people.length === 1 ? "person" : "people"} near {areaName}{" "}
-            {people.length === 1 ? "was" : "were"} asked
+            {people.length} {people.length === 1 ? "person" : "people"}{" "}
+            {req.areaOnly
+              ? `of ${areaName} were asked (housing: this area only)`
+              : req.radiusKm !== 20
+                ? `within ${req.radiusKm} km of ${areaName} were asked`
+                : `near ${areaName} ${people.length === 1 ? "was" : "were"} asked`}
           </span>
         </div>
       </div>

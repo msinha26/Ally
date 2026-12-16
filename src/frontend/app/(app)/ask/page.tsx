@@ -73,6 +73,18 @@ export default async function AskEntryPage({
               auto-selected.
             </span>
           </>
+        ) : area ? (
+          /* PM 2026-12-16: a housing Ask-locals from an area row (Ashok
+             Nagar) also fixes the area - no dropdown - and notifies only
+             locals OF that area. */
+          <>
+            <input type="hidden" name="areaId" value={area} />
+            <input type="hidden" name="areaOnly" value="1" />
+            <span className="muted" style={{ fontSize: 13 }}>
+              For {mapArea?.name ?? "this area"} — only locals of {mapArea?.name ?? "this area"} are
+              asked.
+            </span>
+          </>
         ) : (
         <label className="field">
           Where should Ally look?

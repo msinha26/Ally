@@ -98,3 +98,42 @@ describe("ask-from-a-pick flow (PM 2026-12-16)", () => {
     assert.ok(rules.localAskable(mid, origin, 20), "within the default 20 km");
   });
 });
+
+test("housing ask from an area row: no dropdown, areaOnly, exact-area matching", async () => {
+  const askPage = readFileSync(join(FRONTEND, "app", "(app)", "ask", "page.tsx"), "utf8");
+  assert.match(askPage, /name="areaOnly" value="1"/);
+  assert.match(askPage, /only locals of/);
+  const store = await import("../../src/frontend/lib/store.ts");
+  const areas = await import("../../src/frontend/lib/areas.ts");
+  const { areas: fixtureAreas } = await import("../../src/frontend/lib/seed.ts");
+  const integ = await import("../../src/frontend/lib/integrations/index.ts");
+  integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
+  integ.setGeocodingClientForTests(integ.seedBackedGeocodingStubForTests);
+  integ.setEventsClientForTests(integ.seedBackedEventsStubForTests);
+  areas.setAreaFetcherForTests(async () => []);
+  areas.setContinuityForTests(fixtureAreas);
+  areas.setActiveCity("city-blr");
+  store.resetStore();
+  const auth = await import("../../src/frontend/lib/auth.ts");
+  const r = auth.createAccount({ email: "hsg@example.in", password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+  await store.establishCity("Bengaluru");
+  await areas.getAreas();
+  store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
+  /* housing ask for HSR Layout: only HSR locals notified, Yelahanka's Vikram is not */
+  const { request } = await store.createRequest({ questionText: "2 BHK pet-friendly", areaId: "area-kora", areaOnly: true });
+  assert.equal(request.areaOnly, true);
+  const out = store.matchHelpers(request);
+  assert.ok(out.notified.length > 0, "HSR locals are notified");
+  assert.ok(out.notified.every((n) => {
+    const u = store.userById(n.person.id)!;
+    return u.homeAreaId === "area-kora";
+  }), "ONLY locals of the exact area are notified for a housing ask");
+  assert.ok(out.filteredOut.some((f) => /not in Koramangala/.test(f.reason)));
+  /* the same question without areaOnly uses the radius rule instead */
+  const { request: r2 } = await store.createRequest({ questionText: "2 BHK pet-friendly again", areaId: "area-kora" });
+  const out2 = store.matchHelpers(r2);
+  assert.ok(out2.notified.some((n) => store.userById(n.person.id)!.homeAreaId !== "area-kora"),
+    "non-areaOnly ask can notify neighbouring areas within the radius");
+});

@@ -136,6 +136,8 @@ export async function askAction(formData: FormData) {
      within 10 km of that place are the ones notified. */
   const radiusRaw = Number(formData.get("radiusKm"));
   const radiusKm = Number.isFinite(radiusRaw) && radiusRaw > 0 && radiusRaw <= 20 ? radiusRaw : undefined;
+  /* Housing ask from an area row: only locals OF that area are notified. */
+  const areaOnly = formData.get("areaOnly") === "1";
 
   /* PM report 2026-12-14: with no area loaded, this threw "createRequest:
      no area chosen" straight at the person as an unhandled runtime error.
@@ -151,6 +153,7 @@ export async function askAction(formData: FormData) {
       kindOverride,
       areaId,
       radiusKm,
+      areaOnly,
       budgetMinor: budgetRaw ? Number(budgetRaw) : undefined,
       audience,
       includeBrokers: formData.get("includeBrokers") === "on",
