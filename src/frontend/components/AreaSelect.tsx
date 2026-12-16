@@ -217,7 +217,11 @@ export function AreaSelect({
                  PM report 2026-12-16: picking from the dropdown also clears
                  the landmark box and suppresses its blur-submit, so a stale
                  landmark action cannot land after this one and reset the
-                 dropdown to "Choose an area". */
+                 dropdown to "Choose an area".
+                 PM report 2026-12-16: the pick is the LATEST gesture, so a
+                 message from an earlier "Where I am now" ("couldn't get
+                 your location") must not stay on screen. */
+              setProblem(null);
               suppressLandmarkBlur.current = true;
               if (landmarkRef.current) landmarkRef.current.value = "";
               if (seqInputRef.current) seqInputRef.current.value = String(nextSeq());
@@ -311,6 +315,7 @@ export function AreaSelect({
                 suppressLandmarkBlur.current = false;
                 return;
               }
+              setProblem(null);
               if (e.target.value !== (landmark ?? "")) {
                 if (landmarkSeqRef.current) landmarkSeqRef.current.value = String(nextSeq());
                 if (e.target.value.trim()) forgetPick();
@@ -321,7 +326,13 @@ export function AreaSelect({
                the landmark the live origin, so the dropdown goes back to
                "Choose an area" straight away - the server does the same
                when the label saves. */
-            onInput={() => { if (chosen !== "") { setChosen(""); forgetPick(); } }}
+            onInput={() => {
+              /* Typing a landmark is the LATEST gesture: it wins the origin
+                 (dropdown resets, per 2026-12-14) and any message left by
+                 an earlier "Where I am now" is cleared (PM 2026-12-16). */
+              setProblem(null);
+              if (chosen !== "") { setChosen(""); forgetPick(); }
+            }}
             style={{
               minHeight: 36, width: 200, fontSize: 12, borderRadius: 999,
               padding: "0 12px", borderColor: "var(--border)",
