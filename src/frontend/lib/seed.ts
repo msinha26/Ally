@@ -619,5 +619,7 @@ export const contentItems: ContentItem[] = [
 
 /* The seeded report was a newcomer's; gone with her. A report now exists
    only because someone filed one. */
-/** Two previous requests, so Home has a history and a latest question. */
+/* PM 2026-12-16: NO seeded chats, threads, messages or requests ANYWHERE.
+   A conversation exists only because a person started one (PM rule
+   2026-12-03: real customer data, no test data). */
 export const TODAY = () => now().toISOString().slice(0, 10);

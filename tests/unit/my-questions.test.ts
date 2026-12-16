@@ -226,3 +226,21 @@ describe("duplicate asks (PM 2026-12-16: 'why did 8 duplicate questions get post
     assert.notEqual(c.request.id, a.request.id, "a different question is a new request");
   });
 });
+
+describe("no seeded or hard-coded chats (PM 2026-12-16)", () => {
+  test("the store boots with zero threads, messages, requests and notifications", async () => {
+    const store = await import("../../src/frontend/lib/store.ts");
+    store.resetStore();
+    const d = (store as unknown as { db(): Record<string, unknown[]> }).db();
+    for (const k of ["threads", "messages", "requests", "notifications", "threadParticipants"]) {
+      assert.deepEqual(d[k] ?? [], [], `${k} must boot empty`);
+    }
+  });
+
+  test("seed.ts exports no chat/request collections", async () => {
+    const seed = await import("../../src/frontend/lib/seed.ts");
+    for (const k of ["threads", "messages", "requests", "notifications", "threadParticipants", "threadOutcomes"]) {
+      assert.ok(!(k in seed), `seed.${k} must not exist`);
+    }
+  });
+});
