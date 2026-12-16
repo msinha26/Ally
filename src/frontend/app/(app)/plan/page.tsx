@@ -7,7 +7,7 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, ensureCityPlanContent, planView, seed } from "@/lib/store";
-import { PlanStepRow } from "./PlanStepRow";
+import { PlanSection } from "./PlanSection";
 import { AddPlanItem } from "./AddPlanItem";
 
 /* The PM's sequence (feedback 2026-12-07): housing first, then the home,
@@ -22,6 +22,10 @@ const GROUP_LABEL: Record<string, string> = {
   transport: "Getting around",
   formalities: "Formalities",
 };
+/* Every section renders, even when empty, so any item can be dragged onto
+   ANY of them (PM 2026-12-16) - an empty section is a drop target that says
+   so. */
+const GROUP_ORDER = Object.keys(GROUP_LABEL);
 
 export default async function PlanPage() {
   /* Identity is established HERE, not only in the layout: a layout and
@@ -59,25 +63,16 @@ export default async function PlanPage() {
           everyday, eating out, getting around, formalities. Each row has
           a slide for done / not done, a rename, its own dates, and a small
           x to remove it; the + at the foot adds the person's own item. */}
-      {groups.map((g) => (
-        <div key={g.group} className="section">
-          <p className="label">{GROUP_LABEL[g.group] ?? g.group}</p>
-          {g.group === "transport" && info.map((i) => (
-            /* Fares are information, never a task (PM feedback 2026-12-07):
-               the getting-around card says which modes run in the city and
-               where the latest fare lives, and there is nothing to tick off. */
-            <div key={i.id} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{i.title}</strong>
-              <span style={{ fontSize: 13, lineHeight: 1.6 }}>{i.bodyMd}</span>
-              <span className="muted" style={{ fontSize: 12 }}>
-                Source: {i.source.name}, last checked {i.source.lastCheckedAt}. Kept by {i.ownerName}.
-              </span>
-            </div>
-          ))}
-          {g.steps.map((s) => (
-            <PlanStepRow key={s.id} step={s} />
-          ))}
-        </div>
+      {/* PM 2026-12-16: every section is a drop target, so all seven render
+          in the plan's own order - empty ones included. */}
+      {GROUP_ORDER.map((g) => (
+        <PlanSection
+          key={g}
+          group={g}
+          label={GROUP_LABEL[g] ?? g}
+          steps={groups.find((x) => x.group === g)?.steps ?? []}
+          info={g === "transport" ? info : []}
+        />
       ))}
 
       {/* The person's own items (PM feedback 2026-12-07, verbatim: "the user

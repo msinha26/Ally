@@ -57,9 +57,11 @@ describe("the milestone bar is gone; every category section is on one screen", (
 
   test("all groups render stacked, each with its label and rows", () => {
     const body = stripComments(PAGE);
-    assert.match(body, /\{groups\.map\(\(g\) => \(\s*<div key=\{g\.group\} className="section">/);
-    assert.match(body, /<p className="label">\{GROUP_LABEL\[g\.group\] \?\? g\.group\}<\/p>/);
-    assert.match(body, /<PlanStepRow key=\{s\.id\} step=\{s\} \/>/);
+    /* PM 2026-12-16: every section renders through PlanSection (a drop
+       target), in the plan's own order, empty ones included. */
+    assert.match(body, /\{GROUP_ORDER\.map\(\(g\) => \(\s*<PlanSection/);
+    assert.match(body, /label=\{GROUP_LABEL\[g\] \?\? g\}/);
+    assert.match(body, /steps=\{groups\.find\(\(x\) => x\.group === g\)\?\.steps \?\? \[\]\}/);
     assert.match(body, /<AddPlanItem steps=\{everyStep\.map/);
   });
 });

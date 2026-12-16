@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { planDeleteStepAction, planRenameStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 
-interface Step {
+export interface Step {
   id: string;
   title: string;
   custom: boolean;
@@ -44,13 +44,44 @@ export function PlanStepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
   const isDone = step.status === "done";
   const addedOn = (step.createdAt ?? step.source.lastCheckedAt).slice(0, 10);
+  /* PM 2026-12-16: any plan item can be DRAGGED onto any section. The grip
+     handle arms the row's draggable flag on press; the drag itself is the
+     row, so the whole card travels. dragEnd and a plain mouseup both
+     disarm it, so clicking the handle without dragging changes nothing. */
+  const rowRef = useRef<HTMLDivElement>(null);
+  const armDrag = () => { if (rowRef.current) rowRef.current.draggable = true; };
+  const disarmDrag = () => { if (rowRef.current) rowRef.current.draggable = false; };
 
   return (
     <div
+      ref={rowRef}
       className={open ? "card" : "card flat"}
       style={{ padding: 0, borderColor: open ? "var(--accent)" : "var(--border)" }}
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/plan-step", step.id);
+        e.dataTransfer.setData("text/plain", step.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onDragEnd={disarmDrag}
     >
       <div style={{ display: "flex", alignItems: "stretch" }}>
+        {/* The drag grip: arms the row's draggable on press. Not a submit -
+            type="button" keeps it out of every form on the row. */}
+        <button
+          type="button"
+          aria-label={`Drag ${step.title} to another section`}
+          title="Drag to another section"
+          onMouseDown={armDrag}
+          onMouseUp={disarmDrag}
+          style={{
+            width: 30, display: "flex", alignItems: "center", justifyContent: "center",
+            background: "none", border: "none", borderRight: "1px solid var(--border)",
+            color: "var(--ink-muted)", cursor: "grab", fontSize: 14, padding: 0,
+            flex: "0 0 auto", touchAction: "none",
+          }}
+        >
+          ⠿
+        </button>
         {/* The done / not-done slide, Instagram-style: one switch on the
             left edge of the row. Slid right it is done (green, stamped
             with the completion date); slid back it is to do again. The
