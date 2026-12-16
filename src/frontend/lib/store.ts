@@ -2078,6 +2078,9 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       db().likedSnapshots = db().likedSnapshots.filter((s) => s.placeId !== placeId);
     }
     dropItemStatusLearning(placeId);
+    /* PM 2026-12-16: every feedback is saved in the database - the toggle-
+       off deletes exactly that row there too. */
+    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "like"));
     return;
   }
   if (action === "not_for_me" && isDisliked(pickId)) {
@@ -2085,6 +2088,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     dropItemStatusLearning(placeId);
+    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "not_for_me"));
     return;
   }
   /* The moment they pressed it, carried all the way to the database row

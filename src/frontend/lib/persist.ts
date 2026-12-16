@@ -353,6 +353,17 @@ export async function persistUnsavedPick(userId: string, pickId: string): Promis
   );
 }
 
+/** PM 2026-12-16: EVERY feedback is saved in the database - and a toggle-off
+ *  deletes exactly that (user, pick, action) row, so the in-memory ledger
+ *  and the database never disagree about what the person answered. */
+export async function persistPickFeedbackRemoval(userId: string, pickId: string, action: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbDelete(
+    "pick_feedback",
+    `user_id=eq.${mirrorUuid(userId)}&pick_id=eq.${mirrorUuid(pickId)}&action=eq.${encodeURIComponent(action)}`,
+  );
+}
+
 /** A conversation with a local: the thread and who is in it. */
 export async function persistThread(
   thread: {

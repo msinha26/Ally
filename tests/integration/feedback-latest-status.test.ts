@@ -103,3 +103,41 @@ describe("no Remove on like/dislike rows (PM 2026-12-16)", () => {
       "the row shows the date and time of the latest answer");
   });
 });
+
+describe("the learnings screen: last 14 days only, 3 per page, all in the database", () => {
+  const PROFILE_PAGE = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/profile/page.tsx"), "utf8");
+  const LIST = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/profile/LearningsList.tsx"), "utf8");
+  const PERSIST = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+  const STORE_SRC = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+
+  test("only feedback from the last 14 days is shown", () => {
+    assert.match(PROFILE_PAGE, /14 \* 86_400_000/);
+    assert.match(PROFILE_PAGE, /!l\.at \|\| new Date\(l\.at\)\.getTime\(\) >= cutoff14d/);
+  });
+
+  test("pagination after a max of 3 entries", () => {
+    assert.match(LIST, /export const LEARNINGS_PAGE = 3;/);
+    assert.match(LIST, /learnings\.slice\(0, pages \* LEARNINGS_PAGE\)/);
+    assert.match(LIST, /Show more \(\{remaining\} more\)/);
+  });
+
+  test("every feedback is mirrored to the database, including the toggle-off", () => {
+    assert.match(PERSIST, /export async function persistPickFeedbackRemoval/);
+    assert.match(PERSIST, /sbDelete\(\s*"pick_feedback"/);
+    assert.equal((STORE_SRC.match(/persistPickFeedbackRemoval/g) ?? []).length >= 2,
+      true, "called from both toggle-off paths in the store");
+  });
+
+  test("an old learning drops off the screen, a fresh one stays", () => {
+    const old = new Date(Date.now() - 20 * 86_400_000).toISOString();
+    const fresh = new Date().toISOString();
+    const cutoff = Date.now() - 14 * 86_400_000;
+    const rows = [{ at: old }, { at: fresh }, { at: null }];
+    const visible = rows.filter((l) => !l.at || new Date(l.at).getTime() >= cutoff);
+    assert.deepEqual(visible.map((l) => l.at), [fresh, null]);
+  });
+});

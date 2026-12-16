@@ -15,7 +15,7 @@ import Link from "next/link";
 import { currentUser, meView, profile } from "@/lib/store";
 import { Avatar } from "@/components/Trust";
 import { LanternIcon } from "@/components/Lantern";
-import { LearningRow } from "../me/Controls";
+import { LearningsList } from "./LearningsList";
 import { VerifyBadge } from "@/components/VerifyBadge";
 import { languageLine } from "@/lib/format";
 import { PrivateSummaryForm } from "./PrivateSummaryForm";
@@ -44,6 +44,12 @@ export default async function ProfilePage({
   const me = currentUser();
   const m = meView();
   const p = profile();
+
+  /* PM 2026-12-16: this screen shows the LAST 14 DAYS of feedback only. A
+     line with no timestamp predates the stamping and is kept - its age is
+     unknown, not old. */
+  const cutoff14d = Date.now() - 14 * 86_400_000;
+  const recentLearnings = m.learnings.filter((l) => !l.at || new Date(l.at).getTime() >= cutoff14d);
 
   /* The move date is a fact the User already carries. Shown as the month it
      happened, because "November 2026" is what a person says, not a date. */
@@ -184,17 +190,18 @@ export default async function ProfilePage({
         </span>
       </div>
 
-      {/* ---------- what Ally has learned ---------- */}
+      {/* ---------- what Ally has learned ----------
+          PM 2026-12-16: this screen shows the LAST 14 DAYS of feedback only,
+          and paginates after a max of 3 entries per page. */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <strong className="h2">What Ally has learned</strong>
-        {m.learnings.length === 0 ? (
+        <span className="muted" style={{ fontSize: 12 }}>Your feedback from the last 14 days.</span>
+        {recentLearnings.length === 0 ? (
           <span className="muted" style={{ fontSize: 14 }}>
             Nothing yet. This fills up as you give feedback on suggestions.
           </span>
         ) : (
-          m.learnings.map((l) => (
-            <LearningRow key={l.id} id={l.id} statement={l.statement} source={l.source} at={l.at ?? null} />
-          ))
+          <LearningsList learnings={recentLearnings} />
         )}
         {/* No help text under the learnings on purpose. Like/dislike rows
             carry no Remove button (PM 2026-12-16: feedback is changed only
