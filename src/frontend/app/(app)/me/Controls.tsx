@@ -175,11 +175,12 @@ export function HelperToggle({
 }
 
 export function CheckinSettingsForm({
-  daily, weekly, preferredTime, channels,
+  daily, weekly, preferredTime, preferredDay, channels,
 }: {
   daily: boolean;
   weekly: boolean;
   preferredTime: string | null;
+  preferredDay: string | null;
   channels: string[];
 }) {
   return (
@@ -204,6 +205,24 @@ export function CheckinSettingsForm({
         </span>
       </label>
 
+      <label className="field">
+        Which day should check-ins wait for?
+        <select name="preferredDay" className="select" defaultValue={preferredDay ?? "any"}>
+          <option value="any">Any day</option>
+          <option value="weekend">Weekends (Saturday or Sunday)</option>
+          <option value="1">Mondays</option>
+          <option value="2">Tuesdays</option>
+          <option value="3">Wednesdays</option>
+          <option value="4">Thursdays</option>
+          <option value="5">Fridays</option>
+          <option value="6">Saturdays</option>
+          <option value="0">Sundays</option>
+        </select>
+        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+          The day-30 / 60 / 90 check-in goes out on the first such day on or after the date.
+        </span>
+      </label>
+
       <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
         <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>How?</legend>
         {[["whatsapp", "WhatsApp"], ["email", "Email"], ["app", "In the app"]].map(([v, label]) => (
@@ -213,9 +232,16 @@ export function CheckinSettingsForm({
               name="channels"
               value={v}
               defaultChecked={channels.includes(v)}
-              style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }}
+              /* WhatsApp stays visible but DISABLED: the integration is not
+                 connected yet, so the box cannot be ticked. */
+              disabled={v === "whatsapp"}
+              title={v === "whatsapp" ? "WhatsApp is not connected yet" : undefined}
+              style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", opacity: v === "whatsapp" ? 0.45 : 1 }}
             />
             {label}
+            {v === "whatsapp" && (
+              <span className="muted" style={{ fontSize: 12 }}>(not connected yet)</span>
+            )}
           </label>
         ))}
       </fieldset>

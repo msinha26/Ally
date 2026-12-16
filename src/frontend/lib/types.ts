@@ -643,6 +643,10 @@ export interface CheckinSettings {
   dailyEnabled: boolean;
   weeklyEnabled: boolean;
   preferredTime: string | null;
+  /** Which day check-in emails wait for: "any", "weekend", or a weekday
+   *  number as a string ("0"=Sunday … "6"=Saturday). The day-30/60/90
+   *  check-in goes out on the first preferred day ON OR AFTER the checkpoint. */
+  preferredDay: string | null;
   learnedTime: string | null;
   channels: Channel[];
   pausedUntil: string | null;

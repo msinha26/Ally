@@ -83,8 +83,11 @@ describe("ask-from-a-pick flow (PM 2026-12-16)", () => {
     assert.match(peoplePage, /← Home/);
   });
 
-  test("the chat list's back goes to the latest question's map", () => {
-    assert.match(chatsPage, /`\/requests\/\$\{latest\.request\.id\}\/people\?from=home`/);
+  test("the chat list is a tab: no back arrow on it", () => {
+    /* PM: chats sits at the same hierarchy as Home and the other tabs, so it
+       carries no back arrow. */
+    const bare = chatsPage.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    assert.ok(!/className="back"/.test(bare), "no back link on the chat list");
   });
 
   test("localAskable honours the radius argument (10 km for place-asks)", async () => {

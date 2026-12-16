@@ -404,7 +404,7 @@ export function provisionUser(userId: string, email: string): void {
   if (!d.checkins.some((c) => c.userId === userId)) {
     d.checkins.push({
       userId, dailyEnabled: true, weeklyEnabled: true,
-      preferredTime: null, learnedTime: null, channels: ["email"], pausedUntil: null,
+      preferredTime: null, preferredDay: null, learnedTime: null, channels: ["email"], pausedUntil: null,
     });
   }
 

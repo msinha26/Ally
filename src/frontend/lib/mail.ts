@@ -8,7 +8,7 @@
  * body of this function is the whole change.
  */
 
-import { db, dayCount, currentUser, rhythm, requestById, userById } from "./store.ts";
+import { db, dayCount, currentUser, rhythm, rhythmDays, requestById, userById } from "./store.ts";
 
 export const SATISFACTION_DAYS = [30, 60, 90] as const;
 
@@ -18,10 +18,17 @@ export const SATISFACTION_DAYS = [30, 60, 90] as const;
  *  goes out now. Called when the Reports tab renders. */
 export function ensureSatisfactionEmails(): void {
   const me = currentUser();
-  if (!me.email) return;
-  const d = dayCount();
+  if (!me.email || !me.arrivedOn) return;
+  const ck = db().checkins.find((c) => c.userId === me.id);
+  const pref = ck?.preferredDay ?? null;
+  const todayKey = dateKeyOf(new Date());
   for (const day of SATISFACTION_DAYS) {
-    if (d < day) continue;
+    /* The check-in waits for the first preferred day on or after the
+       checkpoint date — a Friday day-30 with a weekend preference goes out
+       on Saturday; a Thursday day-30 with a Wednesday preference goes out
+       the following Wednesday. */
+    const due = dateKeyOf(scheduledCheckinDate(me.arrivedOn, day, pref));
+    if (todayKey < due) continue;
     const answered = db().surveys.some(
       (s) => s.userId === me.id && s.instrument === "satisfaction" && s.dayIndex === day,
     );
@@ -30,7 +37,7 @@ export function ensureSatisfactionEmails(): void {
       (m) => m.to === me.email && m.subject.includes(`(day ${day})`),
     );
     if (alreadySent) continue;
-    sendSatisfactionEmail(me.email, day, `/satisfaction?day=${day}`);
+    sendSatisfactionEmail(me.email, day, `/satisfaction?day=${day}`, recentRhythmNotes());
   }
 }
 
@@ -137,11 +144,17 @@ export function sendConfirmationEmail(to: string, link: string): void {
   });
 }
 
-/** The satisfaction check-in email, sent at day 30, 60 and 90 after arrival.
- *  The link opens the in-app rating page; the score the person picks there
- *  is captured against that day and shown on the Reports tab. The WhatsApp
- *  variant is the same message on the other channel and is not built yet. */
-export function sendSatisfactionEmail(to: string, dayIndex: 30 | 60 | 90, link: string): void {
+/** The satisfaction check-in email, sent at day 30, 60 and 90 after arrival —
+ *  on the person's preferred day on or after the checkpoint date (see
+ *  scheduledCheckinDate). The link opens the in-app rating page; the score the
+ *  person picks there is captured against that day and shown on the Reports
+ *  tab. The body also asks, in plain words, about any rhythm slots that fell in
+ *  the last few days ("how did it go?"). The WhatsApp variant is the same
+ *  message on the other channel and is not built yet. */
+export function sendSatisfactionEmail(to: string, dayIndex: 30 | 60 | 90, link: string, rhythmNotes: string[] = []): void {
+  const rhythmPart = rhythmNotes.length > 0
+    ? "\n\nAnd about your rhythm lately: " + rhythmNotes.join(" ") + "\n"
+    : "";
   db().outbox.push({
     id: `mail-${db().outbox.length + 1}`,
     to,
@@ -149,9 +162,48 @@ export function sendSatisfactionEmail(to: string, dayIndex: 30 | 60 | 90, link: 
     body:
       `You have been in your new city for ${dayIndex} days. ` +
       "How satisfied are you with Ally so far? Rate it from 1 to 5 here - it takes a tap " +
-      "and your latest rating is shown on your Reports tab. " +
-      "If this email does not apply to you, ignore it and nothing happens.",
+      "and your latest rating is shown on your Reports tab." + rhythmPart +
+      " If this email does not apply to you, ignore it and nothing happens.",
     link,
     sentAt: new Date().toISOString(),
   });
+}
+
+function dateKeyOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** The date a checkpoint's check-in email is scheduled for: the arrival date
+ *  plus the checkpoint, moved forward to the first preferred day on or
+ *  after it. "weekend" → next Saturday/Sunday; a weekday number → next such
+ *  weekday; "any"/unset → the checkpoint date itself. Question emails to
+ *  LOCALS are not scheduled — they go out the moment a question is posted. */
+export function scheduledCheckinDate(arrivedOnISO: string, dayIndex: number, pref: string | null): Date {
+  const d = new Date(arrivedOnISO);
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() + dayIndex);
+  if (pref === "weekend") {
+    while (d.getDay() !== 0 && d.getDay() !== 6) d.setDate(d.getDate() + 1);
+    return d;
+  }
+  if (pref && /^\d$/.test(pref)) {
+    const want = Number(pref);
+    while (d.getDay() !== want) d.setDate(d.getDate() + 1);
+    return d;
+  }
+  return d;
+}
+
+/** Plain-language "how did it go?" lines about rhythm slots that fell in the
+ *  last seven days, for the check-in email. */
+function recentRhythmNotes(): string[] {
+  const notes: string[] = [];
+  for (const d of rhythmDays(0)) {
+    for (const o of d.occurrences) {
+      if (o.outcome === null) {
+        notes.push(`Your "${o.title}" ${d.isToday ? "today" : "on " + d.date} — how did it go?`);
+      }
+    }
+  }
+  return notes.slice(0, 3);
 }

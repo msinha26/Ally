@@ -125,6 +125,7 @@ export default async function SettingsPage({
         daily={m.checkins.dailyEnabled}
         weekly={m.checkins.weeklyEnabled}
         preferredTime={m.checkins.preferredTime}
+        preferredDay={m.checkins.preferredDay}
         channels={m.checkins.channels}
       />
 

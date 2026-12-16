@@ -786,7 +786,8 @@ export async function checkinsAction(formData: FormData) {
     dailyEnabled: formData.get("daily") === "on",
     weeklyEnabled: formData.get("weekly") === "on",
     preferredTime: String(formData.get("preferredTime") ?? "") || null,
-    channels: formData.getAll("channels").map(String) as ("app" | "whatsapp" | "email")[],
+    preferredDay: String(formData.get("preferredDay") ?? "") || null,
+    channels: (formData.getAll("channels").map(String) as Array<"app" | "whatsapp" | "email">).filter((c) => c !== "whatsapp"),
   });
   revalidatePath("/settings");
 }
