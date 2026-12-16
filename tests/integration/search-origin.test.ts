@@ -376,10 +376,17 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
       "the note must be a descendant of the area form for useFormStatus to see it");
     assert.match(SRC, /Preparing a recommendation for \{name\}/);
     assert.match(SRC, /className="working-dots"/, "the dots animate while working");
+    /* PM 2026-12-16: NOT inline next to the dropdown (it shifted the row's
+       layout) - a blurred overlay instead. */
+    assert.match(SRC, /className="working-overlay"/);
     const css = readFileSync(
       join(import.meta.dirname, "..", "..", "src/frontend/app/globals.css"), "utf8");
     assert.match(css, /@keyframes ally-dot/);
     assert.match(css, /\.working-dots i \{ font-style: normal; animation: ally-dot/);
+    assert.match(css, /\.working-overlay \{[\s\S]*?backdrop-filter: blur\(6px\)/,
+      "the screen blurs while Ally works");
+    assert.match(css, /\.working-overlay \{[\s\S]*?pointer-events: none;/,
+      "the controls underneath stay usable");
   });
 
   test("an empty server value never blanks a pick made in the control", () => {

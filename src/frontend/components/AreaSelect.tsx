@@ -26,10 +26,15 @@ import {
 
 /** Rendered INSIDE the area form. `useFormStatus` is pending for the WHOLE
  *  server round-trip of the form's action - the submit, the revalidation and
- *  the re-render - so this note is visible from the instant of the tap
- *  until the new curation lands (PM report 2026-12-15: the ~30 s fetch said
- *  nothing, and the person could not tell Ally was working). The dots
- *  animate (globals.css, .working-dots) so the wait reads as progress. */
+ *  the re-render - so this overlay is visible from the instant of the tap
+ *  until the new curation lands (PM report 2026-12-15/16: the ~30 s fetch
+ *  said nothing, and the person could not tell Ally was working).
+ *
+ *  PM 2026-12-16: NOT next to the dropdown - an inline sentence there shifts
+ *  the row's layout. Instead the screen blurs behind a centered card with
+ *  blinking dots (globals.css: .working-overlay / .working-dots), so the
+ *  wait reads as progress without moving anything. pointer-events: none,
+ *  so the controls underneath stay usable while the fetch runs. */
 function FetchingNote({
   areas, chosen,
 }: {
@@ -40,9 +45,11 @@ function FetchingNote({
   if (!pending) return null;
   const name = areas.find((a) => a.id === chosen)?.name ?? "this area";
   return (
-    <span role="status" className="muted working-note" style={{ fontSize: 11, lineHeight: 1.4 }}>
-      Preparing a recommendation for {name}
-      <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+    <span className="working-overlay" role="status" aria-live="polite">
+      <span className="working-card">
+        Preparing a recommendation for {name}
+        <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+      </span>
     </span>
   );
 }
