@@ -77,7 +77,7 @@ describe("getting there", () => {
     /* PM 2026-12-16: after Ask, a locals question opens /requests/[id]/people
        (blue own pin, red local pins, hover names) - not the chat list. */
     assert.match(ACTIONS, /const toLocals = request\.status === "notifying" \|\| request\.needsLocalJudgement/);
-    assert.match(ACTIONS, /toLocals \? `\/requests\/\$\{request\.id\}\/people` : `\/ask\/\$\{request\.id\}`/,
+    assert.match(ACTIONS, /toLocals \? `\/requests\/\$\{request\.id\}\/people\?from=home` : `\/ask\/\$\{request\.id\}`/,
       "a question Ally answered itself must still show that answer");
   });
 

@@ -641,6 +641,9 @@ export async function createRequest(input: {
   audienceText?: string | null;
   includeBrokers?: boolean;
   arriveAtMinutes?: number;
+  /** PM 2026-12-16: an ask made FROM a pick (D-Mart, a cafe, a hospital)
+     notifies locals within 10 km of that place, not the default 20. */
+  radiusKm?: number;
 }): Promise<AskResult> {
   const me = currentUser();
   const p = profile();
@@ -679,7 +682,7 @@ export async function createRequest(input: {
     kind: input.kindOverride ?? routed.label,
     questionText: input.questionText.trim(),
     areaId,
-    radiusKm: 20,
+    radiusKm: input.radiusKm ?? 20,
     budgetMinor: input.budgetMinor ?? p.budgetDefaultMinor,
     audience: input.audience ?? "anyone",
     audienceText: input.audienceText ?? null,
@@ -2303,7 +2306,7 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
         { cityId: questionArea.cityId, centroid: questionArea.centroid },
       );
       if (!ok) { filteredOut.push({ name: u.displayName, reason: "outside the city, or more than 20 km away" }); continue; }
-    } else if (!cityWide && !rules.localAskable(theirArea, questionArea)) {
+    } else if (!cityWide && !rules.localAskable(theirArea, questionArea, req.radiusKm)) {
       filteredOut.push({ name: u.displayName, reason: `more than 20 km from ${questionArea.name}` });
       continue;
     }

@@ -132,6 +132,10 @@ export async function askAction(formData: FormData) {
     ? ""
     : String(Math.round(Number(rupeesRaw) * 100));
   const audience = String(formData.get("audience") ?? "anyone") as "anyone" | "women_only" | "custom";
+  /* PM 2026-12-16: an ask made from a pick carries radiusKm=10 - locals
+     within 10 km of that place are the ones notified. */
+  const radiusRaw = Number(formData.get("radiusKm"));
+  const radiusKm = Number.isFinite(radiusRaw) && radiusRaw > 0 && radiusRaw <= 20 ? radiusRaw : undefined;
 
   /* PM report 2026-12-14: with no area loaded, this threw "createRequest:
      no area chosen" straight at the person as an unhandled runtime error.
@@ -146,6 +150,7 @@ export async function askAction(formData: FormData) {
       questionText,
       kindOverride,
       areaId,
+      radiusKm,
       budgetMinor: budgetRaw ? Number(budgetRaw) : undefined,
       audience,
       includeBrokers: formData.get("includeBrokers") === "on",
@@ -174,7 +179,7 @@ export async function askAction(formData: FormData) {
      MAP, not the question list: every local asked gets a red pin (the
      person's own is blue), hover shows who they are. */
   const toLocals = request.status === "notifying" || request.needsLocalJudgement;
-  redirect(toLocals ? `/requests/${request.id}/people` : `/ask/${request.id}`);
+  redirect(toLocals ? `/requests/${request.id}/people?from=home` : `/ask/${request.id}`);
 }
 
 export async function setModeAction(requestId: string, mode: RequestKind) {

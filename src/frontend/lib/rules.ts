@@ -341,9 +341,9 @@ export function personMatchable(
 }
 
 /** Locals to ask: within 20 km of the AREA ASKED ABOUT, not of the asker. */
-export function localAskable(helperArea: Area, questionArea: Area): boolean {
+export function localAskable(helperArea: Area, questionArea: Area, radiusKm = PEOPLE_RADIUS_KM): boolean {
   if (helperArea.cityId !== questionArea.cityId) return false;
-  return metresBetween(helperArea.centroid, questionArea.centroid) <= PEOPLE_RADIUS_KM * 1000;
+  return metresBetween(helperArea.centroid, questionArea.centroid) <= radiusKm * 1000;
 }
 
 /* ---------------------------------------------------------- absolute no --- */

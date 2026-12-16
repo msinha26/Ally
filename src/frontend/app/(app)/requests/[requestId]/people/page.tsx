@@ -162,6 +162,12 @@ export default async function PeoplePage({
             />
           </div>
         </div>
+
+        <div style={{ marginTop: 14 }}>
+          <Link href="/chats" className="btn" style={{ display: "inline-flex", justifyContent: "center" }}>
+            Next → see your chats
+          </Link>
+        </div>
       </div>
     );
   }
@@ -188,6 +194,16 @@ export default async function PeoplePage({
         people={people}
         isCompany={req.kind === "company"}
       />
+
+      {/* PM 2026-12-16: after Ask, the question is fixed (it is the heading
+          above, not editable) and this screen is the map of everyone
+          notified. "Next" below the map lands on the chat list, where this
+          question is on top. Back above returns to the curation screen. */}
+      <div style={{ marginTop: 14 }}>
+        <Link href="/chats" className="btn" style={{ display: "inline-flex", justifyContent: "center" }}>
+          Next → see your chats
+        </Link>
+      </div>
 
       {/* The people who were filtered out are recorded in the store — every
           rejection with its reason, which the behaviour tests assert — but

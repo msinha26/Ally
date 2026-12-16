@@ -32,10 +32,15 @@ export default async function ChatsPage() {
   await requireUser();
   const questions = myQuestions();
   const answered = questions.filter((q) => q.updatedAt !== null).length;
+  /* PM 2026-12-16: back from the chat list returns to the map of the LATEST
+     question (it is on top), so map -> chats -> map is a loop; with no
+     questions yet, back is simply Home. */
+  const latest = questions[0];
+  const backHref = latest ? `/requests/${latest.request.id}/people?from=home` : "/home";
 
   return (
     <div className="wrap mid">
-      <Link href="/home" className="back">← Home</Link>
+      <Link href={backHref} className="back">{latest ? "← Map" : "← Home"}</Link>
       <div className="page-head">
         <div>
           <h1 className="h1">Your questions</h1>

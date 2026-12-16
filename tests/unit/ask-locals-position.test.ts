@@ -60,3 +60,41 @@ describe("the ask-locals form and map (PM 2026-12-16)", () => {
     assert.match(gmap, /pin\.label \? `\$\{pin\.label\} — ` : ""/, "hover title carries the local's name");
   });
 });
+
+describe("ask-from-a-pick flow (PM 2026-12-16)", () => {
+  const askPage = readFileSync(join(FRONTEND, "app", "(app)", "ask", "page.tsx"), "utf8");
+  const peoplePage = readFileSync(join(FRONTEND, "app", "(app)", "requests", "[requestId]", "people", "page.tsx"), "utf8");
+  const chatsPage = readFileSync(join(FRONTEND, "app", "(app)", "chats", "page.tsx"), "utf8");
+  const actions = readFileSync(join(FRONTEND, "lib", "actions.ts"), "utf8");
+
+  test("a place-ask hides the area dropdown and sends radiusKm=10", () => {
+    assert.match(askPage, /\{place \? \(/);
+    assert.match(askPage, /name="radiusKm" value="10"/);
+    assert.match(askPage, /locals within 10 km are\s*auto-selected/i);
+  });
+
+  test("askAction redirects a locals question to the map with from=home", () => {
+    assert.match(actions, /`\/requests\/\$\{request\.id\}\/people\?from=home`/);
+  });
+
+  test("the map screen has Next to chats below the map and back to home", () => {
+    assert.match(peoplePage, /Next → see your chats/);
+    assert.match(peoplePage, /href="\/chats"/);
+    assert.match(peoplePage, /← Home/);
+  });
+
+  test("the chat list's back goes to the latest question's map", () => {
+    assert.match(chatsPage, /`\/requests\/\$\{latest\.request\.id\}\/people\?from=home`/);
+  });
+
+  test("localAskable honours the radius argument (10 km for place-asks)", async () => {
+    const rules = await import("../../src/frontend/lib/rules.ts");
+    const mk = (lat: number) => ({ id: "a", cityId: "c", name: "x", centroid: { lat, lng: 77.6 }, plot: { x: 50, y: 50 } });
+    const near = mk(12.90);       /* ~4 km from origin */
+    const mid = mk(13.04);        /* ~11.7 km */
+    const origin = mk(12.935);
+    assert.ok(rules.localAskable(near, origin, 10));
+    assert.ok(!rules.localAskable(mid, origin, 10), "beyond 10 km excluded for a place-ask");
+    assert.ok(rules.localAskable(mid, origin, 20), "within the default 20 km");
+  });
+});

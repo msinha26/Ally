@@ -61,6 +61,19 @@ export default async function AskEntryPage({
           )}
         </label>
 
+        {/* PM 2026-12-16: an ask made FROM a pick (D-Mart etc.) needs NO area
+            dropdown - the place fixes the area, and locals within 10 km of
+            it are auto-selected. The dropdown only shows for a free ask. */}
+        {place ? (
+          <>
+            <input type="hidden" name="areaId" value={area ?? searchAreaId()} />
+            <input type="hidden" name="radiusKm" value="10" />
+            <span className="muted" style={{ fontSize: 13 }}>
+              About <strong>{place}</strong> in {mapArea?.name ?? "your area"} — locals within 10 km are
+              auto-selected.
+            </span>
+          </>
+        ) : (
         <label className="field">
           Where should Ally look?
           {/* The person's chosen area — the one Home curates for — is
@@ -93,6 +106,7 @@ export default async function AskEntryPage({
             </span>
           )}
         </label>
+        )}
 
         {mapArea && (
           <YourPinMap
