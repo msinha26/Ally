@@ -144,14 +144,26 @@ export function AreaSelect({
      the person just made in this control - a slow re-render that lands on
      "" (an area list momentarily empty, say) is not the person un-picking. */
   useEffect(() => {
-    setChosen((prev) => (current === "" && prev !== "" ? prev : current));
+    setChosen((prev) => {
+      if (current !== "") return current;
+      if (prev !== "") return prev;
+      /* FIX (PM: "Devi nagar was selected from the dropdown yet not
+         retained"): a dropdown pick is the last action, so it must survive
+         any re-render that lands on an empty server value - restore it from
+         the sessionStorage pick. */
+      return storedPick()?.id ?? "";
+    });
   }, [current]);
   /* NOTE: the guard above is kept for a remount where `current` is "" while
      a pick is visible; with the seq guard on the server a stale action can
      no longer produce that state from a dropdown pick. */
   useEffect(() => {
     const hit = areas.find((a) => a.id === current)?.name;
-    if (hit) setChosenName(hit);
+    if (hit) { setChosenName(hit); return; }
+    /* Same retention rule for the label: a stored dropdown pick keeps its
+       name even when the live area list does not contain its id. */
+    const saved = storedPick();
+    if (current === "" && saved) setChosenName(saved.name);
   }, [current, areas]);
 
   function useMyLocation() {

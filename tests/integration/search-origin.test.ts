@@ -392,8 +392,12 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
   });
 
   test("an empty server value never blanks a pick made in the control", () => {
-    assert.match(SRC, /current === "" && prev !== "" \? prev : current/,
+    assert.match(SRC, /if \(current !== ""\) return current;/,
+      "a non-empty server value wins the sync");
+    assert.match(SRC, /if \(prev !== ""\) return prev;/,
       "the sync must keep a visible pick when the re-render lands on ''");
+    assert.match(SRC, /return storedPick\(\)\?\.id \?\? "";/,
+      "an empty server value with no visible pick restores the stored dropdown pick");
   });
 
   test("and a pick missing from a re-fetched list still gets its own option", () => {
@@ -583,4 +587,19 @@ describe("the dropdown pick survives remounts and reloads via sessionStorage (PM
     assert.match(src, /if \(e\.target\.value\.trim\(\)\) forgetPick\(\);/, "a landmark submit forgets it");
     assert.match(src, /setChosen\(""\);\s*forgetPick\(\);/, "a position gesture forgets it");
   });
+});
+
+test("a dropdown pick is retained even when a re-render lands on an empty server value (PM: Devi nagar not retained)", async () => {
+  /* store-level: the pick stays the selected area through stale gestures */
+  store.setSearchFromLandmark("ISKON", "area-hsr", 1);
+  store.setSearchArea("area-koramangala", 2);
+  store.setSearchFromLandmark("", null, 1);   // stale empty blur
+  store.setSearchFromPosition("area-yelahanka", 1); // stale position
+  store.setSearchFromLandmark("", null, 3);   // empty clear, newer seq but origin already area
+  assert.equal(store.searchOrigin(), "area");
+  assert.equal(store.selectedAreaId(), "area-koramangala", "the dropdown pick survives every stale action");
+
+  /* component-level: an empty server value falls back to the stored pick */
+  const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "AreaSelect.tsx"), "utf8");
+  assert.match(src, /return storedPick\(\)\?\.id \?\? "";/, "empty current restores the sessionStorage pick");
 });
