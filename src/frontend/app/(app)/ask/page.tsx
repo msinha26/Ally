@@ -14,7 +14,7 @@ import { YourPinMap } from "../requests/[requestId]/people/YourPinMap";
 export default async function AskEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; area?: string }>;
+  searchParams: Promise<{ mode?: string; area?: string; place?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
@@ -22,7 +22,7 @@ export default async function AskEntryPage({
   await requireUser();
   await areas.getAreas();
 
-  const { mode, area } = await searchParams;
+  const { mode, area, place } = await searchParams;
   const p = profile();
   /* The map view on this screen: the area the question is about, with the
      person's own pin at its centre (Google Maps when a browser key is set,
@@ -36,8 +36,11 @@ export default async function AskEntryPage({
     : mode === "ask_locals" ? "Ask the locals"
     : "Ask Ally";
 
+  /* PM 2026-12-16: when the ask comes from a pick ("Ask locals instead" on
+     D-Mart's page), the question is ABOUT that place - pre-fill for it. */
   const placeholder =
-    mode === "company" ? "Someone to go to a café with on Saturday"
+    place ? `Ask about ${place} — e.g. does it have what I need?`
+    : mode === "company" ? "Someone to go to a café with on Saturday"
     : mode === "housing" ? "A 1 BHK near my office, furnished, up to ₹25,000"
     : mode === "ask_locals" ? "Is 4th Street safe at night?"
     : "Find a place, sort an errand, or build your routine";
@@ -53,6 +56,9 @@ export default async function AskEntryPage({
         <label className="field">
           What do you want?
           <textarea name="question" className="textarea" placeholder={placeholder} required />
+          {place && (
+            <span className="muted" style={{ fontSize: 12.5 }}>About {place} — people in this area will see your question.</span>
+          )}
         </label>
 
         <label className="field">

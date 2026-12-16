@@ -285,6 +285,28 @@ describe("matching: hard filters, with a reason for each rejection", () => {
     assert.ok(!out.notified.some((n) => n.person.displayName.startsWith("Vikram")));
   });
 
+  test("PM 2026-12-16: a LANDMARK or POSITION origin notifies the WHOLE city, not just 20 km", async () => {
+    /* Vikram lives in Yelahanka, 21.7 km from HSR Layout - filtered out
+       for an AREA question (test above), notified when the curation is for
+       a landmark/position, because then every local of the city is asked. */
+    store.setSearchFromLandmark("Koramangala", "area-kora", 9001);
+    const { request } = await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" });
+    const out = store.matchHelpers(request);
+    assert.ok(out.notified.some((n) => n.person.displayName.startsWith("Vikram")),
+      "landmark origin: the far helper in the same city IS notified and pinned");
+    store.setSearchFromPosition("area-hsr", 9002);
+    const out2 = store.matchHelpers(request);
+    assert.ok(out2.notified.some((n) => n.person.displayName.startsWith("Vikram")),
+      "position origin: same city-wide rule");
+    store.setSearchArea("area-hsr", 9003);
+    /* a FRESH request: the first one already notified Vikram, and notified
+       pins stay on its map */
+    const { request: req2 } = await store.createRequest({ questionText: "another 1 BHK question", areaId: "area-hsr" });
+    const out3 = store.matchHelpers(req2);
+    assert.ok(!out3.notified.some((n) => n.person.displayName.startsWith("Vikram")),
+      "area origin: back to the 20 km rule");
+  });
+
   test("a broker is excluded unless the person opted in", async () => {
     const a = (await store.createRequest({ questionText: "a 1 BHK near my office", areaId: "area-hsr" })).request;
     const outA = store.matchHelpers(a);

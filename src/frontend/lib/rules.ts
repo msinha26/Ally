@@ -400,6 +400,9 @@ export function helperNotifiable(args: {
   areaId: string;
   forCompany: boolean;
   now: Date;
+  /** City-wide ask (landmark/position origin): the helper's own area list
+     does not gate - any local of the same city is notifiable (PM 2026-12-16). */
+  cityWide?: boolean;
 }): { ok: true } | { ok: false; reason: HelperSkipReason } {
   const { settings: s, notifiedThisWeek, topic, areaId, forCompany, now } = args;
 
@@ -423,7 +426,7 @@ export function helperNotifiable(args: {
     return { ok: false, reason: "weekly_limit_reached" };
   }
 
-  if (!s.areas.includes(areaId)) return { ok: false, reason: "area_mismatch" };
+  if (!args.cityWide && !s.areas.includes(areaId)) return { ok: false, reason: "area_mismatch" };
 
   // An empty topics list means no preference, not no topics.
   if (topic && s.topics.length > 0 && !s.topics.some((t) => t.toLowerCase().includes(topic.toLowerCase()))) {

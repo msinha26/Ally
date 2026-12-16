@@ -13,9 +13,10 @@ import { feedbackAction } from "@/lib/actions";
 const BEEN_HERE = ["Felt safe", "Take care at night", "Not great", "It's closed"];
 
 export function PickActions({
-  pickId, mapsUrl, areaId,
+  pickId, placeName, mapsUrl, areaId,
 }: {
   pickId: string;
+  placeName: string;
   mapsUrl: string;
   areaId: string;
 }) {
@@ -37,7 +38,10 @@ export function PickActions({
         <a href={mapsUrl} target="_blank" rel="noreferrer" className="btn2" style={{ flex: 1, minWidth: 140 }}>
           Open in maps
         </a>
-        <Link href={`/ask?mode=ask_locals&area=${areaId}`} className="btn2" style={{ flex: 1.4, minWidth: 180 }}>
+        {/* PM 2026-12-16: the question asked from a pick is ABOUT that pick -
+           carry its name so the ask screen is pre-filled for it. After Ask
+           the person lands on the people map (askAction redirects there). */}
+        <Link href={`/ask?mode=ask_locals&area=${areaId}&place=${encodeURIComponent(placeName)}`} className="btn2" style={{ flex: 1.4, minWidth: 180 }}>
           Ask locals instead
         </Link>
       </div>

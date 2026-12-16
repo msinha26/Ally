@@ -2240,6 +2240,10 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
      nobody is notified and the outcome says so. */
   if (!questionArea) return { notified: [], filteredOut: [] };
   const forCompany = req.kind === "company";
+  /* PM 2026-12-16: a curation for an AREA notifies that area's locals; a
+     curation for a LANDMARK or a shared POSITION is city-wide - every local
+     of the city is notified and shown on the map. */
+  const cityWide = me.searchOrigin === "landmark" || me.searchOrigin === "position";
   const now = new Date();
   const weekAgo = Date.now() - 7 * DAY_MS;
 
@@ -2269,7 +2273,7 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
         { cityId: questionArea.cityId, centroid: questionArea.centroid },
       );
       if (!ok) { filteredOut.push({ name: u.displayName, reason: "outside the city, or more than 20 km away" }); continue; }
-    } else if (!rules.localAskable(theirArea, questionArea)) {
+    } else if (!cityWide && !rules.localAskable(theirArea, questionArea)) {
       filteredOut.push({ name: u.displayName, reason: `more than 20 km from ${questionArea.name}` });
       continue;
     }
@@ -2292,7 +2296,7 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
 
     const topic = topicOf(req.questionText);
     const verdict = rules.helperNotifiable({
-      settings: hs, notifiedThisWeek, topic, areaId: questionArea.id, forCompany, now,
+      settings: hs, notifiedThisWeek, topic, areaId: questionArea.id, forCompany, now, cityWide,
     });
     if (!verdict.ok) {
       filteredOut.push({ name: u.displayName, reason: reasonText(verdict.reason, questionArea.name) });
