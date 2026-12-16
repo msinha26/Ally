@@ -48,7 +48,12 @@ const GOOGLE_TYPE: Record<string, string[]> = {
   gym: ["gym"],
   library: ["library"],
   bookshop: ["book_store"],
-  grocery: ["grocery_store", "supermarket"],
+  /* PM 2026-12-16: "if grocery is essential, why is D-Mart not? D-Mart
+     provides grocery." Google types D-Mart as department_store /
+     shopping_mall, which mapped to "store"/"mall" (explore). A department
+     store IS a grocery source, so it is fetched as grocery here; the name
+     check in rules.ts is the second net for chains typed only as a mall. */
+  grocery: ["grocery_store", "supermarket", "department_store"],
   pharmacy: ["pharmacy"],
   /* PM 2026-12-16: health - "hospitals, clinics, health related stores,
      mental health related centers" - is ESSENTIAL ("provides health,

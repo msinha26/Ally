@@ -935,7 +935,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   if (!asksEssential) {
     const essentialSet = new Set(rules.ESSENTIAL_CATEGORIES);
     candidates = candidates.filter(
-      (c) => !allyCategoriesOf(c.categories ?? []).some((cat) => essentialSet.has(cat)),
+      (c) => !categoriesOfPlace(c).some((cat) => essentialSet.has(cat)),
     );
   }
 
@@ -1005,7 +1005,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
        interest or the household need that asked for it, or - for the
        obvious ones nobody says out loud - the need it answers. Ally's
        own category names, not Google's, so the table reads them. */
-    const matched = allyCategoriesOf(k.result.categories ?? []);
+    const matched = categoriesOfPlace(k.result);
     const whyAsked = rules.whyRecommended({
       matched, interestTags: interestTags(), householdTags: householdTags(),
     });
@@ -1421,6 +1421,16 @@ const HOUSEHOLD_ALL = new Set([
 function allyCategoriesOf(googleTypes: readonly string[]): string[] {
   const want = new Set(googleTypes);
   return ALLY_CATEGORIES.filter((c) => placesTypes([c]).some((t) => want.has(t)));
+}
+
+/** A place's Ally categories: from its Google types, plus the name net
+ *  for grocery chains Google types only as a mall/store (PM 2026-12-16). */
+function categoriesOfPlace(c: { categories?: readonly string[]; displayName?: string }): string[] {
+  const cats = allyCategoriesOf(c.categories ?? []);
+  if (c.displayName && rules.isGroceryStoreName(c.displayName) && !cats.includes("grocery")) {
+    cats.push("grocery");
+  }
+  return cats;
 }
 
 /** The kinds an added list asks for that the rail's own list does not -

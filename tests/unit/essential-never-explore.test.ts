@@ -26,7 +26,11 @@ const bothPlaces: PlacesClient = {
       openingHours: { 0: ["00:00","23:59"], 1: ["00:00","23:59"], 2: ["00:00","23:59"], 3: ["00:00","23:59"], 4: ["00:00","23:59"], 5: ["00:00","23:59"], 6: ["00:00","23:59"] } as never, reviewSummary: null, qualities: [], categories: cats,
     });
     return {
-      places: [mk("gp-hosp", "City Hospital", ["hospital"]), mk("gp-cafe", "Corner Cafe", ["cafe"])],
+      places: [
+        mk("gp-hosp", "City Hospital", ["hospital"]),
+        mk("gp-cafe", "Corner Cafe", ["cafe"]),
+        mk("gp-dmart", "DMart – Vijayawada", ["department_store", "shopping_mall"]),
+      ],
       sourceName: "test", attributionUrl: "", degraded: false,
     };
   },
@@ -53,12 +57,21 @@ describe("a place that IS an essential never appears on the explore rail", () =>
   test("essentials keeps the hospital, explore drops it", async () => {
     const es = await store.essentials();
     assert.ok(es.some((p) => p.name === "City Hospital"), "hospital is an Essentials pick");
+    assert.ok(es.some((p) => p.name === "DMart – Vijayawada"), "a grocery chain typed as a mall/department store is an Essentials pick (PM 2026-12-16)");
     const fy = await store.forYou();
     assert.ok(!fy.some((p) => p.name === "City Hospital"), "hospital never rides the explore rail");
+    assert.ok(!fy.some((p) => p.name === "DMart – Vijayawada"), "D-Mart never rides the explore rail either");
   });
 
   test("a typed non-health ask is filtered the same way", async () => {
     const { request } = await store.createRequest({ questionText: "a cafe to work from", arriveAtMinutes: 11 * 60 });
     assert.ok(!request.picks.some((p) => p.name === "City Hospital"));
   });
+});
+
+test("the name net alone catches a chain typed only as a mall", async () => {
+  const { isGroceryStoreName } = await import("../../src/frontend/lib/rules.ts");
+  assert.ok(isGroceryStoreName("DMart – Vijayawada"));
+  assert.ok(isGroceryStoreName("Big Bazaar, MG Road"));
+  assert.ok(!isGroceryStoreName("Phoenix Marketcity"), "a real mall is not grocery");
 });

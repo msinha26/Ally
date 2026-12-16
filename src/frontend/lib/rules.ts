@@ -96,6 +96,14 @@ export const ESSENTIAL_CATEGORIES = [
  *  Nothing here may also be essential - a place belongs to ONE rail. */
 export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant", "salon"];
 
+/* PM 2026-12-16: a grocery CHAIN typed by Google only as a mall or a
+   generic store (D-Mart is the reported case) is still a grocery source -
+   "provides food" is the essential test. Name-matched chains count as
+   grocery, in code, alongside the type mapping. */
+export function isGroceryStoreName(name: string): boolean {
+  return /\b(d\s*-?\s*mart|dmart|big\s*bazaar|reliance\s*(fresh|smart|supermarket)|spencer'?s|more\s*(megastore|supermarket|hyper)|star\s*bazaar|hypercity|kirana|kirana\s*store)\b/i.test(name);
+}
+
 /**
  * WHO CAME WITH THEM CHANGES WHAT THEY NEED.
  *
