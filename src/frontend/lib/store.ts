@@ -1116,8 +1116,14 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       whyAsked: ranked.why.get(k.result.id) ?? k.whyAsked,
     });
 
-    const reason = writeReason({ name: k.result.displayName, qualities: k.qualities }, wantsQuiet);
-    rejectModelFacts(reason); // throws rather than shipping a model-written fact
+    /* PM 2026-12-16: a reason that fails the fact check must not kill the
+       whole build (the uncaught throw emptied every rail on the
+       feedback-triggered rebuild - "all the recommendations vanish").
+       The pick keeps a safe fixed line instead; the final checker still
+       audits what ships. */
+    const rawReason = writeReason({ name: k.result.displayName, qualities: k.qualities }, wantsQuiet);
+    let reason = rawReason;
+    try { rejectModelFacts(rawReason); } catch { reason = "close to you"; }
 
     const source: Source & { sourceRef?: string } = {
       sourceRef: placesSource.sourceRef,
@@ -1602,8 +1608,28 @@ export function isHomeListRequest(id: string): boolean {
 
 /** Drops the cached home lists so the next read re-runs the pipeline. Called
     after anything that changes what should be suggested. */
+/* The last non-empty home list per list-id, kept across a refresh so a
+   rebuild that comes back EMPTY (checker fail, fetch outage) cannot wipe
+   the rails - "all the recommendations vanish" after a like/dislike
+   (PM 2026-12-16). The old row is still dropped; this is the fallback. */
+const lastGoodHomeLists = new Map<string, Pick[]>();
+
 export function refreshForYou(): void {
+  for (const r of db().requests) {
+    if (isHomeListRequest(r.id) && r.picks.length > 0) {
+      lastGoodHomeLists.set(r.id, r.picks);
+    }
+  }
   db().requests = db().requests.filter((r) => !isHomeListRequest(r.id));
+}
+
+/** After a rebuild: an empty result falls back to the last good list for
+ *  that rail, so a feedback action never empties the screen. */
+function reviveIfEmpty(req: AllyRequest): void {
+  if (req.picks.length === 0) {
+    const good = lastGoodHomeLists.get(req.id);
+    if (good && good.length > 0) req.picks = good;
+  }
 }
 
 export async function forYou(): Promise<Pick[]> {
@@ -1662,6 +1688,7 @@ export async function forYou(): Promise<Pick[]> {
   };
   db().requests.push(req);
   await buildPicksAsync(req, 11 * 60);
+  reviveIfEmpty(req);
   return req.picks;
 }
 
@@ -1689,6 +1716,7 @@ export async function essentials(): Promise<Pick[]> {
   };
   db().requests.push(req);
   await buildPicksAsync(req, 11 * 60);
+  reviveIfEmpty(req);
   return req.picks;
 }
 
