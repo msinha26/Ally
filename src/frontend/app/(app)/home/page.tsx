@@ -7,7 +7,8 @@
    the personalised half, and it says so, because a suggestion is only worth
    anything if you can see why it is being made.
 
-   Right: your plan progress, then your last question, then your history. The
+   Right: your plan progress, then your last question. The full chat list
+   lives in the Chats tab, not here. The
    right rail is "where am I up to", the left is "what should I do now".
 
    At 860px and below the two columns become one, in that order: ask, curated,
@@ -89,20 +90,12 @@ export default async function HomePage({
     (r) => !isHomeListRequest(r.id),
   );
   const latest = requests[0];
-  const history = requests.slice(latest ? 1 : 0, 7);
 
   /* A question that already has a conversation does not need "see who was
      asked" again: the person has talked to somebody, so the question's
      destination is that conversation, not the list of who was notified.
      The map is the deciding structure — a requestId with a thread in it
      goes to the chat, everything else behaves as before. */
-  /* When each question last had a reply, derived in the store so this
-     screen and /chats can never disagree about it. */
-  const updatedByRequest = new Map<string, string>();
-  for (const q of myQuestions()) {
-    if (q.updatedAt) updatedByRequest.set(q.request.id, q.updatedAt);
-  }
-
   const chatByRequest = new Map<string, string>();
   for (const t of myThreads()) {
     if (t.thread.requestId) chatByRequest.set(t.thread.requestId, t.thread.id);
@@ -591,57 +584,6 @@ export default async function HomePage({
             )}
           </div>
 
-          {/* ---- 3. history, last 90 days ---- */}
-          <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="row" style={{ alignItems: "baseline" }}>
-              <strong className="h2" style={{ fontSize: 15 }}>History</strong>
-              <span className="muted" style={{ fontSize: 12 }}>last 90 days</span>
-            </div>
-
-            {history.length === 0 ? (
-              <span className="muted" style={{ fontSize: 13 }}>
-                Everything you ask is kept here for 90 days, with the replies you got.
-              </span>
-            ) : (
-              history.map((r) => {
-                const q = updatedByRequest.get(r.id) ?? null;
-                return (
-                  /* PM 2026-12-07: "Clicking the link of any of the previous
-                     questions should navigate user to the chat screen."
-                     Straight at that question's card, not at a thread - a
-                     question answered by three locals has three threads and
-                     picking one of them for the person is a guess. */
-                  <Link
-                    key={r.id}
-                    href={`/chats#q-${r.id}`}
-                    style={{
-                      textDecoration: "none", color: "var(--ink)", fontSize: 14,
-                      display: "flex", flexDirection: "column", gap: 2,
-                      paddingBottom: 8, borderBottom: "1px solid var(--border)",
-                    }}
-                  >
-                    <span>{r.questionText}</span>
-                    {/* Both dates (PM 2026-12-07). Six questions asked in one
-                        sitting every one of which read "just now" is what
-                        prompted this. */}
-                    <span className="muted" style={{ fontSize: 12 }}>
-                      Posted {stamp(r.createdAt)}
-                      {q ? ` · Updated ${stamp(q)}` : " · Not updated yet"}
-                    </span>
-                    {outcomeOf(r) && (
-                      <span className="muted" style={{ fontSize: 12 }}>{outcomeOf(r)}</span>
-                    )}
-                  </Link>
-                );
-              })
-            )}
-
-            {history.length > 0 && (
-              <span className="muted" style={{ fontSize: 12 }}>
-                Tap any question to see its replies.
-              </span>
-            )}
-          </div>
         </aside>
       </div>
     </div>

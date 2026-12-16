@@ -81,16 +81,14 @@ describe("getting there", () => {
       "a question Ally answered itself must still show that answer");
   });
 
-  test("Home's history links at the question, not at one of its threads", () => {
-    assert.match(HOME, /href=\{`\/chats#q-\$\{r\.id\}`\}/);
-  });
-
-  test("Home's history shows both dates", () => {
-    assert.match(HOME, /Posted \{stamp\(r\.createdAt\)\}/);
-    /* PM 2026-12-07 "remove use of 'Asked'": the word printed twice,
-       once here and once as outcomeOf's bare fallback. */
-    assert.ok(!/return "Asked";/.test(HOME));
-    assert.match(HOME, /Updated \$\{stamp\(q\)\}/);
+  test("Home carries NO chat history list — the full list lives in the Chats tab (PM)", () => {
+    const bare = HOME.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    assert.ok(!/History/.test(bare), "no History section on Home");
+    assert.ok(!/history\.map/.test(bare), "no history rows rendered");
+    assert.ok(!/\/chats#q-\$\{r\.id\}/.test(bare), "no per-question history links");
+    /* the single last-question card stays, linking into /chats */
+    assert.match(bare, /Your last question/);
+    assert.match(bare, /destinationFor\(latest, chatByRequest\)/);
   });
 
   test("one formatter, so Home and the chat screen cannot disagree", () => {
