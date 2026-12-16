@@ -7,7 +7,7 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { askAction } from "@/lib/actions";
-import { currentUser, profile, searchAreaId, viewerIsWoman } from "@/lib/store";
+import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
 import { YourPinMap } from "../requests/[requestId]/people/YourPinMap";
 
@@ -29,8 +29,6 @@ export default async function AskEntryPage({
      the schematic otherwise). PM 2026-12-16: "earlier we used to show map
      view - why is it missing?" */
   const mapArea = areas.areaById(area ?? searchAreaId() ?? "") ?? areas.areasSnapshot()[0];
-  /* Gates the women-only option below. A boolean, never the value. */
-  const asksAsWoman = viewerIsWoman();
 
   const heading =
     mode === "company" ? "Find company"
@@ -145,27 +143,15 @@ export default async function AskEntryPage({
           </label>
         )}
 
-        {(mode === "company" || mode === "ask_locals" || mode === "housing") && (
-          <label className="field">
-            Who would you like to hear from?
-            <select name="audience" className="select" defaultValue="anyone">
-              <option value="anyone">Anyone</option>
-              {/* PM 2026-12-07 asked what decides this. It was offered to
-                  EVERYONE and filtered the people who answer by their
-                  stored gender - so a man could ask to be answered only by
-                  women, which is the one direction this control must not
-                  work in. It is now offered only to a woman, read through
-                  the same single predicate the matcher uses, which returns
-                  a boolean and never the value (constitution rule 3). */}
-              {asksAsWoman && <option value="women_only">Women only</option>}
-            </select>
-          </label>
-        )}
-
+        {/* PM 2026-12-16: no anyone/men-only/women-only dropdown. A housing
+            (or any local) question goes to ANYONE in the area - gender is not
+            a filter this screen offers. The only choice is brokers, via
+            the checkbox below; the server still defaults audience to
+            "anyone" when the field is absent. */}
         {mode === "housing" && (
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
             <input type="checkbox" name="includeBrokers" style={{ width: 20, height: 20, accentColor: "var(--accent-deep)" }} />
-            Talk to brokers too (always labelled)
+            Select brokers (always labelled)
           </label>
         )}
 

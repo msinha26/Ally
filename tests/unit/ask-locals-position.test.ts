@@ -38,3 +38,22 @@ test("the nav highlights Chats on the question/answer routes, not Home", () => {
   const fn = /function activeTab[\s\S]*?\n}/.exec(nav)![0];
   assert.match(fn, /startsWith\("\/chats"\) \|\| pathname\.startsWith\("\/ask"\) \|\| pathname\.startsWith\("\/requests"\)/);
 });
+
+describe("the ask-locals form and map (PM 2026-12-16)", () => {
+  const askPage = readFileSync(join(FRONTEND, "app", "(app)", "ask", "page.tsx"), "utf8");
+  const gmap = readFileSync(join(FRONTEND, "components", "GoogleAreaMap.tsx"), "utf8");
+
+  test("no anyone/men-only/women-only dropdown; only the brokers checkbox", () => {
+    const code = askPage.replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    assert.ok(!/name="audience"/.test(code), "the audience dropdown is gone - questions go to anyone");
+    assert.match(code, /Select brokers \(always labelled\)/);
+    assert.match(code, /name="includeBrokers"/);
+  });
+
+  test("map pins: own pin blue, locals red, hover shows the name", () => {
+    assert.match(gmap, /PIN_BLUE = "#1b3b6f"/);
+    assert.match(gmap, /PIN_RED = "#d0312d"/);
+    assert.match(gmap, /pin\.you \? PIN_BLUE : PIN_RED/);
+    assert.match(gmap, /pin\.label \? `\$\{pin\.label\} — ` : ""/, "hover title carries the local's name");
+  });
+});

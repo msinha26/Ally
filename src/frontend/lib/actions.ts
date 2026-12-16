@@ -170,8 +170,11 @@ export async function askAction(formData: FormData) {
      distinguished by the request's own status, not by the form's mode:
      the router decides whether something needs local judgement, so that
      is what decides where the person lands. */
+  /* PM 2026-12-16: after "Ask", a question that went to locals opens the
+     MAP, not the question list: every local asked gets a red pin (the
+     person's own is blue), hover shows who they are. */
   const toLocals = request.status === "notifying" || request.needsLocalJudgement;
-  redirect(toLocals ? `/chats#q-${request.id}` : `/ask/${request.id}`);
+  redirect(toLocals ? `/requests/${request.id}/people` : `/ask/${request.id}`);
 }
 
 export async function setModeAction(requestId: string, mode: RequestKind) {

@@ -77,6 +77,7 @@ export function PeopleBoard({
               area: { id: "", cityId: "", name: e.areaName, centroid: e.areaCentroid, plot: e.plot },
               replied: e.replied,
               chatting: !!e.chat,
+              label: e.person.displayName,
             }),
           )}
           centre={centre}
@@ -103,6 +104,7 @@ export function PeopleBoard({
                   className="pin"
                   style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
                   aria-label={`Open ${e.person.displayName}, ${e.areaName}${e.chat ? ", chat started" : ""}`}
+                  title={`${e.person.displayName} — ${e.areaName}`}
                   aria-pressed={i === sel}
                   onClick={() => { setSel(i); setSheetOpen(true); }}
                 >

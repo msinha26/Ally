@@ -34,6 +34,10 @@ export interface MapPin {
   chatting?: boolean;
   /** The person's own pin, drawn as a ring rather than a tappable marker. */
   you?: boolean;
+  /** Display name for the hover tooltip (PM 2026-12-16: hovering a local's
+     pin shows who they are). Public profile name only - never anything
+     finer than the neighbourhood, same as the pin itself. */
+  label?: string;
 
   /* NO lat. NO lng. NO position, coords, address or anything else that could
      place a person more precisely than their neighbourhood. Adding one is a
@@ -46,6 +50,7 @@ export function mapPinFor(input: {
   replied: boolean;
   you?: boolean;
   chatting?: boolean;
+  label?: string;
 }): MapPin {
   const pin: MapPin = {
     id: input.id,
@@ -55,6 +60,7 @@ export function mapPinFor(input: {
   };
   if (input.you) pin.you = true;
   if (input.chatting) pin.chatting = true;
+  if (input.label) pin.label = input.label;
   return pin;
 }
 

@@ -174,9 +174,12 @@ export function GoogleAreaMap({
           const marker = new gMaps.Marker({
             position: pin.areaCentroid,
             map: mapRef.current,
+            /* Hover shows name + area (PM 2026-12-16: hovering a pin tells
+               the person who that local is). The pin still carries only the
+               area centroid; the name is the public profile name. */
             title: pin.you
               ? `You, in ${pin.areaName}`
-              : `${pin.areaName}${pin.replied ? " · replied" : ""}${pin.chatting ? " · chat started" : ""}`,
+              : `${pin.label ? `${pin.label} — ` : ""}${pin.areaName}${pin.replied ? " · replied" : ""}${pin.chatting ? " · chat started" : ""}`,
             icon: teardrop(pin.you ? PIN_BLUE : PIN_RED, pin.id === selectedId ? 40 : 28),
           });
           if (onSelect && !pin.you) {

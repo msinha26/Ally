@@ -73,9 +73,11 @@ describe("the chat screen", () => {
 });
 
 describe("getting there", () => {
-  test("Ask lands on the chat screen ONLY when the question went to locals", () => {
+  test("Ask lands on the MAP when the question went to locals, else the answer", () => {
+    /* PM 2026-12-16: after Ask, a locals question opens /requests/[id]/people
+       (blue own pin, red local pins, hover names) - not the chat list. */
     assert.match(ACTIONS, /const toLocals = request\.status === "notifying" \|\| request\.needsLocalJudgement/);
-    assert.match(ACTIONS, /toLocals \? `\/chats#q-\$\{request\.id\}` : `\/ask\/\$\{request\.id\}`/,
+    assert.match(ACTIONS, /toLocals \? `\/requests\/\$\{request\.id\}\/people` : `\/ask\/\$\{request\.id\}`/,
       "a question Ally answered itself must still show that answer");
   });
 
