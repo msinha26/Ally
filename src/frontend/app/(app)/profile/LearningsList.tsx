@@ -5,7 +5,7 @@ import { LearningRow } from "../me/Controls";
 
 /* The "What Ally has learned" list, paginated: PM 2026-12-16 - "Allow
    pagination after max 3 entries." The first page shows at most 3 rows;
-   "Show more" reveals the next page of 3, and so on, until the list is
+   pages navigate left and right with a ‹ 1 2 3 › pager, until the list is
    exhausted. */
 export const LEARNINGS_PAGE = 3;
 
@@ -17,24 +17,58 @@ export interface LearningItem {
 }
 
 export function LearningsList({ learnings }: { learnings: LearningItem[] }) {
-  const [pages, setPages] = useState(1);
-  const visible = learnings.slice(0, pages * LEARNINGS_PAGE);
-  const remaining = learnings.length - visible.length;
+  /* PM 2026-12-16: pagination is a pager - ‹ 1 2 3 › - so the person can
+     navigate left and right across pages, not just forward. */
+  const [page, setPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(learnings.length / LEARNINGS_PAGE));
+  const current = Math.min(page, totalPages);
+  const visible = learnings.slice((current - 1) * LEARNINGS_PAGE, current * LEARNINGS_PAGE);
 
   return (
     <>
       {visible.map((l) => (
         <LearningRow key={l.id} id={l.id} statement={l.statement} source={l.source} at={l.at ?? null} />
       ))}
-      {remaining > 0 && (
-        <button
-          type="button"
-          className="chip"
-          style={{ minHeight: 36, fontSize: 12, alignSelf: "flex-start" }}
-          onClick={() => setPages((p) => p + 1)}
-        >
-          Show more ({remaining} more)
-        </button>
+      {totalPages > 1 && (
+        <div className="pager" role="navigation" aria-label="Learn more pages" style={{ display: "flex", gap: 6, alignItems: "center", alignSelf: "flex-start" }}>
+          <button
+            type="button"
+            className="chip"
+            style={{ minHeight: 32, fontSize: 13, padding: "0 10px" }}
+            disabled={current <= 1}
+            aria-label="Previous page"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            ‹
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              className="chip"
+              aria-current={n === current ? "page" : undefined}
+              aria-label={`Page ${n}`}
+              style={{
+                minHeight: 32, fontSize: 13, padding: "0 10px",
+                fontWeight: n === current ? 700 : 400,
+                borderColor: n === current ? "var(--accent)" : "var(--border)",
+              }}
+              onClick={() => setPage(n)}
+            >
+              {n}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="chip"
+            style={{ minHeight: 32, fontSize: 13, padding: "0 10px" }}
+            disabled={current >= totalPages}
+            aria-label="Next page"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            ›
+          </button>
+        </div>
       )}
     </>
   );

@@ -10,7 +10,7 @@ import type * as store from "@/lib/store";
 type Q = ReturnType<typeof store.myQuestions>[number];
 
 /* PM 2026-12-16: Your Questions paginates - at most 6 questions/chats are
-   shown before pagination; "Show more" reveals the next page of 6. */
+   shown before pagination; a ‹ 1 2 3 › pager navigates the pages. */
 export const QUESTIONS_PAGE = 6;
 
 /** Thumbs up/down on ONE reply, the way it is in the curation list.
@@ -85,12 +85,15 @@ function ResponseVote({
 }
 
 export function QuestionsList({ questions }: { questions: Q[] }) {
-  const [pages, setPages] = useState(1);
+  /* PM 2026-12-16: pagination is a pager - ‹ 1 2 3 › - so the person can
+     navigate left and right across pages of 6, not just forward. */
+  const [page, setPage] = useState(1);
   /* PM 2026-12-16: the replies start COLLAPSED; clicking the reply-count
      pill expands them (name, date-time, text, thumbs). */
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
-  const visible = questions.slice(0, pages * QUESTIONS_PAGE);
-  const remaining = questions.length - visible.length;
+  const totalPages = Math.max(1, Math.ceil(questions.length / QUESTIONS_PAGE));
+  const current = Math.min(page, totalPages);
+  const visible = questions.slice((current - 1) * QUESTIONS_PAGE, current * QUESTIONS_PAGE);
   const toggle = (id: string) =>
     setOpenIds((prev) => {
       const next = new Set(prev);
@@ -103,15 +106,46 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
       {visible.map((q) => (
         <QuestionCard key={q.request.id} q={q} open={openIds.has(q.request.id)} onToggle={toggle} />
       ))}
-      {remaining > 0 && (
-        <button
-          type="button"
-          className="chip"
-          style={{ minHeight: 36, fontSize: 12, alignSelf: "flex-start" }}
-          onClick={() => setPages((p) => p + 1)}
-        >
-          Show more ({remaining} more)
-        </button>
+      {totalPages > 1 && (
+        <div className="pager" role="navigation" aria-label="Questions pages" style={{ display: "flex", gap: 6, alignItems: "center", alignSelf: "flex-start" }}>
+          <button
+            type="button"
+            className="chip"
+            style={{ minHeight: 32, fontSize: 13, padding: "0 10px" }}
+            disabled={current <= 1}
+            aria-label="Previous page"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+          >
+            ‹
+          </button>
+          {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+            <button
+              key={n}
+              type="button"
+              className="chip"
+              aria-current={n === current ? "page" : undefined}
+              aria-label={`Page ${n}`}
+              style={{
+                minHeight: 32, fontSize: 13, padding: "0 10px",
+                fontWeight: n === current ? 700 : 400,
+                borderColor: n === current ? "var(--accent)" : "var(--border)",
+              }}
+              onClick={() => setPage(n)}
+            >
+              {n}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="chip"
+            style={{ minHeight: 32, fontSize: 13, padding: "0 10px" }}
+            disabled={current >= totalPages}
+            aria-label="Next page"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+          >
+            ›
+          </button>
+        </div>
       )}
     </div>
   );

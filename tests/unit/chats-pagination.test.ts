@@ -15,9 +15,14 @@ const LIST = readFileSync(join(CHATS_DIR, "QuestionsList.tsx"), "utf8");
 describe("Your Questions paginates at max 6 per page", () => {
   test("the page size is 6 and the list slices by pages", () => {
     assert.match(LIST, /export const QUESTIONS_PAGE = 6;/);
-    assert.match(LIST, /questions\.slice\(0, pages \* QUESTIONS_PAGE\)/);
-    assert.match(LIST, /Show more \(\{remaining\} more\)/,
-      "the next page is one tap away, with the remaining count");
+    assert.match(LIST, /questions\.slice\(\(current - 1\) \* QUESTIONS_PAGE, current \* QUESTIONS_PAGE\)/);
+    /* PM 2026-12-16: a real pager - previous, numbered pages, next - so the
+       person navigates left and right across pages. */
+    assert.match(LIST, /aria-label="Previous page"/);
+    assert.match(LIST, /aria-label="Next page"/);
+    assert.match(LIST, /aria-label=\{`Page \$\{n\}`\}/);
+    assert.match(LIST, /aria-current=\{n === current \? "page" : undefined\}/);
+    assert.ok(!/Show more/.test(LIST), "the forward-only Show more is gone");
   });
 
   test("the page renders the paginated list, not the raw map", () => {

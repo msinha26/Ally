@@ -121,8 +121,10 @@ describe("the learnings screen: last 14 days only, 3 per page, all in the databa
 
   test("pagination after a max of 3 entries", () => {
     assert.match(LIST, /export const LEARNINGS_PAGE = 3;/);
-    assert.match(LIST, /learnings\.slice\(0, pages \* LEARNINGS_PAGE\)/);
-    assert.match(LIST, /Show more \(\{remaining\} more\)/);
+    assert.match(LIST, /learnings\.slice\(\(current - 1\) \* LEARNINGS_PAGE, current \* LEARNINGS_PAGE\)/);
+    assert.match(LIST, /aria-label="Previous page"/);
+    assert.match(LIST, /aria-label="Next page"/);
+    assert.match(LIST, /aria-label=\{`Page \$\{n\}`\}/);
   });
 
   test("every feedback is mirrored to the database, including the toggle-off", () => {
