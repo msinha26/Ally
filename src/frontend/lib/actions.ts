@@ -724,6 +724,24 @@ export async function createChatAction(formData: FormData) {
   redirect(`/requests/${request.id}/people?from=chats`);
 }
 
+/** Home-page chatbot: one exchange. Vetted and answered in the store. */
+export async function chatbotAskAction(formData: FormData) {
+  await requireUser();
+  const question = String(formData.get("question") ?? "").trim();
+  if (!question) return;
+  await store.chatbotAsk(question);
+  revalidatePath("/home");
+  revalidatePath("/chats");
+}
+
+/** Open (chat icon) or cross out (✕) the chatbot. Crossing it out ends the
+ *  session; the exchanges stay visible in the Chats tab. */
+export async function chatbotToggleAction(formData: FormData) {
+  await requireUser();
+  store.setChatbotOpen(formData.get("open") === "1");
+  revalidatePath("/home");
+}
+
 /* -------------------------------------------------------------------- me --- */
 
 export async function removeLearningAction(formData: FormData) {

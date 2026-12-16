@@ -1,0 +1,133 @@
+/* The home-page chatbot and its constitutional guardrails.
+
+   Only city questions (the city from onboarding), no other city, no
+   companionship (redirected to the chat screen's Create), no profanity, no
+   PII (PAN/Aadhaar/voter ID), no images. Answers are data-backed with a
+   source link, or the polite fallback. Each exchange is a question visible
+   in /chats; crossing the chat out ends the session.
+
+   Run: node --test tests/unit/chatbot.test.ts */
+
+import { test, describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
+import * as areas from "../../src/frontend/lib/areas.ts";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
+import * as integ from "../../src/frontend/lib/integrations/index.ts";
+import { vetChatbotQuestion, FALLBACK, COMPANION_REDIRECT, LANGUAGE_NOTICE } from "../../src/frontend/lib/chatbot.ts";
+
+integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
+integ.setGeocodingClientForTests(integ.seedBackedGeocodingStubForTests);
+integ.setEventsClientForTests(integ.seedBackedEventsStubForTests);
+areas.setAreaFetcherForTests(async () => []);
+areas.setContinuityForTests(fixtureAreas);
+areas.setActiveCity("city-blr");
+
+const HOME = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "home", "page.tsx"), "utf8");
+const CHATBOT = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "HomeChatbot.tsx"), "utf8");
+
+function asNewcomer(): void {
+  const r = auth.createAccount({ email: `bot-${Math.random().toString(36).slice(2, 8)}@example.in`, password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+}
+
+beforeEach(async () => {
+  store.resetStore();
+  asNewcomer();
+  await store.establishCity("Bengaluru");
+  await areas.getAreas();
+  store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
+});
+
+describe("the guardrails", () => {
+  test("profanity / obscene language is refused, upfront", () => {
+    const v = vetChatbotQuestion("where can I get fucking drunk", "Bengaluru", ["Mumbai"]);
+    assert.equal(v.ok, false);
+    if (!v.ok) assert.equal(v.kind, "language");
+  });
+
+  test("PII — PAN, Aadhaar, voter ID, and their number shapes — is refused", () => {
+    for (const q of ["my aadhaar is 1234 5678 9012", "my PAN is ABCDE1234F", "voter id details", "my pan card number"]) {
+      const v = vetChatbotQuestion(q, "Bengaluru", ["Mumbai"]);
+      assert.equal(v.ok, false, q);
+      if (!v.ok) assert.equal(v.kind, "pii", q);
+    }
+  });
+
+  test("questions about any other city are refused; own city passes", () => {
+    const v = vetChatbotQuestion("which area of Mumbai is best for families?", "Bengaluru", ["Mumbai", "Delhi"]);
+    assert.equal(v.ok, false);
+    if (!v.ok) assert.equal(v.kind, "city");
+    assert.equal(vetChatbotQuestion("which area of Bengaluru is best for families?", "Bengaluru", ["Mumbai"]).ok, true);
+  });
+
+  test("companionship questions redirect to the chat screen's Create", () => {
+    const v = vetChatbotQuestion("where can I meet people for drinks?", "Bengaluru", ["Mumbai"]);
+    assert.equal(v.ok, false);
+    if (!v.ok) {
+      assert.equal(v.kind, "companionship");
+      assert.equal(v.message, COMPANION_REDIRECT);
+      assert.match(v.message, /chat screen/);
+    }
+  });
+
+  test("the notice names the rules: no profanity, no PII, no images", () => {
+    assert.match(LANGUAGE_NOTICE, /profanity is not tolerated/);
+    assert.match(LANGUAGE_NOTICE, /PAN, Aadhaar, voter ID/);
+    assert.match(LANGUAGE_NOTICE, /no images or multimedia/);
+  });
+});
+
+describe("a chatbot exchange", () => {
+  test("a vetted city question creates a request (visible in /chats) and an ally reply", async () => {
+    await store.chatbotAsk("which area of Bengaluru is best for a young professional?");
+    const s = store.chatbotSession();
+    assert.equal(s.messages.length, 2);
+    assert.equal(s.messages[0].role, "user");
+    assert.equal(s.messages[1].role, "ally");
+    const reqId = s.messages[1].requestId;
+    assert.ok(reqId, "exchange tied to a request");
+    assert.ok(store.myQuestions().some((q) => q.request.id === reqId), "visible in the chat list");
+  });
+
+  test("a refused question gets the refusal as the ally reply, no request", async () => {
+    await store.chatbotAsk("which area of Mumbai is best?");
+    const s = store.chatbotSession();
+    assert.equal(s.messages.length, 2);
+    assert.match(s.messages[1].text, /only answer about Bengaluru/);
+    assert.equal(store.myQuestions().length, 0);
+  });
+
+  test("an unanswerable city question gets the exact fallback, pointing at chat", async () => {
+    await store.chatbotAsk("zzqqxx vvv unanswerable thing about Bengaluru");
+    const s = store.chatbotSession();
+    assert.equal(s.messages[1].text, FALLBACK);
+    assert.match(FALLBACK, /How about you asking this question in the chat/);
+  });
+
+  test("crossing the chat out ends the session; messages stay", async () => {
+    await store.chatbotAsk("which area of Bengaluru is good?");
+    store.setChatbotOpen(false);
+    assert.equal(store.chatbotSession().open, false);
+    assert.ok(store.chatbotSession().messages.length >= 2, "history kept");
+    store.setChatbotOpen(true);
+    assert.equal(store.chatbotSession().open, true);
+  });
+});
+
+describe("the UI pins", () => {
+  test("home renders the chatbot in the rail, collapsed behind a chat icon", () => {
+    assert.match(HOME, /<HomeChatbot/);
+    const bare = CHATBOT.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+    assert.match(bare, /aria-label=\{`Chat with Ally about \$\{city\}`\}/, "chat icon when closed");
+    assert.match(bare, /aria-label="Close the chat"/, "✕ ends the session");
+    assert.ok(!/type="file"/.test(bare), "no image/multimedia upload");
+    assert.match(bare, /name="question"/, "text input only");
+    assert.match(bare, /LANGUAGE_NOTICE/, "the rules are shown upfront");
+    assert.match(bare, /Source: \{s\.name\}/, "answers carry a source link");
+  });
+});

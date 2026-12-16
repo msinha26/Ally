@@ -39,11 +39,13 @@ import {
 import type {
   Account, AllyRequest, BusyBlock, CalendarGrant, PrivateAttributes, Area, CheckinSettings, CityPlanContentRecord, CityPlanItem, ConfirmToken, Confidence, ConnectionKey, Connections,
   ContentItem, HelperRole, HelperSettings, Learning, Message, ModerationCase, OutboxMessage, Pick, Place,
-  PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
+  ChatbotSession, PlaceFlag, PlanStep, Profile, Report, RequestKind, RequestNotification, RhythmMark, RhythmSlot, Session,
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
+import { vetChatbotQuestion } from "./chatbot.ts";
+import { FALLBACK as chatbotFallback } from "./chatbot.ts";
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -54,6 +56,8 @@ interface State {
   confirmTokens: ConfirmToken[];
   /** The stubbed mail transport, rendered at /dev/mail. */
   outbox: OutboxMessage[];
+  /** The home-page chatbot session, per user. Closed (crossed out) ends it. */
+  chatbot: Record<string, ChatbotSession>;
   /** The Google Calendar grant, per person. Empty in the stub build: the
       live grant is written only by the calendar callback route, and the
       token in it is already encrypted (rhythm-and-calendar.md 3.3). */
@@ -161,6 +165,7 @@ function build(): State {
     sessions: [],
     confirmTokens: [],
     outbox: [],
+    chatbot: {},
     calendarGrants: [],
     busyBlocks: [],
     actingUserId: "",
@@ -334,6 +339,61 @@ export function setActingUser(userId: string): void {
 /** Newest first, for /dev/mail. */
 export function outbox(): OutboxMessage[] {
   return [...db().outbox].reverse();
+}
+
+/* ------------------------------------------------------------- chatbot ----- */
+
+/** The person's home-page chatbot session. Landing on Home shows just the
+ *  chat icon; opening it starts the session, and crossing the box out ends
+ *  it (the messages stay, and every exchange is a request visible in /chats). */
+export function chatbotSession(): ChatbotSession {
+  const uid = actingUserId();
+  return db().chatbot[uid] ?? { open: false, messages: [] };
+}
+
+export function setChatbotOpen(open: boolean): void {
+  const uid = actingUserId();
+  const s = db().chatbot[uid] ?? { open: false, messages: [] };
+  s.open = open;
+  db().chatbot[uid] = s;
+}
+
+/** One chatbot exchange. The question is vetted against the constitution
+ *  (lib/chatbot.ts); a vetted city question is answered from today's checked
+ *  content and live places, with sources; anything Ally cannot back with
+ *  data gets the polite fallback pointing at the chat screen. */
+export async function chatbotAsk(question: string): Promise<void> {
+  const uid = actingUserId();
+  const s = db().chatbot[uid] ?? { open: true, messages: [] };
+  s.open = true;
+  db().chatbot[uid] = s;
+  const push = (role: "user" | "ally", text: string, sources?: Array<{ name: string; url: string }>, requestId?: string) => {
+    s.messages.push({ id: id("cm"), role, text, sources, requestId: requestId ?? null, at: nowIso() });
+  };
+
+  push("user", question);
+  const cityName = myCityNameOf(uid);
+  const others = seed.cities.map((c) => c.name).filter((n) => n.toLowerCase() !== cityName.toLowerCase());
+  const verdict = vetChatbotQuestion(question, cityName, others);
+  if (!verdict.ok) {
+    push("ally", verdict.message);
+    return;
+  }
+
+  let request;
+  try {
+    ({ request } = await createRequest({ questionText: question, arriveAtMinutes: nowMinutesIst() }));
+  } catch {
+    push("ally", chatbotFallback);
+    return;
+  }
+  const answered = request.answer !== null && request.answer.length > 0 && request.status === "answered";
+  if (!answered || request.needsLocalJudgement) {
+    push("ally", chatbotFallback, undefined, request.id);
+    return;
+  }
+  const a = request.answer![0];
+  push("ally", a.text, [{ name: a.source.name, url: a.source.openUrl }], request.id);
 }
 
 export function currentUser(): User {

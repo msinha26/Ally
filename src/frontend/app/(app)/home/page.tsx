@@ -23,10 +23,11 @@ import * as areas from "@/lib/areas";
 import * as rules from "@/lib/rules";
 import { stamp, relative } from "@/lib/when";
 import { cityById } from "@/lib/cities";
+import { HomeChatbot } from "@/components/HomeChatbot";
 import type { Area } from "@/lib/types";
 import Link from "next/link";
 import {
-  currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
+  chatbotSession, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
   onboardingAnswersOf,
   eventsForHome, isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
@@ -584,6 +585,12 @@ export default async function HomePage({
             )}
           </div>
 
+          {/* ---- 3. the chatbot, where the history list used to be ---- */}
+          <HomeChatbot
+            city={cityName}
+            open={chatbotSession().open}
+            messages={chatbotSession().messages}
+          />
         </aside>
       </div>
     </div>

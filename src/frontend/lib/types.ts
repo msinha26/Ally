@@ -309,6 +309,21 @@ export interface EventItem {
   distanceM: number;
 }
 
+export interface ChatbotMessage {
+  id: string;
+  role: "user" | "ally";
+  text: string;
+  sources?: Array<{ name: string; url: string }>;
+  /** The request this exchange created, so the thread is visible in /chats. */
+  requestId?: string | null;
+  at: string;
+}
+
+export interface ChatbotSession {
+  open: boolean;
+  messages: ChatbotMessage[];
+}
+
 export interface Source {
   name: string;
   date: string;
