@@ -18,6 +18,7 @@ import { PEOPLE_RADIUS_KM } from "@/lib/rules";
 import * as areasModule from "@/lib/areas";
 import { cityById } from "@/lib/cities";
 import { backFromPeopleMap } from "@/lib/map";
+import { emailNotifiedLocals } from "@/lib/mail";
 import { PeopleBoard } from "./PeopleBoard";
 import { RadiusFinder } from "./RadiusFinder";
 import { LocationPicker } from "./LocationPicker";
@@ -61,6 +62,10 @@ export default async function PeoplePage({
      Every rejection it records stays in the store, asserted by the behaviour
      tests; none of it reaches the person (2026-12-02 review). */
   const notified = notifiedFor(req.id);
+  /* Every local notified for this question (company create-chat, ask-locals
+     from a pick, housing ask-local) gets an email with Ally's AI summary of
+     the question and a link to reply — once per local per question. */
+  emailNotifiedLocals(req.id);
 
   /* The person may start chats with MORE THAN ONE helper for this question.
      Each thread they have opened on this request is passed to the board, so

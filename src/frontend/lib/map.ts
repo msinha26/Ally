@@ -91,7 +91,11 @@ export const MAP_DEFAULT_ZOOM = 13;
  * redirect.
  */
 export function backFromPeopleMap(from: string | undefined, requestId: string): string {
-  return from === "home" ? "/home" : `/ask/${requestId}`;
+  /* From the chat list's Create flow, back goes to the (locked) question
+     screen — the person can see what they said, not change it. */
+  if (from === "home") return "/home";
+  if (from === "chats") return `/chats/new?req=${requestId}`;
+  return `/ask/${requestId}`;
 }
 
 /**

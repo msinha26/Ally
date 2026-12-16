@@ -1,0 +1,68 @@
+/* ---------------------------------------------------------------------------
+   lib/questionSummary.ts — Ally's one-line summary of a question put to locals.
+
+   PM: "AI will summarize the question that the user has specified, what he
+   is looking for, and AI will send email to all these users, locals, and so
+   that they can reply to it."
+
+   The summary is what the locals' email leads with: a newcomer's raw question
+   ("hey anyone up for grocery shopping this weekend??") becomes one plain
+   sentence ("A newcomer is looking for someone to go grocery shopping with
+   this weekend."). Mistral chat completion, same key pattern as
+   picksWriter (MISTRAL_API_KEY, read at call time, no SDK). With no key or
+   on any failure the fallback is the question's own first sentence, capped -
+   never a blank and never a thrown error into the ask flow.
+   --------------------------------------------------------------------------- */
+
+const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
+const TIMEOUT_MS = 10_000;
+
+let fetcherForTests: typeof fetch | null = null;
+export function setSummaryFetcherForTests(f: typeof fetch | null): void {
+  fetcherForTests = f;
+}
+
+/** One sentence, plain words, no emoji, max ~140 chars. */
+export async function summarizeQuestion(question: string): Promise<string> {
+  const text = question.trim().replace(/\s+/g, " ");
+  if (!text) return "";
+  const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
+  if (!apiKey) return fallbackSummary(text);
+  try {
+    const doFetch = fetcherForTests ?? fetch;
+    const res = await doFetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 80,
+        temperature: 0.2,
+        messages: [
+          {
+            role: "system",
+            content:
+              "Summarize what a newcomer to a city is looking for in ONE short plain sentence " +
+              "(max 25 words), starting with 'A newcomer is looking for'. No emoji, no quotes, " +
+              "no advice - just the ask.",
+          },
+          { role: "user", content: text },
+        ],
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) throw new Error(`mistral ${res.status}`);
+    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
+    const out = (data.choices?.[0]?.message?.content ?? "").trim().replace(/\s+/g, " ");
+    return out || fallbackSummary(text);
+  } catch {
+    return fallbackSummary(text);
+  }
+}
+
+function fallbackSummary(text: string): string {
+  const first = text.split(/(?<=[.!?])\s/)[0] ?? text;
+  return first.length > 140 ? `${first.slice(0, 137)}…` : first;
+}

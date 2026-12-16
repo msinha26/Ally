@@ -8,7 +8,7 @@
  * body of this function is the whole change.
  */
 
-import { db, dayCount, currentUser, rhythm } from "./store.ts";
+import { db, dayCount, currentUser, rhythm, requestById, userById } from "./store.ts";
 
 export const SATISFACTION_DAYS = [30, 60, 90] as const;
 
@@ -85,6 +85,42 @@ export function ensureRhythmFollowupEmails(): void {
     );
     if (alreadySent) continue;
     sendRhythmFollowupEmail(me.email, s.title, key, `/rhythm/ask?slot=${encodeURIComponent(s.id)}&date=${key}`);
+  }
+}
+
+/* ------------------------------------------------- question emails to locals -- */
+
+/** The email a notified local gets: Ally's one-line AI summary of what the
+ *  newcomer is looking for, and the link to reply from. */
+export function sendLocalQuestionEmail(to: string, summary: string, question: string, link: string): void {
+  db().outbox.push({
+    id: `mail-${db().outbox.length + 1}`,
+    to,
+    subject: "A newcomer near you asked something",
+    body:
+      `${summary}\n\nTheir question: "${question}"\n\n` +
+      "Open Ally to reply — your answer goes straight to them. If you'd rather not answer, ignore this.",
+    link,
+    sentAt: new Date().toISOString(),
+  });
+}
+
+/** Email every local notified for a request, once per local per request.
+ *  Idempotent: a local already emailed about this request is skipped, so
+ *  re-rendering the map never re-sends. Called when the locals map renders. */
+export function emailNotifiedLocals(requestId: string): void {
+  const req = requestById(requestId);
+  if (!req) return;
+  const summary = req.summary ?? req.questionText;
+  const link = `/chats#q-${req.id}`;
+  for (const n of db().notifications.filter((x) => x.requestId === requestId)) {
+    const helper = userById(n.helperId);
+    if (!helper?.email) continue;
+    const already = db().outbox.some(
+      (m) => m.to === helper.email && m.subject === "A newcomer near you asked something" && m.link === link,
+    );
+    if (already) continue;
+    sendLocalQuestionEmail(helper.email, summary, req.questionText, link);
   }
 }
 

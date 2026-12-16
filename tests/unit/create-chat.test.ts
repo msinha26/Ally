@@ -1,0 +1,178 @@
+/* The Create-chat companion flow and the locals' question email.
+
+   PM: from the chat list, Create opens a mic-first screen; the question plus
+   at least one preference (gender / interest hashtags / optional location)
+   is asked; the notified locals each get an email with Ally's AI summary of
+   the question and can reply; the map pins show who was emailed; back from
+   the map the question is locked read-only; the question lands on top of the
+   chat list and surfaces again when anyone replies.
+
+   Run: node --test tests/unit/create-chat.test.ts */
+
+import { test, describe, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
+import * as areas from "../../src/frontend/lib/areas.ts";
+import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
+import * as integ from "../../src/frontend/lib/integrations/index.ts";
+import { emailNotifiedLocals } from "../../src/frontend/lib/mail.ts";
+import { backFromPeopleMap } from "../../src/frontend/lib/map.ts";
+import { setSummaryFetcherForTests } from "../../src/frontend/lib/questionSummary.ts";
+
+integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
+integ.setGeocodingClientForTests(integ.seedBackedGeocodingStubForTests);
+integ.setEventsClientForTests(integ.seedBackedEventsStubForTests);
+areas.setAreaFetcherForTests(async () => []);
+areas.setContinuityForTests(fixtureAreas);
+areas.setActiveCity("city-blr");
+
+const CHATS_PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats", "page.tsx"), "utf8");
+const NEW_PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats", "new", "page.tsx"), "utf8");
+const FORM = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats", "new", "CreateChatForm.tsx"), "utf8");
+const ACTIONS = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "actions.ts"), "utf8");
+const PEOPLE_PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "requests", "[requestId]", "people", "page.tsx"), "utf8");
+
+function asNewcomer(email: string): void {
+  const r = auth.createAccount({ email, password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+}
+
+beforeEach(() => {
+  process.env.ALLY_DEMO_LOCALS = "1";
+  store.resetStore();
+});
+
+async function setup(): Promise<void> {
+  asNewcomer(`cc-${Math.random().toString(36).slice(2, 8)}@example.in`);
+  await store.establishCity("Bengaluru");
+  await areas.getAreas();
+  store.applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
+  store.setSearchArea("area-hsr", 1);
+}
+
+describe("create-chat: the chat list offers Create, the screen is mic-first", () => {
+  test("the chat list has a Create CTA to /chats/new", () => {
+    assert.match(CHATS_PAGE, /href="\/chats\/new"[^>]*>\+ Create/);
+    assert.match(CHATS_PAGE, /action=\{\{ label: "Create a question", href: "\/chats\/new" \}\}/);
+  });
+
+  test("the new screen has a mic that fills the question box, and preference chips", () => {
+    assert.match(NEW_PAGE, /MicButton|CreateChatForm/);
+    assert.match(FORM, /<MicButton onTranscript=/);
+    assert.match(FORM, /name="question"/);
+    assert.match(FORM, /name="gender"/);
+    assert.match(FORM, /name="tag"/);
+    assert.match(FORM, /name="prefAreaId"/);
+    assert.match(FORM, /prefCount === 0/, "at-least-one-preference hint");
+    assert.match(FORM, /disabled=\{!canAsk\}/, "Ask disabled until a preference is picked");
+  });
+
+  test("the server refuses an ask with no preference at all", () => {
+    const body = ACTIONS.split("export async function createChatAction")[1] ?? "";
+    assert.match(body, /if \(gender === "any" && tags\.length === 0 && !prefAreaId\) return;/);
+    assert.match(body, /kindOverride: "company"/);
+    assert.match(body, /redirect\(`\/requests\/\$\{request\.id\}\/people\?from=chats`\)/);
+  });
+
+  test("after Ask, the same URL with ?req= is the locked read-only view", () => {
+    assert.match(NEW_PAGE, /if \(reqId\)/);
+    assert.match(NEW_PAGE, /Locked once asked/);
+    assert.match(NEW_PAGE, /You can&apos;t change it here/);
+    assert.match(NEW_PAGE, /\/requests\/\$\{req\.id\}\/people\?from=chats/);
+    assert.equal(backFromPeopleMap("chats", "r-1"), "/chats/new?req=r-1", "map back goes to the locked question");
+    assert.equal(backFromPeopleMap("home", "r-1"), "/home");
+  });
+});
+
+describe("create-chat: preferences filter who is notified", () => {
+  test("a company ask stores prefs and the AI summary", async () => {
+    await setup();
+    const { request } = await store.createRequest({
+      questionText: "Anyone up for grocery shopping this Saturday?",
+      kindOverride: "company",
+      areaId: "area-hsr",
+      prefs: { gender: "women", tags: ["foodie"], areaId: "area-hsr" },
+    });
+    assert.deepEqual(request.prefs, { gender: "women", tags: ["foodie"], areaId: "area-hsr" });
+    assert.ok(request.summary && request.summary.length > 0, "AI summary stored (fallback without a key)");
+    assert.match(request.summary!, /grocery shopping/i);
+  });
+
+  test("a gender preference notifies only that gender", async () => {
+    await setup();
+    const { request } = await store.createRequest({
+      questionText: "UPSC brainstorm buddy?",
+      kindOverride: "company",
+      areaId: "area-hsr",
+      prefs: { gender: "women", tags: [], areaId: "area-hsr" },
+    });
+    const out = store.matchHelpers(request);
+    assert.ok(out.notified.length > 0, "demo locals notified");
+    for (const n of out.notified) {
+      const g = store.db().privateAttributes.find((p) => p.userId === n.person.id)?.gender;
+      assert.equal(g, "woman", "only women notified");
+    }
+    assert.ok(out.filteredOut.some((f) => /gender preference/.test(f.reason)), "others filtered with a reason");
+  });
+
+  test("a hashtag preference notifies only locals who share an interest", async () => {
+    await setup();
+    /* give one demo local a matching interest */
+    const { request: warm } = await store.createRequest({
+      questionText: "warm up the demo pool", kindOverride: "company", areaId: "area-hsr",
+    });
+    store.matchHelpers(warm);
+    const pool = store.db().users.filter((u) => u.accountFlags.includes("demo-local"));
+    assert.ok(pool.length >= 10);
+    pool[0].interests = ["reading", "book clubs"];
+
+    const { request } = await store.createRequest({
+      questionText: "book club anyone?",
+      kindOverride: "company",
+      areaId: "area-hsr",
+      prefs: { gender: null, tags: ["reading"], areaId: "area-hsr" },
+    });
+    const out = store.matchHelpers(request);
+    assert.ok(out.notified.length > 0, "locals sharing the interest are notified");
+    assert.ok(out.notified.every((n) => n.person.id === pool[0].id), "only the matching local");
+    assert.ok(out.filteredOut.some((f) => /interests you picked/.test(f.reason)));
+  });
+});
+
+describe("every local-directed question emails the notified locals once", () => {
+  test("the map page triggers the emails; each local gets the summary + reply link, once", async () => {
+    await setup();
+    assert.match(PEOPLE_PAGE, /emailNotifiedLocals\(req\.id\)/);
+    const { request } = await store.createRequest({
+      questionText: "Are there good chicken dishes at D-Mart?",
+      kindOverride: "ask_locals",
+      areaId: "area-hsr",
+      radiusKm: 10,
+    });
+    store.matchHelpers(request);
+    emailNotifiedLocals(request.id);
+    const mails = store.db().outbox.filter((m) => m.subject === "A newcomer near you asked something");
+    const notified = store.notifiedFor(request.id);
+    assert.equal(mails.length, notified.length, "one email per notified local");
+    assert.ok(mails.every((m) => m.link === `/chats#q-${request.id}`), "reply link lands on the chat list");
+    assert.ok(mails.every((m) => m.body.includes(request.summary ?? request.questionText)), "email leads with the AI summary");
+    emailNotifiedLocals(request.id);
+    assert.equal(store.db().outbox.filter((m) => m.subject === "A newcomer near you asked something").length, notified.length, "never re-sent");
+  });
+
+  test("the summary falls back to the question's first sentence without an API key", async () => {
+    setSummaryFetcherForTests(null);
+    delete process.env.MISTRAL_API_KEY;
+    await setup();
+    const { request } = await store.createRequest({
+      questionText: "Is 4th Street safe at night? Any tips?",
+      kindOverride: "ask_locals",
+      areaId: "area-hsr",
+    });
+    assert.equal(request.summary, "Is 4th Street safe at night?");
+  });
+});

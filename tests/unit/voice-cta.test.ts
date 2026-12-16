@@ -38,12 +38,16 @@ test("the \"Prefer to talk? Talk it through with Ally\" CTA is gone from every s
     throw new Error("the CTA still renders on: " + offenders.join(", "));
 });
 
-test("the mic exists on Tell Me About Yourself alone - no other screen, no other question", () => {
+test("the mic exists on Tell Me About Yourself and on the chat list's Create screen - nowhere else", () => {
+  /* CHANGED (PM, create-chat flow): the mic is a second home on /chats/new,
+     where the person speaks what they are looking for. Every other screen
+     stays mic-free. */
   const users = walk(join(FRONTEND, "app"))
     .filter((f) => f.endsWith(".tsx"))
     .filter((f) => bare(readFileSync(f, "utf8")).includes("<MicButton"));
-  if (users.length !== 1 || !users[0].endsWith(join("onboarding", "page.tsx")))
-    throw new Error("the mic must appear on the onboarding screen only, found: " + users.join(", "));
+  const allowed = [join("onboarding", "page.tsx"), join("chats", "new", "CreateChatForm.tsx")];
+  if (users.length !== 2 || !users.every((u) => allowed.some((a) => u.endsWith(a))))
+    throw new Error("the mic must appear on onboarding and /chats/new only, found: " + users.join(", "));
   const micUses = (bare(page).match(/<MicButton/g) ?? []).length;
   if (micUses !== 1)
     throw new Error(`exactly one mic on the onboarding page, found ${micUses}`);

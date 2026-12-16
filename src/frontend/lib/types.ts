@@ -390,6 +390,12 @@ export interface AllyRequest {
   audience: Audience;
   audienceText: string | null;
   includeBrokers: boolean;
+  /** AI's one-line summary of what the person is looking for — what the
+   *  locals' email leads with. Null for Ally's own curation requests. */
+  summary?: string | null;
+  /** Companion-flow preferences chosen on /chats/new: gender, interest
+   *  hashtags, and an optional location. At least one must be set. */
+  prefs?: { gender: string | null; tags: string[]; areaId: string | null } | null;
   status: RequestStatus;
   routerLabel: RequestKind | null;
   needsLocalJudgement: boolean;

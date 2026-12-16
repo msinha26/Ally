@@ -43,6 +43,7 @@ import type {
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
+import { summarizeQuestion } from "./questionSummary.ts";
 
 /* ------------------------------------------------------------------ state -- */
 
@@ -645,6 +646,8 @@ export async function createRequest(input: {
      notifies locals within 10 km of that place, not the default 20. */
   radiusKm?: number;
   areaOnly?: boolean;
+  /** Companion-flow preferences (gender / hashtags / location). */
+  prefs?: AllyRequest["prefs"];
 }): Promise<AskResult> {
   const me = currentUser();
   const p = profile();
@@ -689,6 +692,12 @@ export async function createRequest(input: {
     audience: input.audience ?? "anyone",
     audienceText: input.audienceText ?? null,
     includeBrokers: input.includeBrokers ?? false,
+    prefs: input.prefs ?? null,
+    /* AI's one-line summary of what the person is looking for — leads the
+       email each notified local gets. Local-directed asks only. */
+    summary: input.kindOverride && ["ask_locals", "housing", "company"].includes(input.kindOverride)
+      ? await summarizeQuestion(input.questionText)
+      : null,
     status: "routing",
     routerLabel: routed.label,
     needsLocalJudgement: routed.needsLocalJudgement,
@@ -2449,6 +2458,29 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
     if (req.audience === "women_only" && !isWoman(u.id)) {
       filteredOut.push({ name: u.displayName, reason: "does not match who you asked to hear from" });
       continue;
+    }
+
+    /* Companion-flow preferences (PM: hashtags and/or gender and/or an
+       optional location — at least one is required at the form, and the
+       matcher applies whichever are set). */
+    if (req.prefs) {
+      const g = req.prefs.gender;
+      if (g && g !== "any") {
+        const theirs = db().privateAttributes.find((p) => p.userId === u.id)?.gender ?? "undisclosed";
+        const want = g === "women" ? "woman" : g === "men" ? "man" : "other";
+        if (theirs !== want) {
+          filteredOut.push({ name: u.displayName, reason: "does not match the gender preference" });
+          continue;
+        }
+      }
+      if (req.prefs.tags.length > 0) {
+        const mine = req.prefs.tags.map((t) => t.toLowerCase());
+        const shares = u.interests.some((i) => mine.some((t) => i.toLowerCase().includes(t) || t.includes(i.toLowerCase())));
+        if (!shares) {
+          filteredOut.push({ name: u.displayName, reason: "shares none of the interests you picked" });
+          continue;
+        }
+      }
     }
 
     /* Brokers only when the person opted in. */

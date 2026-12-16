@@ -18,7 +18,7 @@ import * as rules from "./rules";
 import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
 import { requireUser, setSessionCookie } from "./session";
-import type { Account, PlanStep, Report, RequestKind, SurveyResponse } from "./types";
+import type { Account, AllyRequest, PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 import { calendarConfigured } from "./google-calendar";
 
 /* ------------------------------------------------------------------ auth --- */
@@ -686,6 +686,42 @@ export async function surveyAction(formData: FormData) {
   revalidatePath("/me/progress");
   /* The satisfaction score on Reports is read from the same surveys. */
   revalidatePath("/reports");
+}
+
+/** The Create flow on the chat list: a spoken-or-typed question about
+ *  finding company, plus at least one preference (gender, interest
+ *  hashtags, or a location). Once Ask is pressed the question is locked —
+ *  the map of notified locals is the next screen, and back from there shows
+ *  the question read-only. */
+export async function createChatAction(formData: FormData) {
+  await requireUser();
+  const questionText = String(formData.get("question") ?? "").trim();
+  if (!questionText) return;
+
+  const gender = String(formData.get("gender") ?? "any");
+  const tags = formData.getAll("tag").map((t) => String(t).trim()).filter(Boolean);
+  const prefAreaId = String(formData.get("prefAreaId") ?? "") || null;
+
+  /* At least one preference, otherwise the search is the whole city. */
+  if (gender === "any" && tags.length === 0 && !prefAreaId) return;
+
+  const audience: AllyRequest["audience"] = gender === "women" ? "women_only" : "anyone";
+  let request;
+  try {
+    ({ request } = await store.createRequest({
+      questionText,
+      kindOverride: "company",
+      areaId: prefAreaId,
+      audience,
+      audienceText: gender === "men" || gender === "other" ? gender : null,
+      prefs: { gender: gender === "any" ? null : gender, tags, areaId: prefAreaId },
+    }));
+  } catch (e) {
+    console.warn(`createChat: ${e instanceof Error ? e.message : String(e)}`);
+    return;
+  }
+  revalidatePath("/chats");
+  redirect(`/requests/${request.id}/people?from=chats`);
 }
 
 /* -------------------------------------------------------------------- me --- */

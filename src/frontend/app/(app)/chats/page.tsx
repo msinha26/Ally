@@ -50,13 +50,16 @@ export default async function ChatsPage() {
               : `${questions.length} posted · ${answered} with replies`}
           </p>
         </div>
+        {/* Create: mic-first companion flow — speak what you're looking
+            for, pick preferences, Ask, map of who was emailed, back here. */}
+        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Create</Link>
       </div>
 
       {questions.length === 0 ? (
         <Empty
           title="You haven't asked anything yet"
           body="When you ask locals something, the question and every reply to it live here."
-          action={{ label: "Ask locals", href: "/ask?mode=ask_locals" }}
+          action={{ label: "Create a question", href: "/chats/new" }}
         />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
