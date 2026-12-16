@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
 /* PM 2026-12-16, verbatim: "REMOVE ASK LOCAL FROM THE CURATION PAGE." The
