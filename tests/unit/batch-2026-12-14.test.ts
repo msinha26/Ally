@@ -79,22 +79,22 @@ describe("the guided screen's own text", () => {
   });
 });
 
-describe("rhythm & bookmarks", () => {
-  test("it names the city the week belongs to", () => {
+describe("rhythm & bookmarks (separate tabs since 2026-12-16)", () => {
+  const BMARKS = read("app/(app)/bookmarks/page.tsx");
+  test("the rhythm screen names the city the week belongs to", () => {
     assert.match(RHYTHM, /cityById\(currentUser\(\)\.cityId/, "live cities included");
     assert.match(RHYTHM, /pill pill-neutral/);
   });
 
-  test("an empty set of bookmarks says so, like an empty week does", () => {
-    assert.ok(RHYTHM.includes("No bookmarks yet"));
-    assert.ok(RHYTHM.includes("saved.length === 0 &&"));
+  test("an empty set of bookmarks says so on the BOOKMARKS tab, like an empty week does", () => {
+    assert.ok(BMARKS.includes("No bookmarks yet"));
+    assert.ok(BMARKS.includes("saved.length === 0"));
+    assert.ok(!RHYTHM.includes("No bookmarks yet"), "rhythm tab no longer carries the bookmark section");
   });
 
-  test("a bookmark can be removed from here", () => {
-    assert.ok(RHYTHM.includes("Remove bookmark"));
-    assert.ok(RHYTHM.includes('name="action" value="unsave"'));
-    /* It leaves the place itself alone - still suggestible, just no
-       longer kept. Crossing out is the other thing, and it is elsewhere. */
-    assert.ok(!RHYTHM.includes("hidePlaceAction"), "removing a bookmark is not crossing out");
+  test("a bookmark can be removed from the bookmarks tab via the icon toggle", () => {
+    assert.ok(BMARKS.includes('name="action" value="unsave"'));
+    assert.ok(BMARKS.includes("Remove the bookmark"), "hover explains the filled bookmark icon");
+    assert.ok(!BMARKS.includes("hidePlaceAction"), "removing a bookmark is not crossing out");
   });
 });

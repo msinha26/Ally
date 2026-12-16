@@ -50,8 +50,9 @@ describe("one entry per activity (PM 2026-12-08)", () => {
     assert.match(PAGE, /const inRhythm = \(placeId: string\)/);
     assert.match(PAGE, /add && title && !inRhythm\(add\)/,
       "arriving from a card must not open a second entry for a place already in the week");
-    assert.match(PAGE, /!inRhythm\(pk\.placeId\)/,
-      "the saved-places section must skip a place already in the week");
+    /* the saved-places -> rhythm offer moved to the bookmarks tab; the
+       arrival-from-curation form keeps the one-entry gate */
+    assert.ok(!/!inRhythm\(pk\.placeId\)/.test(PAGE));
     /* No slot is rendered outside the list: the card is the only entry. */
     assert.match(PAGE, /<SlotCard key=\{s\.id\}/);
   });

@@ -1995,6 +1995,18 @@ export function savedPicks(): Pick[] {
   return db().requests.flatMap((r) => r.picks).filter((p) => isSavedPick(p.id));
 }
 
+/* The bookmark's own note ("why I saved this") and the moment it was
+   bookmarked, read from the feedback ledger - persisted to pick_feedback
+   with the request (area) and the time, like every other feedback row. */
+export function savedPickNote(placeId: string): string | null {
+  const row = db().feedback.find((f) => f.action === "note" && f.placeId === placeId);
+  return row?.reason ?? null;
+}
+export function savedPickAt(placeId: string): string | null {
+  const row = db().feedback.find((f) => f.action === "save" && f.placeId === placeId);
+  return row?.at ?? null;
+}
+
 /* -------------------------------------------------- where you are asking -- */
 
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no
@@ -2267,6 +2279,116 @@ export interface MatchOutcome {
  * Fixed rules first, then taste similarity. Every rejection records its reason,
  * which is what makes a thin result explainable later.
  */
+/* ------------------------------------------------------------ demo locals -- */
+
+/* PM 2026-12-16, demo only: when an ask goes out (housing from an area row,
+   or ask-locals from a pick), make sure ~10 LOCALS of that area exist so the
+   map has pins. A fixed pool of at most 20 demo locals is created IN THE
+   DATABASE (mirrored to Supabase); when the area changes, existing pool
+   members are REASSIGNED (home area updated) instead of creating more.
+   Production has real onboarded locals; this is gated to development unless
+   ALLY_DEMO_LOCALS=1/0 forces it. */
+const DEMO_LOCAL_POOL_MAX = 20;
+const DEMO_LOCAL_NAMES: Array<[string, "woman" | "man"]> = [
+  ["Ananya Rao", "woman"], ["Vikram Shetty", "man"], ["Meera Iyer", "woman"],
+  ["Arjun Nair", "man"], ["Kavya Reddy", "woman"], ["Rohan Patel", "man"],
+  ["Ishita Bose", "woman"], ["Karthik Menon", "man"], ["Divya Sharma", "woman"],
+  ["Nikhil Rao", "man"], ["Pooja Kulkarni", "woman"], ["Sanjay Gupta", "man"],
+  ["Lakshmi Pillai", "woman"], ["Amit Verma", "man"], ["Ritu Singh", "woman"],
+  ["Vivek Hegde", "man"], ["Sneha Kulkarni", "woman"], ["Manish Tiwari", "man"],
+  ["Farah Khan", "woman"], ["Deepak Jain", "man"],
+];
+
+function demoLocalsEnabled(): boolean {
+  const v = (process.env.ALLY_DEMO_LOCALS ?? "").trim().toLowerCase();
+  if (v === "1" || v === "true") return true;
+  if (v === "0" || v === "false") return false;
+  /* Demo data only ever in the dev server; production relies on real users. */
+  return process.env.NODE_ENV === "development";
+}
+
+function setDemoLocalArea(u: User, areaId: string): void {
+  const area = areas.areaById(areaId);
+  u.homeAreaId = areaId;
+  if (area) u.cityId = area.cityId;
+  const hs = db().helperSettings.find((h) => h.userId === u.id);
+  if (hs) hs.areas = [areaId];
+  /* "created in the database, nowhere else": every demo local is mirrored
+     (user row + profile carrying the home area) so it is a real DB row
+     that can be updated, not an in-memory fiction. */
+  persist.mirror(async () => {
+    await persist.persistUser({ id: u.id, email: u.email, name: u.displayName, isNew: false });
+    await persist.persistProfile(u.id, {
+      summaryPrivate: `A local of ${area?.name ?? "the city"} (demo account).`,
+      homeArea: area?.name ?? undefined,
+      confirmedAt: nowIso(),
+    });
+  });
+}
+
+/** Ensure `want` demo locals belong to `areaId`, reusing the pool (max 20). */
+export function ensureDemoLocals(areaId: string, want = 10): void {
+  if (!demoLocalsEnabled() || !areaId) return;
+  const d = db();
+  const pool = d.users.filter((u) => u.accountFlags.includes("demo-local"));
+  const assigned = pool.filter((u) => u.homeAreaId === areaId).length;
+  let need = Math.min(want, DEMO_LOCAL_POOL_MAX) - assigned;
+  if (need <= 0) return;
+  /* Reuse first: reassign pool members currently elsewhere. */
+  for (const u of pool) {
+    if (need <= 0) break;
+    if (u.homeAreaId === areaId) continue;
+    setDemoLocalArea(u, areaId);
+    need--;
+  }
+  /* Only create new rows while the pool is under the cap. */
+  while (need > 0 && pool.length < DEMO_LOCAL_POOL_MAX) {
+    const n = pool.length + 1;
+    const [name, gender] = DEMO_LOCAL_NAMES[(n - 1) % DEMO_LOCAL_NAMES.length];
+    const u: User = {
+      id: `demo-local-${n}`,
+      email: `demo-local-${n}@demo.ally.local`,
+      displayName: `${name} (demo)`,
+      initials: rules.initialsFor(name),
+      cityId: areas.areaById(areaId)?.cityId ?? null,
+      homeAreaId: null,
+      anchorAreaId: null,
+      searchAreaId: null, searchLandmark: null, searchOrigin: null, searchSeq: 0,
+      status: "active",
+      memberKind: "settled",
+      staffRole: null,
+      arrivedOn: null,
+      verificationState: "verified",
+      verificationDueAt: nowIso(),
+      accountFlags: ["demo-local"],
+      lanterns: 5,
+      yearsInCity: 3,
+      languages: [{ code: "en", level: "fluent" }],
+      interests: [],
+      publicSummary: { summary: `Local of ${areas.areaById(areaId)?.name ?? "the city"} (demo).`, visible: true, agreedAt: nowIso() },
+      idDetails: null,
+    };
+    d.users.push(u);
+    pool.push(u);
+    d.profiles.push({
+      userId: u.id,
+      summaryPrivate: `A local of ${areas.areaById(areaId)?.name ?? "the city"} (demo account).`,
+      personality: { initiative: "medium", socialEnergy: "ambivert", pace: "steady" },
+      budgetDefaultMinor: null, currency: "INR", movedReason: null, stayLength: null,
+      movedWith: null, fromAbroad: false, learnings: [], likedPlaces: [],
+      absoluteNos: [], confirmedAt: nowIso(),
+    } as never);
+    d.privateAttributes.push({ userId: u.id, gender, ageBand: null });
+    d.helperSettings.push({
+      userId: u.id, role: "both", companyFor: "any", areas: [areaId], topics: [],
+      languages: ["en"], hours: {}, channels: ["app"], weeklyLimit: null,
+      pausedUntil: null, stopped: false,
+    });
+    setDemoLocalArea(u, areaId);
+    need--;
+  }
+}
+
 export function matchHelpers(req: AllyRequest): MatchOutcome {
   const me = currentUser();
   const questionArea = areas.areaById(req.areaId ?? "");
@@ -2275,6 +2397,11 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
      nobody is notified and the outcome says so. */
   if (!questionArea) return { notified: [], filteredOut: [] };
   const forCompany = req.kind === "company";
+  /* PM 2026-12-16 (demo): an ask to locals must have locals to show - make
+     sure the area's demo pool exists (created/updated in the DB, capped). */
+  if (req.areaId && (req.kind === "ask_locals" || req.kind === "housing" || forCompany)) {
+    ensureDemoLocals(req.areaId, 10);
+  }
   /* PM 2026-12-16: a curation for an AREA notifies that area's locals; a
      curation for a LANDMARK or a shared POSITION is city-wide - every local
      of the city is notified and shown on the map. */

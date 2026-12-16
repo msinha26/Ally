@@ -62,7 +62,8 @@ export default async function RhythmPage({
         <div>
           {/* PM 2026-12-13: "Rename Rythm to Rythm & Bookmark." The saved
               places section was always here; the title now says so. */}
-          <h1 className="h1">Your rhythm &amp; bookmarks</h1>
+          {/* PM 2026-12-16: bookmarks have their own tab now (/bookmarks). */}
+          <h1 className="h1">Your rhythm</h1>
           {/* PM 2026-12-13: "We should also display settle-in city as pin
               on top for which rythm and ookmark is shown because user can
               use Ally when he moves to different cities. So we should
@@ -151,55 +152,6 @@ export default async function RhythmPage({
       )}
 
       <AddAnything existing={slots} busy={busy} />
-
-      {/* PM 2026-12-08, one entry per activity: a saved place that is
-          already in the week is NOT offered again. The slot card in the
-          list is its entry, with the calendar label and Edit and Delete on
-          it; a second "make it regular" here would be the second entry. */}
-      {saved.filter((pk) => !!pk.placeId && !inRhythm(pk.placeId)).length > 0 && (
-        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <strong className="h2">Make one of your saved places regular</strong>
-          {saved.filter((pk) => !!pk.placeId && !inRhythm(pk.placeId)).map((pk) => (
-            <div key={pk.id} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <AddSlot placeId={pk.placeId ?? ""} title={pk.name} existing={slots} busy={busy} />
-              {/* PM 2026-12-13: "There should be option to delete bookmark
-                  too." A bookmark could be made and never taken back from
-                  this screen - the only way out was to find the card it
-                  came from. Removing it here leaves the place itself
-                  alone: it is still suggestible, just no longer kept. */}
-              <form action={feedbackAction} style={{ display: "flex", justifyContent: "flex-end" }}>
-                <input type="hidden" name="pickId" value={pk.id} />
-                <input type="hidden" name="action" value="unsave" />
-                <input type="hidden" name="back" value="/rhythm" />
-                <button
-                  type="submit"
-                  className="btn2"
-                  style={{ fontSize: 12, minHeight: 28, padding: "0 10px" }}
-                  aria-label={`Remove the bookmark on ${pk.name}`}
-                >
-                  Remove bookmark
-                </button>
-              </form>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* PM 2026-12-13: "A section stating no bookmark yet should be
-          displayed too if user had not bookmarked any recommendation."
-          The screen says what an empty WEEK looks like; it said nothing
-          at all about an empty set of bookmarks, so the half of the page
-          named in its own title was simply missing. */}
-      {saved.length === 0 && (
-        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <strong className="h2">No bookmarks yet</strong>
-          <span className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
-            Bookmark a suggestion with the 🔖 on its card and it will wait here —
-            somewhere to keep the places you want to come back to, whether or not they
-            become part of your week.
-          </span>
-        </div>
-      )}
 
       {/* PM 2026-12-08, verbatim: "This is essentially information to the
           user about how Ally follows up on Rythm. It should be displayed

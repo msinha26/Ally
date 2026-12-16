@@ -109,8 +109,10 @@ describe("what an item already added looks like", () => {
 
 describe("the screen is renamed, and the row is tidied", () => {
   test("Rhythm & Bookmark, in the nav and on the page", () => {
-    assert.ok(NAV.includes('label: "Rhythm & Bookmark"'));
-    assert.match(RHYTHM, /Your rhythm &amp; bookmarks/);
+    /* PM 2026-12-16: separate Rhythm and Bookmarks tabs. */
+    assert.ok(NAV.includes('label: "Rhythm", href: "/rhythm"'));
+    assert.ok(NAV.includes('label: "Bookmarks", href: "/bookmarks"'));
+    assert.match(RHYTHM, /Your rhythm/);
   });
 
   test("source, add to rhythm, bookmark - in that order, with no gap between", () => {

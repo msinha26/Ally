@@ -5,7 +5,7 @@
 export type UserStatus = "pending_consent" | "onboarding" | "active" | "suspended" | "removed";
 export type VerificationState = "unverified" | "submitted" | "verified" | "failed" | "escalated";
 export type MemberKind = "newcomer" | "settled";
-export type AccountFlag = "broker" | "business";
+export type AccountFlag = "broker" | "business" | "demo-local";
 export type StaffRole = "moderator" | "super_admin";
 /** Two roles, and a role is derived from the account email, never chosen
     in any form (items 23 to 25). */
