@@ -194,3 +194,33 @@ describe("Home does not offer the same thing three times", () => {
     assert.ok(!/Ask locals instead/.test(HOME.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")), "no empty-state ask-locals offers remain");
   });
 });
+
+describe("duplicate asks (PM 2026-12-16: 'why did 8 duplicate questions get posted?')", () => {
+  test("the same question, same area, within two minutes returns the SAME request", async () => {
+    const { createRequest, resetStore, setActingUser, db, applyOnboardingAnswers, establishCity } =
+      await import("../../src/frontend/lib/store.ts");
+    const areasMod = await import("../../src/frontend/lib/areas.ts");
+    const { areas: fixtureAreas } = await import("../../src/frontend/lib/seed.ts");
+    const { setPlacesClientForTests, seedBackedPlacesStubForTests, setGeocodingClientForTests, seedBackedGeocodingStubForTests, setEventsClientForTests, seedBackedEventsStubForTests } =
+      await import("../../src/frontend/lib/integrations/index.ts");
+    setPlacesClientForTests(seedBackedPlacesStubForTests);
+    setGeocodingClientForTests(seedBackedGeocodingStubForTests);
+    setEventsClientForTests(seedBackedEventsStubForTests);
+    areasMod.setAreaFetcherForTests(async () => []);
+    areasMod.setContinuityForTests(fixtureAreas);
+    areasMod.setActiveCity("city-blr");
+    resetStore();
+    const auth = await import("../../src/frontend/lib/auth.ts");
+    const r = auth.createAccount({ email: "dupe@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    setActingUser(r.account.userId);
+    await establishCity("Bengaluru");
+    await areasMod.getAreas();
+    applyOnboardingAnswers({ home_area: "HSR Layout" } as never, "");
+    const a = await createRequest({ questionText: "is 4th Street safe at night?", arriveAtMinutes: 660 });
+    const b = await createRequest({ questionText: "is 4th Street safe at night?", arriveAtMinutes: 660 });
+    assert.equal(a.request.id, b.request.id, "a re-submitted identical ask is the same request");
+    const c = await createRequest({ questionText: "where can I buy paint?", arriveAtMinutes: 660 });
+    assert.notEqual(c.request.id, a.request.id, "a different question is a new request");
+  });
+});

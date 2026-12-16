@@ -658,6 +658,19 @@ export async function createRequest(input: {
     throw new Error("createRequest: no area chosen - set the ask form's area or a home area first");
   }
 
+  /* PM 2026-12-16: "why did 8 duplicate questions get posted?" A double
+     tap / re-submit of the ask form ran askAction twice and each run made a
+     NEW request. Dedupe here, server-side, so no client can double-post:
+     the same person, same words, same area, within two minutes is the SAME
+     question - return the existing request instead of a duplicate. */
+  const sameText = input.questionText.trim().toLowerCase();
+  const dupe = db().requests.find((r) =>
+    r.userId === me.id &&
+    r.questionText.trim().toLowerCase() === sameText &&
+    r.areaId === areaId &&
+    Date.now() - new Date(r.createdAt).getTime() < 120_000);
+  if (dupe) return { request: dupe };
+
   const routed = routeRequest(input.questionText);
 
   const req: AllyRequest = {
