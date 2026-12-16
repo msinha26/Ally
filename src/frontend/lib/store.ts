@@ -1687,7 +1687,16 @@ export async function forYou(): Promise<Pick[]> {
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
   };
   db().requests.push(req);
-  await buildPicksAsync(req, 11 * 60);
+  /* PM 2026-12-16: a feedback-triggered rebuild must never take the rails
+     down - a THROW here used to 500 the whole /home render ("all the
+     recommendations vanish"). Any failure falls back to the last good list. */
+  try {
+    await buildPicksAsync(req, 11 * 60);
+  } catch (e) {
+    console.warn(`home list ${req.id} rebuild failed, serving last good list -`,
+      e instanceof Error ? e.message : String(e));
+    req.picks = [];
+  }
   reviveIfEmpty(req);
   return req.picks;
 }
@@ -1715,7 +1724,16 @@ export async function essentials(): Promise<Pick[]> {
     needsLocalJudgement: false, answer: null, picks: [], createdAt: nowIso(),
   };
   db().requests.push(req);
-  await buildPicksAsync(req, 11 * 60);
+  /* PM 2026-12-16: a feedback-triggered rebuild must never take the rails
+     down - a THROW here used to 500 the whole /home render ("all the
+     recommendations vanish"). Any failure falls back to the last good list. */
+  try {
+    await buildPicksAsync(req, 11 * 60);
+  } catch (e) {
+    console.warn(`home list ${req.id} rebuild failed, serving last good list -`,
+      e instanceof Error ? e.message : String(e));
+    req.picks = [];
+  }
   reviveIfEmpty(req);
   return req.picks;
 }

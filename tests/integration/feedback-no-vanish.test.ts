@@ -49,3 +49,20 @@ test("like, dislike, then toggle the like back off: recommendations do not vanis
   const es = await store.essentials();
   assert.ok(Array.isArray(es), "Essentials rail must still render a list");
 });
+
+test("like, dislike, like, then SWITCH the disliked one to like: rails stay populated (PM 2026-12-16)", async () => {
+  const { request } = await store.createRequest({ questionText: "cafes and parks", arriveAtMinutes: 11 * 60 });
+  const picks = request.picks;
+  assert.ok(picks.length >= 3, "need three picks for this sequence");
+  const [a, b, c] = picks;
+  store.recordFeedback(a.id, "like", null);
+  store.recordFeedback(b.id, "not_for_me", null);
+  store.recordFeedback(c.id, "like", null);
+  store.recordFeedback(b.id, "like", null); // switch B: dislike -> like
+  assert.equal(store.isDisliked(b.id), false, "the dislike is replaced on the same item");
+  assert.equal(store.isLiked(b.id), true);
+  assert.equal(store.isLiked(a.id), true, "A's like untouched");
+  assert.equal(store.isLiked(c.id), true, "C's like untouched");
+  const fy = await store.forYou();
+  assert.ok(fy.length > 0, "rails must not vanish after the switch");
+});
