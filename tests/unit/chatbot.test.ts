@@ -135,13 +135,15 @@ describe("a chatbot exchange", () => {
     setWeatherFetcherForTests(null);
   });
 
-  test("crossing the chat out ends the session; messages stay", async () => {
+  test("crossing the chat out ends the session; reopening starts a FRESH chat (PM 2026-12-17)", async () => {
     await store.chatbotAsk("which area of Bengaluru is good?");
     store.setChatbotOpen(false);
     assert.equal(store.chatbotSession().open, false);
-    assert.ok(store.chatbotSession().messages.length >= 2, "history kept");
+    assert.equal(store.chatbotSession().messages.length, 0,
+      "crossed out: home view cleared (the exchange stays in the DB and the chat list)");
     store.setChatbotOpen(true);
     assert.equal(store.chatbotSession().open, true);
+    assert.equal(store.chatbotSession().messages.length, 0, "reopen after a cross shows a new empty session");
   });
 });
 

@@ -280,7 +280,9 @@ async function j12() {
   check("city question answered (or polite fallback), tied to a request", !!last.requestId);
   check("exchange visible in the chat list", store.myQuestions().some((q) => q.request.id === last.requestId));
   store.setChatbotOpen(false);
-  check("crossing out ends the session, messages kept", !store.chatbotSession().open && store.chatbotSession().messages.length >= 8);
+  check("crossing out ends the session; home view cleared (entry stays in chat list)",
+    !store.chatbotSession().open && store.chatbotSession().messages.length === 0
+    && store.myQuestions().some((q) => q.request.id === last.requestId));
 }
 
 test("J1 signup → onboarding → home rails", j1);
