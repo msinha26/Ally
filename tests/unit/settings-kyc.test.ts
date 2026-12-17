@@ -95,3 +95,9 @@ test("Reports does not show 'Not arrived yet' (PM 2026-12-17)", () => {
   const r = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/reports/page.tsx"), "utf8");
   assert.ok(!r.includes('"Not arrived yet"'), "the fallback text is gone from Reports");
 });
+
+test("Bookmarks header does not say 'Nothing bookmarked yet' under the city (PM 2026-12-17)", () => {
+  const b = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/bookmarks/page.tsx"), "utf8");
+  assert.ok(!b.includes("Nothing bookmarked yet"), "the duplicate empty-state line is gone");
+  assert.ok(b.includes("No bookmarks yet"), "the explanatory card remains");
+});

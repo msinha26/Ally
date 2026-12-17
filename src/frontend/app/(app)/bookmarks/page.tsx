@@ -27,10 +27,10 @@ export default async function BookmarksPage() {
         <div>
           <h1 className="h1">Bookmarks</h1>
           {cityName && <p className="meta" style={{ margin: "2px 0 0" }}><span className="pill pill-neutral">📍 {cityName}</span></p>}
+          {/* PM 2026-12-17: "Nothing bookmarked yet" under the city name is
+              removed - the "No bookmarks yet" card below already says it. */}
           <p className="meta" style={{ margin: 0 }}>
-            {saved.length === 0
-              ? "Nothing bookmarked yet"
-              : `${saved.length} saved ${saved.length === 1 ? "place" : "places"}`}
+            {saved.length > 0 && `${saved.length} saved ${saved.length === 1 ? "place" : "places"}`}
           </p>
         </div>
       </div>
