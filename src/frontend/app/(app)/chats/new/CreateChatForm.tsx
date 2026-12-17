@@ -49,6 +49,9 @@ export function CreateChatForm({
     <form action={createChatAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <label className="field">
         What are you looking for?
+        {/* PM 2026-12-17: Enter sends the question to Ally (Shift+Enter
+            makes a new line) - same as the home chatbot. Only when the
+            form can actually be asked. */}
         <textarea
           name="question"
           className="textarea"
@@ -56,6 +59,12 @@ export function CreateChatForm({
           required
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && canAsk) {
+              e.preventDefault();
+              e.currentTarget.form?.requestSubmit();
+            }
+          }}
         />
         {/* The mic sits BELOW the textbox, never at its side: the transcript
             lands in the same box and can be edited before asking. */}

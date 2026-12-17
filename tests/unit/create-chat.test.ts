@@ -247,3 +247,9 @@ describe("every local-directed question emails the notified locals once", () => 
     assert.equal(request.summary, "Is 4th Street safe at night?");
   });
 });
+
+test("Enter sends the question to Ally (Shift+Enter is a new line)", () => {
+  assert.match(FORM, /onKeyDown=\{\(e\) => \{/);
+  assert.match(FORM, /if \(e\.key === "Enter" && !e\.shiftKey && canAsk\)/);
+  assert.match(FORM, /e\.currentTarget\.form\?\.requestSubmit\(\)/);
+});
