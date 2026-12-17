@@ -27,11 +27,14 @@ beforeEach(() => { process.env.MISTRAL_API_KEY = "test-key"; setCompanyVetFetche
 afterEach(() => { setCompanyVetFetcherForTests(null); delete process.env.MISTRAL_API_KEY; });
 
 describe("the AI company-need layer", () => {
-  test("the prompt defines valid vs invalid with the revise message", () => {
-    assert.match(PROMPT, /does this question genuinely require ANOTHER PERSON/);
+  test("the prompt has the required structure: role, goal, instructions, constraints, guardrails, examples, output", () => {
+    for (const section of ["## Role", "## Goal", "## Instructions", "## Constraints", "## Guardrails", "## Examples", "## Output"]) {
+      assert.ok(PROMPT.includes(section), `prompt has ${section}`);
+    }
     assert.match(PROMPT, /reiki center/);
     assert.match(PROMPT, /netflix/i);
-    assert.match(PROMPT, /Please revise your question\./);
+    assert.match(PROMPT, /This question doesn't require company - Ally can answer it in the Home chat\. Please revise your question\./);
+    assert.match(PROMPT, /Ally is not a dating platform/);
     assert.match(SRC, /response_format: \{ type: "json_object" \}/);
   });
 
