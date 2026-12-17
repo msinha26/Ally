@@ -138,3 +138,8 @@ describe("drag up/down within the same section (PM 2026-12-16)", () => {
     assert.ok(!ROW.includes("reorderNote &&"), "the row no longer renders a reorder note");
   });
 });
+
+test("the toggle's message says done cannot be reset to undone (PM 2026-12-17)", () => {
+  assert.match(ROW, /Slide to mark done\. Once done, it can't be reset to undone/);
+  assert.match(ROW, /Once done, it can't be reset to undone\. To repeat it, add a new item below\./);
+});

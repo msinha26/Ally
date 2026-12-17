@@ -150,7 +150,7 @@ export function PlanStepRow({ step }: { step: Step }) {
                 done cannot be undone — a new item is the way to repeat it. */}
             {isDone && (
               <span style={{ display: "block", fontSize: 12, color: "var(--ink-muted)" }}>
-                Done is final. To repeat it, add a new item below.
+                Once done, it can't be reset to undone. To repeat it, add a new item below.
               </span>
             )}
             {step.hint && !isDone && (
@@ -174,7 +174,9 @@ export function PlanStepRow({ step }: { step: Step }) {
               aria-checked={isDone}
               disabled={isDone}
               aria-label={isDone ? `"${step.title}" is done — done is final` : `Mark "${step.title}" as done`}
-              title={isDone ? "Done is final — to repeat it, add a new item" : "Slide to mark done"}
+              title={isDone
+                ? "Slide to mark done. Once done, it can't be reset to undone"
+                : "Slide to mark done. Once done, it can't be reset to undone"}
               style={{
                 position: "relative", width: 44, height: 24, borderRadius: 999, flex: "0 0 auto",
                 border: "1px solid " + (isDone ? "var(--done-line)" : "var(--border)"),
