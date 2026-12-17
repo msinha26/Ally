@@ -2208,7 +2208,11 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   /* The moment they pressed it, carried all the way to the database row
      (PM 2026-12-14) - not the moment the mirror got round to writing. */
   const at = nowIso();
-  db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at });
+  const rowPlaceId = pk?.placeId
+    ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+    ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
+    ?? null;
+  db().feedback.unshift({ pickId, placeId: rowPlaceId, action, reason, at });
   /* For this question, this was suggested, and this is what the person did
      with it - the PM's ledger.
 
@@ -2273,7 +2277,9 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   if (action === "unsave") {
     db().savedPickIds = db().savedPickIds.filter((x) => x !== pickId);
     if (pk) pk.saved = false;
-    const placeId = pk?.placeId ?? null;
+    /* PM 2026-12-17: un-bookmarking from the curation list after a rebuild
+       (old pick id) must still find the PLACE - via the snapshot ledger. */
+    const placeId = pk?.placeId ?? db().savedSnapshots.find((s2) => s2.pickId === pickId)?.placeId ?? null;
     if (placeId) db().savedSnapshots = db().savedSnapshots.filter((s2) => s2.placeId !== placeId);
   }
 
