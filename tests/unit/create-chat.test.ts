@@ -303,7 +303,7 @@ describe("questions that do not need company are sent back (PM 2026-12-17)", () 
     const A = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
     const P = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/chats/new/page.tsx"), "utf8");
     assert.match(A, /rules\.vetCompanyQuestion\(questionText\)/);
-    assert.match(A, /redirect\("\/chats\/new\?error=notcompany"\)/);
+    assert.match(A, /redirect\(`\/chats\/new\?error=notcompany`\)/);
     assert.match(P, /error === "notcompany"/);
     assert.match(P, /doesn&apos;t require company/);
     assert.match(P, /Please revise your question/);
