@@ -112,13 +112,23 @@ export const MONEY_ERROR = "Whole rupees only - numbers, no letters, symbols or 
 
 /** Personality types, as a person would describe themselves, each with an
     example of what it looks like. Multi-select: one label never fits. */
+/* PM 2026-12-17: personality types must be EXHAUSTIVE and MUTUALLY
+   EXCLUSIVE, with no duplicates. The old list had three overlapping
+   "reserved" chips (quiet/thoughtful, slow to warm up, introvert with
+   exceptions) describing the same person. Now: ONE 4-point social scale
+   (each point excludes the others, together they cover everyone), plus
+   one pace dimension (planner vs spontaneous - exclusive) and one role
+   (helper). A test pins uniqueness and coverage. */
 export const PERSONALITY_TYPES = [
-  "Quiet and thoughtful - I need my own space, small groups, real conversations",
-  "Social and outgoing - I make friends anywhere, and crowds give me energy",
+  /* social scale - mutually exclusive, exhaustive */
+  "Quiet and reserved - I recharge alone, and small groups suit me",
   "Slow to warm up - I watch first, and join in once I'm comfortable",
-  "Introvert with exceptions - I mostly keep to myself, but I do like meeting people",
+  "Easygoing and balanced - I'm fine alone or with people, whatever the day calls for",
+  "Social and outgoing - I make friends anywhere, and crowds give me energy",
+  /* pace - mutually exclusive */
   "The planner - I like knowing what's next",
   "The spontaneous one - I decide on the way there",
+  /* role */
   "The helper - I like being useful to the people around me",
 ];
 

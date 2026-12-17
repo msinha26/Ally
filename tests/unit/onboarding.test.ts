@@ -1015,3 +1015,19 @@ test("a user keystroke cancels the pending auto-caret so the caret advances with
   const onChange = page.slice(at - 700, at + 100);
   assert.match(onChange, /caretToEnd\.current = false;/, "onChange cancels the pending auto-caret first");
 });
+
+test("personality types are exhaustive, mutually exclusive, and duplicate-free (PM 2026-12-17)", () => {
+  const types = [...onboarding.PERSONALITY_TYPES];
+  /* no duplicates, even after normalising case/whitespace/punctuation */
+  const norm = types.map((t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
+  assert.equal(new Set(norm).size, types.length, "no duplicate personality types");
+  /* the old triplicate reserved-person chips are gone */
+  assert.ok(!types.some((t) => /introvert with exceptions/i.test(t)));
+  assert.ok(!types.some((t) => /quiet and thoughtful/i.test(t)));
+  /* the social scale is exhaustive: reserved -> slow -> balanced -> outgoing */
+  for (const k of ["Quiet and reserved", "Slow to warm up", "Easygoing and balanced", "Social and outgoing"]) {
+    assert.ok(types.some((t) => t.startsWith(k)), `scale covers ${k}`);
+  }
+  /* pace dimension is exclusive */
+  assert.ok(types.some((t) => t.startsWith("The planner")) && types.some((t) => t.startsWith("The spontaneous")));
+});
