@@ -330,8 +330,15 @@ export interface ChatbotMessage {
 }
 
 export interface ChatbotSession {
+  /** One id per chat session (PM 2026-12-17: one chat-list entry per
+   *  session, not one per question). */
+  id: string;
   open: boolean;
   messages: ChatbotMessage[];
+  /** Set when the person crossed the chat out: the session is terminated,
+   *  its messages are cleared from the home view (they stay in the database
+   *  and in the chat list), and reopening starts a NEW session. */
+  ended?: boolean;
 }
 
 /** A question drafted on /chats/new, waiting for the person to agree to
@@ -431,6 +438,9 @@ export interface AllyRequest {
   /** Companion-flow preferences chosen on /chats/new: gender, interest
    *  hashtags, and an optional location. At least one must be set. */
   prefs?: { gender: string | null; tags: string[]; areaId: string | null } | null;
+  /** PM 2026-12-17: home-chatbot requests carry their session id, so the
+   *  chat list shows ONE entry per session, updated as it continues. */
+  sessionId?: string | null;
   status: RequestStatus;
   routerLabel: RequestKind | null;
   needsLocalJudgement: boolean;

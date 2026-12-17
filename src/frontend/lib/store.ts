@@ -373,8 +373,8 @@ export function outbox(): OutboxMessage[] {
  *  it (the messages stay, and every exchange is a request visible in /chats). */
 export function chatbotSession(): ChatbotSession {
   const uid = actingUserId();
-  const s = db().chatbot[uid] ?? { open: false, messages: [] };
-  return { open: s.open, messages: s.messages.map((m) => ({ ...m, vote: chatbotVoteOf(m.id) })) };
+  const s = db().chatbot[uid] ?? { id: `cs-${uid}-${Date.now()}`, open: false, messages: [] };
+  return { ...s, messages: s.messages.map((m) => ({ ...m, vote: chatbotVoteOf(m.id) })) };
 }
 
 /** The acting person's locked vote on one chatbot response, if any. */
@@ -401,8 +401,23 @@ export function recordChatbotFeedback(messageId: string, action: "like" | "disli
 
 export function setChatbotOpen(open: boolean): void {
   const uid = actingUserId();
-  const s = db().chatbot[uid] ?? { open: false, messages: [] };
-  s.open = open;
+  const s = db().chatbot[uid] ?? { id: `cs-${uid}-${Date.now()}`, open: false, messages: [] };
+  if (!open) {
+    /* PM 2026-12-17: crossing the chat out TERMINATES the session - the
+       messages are cleared from the home view (they are already saved in
+       the database and the chat list keeps its one entry per session), and
+       reopening starts a fresh session. */
+    s.ended = true;
+    s.open = false;
+    s.messages = [];
+  } else {
+    /* Reopening after a cross-out is a NEW session, not the old one. */
+    if (s.ended) {
+      db().chatbot[uid] = { id: `cs-${uid}-${Date.now()}`, open: true, messages: [] };
+      return;
+    }
+    s.open = true;
+  }
   db().chatbot[uid] = s;
 }
 
@@ -412,7 +427,9 @@ export function setChatbotOpen(open: boolean): void {
  *  data gets the polite fallback pointing at the chat screen. */
 export async function chatbotAsk(question: string): Promise<void> {
   const uid = actingUserId();
-  const s = db().chatbot[uid] ?? { open: true, messages: [] };
+  let s = db().chatbot[uid] ?? { id: `cs-${uid}-${Date.now()}`, open: true, messages: [] };
+  /* A crossed-out session is over: a new question starts a NEW session. */
+  if (s.ended) s = { id: `cs-${uid}-${Date.now()}`, open: true, messages: [] };
   s.open = true;
   db().chatbot[uid] = s;
   const push = (role: "user" | "ally", text: string, sources?: Array<{ name: string; url: string }>, requestId?: string) => {
@@ -455,7 +472,7 @@ export async function chatbotAsk(question: string): Promise<void> {
 
   let request;
   try {
-    ({ request } = await createRequest({ questionText: question, arriveAtMinutes: nowMinutesIst() }));
+    ({ request } = await createRequest({ questionText: question, arriveAtMinutes: nowMinutesIst(), sessionId: s.id }));
   } catch {
     push("ally", chatbotFallback);
     return;
@@ -771,6 +788,7 @@ export interface AskResult {
 export async function createRequest(input: {
   questionText: string;
   kindOverride?: RequestKind;
+  sessionId?: string | null;
   areaId?: string | null;
   budgetMinor?: number | null;
   audience?: AllyRequest["audience"];
@@ -839,6 +857,7 @@ export async function createRequest(input: {
     answer: null,
     picks: [],
     createdAt: nowIso(),
+    sessionId: input.sessionId ?? null,
   };
   db().requests.unshift(req);
   /* Constitutional audit 2026-12-16: the question is stored in the database
@@ -2993,6 +3012,14 @@ export function myQuestions() {
        Without this they appeared in /chats as questions the person had
        put to locals ("groceries, pharmacy, salon and transport near me"). */
     .filter((r) => r.userId === me && !isHomeListRequest(r.id))
+    /* PM 2026-12-17: one chat-list entry PER SESSION - a continuing home
+       chat updates its single entry instead of adding one per question. */
+    .filter((r, _i, all) => {
+      if (!r.sessionId) return true;
+      const latest = all.filter((x) => x.sessionId === r.sessionId)
+        .reduce((a, b) => (a.createdAt >= b.createdAt ? a : b));
+      return latest.id === r.id;
+    })
     .map((r) => {
       const threads = db().threads.filter((t) => t.requestId === r.id);
 
