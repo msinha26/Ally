@@ -165,3 +165,28 @@ test("the to-do action panel has a single CTA - Save (PM 2026-12-17)", () => {
   assert.ok(!/\{step\.targetDate \? "Change" : "Set"\}/.test(body), "no Set/Change CTA");
   assert.equal((body.match(/>\s*Save\s*</g) ?? []).length, 1, "exactly one Save CTA in the panel");
 });
+
+describe("an ADD button after the last item of every category (PM 2026-12-17)", () => {
+  const SECTION = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/plan/PlanSection.tsx"), "utf8");
+
+  test("each section renders + ADD posting title and its own group", () => {
+    assert.match(SECTION, /<input type="hidden" name="group" value=\{group\} \/>/);
+    assert.match(SECTION, /<form action=\{planAddCustomAction\}/);
+    assert.match(SECTION, /\+ ADD/);
+    assert.match(SECTION, /aria-label=\{`Add a task to \$\{label\}`\}/);
+  });
+
+  test("the store lands a group-passed add at the end of THAT section", () => {
+    const a = store.addCustomPlanStep("In home section", null, "home")!;
+    const b = store.addCustomPlanStep("Another home one", null, "home")!;
+    const home = store.planView().groups.find((g) => g.group === "home")!.steps.map((s) => s.id);
+    assert.ok(home.indexOf(b.id) > home.indexOf(a.id), "appended after the previous add in the same section");
+    assert.equal(home[home.length - 1], b.id, "new task is the last item of its category");
+    const c = store.addCustomPlanStep("Leisure one", null, "leisure")!;
+    assert.ok(store.planView().groups.find((g) => g.group === "leisure")!.steps.some((s) => s.id === c.id));
+    /* an unknown group is refused politely (falls back to leisure default) */
+    const d = store.addCustomPlanStep("Nope", null, "not-a-group")!;
+    assert.ok(store.planView().groups.find((g) => g.group === "leisure")!.steps.some((s) => s.id === d.id));
+    assert.ok(a && b && c);
+  });
+});

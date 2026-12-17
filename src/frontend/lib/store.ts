@@ -3735,7 +3735,9 @@ function viewStep(
  *  have, should have the option to update it" - a dancer's dance class can
  *  sit before any item in the sequence). A fractional position puts it
  *  exactly there without renumbering anything. */
-export function addCustomPlanStep(title: string, beforeStepId: string | null): PlanStep | null {
+export function addCustomPlanStep(
+  title: string, beforeStepId: string | null, groupOverride?: string,
+): PlanStep | null {
   const userId = actingUserId();
   const clean = title.trim();
   if (!clean) return null;
@@ -3749,7 +3751,13 @@ export function addCustomPlanStep(title: string, beforeStepId: string | null): P
     group = before.group;
     position = before.position - 0.5;
   } else {
-    position = mine.reduce((m, s) => Math.max(m, s.position), 0) + 1;
+    /* PM 2026-12-17: the ADD button after a section's last item passes that
+       section's group - the new task appears WITHIN the category. */
+    if (groupOverride && (PLAN_GROUPS as string[]).includes(groupOverride)) {
+      group = groupOverride as PlanStep["group"];
+    }
+    const inGroup = mine.filter((s) => s.group === group);
+    position = inGroup.reduce((m, s) => Math.max(m, s.position), 0) + 1;
   }
   /* Returned so the caller can set a target date on it in the same
      submit (PM 2026-12-07), rather than add-then-edit. */

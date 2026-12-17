@@ -598,8 +598,9 @@ export async function planAddCustomAction(formData: FormData) {
   await requireUser();
   const title = String(formData.get("title") ?? "");
   const beforeStepId = String(formData.get("beforeStepId") ?? "") || null;
+  const group = String(formData.get("group") ?? "") || undefined;
   if (!title.trim()) return;
-  const step = store.addCustomPlanStep(title, beforeStepId);
+  const step = store.addCustomPlanStep(title, beforeStepId, group);
   /* The date rides in with the item, so adding one is a single submit
      rather than add-then-edit (PM 2026-12-07). Validated in the store. */
   const target = String(formData.get("targetDate") ?? "");

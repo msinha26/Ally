@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type DragEvent } from "react";
-import { planMoveStepAction } from "@/lib/actions";
+import { planAddCustomAction, planMoveStepAction } from "@/lib/actions";
 import { PlanStepRow } from "./PlanStepRow";
 import type { Step } from "./PlanStepRow";
 
@@ -69,6 +69,21 @@ export function PlanSection({
       {steps.map((s) => (
         <PlanStepRow key={s.id} step={s} />
       ))}
+      {/* PM 2026-12-17: an ADD button after the LAST to-do item of every
+          category - one click and a new task appears within this section
+          (its name is then edited inline in the row). */}
+      <form action={planAddCustomAction} style={{ display: "flex", alignSelf: "flex-start" }}>
+        <input type="hidden" name="title" value="New task" />
+        <input type="hidden" name="group" value={group} />
+        <button
+          type="submit"
+          className="chip"
+          aria-label={`Add a task to ${label}`}
+          style={{ minHeight: 32, fontSize: 12 }}
+        >
+          + ADD
+        </button>
+      </form>
       {steps.length === 0 && info.length === 0 && (
         <p className="muted" style={{ fontSize: 12, margin: 0, padding: "2px 2px 6px" }}>
           Nothing here yet — drag an item here to file it under this section.
