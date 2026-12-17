@@ -140,6 +140,8 @@ describe("drag up/down within the same section (PM 2026-12-16)", () => {
 });
 
 test("the toggle's message says done cannot be reset to undone (PM 2026-12-17)", () => {
-  assert.match(ROW, /Slide to mark done\. Once done, it can't be reset to undone/);
-  assert.match(ROW, /Once done, it can't be reset to undone\. To repeat it, add a new item below\./);
+  assert.match(ROW, /Slide to mark done\. Once done, it can't be reset to undone/,
+    "the tooltip keeps the message");
+  assert.ok(!/To repeat it, add a new item below/.test(ROW),
+    "the 'done is final' sentence is removed from the row itself");
 });

@@ -146,13 +146,8 @@ export function PlanStepRow({ step }: { step: Step }) {
               {step.targetDate && !isDone && <> · by {dayMonth(step.targetDate)}</>}
               {isDone && step.completedAt && <> · done {dayMonth(step.completedAt.slice(0, 10))}</>}
             </span>
-            {/* PM 2026-12-16: the person is told at the moment it is done that
-                done cannot be undone — a new item is the way to repeat it. */}
-            {isDone && (
-              <span style={{ display: "block", fontSize: 12, color: "var(--ink-muted)" }}>
-                Once done, it can't be reset to undone. To repeat it, add a new item below.
-              </span>
-            )}
+            {/* PM 2026-12-17: the "done is final" sentence is REMOVED from the
+                row - the toggle's tooltip still says it on hover. */}
             {step.hint && !isDone && (
               <span style={{ display: "block", fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
             )}
