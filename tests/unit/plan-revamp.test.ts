@@ -136,3 +136,9 @@ describe("the store stamps the completion date and honours renames", () => {
     }
   });
 });
+
+test("the source line no longer says 'Kept by ...' (PM 2026-12-17)", () => {
+  const section = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/plan/PlanSection.tsx"), "utf8");
+  assert.ok(!/Kept by/.test(section.replace(/\{\/\*[\s\S]*?\*\//g, "")), "Kept by is gone from the source line");
+  assert.match(section, /Source: \{i\.source\.name\}, last checked \{i\.source\.lastCheckedAt\}\./);
+});

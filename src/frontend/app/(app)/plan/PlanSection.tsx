@@ -62,7 +62,8 @@ export function PlanSection({
           <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{i.title}</strong>
           <span style={{ fontSize: 13, lineHeight: 1.6 }}>{i.bodyMd}</span>
           <span className="muted" style={{ fontSize: 12 }}>
-            Source: {i.source.name}, last checked {i.source.lastCheckedAt}. Kept by {i.ownerName}.
+            {/* PM 2026-12-17: "Kept by ..." is removed from the source line. */}
+            Source: {i.source.name}, last checked {i.source.lastCheckedAt}.
           </span>
         </div>
       ))}
