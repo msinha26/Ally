@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbDelete, sbInsert, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbDelete, sbInsert, sbSelect, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -395,8 +395,42 @@ export async function persistSavedPick(
   await sbInsert("saved_picks", [{
     user_id: mirrorUuid(userId),
     pick_id: mirrorUuid(pick.id),
+    app_key: pick.id,
     created_at: at,
   }]);
+}
+
+/** A bookmark row as the database holds it: the app's pick id, the pick's
+ *  name (joined through picks), and the moment it was bookmarked. */
+export interface DbSavedPick {
+  pickId: string;
+  name: string;
+  at: string;
+}
+
+/** PM 2026-12-17: the bookmark SCREEN reads the bookmarked items from the
+ *  DATABASE - every bookmark is a saved_picks row with the click's own
+ *  date-time, latest first. The mirror being off, or the read failing,
+ *  answers an empty list; the caller then falls back to the in-memory
+ *  store, so the screen never breaks on a database hiccup. */
+export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick[]> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelect(
+    "saved_picks",
+    `select=created_at,app_key,picks(name,reason)` +
+    `&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
+  );
+  return rows
+    .map((r) => {
+      const pick = r.picks as { name?: unknown } | null;
+      const appKey = typeof r.app_key === "string" ? r.app_key : "";
+      return {
+        pickId: appKey,
+        name: pick && typeof pick.name === "string" ? pick.name : appKey,
+        at: typeof r.created_at === "string" ? r.created_at : "",
+      };
+    })
+    .filter((r) => r.pickId !== "");
 }
 
 /** Removing a bookmark deletes ONLY that (user, pick) row - every other

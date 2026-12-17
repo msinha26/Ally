@@ -330,6 +330,11 @@ create table if not exists saved_picks (
   created_at timestamptz not null default now(),
   unique (user_id, pick_id)
 );
+-- PM 2026-12-17: the bookmark screen reads bookmarks FROM this table, so
+-- each row also carries the app's own pick id (pick_id is the mirrored
+-- uuid; app_key is the demo id the unsave form posts back).
+alter table saved_picks add column if not exists app_key text;
+create index if not exists saved_picks_app_key_idx on saved_picks (app_key);
 
 create table if not exists response_feedback (
   id uuid primary key default gen_random_uuid(),

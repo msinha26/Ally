@@ -1,0 +1,89 @@
+/* PM 2026-12-17: bookmarked items are SAVED in the database with the
+   date-time of the click, and the bookmark SCREEN fetches them from the
+   database. And every like / dislike / bookmark on a curation item
+   persists - to pick_feedback / saved_picks, with the click's own time.
+   Run: node --test tests/unit/bookmark-db.test.ts */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeEach, test } from "node:test";
+import * as store from "../../src/frontend/lib/store.ts";
+import * as auth from "../../src/frontend/lib/auth.ts";
+
+const ROOT = join(import.meta.dirname, "..", "..");
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+
+const SUPABASE = read("src/frontend/lib/supabase.ts");
+const PERSIST = read("src/frontend/lib/persist.ts");
+const SCHEMA = read("supabase/schema.sql");
+const STORE = read("src/frontend/lib/store.ts");
+const PAGE = read("src/frontend/app/(app)/bookmarks/page.tsx");
+
+test("a read path exists: sbSelect issues a GET and never throws", () => {
+  assert.match(SUPABASE, /export async function sbSelect\(/);
+  assert.match(SUPABASE, /method: "GET"/);
+  assert.ok(/if \(!resolved\.on\) return \[\];/.test(SUPABASE), "mirror off answers an empty list");
+  assert.match(SUPABASE, /catch[\s\S]{0,120}return \[\];/, "a failed read answers an empty list, never throws");
+});
+
+test("saved_picks carries the app's own pick id and the click's date-time", () => {
+  assert.match(SCHEMA, /create table if not exists saved_picks \(/);
+  assert.match(SCHEMA, /alter table saved_picks add column if not exists app_key text;/);
+  assert.match(PERSIST, /await sbInsert\("saved_picks", \[\{[\s\S]*?app_key: pick\.id,[\s\S]*?created_at: at,[\s\S]*?\}\]\)/,
+    "the row stores the demo pick id AND the moment of the click");
+});
+
+test("the bookmark screen reads bookmarks FROM the database, latest first", () => {
+  assert.match(PERSIST, /export async function fetchSavedPicksFromDb\(userId: string\)/);
+  assert.match(PERSIST, /sbSelect\(\s*"saved_picks",[\s\S]*?user_id=eq\.\$\{mirrorUuid\(userId\)\}[\s\S]*?order=created_at\.desc/);
+  assert.match(PERSIST, /select=created_at,app_key,picks\(name,reason\)/, "name joined through picks");
+  /* the page itself goes through the store merge, which fetches the DB */
+  assert.match(PAGE, /await bookmarkRows\(\)/, "the bookmarks page awaits bookmarkRows()");
+  assert.match(STORE, /export async function bookmarkRows\(\): Promise<BookmarkRow\[\]>/);
+  assert.match(STORE, /await persist\.fetchSavedPicksFromDb\(currentUser\(\)\.id\)/,
+    "bookmarkRows() fetches the saved_picks rows from the database");
+  assert.match(STORE, /\.sort\(\(a, b\) => b\.at\.localeCompare\(a\.at\)\)/, "latest bookmark first");
+});
+
+test("like, dislike AND bookmark all persist with the click's own time", () => {
+  /* every feedback action rides to pick_feedback; save/unsave additionally
+     ride to saved_picks. One mirror task, timestamped at the click. */
+  assert.match(STORE, /await persist\.persistPickFeedback\(uid, pickRow, action, reason, owning, at\)/);
+  assert.match(STORE, /if \(action === "save"\) \{\s*await persist\.persistSavedPick\(/);
+  assert.match(STORE, /if \(action === "unsave"\) \{\s*await persist\.persistUnsavedPick\(/);
+  assert.match(PERSIST, /export async function persistPickFeedback\(/);
+  assert.match(PERSIST, /sbInsert\("pick_feedback", \[{[\s\S]*?created_at: at/);
+});
+
+/* The journey itself, in-memory (the mirror is off under node --test, so
+   bookmarkRows() must fall back to the store and still answer). */
+beforeEach(() => {
+  store.resetStore();
+  const r = auth.createAccount({ email: "db-bm@example.in", password: "ally-demo-password", via: "email" });
+  auth.confirmAccount(r.token);
+  store.setActingUser(r.account.userId);
+});
+
+test("bookmarkRows() answers with every bookmark, dated, latest first, and drops the un-saved one", async () => {
+  store.recordFeedback("pk-a", "save", null);
+  store.recordFeedback("pk-b", "save", null);
+  store.recordFeedback("pk-c", "like", null);
+  store.recordFeedback("pk-d", "dislike", null);
+  let rows = await store.bookmarkRows();
+  assert.equal(rows.length, 2, "only bookmarks on the bookmark screen");
+  assert.ok(rows.every((r) => r.at && !Number.isNaN(Date.parse(r.at))), "each row carries the bookmark date-time");
+  const times = rows.map((r) => Date.parse(r.at));
+  assert.deepEqual(times, [...times].sort((a, b) => b - a), "latest bookmarked first");
+
+  store.recordFeedback("pk-a", "unsave", null);
+  rows = await store.bookmarkRows();
+  assert.deepEqual(rows.map((r) => r.pickId), ["pk-b"], "un-bookmark auto-removes it from the bookmark screen");
+
+  /* likes and dislikes persist in the ledger with their own times */
+  const liked = store.db().feedback.filter((f) => f.action === "like");
+  const disliked = store.db().feedback.filter((f) => f.action === "dislike");
+  assert.equal(liked.length, 1);
+  assert.equal(disliked.length, 1);
+  assert.ok(liked[0].at && disliked[0].at, "like and dislike are stored with date-time");
+});

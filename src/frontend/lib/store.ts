@@ -2429,6 +2429,56 @@ export function savedPickAt(placeId: string): string | null {
   return row?.at ?? null;
 }
 
+/** One row of the bookmark screen. */
+export interface BookmarkRow {
+  pickId: string;
+  name: string;
+  placeId: string | null;
+  at: string;
+  note: string | null;
+}
+
+/** PM 2026-12-17: the bookmark screen FETCHES the bookmarked items from the
+ *  DATABASE (saved_picks, each row carrying the click's own date-time) -
+ *  merged with the in-memory ledger so a bookmark whose mirror row has not
+ *  landed yet still shows instantly, and so the screen works at all when
+ *  the mirror is off. Database rows win on the timestamp; latest first. */
+export async function bookmarkRows(): Promise<BookmarkRow[]> {
+  const storeRows = savedPicks();
+  const merged = new Map<string, BookmarkRow>();
+  for (const p of storeRows) {
+    merged.set(p.id, {
+      pickId: p.id,
+      name: p.name,
+      placeId: p.placeId,
+      at: (p.placeId && savedPickAt(p.placeId)) || "",
+      note: p.placeId ? savedPickNote(p.placeId) : null,
+    });
+  }
+  /* A bookmark whose pick row is gone entirely (no placeId) still counts:
+     the savedPickIds ledger plus the feedback row's own timestamp. */
+  for (const id of db().savedPickIds) {
+    if (merged.has(id)) continue;
+    const fb = db().feedback.find((f) => f.action === "save" && f.pickId === id);
+    merged.set(id, {
+      pickId: id, name: id, placeId: fb?.placeId ?? null,
+      at: fb?.at ?? "", note: null,
+    });
+  }
+  const dbRows = await persist.fetchSavedPicksFromDb(currentUser().id);
+  for (const d of dbRows) {
+    const existing = merged.get(d.pickId);
+    merged.set(d.pickId, {
+      pickId: d.pickId,
+      name: d.name || existing?.name || d.pickId,
+      placeId: existing?.placeId ?? null,
+      at: d.at || existing?.at || "",
+      note: existing?.note ?? null,
+    });
+  }
+  return [...merged.values()].sort((a, b) => b.at.localeCompare(a.at));
+}
+
 /* -------------------------------------------------- where you are asking -- */
 
 /* PM rule 2026-12-03 ("I am entering real customer data. There is no

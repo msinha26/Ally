@@ -155,6 +155,40 @@ export async function sbDelete(table: string, filter: string): Promise<void> {
   await request("DELETE", table, null, `?${filter}`);
 }
 
+/** Read rows (GET). The mirror has always been write-only; the bookmarks
+ *  screen is the first reader (PM 2026-12-17: the bookmark screen fetches
+ *  the bookmarked items FROM the database). Same contract as the writes:
+ *  when the mirror is off, or the call fails, the answer is an empty list
+ *  and the caller falls back to the in-memory store - a read must never
+ *  break the page. */
+export async function sbSelect(
+  table: string,
+  query: string,
+): Promise<Record<string, unknown>[]> {
+  if (!resolved.on) return [];
+  try {
+    const res = await fetch(`${URL}/rest/v1/${table}?${query}`, {
+      method: "GET",
+      headers: {
+        "apikey": KEY,
+        "Authorization": `Bearer ${KEY}`,
+        "Accept": "application/json",
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      const why = await res.text().catch(() => "");
+      console.error(`supabase ${table} GET ${res.status}: ${why.slice(0, 200)}`);
+      return [];
+    }
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  } catch (e) {
+    console.error(`supabase ${table} GET failed`, e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
 /** Upsert rows on their natural key (on conflict do update). */
 export async function sbUpsert(
   table: string,

@@ -11,13 +11,16 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { feedbackAction } from "@/lib/actions";
-import { savedPicks, savedPickNote, savedPickAt, currentUser } from "@/lib/store";
+import { bookmarkRows, currentUser } from "@/lib/store";
 import { cityById } from "@/lib/cities";
 import { stamp } from "@/lib/when";
 
 export default async function BookmarksPage() {
   await requireUser();
-  const saved = savedPicks();
+  /* PM 2026-12-17: bookmarked items are fetched FROM the database
+     (saved_picks rows, each with the date-time it was bookmarked),
+     merged with the in-memory ledger for rows not mirrored yet. */
+  const saved = await bookmarkRows();
   const cityName = cityById(currentUser().cityId ?? "")?.name ?? "";
 
   return (
@@ -47,16 +50,16 @@ export default async function BookmarksPage() {
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {saved.map((pk) => {
             const placeId = pk.placeId ?? "";
-            const note = placeId ? savedPickNote(placeId) : null;
-            const at = placeId ? savedPickAt(placeId) : null;
+            const note = pk.note;
+            const at = pk.at ? pk.at : null;
             return (
-              <div key={pk.id} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div key={pk.pickId} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
                   <strong className="h2" style={{ fontSize: 15 }}>{pk.name}</strong>
                   {/* Delete = the bookmark icon again, filled; the same toggle
                       resets the icon on the curation card too. Hover says so. */}
                   <form action={feedbackAction} style={{ marginLeft: "auto", display: "inline-flex" }}>
-                    <input type="hidden" name="pickId" value={pk.id} />
+                    <input type="hidden" name="pickId" value={pk.pickId} />
                     <input type="hidden" name="action" value="unsave" />
                     <input type="hidden" name="back" value="/bookmarks" />
                     <button
@@ -80,7 +83,7 @@ export default async function BookmarksPage() {
                 </span>
                 {/* The note: why this was bookmarked, editable in place. */}
                 <form action={feedbackAction} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <input type="hidden" name="pickId" value={pk.id} />
+                  <input type="hidden" name="pickId" value={pk.pickId} />
                   <input type="hidden" name="action" value="note" />
                   <input type="hidden" name="back" value="/bookmarks" />
                   <label className="field" style={{ fontSize: 13 }}>
