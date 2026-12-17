@@ -60,8 +60,8 @@ export default async function SettingsPage({
           <Avatar initials={m.initials} size={56} />
           <div style={{ minWidth: 0 }}>
             <h1 className="h1" style={{ fontSize: 26 }}>{m.displayName}</h1>
-            {/* PM 2026-12-17: the "Who you are is on Profile. This screen is
-                the controls." line is removed from the Settings header. */}
+            {/* PM 2026-12-17: the profile-pointer line under the name is
+                removed from the Settings header. */}
           </div>
         </div>
       </div>
