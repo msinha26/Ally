@@ -150,8 +150,9 @@ test("the task name is edited inline in the row - cursor at the end, Enter saves
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(body, /\{open && !isDone \? \(\s*<input\s*form=\{`rename-\$\{step\.id\}`\}/,
     "the title becomes an input when the row is open and NOT done");
-  assert.match(body, /el\.setSelectionRange\(el\.value\.length, el\.value\.length\)/,
-    "the cursor lands at the LAST character");
+  assert.match(body, /ref=\{\(el\) => \{[\s\S]*?el\.focus\(\);[\s\S]*?el\.setSelectionRange\(el\.value\.length, el\.value\.length\);/,
+    "focus + cursor AFTER the last character set in the ref callback");
+  assert.ok(!/autoFocus/.test(body), "autoFocus alone left the cursor at the start");
   assert.match(body, /if \(e\.key === "Enter"\)[\s\S]*?requestSubmit\(\)/, "Enter saves");
   assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
   assert.ok(!/Rename this item/.test(body), "the separate rename textbox is gone");

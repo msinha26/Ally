@@ -132,6 +132,9 @@ export function PlanStepRow({ step }: { step: Step }) {
                 is open the title becomes an input (cursor at the last
                 character, Enter saves); there is no separate rename box.
                 The input submits the hidden form below via its form attr. */}
+            {/* PM 2026-12-17: the cursor must sit AFTER the last
+                character when the editor opens - set in the ref callback
+                (autoFocus alone leaves it at the start in some browsers). */}
             {open && !isDone ? (
               <input
                 form={`rename-${step.id}`}
@@ -139,11 +142,12 @@ export function PlanStepRow({ step }: { step: Step }) {
                 defaultValue={step.title}
                 required
                 maxLength={80}
-                autoFocus
                 aria-label={`Rename ${step.title}`}
-                onFocus={(e) => {
-                  const el = e.currentTarget;
-                  el.setSelectionRange(el.value.length, el.value.length);
+                ref={(el) => {
+                  if (el) {
+                    el.focus();
+                    el.setSelectionRange(el.value.length, el.value.length);
+                  }
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
