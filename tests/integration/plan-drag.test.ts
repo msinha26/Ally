@@ -163,5 +163,5 @@ test("the to-do action panel has a single CTA - Save (PM 2026-12-17)", () => {
   /* one submit in the done-toggle form, one in the delete form, one Save in
      the panel - and no Set/Change button any more */
   assert.ok(!/\{step\.targetDate \? "Change" : "Set"\}/.test(body), "no Set/Change CTA");
-  assert.equal((body.match(/>Save</g) ?? []).length, 1, "exactly one Save CTA in the panel");
+  assert.equal((body.match(/>\s*Save\s*</g) ?? []).length, 1, "exactly one Save CTA in the panel");
 });

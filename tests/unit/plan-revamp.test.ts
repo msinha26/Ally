@@ -81,7 +81,7 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
     assert.match(body, /by \{dayMonth\(step\.targetDate\)\}/);
     assert.match(body, /done \{dayMonth\(step\.completedAt\.slice\(0, 10\)\)\}/);
     assert.match(body, /<form action=\{planDeleteStepAction\}/);
-    assert.match(body, /<form action=\{planRenameStepAction\}/);
+    assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
     assert.match(body, /name="title"/);
     assert.match(body, /defaultValue=\{step\.title\}/, "the inline title editor keeps the current name");
     assert.match(body, /Done by \(optional\)/);
