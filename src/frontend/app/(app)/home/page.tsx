@@ -428,22 +428,23 @@ export default async function HomePage({
                   const a = areas.areaByName(n);
                   return { id: a?.id ?? "", name: n, metres: a ? metresFromRef(a) : null };
                 }).sort((x, y) => (x.metres ?? Infinity) - (y.metres ?? Infinity));
-                /* No chosen areas: suggest the city's own areas within the
-                   cap, only when the 10 km question was actually asked -
-                   otherwise this corner shows no areas at all, just the
-                   rental-website links below. */
-                const suggestions = !hasChosen && nearer && ref
+                /* PM 2026-12-17: when the person said "within 10 km", the
+                   OTHER areas within that cap are shown too - alongside the
+                   chosen ones, all sorted by distance from the anchor. */
+                const suggestions = withinOnly && ref
                   ? areas.areasSnapshot()
                       .filter((a) => a.id !== ref!.id)
                       .map((a) => ({ id: a.id, name: a.name, metres: rules.metresBetween(ref!.centroid, a.centroid) }))
                       .filter((r) => r.metres <= capKm * 1000)
+                      .filter((r) => !picked.some((n) => n.toLowerCase() === r.name.toLowerCase()))
                       .sort((x, y) => x.metres - y.metres)
                   : [];
                 const approxKm = (m: number) =>
                   m < 950
                     ? "under 1 km"
                     : `${Math.round(m / 100) / 10} km`;
-                const rows = hasChosen ? chosen : suggestions;
+                const rows = [...chosen, ...suggestions]
+                  .sort((x, y) => (x.metres ?? Infinity) - (y.metres ?? Infinity));
                 const showAreas = rows.length > 0;
                 return (
                   <>

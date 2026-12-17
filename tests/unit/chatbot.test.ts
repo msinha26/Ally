@@ -204,3 +204,11 @@ test("the 'further than the N km you wanted' note is subtext below the area name
   assert.match(home, /<span style=\{\{ display: "flex", flexDirection: "column" \}\}>\s*<span>\{r\.name\}<\/span>/);
   assert.match(home, /further than the \{rules\.ANCHOR_PREFERRED_KM\} km you wanted/);
 });
+
+test("within-10km answer also lists other areas within the cap, all sorted by distance (PM 2026-12-17)", () => {
+  const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
+  assert.match(home, /const suggestions = withinOnly && ref/);
+  assert.match(home, /r\.metres <= capKm \* 1000/);
+  assert.match(home, /const rows = \[...chosen, ...suggestions\]/);
+  assert.match(home, /sort\(\(x, y\) => \(x\.metres \?\? Infinity\) - \(y\.metres \?\? Infinity\)\)/);
+});
