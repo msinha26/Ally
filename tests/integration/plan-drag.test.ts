@@ -145,3 +145,14 @@ test("the toggle's message says done cannot be reset to undone (PM 2026-12-17)",
   assert.ok(!/To repeat it, add a new item below/.test(ROW),
     "the 'done is final' sentence is removed from the row itself");
 });
+
+test("the task name is edited inline in the row - cursor at the end, Enter saves, no separate rename box (PM 2026-12-17)", () => {
+  const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(body, /\{open \? \(\s*<input\s*form=\{`rename-\$\{step\.id\}`\}/,
+    "the title becomes an input when the row is open");
+  assert.match(body, /el\.setSelectionRange\(el\.value\.length, el\.value\.length\)/,
+    "the cursor lands at the LAST character");
+  assert.match(body, /if \(e\.key === "Enter"\)[\s\S]*?requestSubmit\(\)/, "Enter saves");
+  assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
+  assert.ok(!/Rename this item/.test(body), "the separate rename textbox is gone");
+});

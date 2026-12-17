@@ -127,18 +127,49 @@ export function PlanStepRow({ step }: { step: Step }) {
             padding: "12px 14px", minHeight: 48, cursor: "pointer", textAlign: "left", gap: 12,
           }}
         >
-          <span style={{ minWidth: 0 }}>
-            {/* No strikethrough on a done step (item 15): the status under
-                the toggle says it, and striking a step through reads as
-                cancelled rather than finished. */}
-            <strong
-              style={{
-                display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
-                color: isDone ? "var(--ink-muted)" : "var(--ink)",
-              }}
-            >
-              {step.title}
-            </strong>
+          <span style={{ minWidth: 0, flex: 1 }}>
+            {/* PM 2026-12-17: the task name is edited IN PLACE - when the row
+                is open the title becomes an input (cursor at the last
+                character, Enter saves); there is no separate rename box.
+                The input submits the hidden form below via its form attr. */}
+            {open ? (
+              <input
+                form={`rename-${step.id}`}
+                name="title"
+                defaultValue={step.title}
+                required
+                maxLength={80}
+                autoFocus
+                aria-label={`Rename ${step.title}`}
+                onFocus={(e) => {
+                  const el = e.currentTarget;
+                  el.setSelectionRange(el.value.length, el.value.length);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    e.currentTarget.form?.requestSubmit();
+                  }
+                }}
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  display: "block", width: "100%", fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  fontSize: 14, fontWeight: 700, color: isDone ? "var(--ink-muted)" : "var(--ink)",
+                  padding: "2px 4px", borderRadius: 6, border: "1px solid var(--accent)",
+                  background: "var(--bg, #fff)",
+                }}
+              />
+            ) : (
+              <strong
+                style={{
+                  display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  color: isDone ? "var(--ink-muted)" : "var(--ink)",
+                }}
+              >
+                {step.title}
+              </strong>
+            )}
             {/* Every row carries its own dates: when it was added, when the
                 person wants it done by, and when it was slid done. */}
             <span style={{ fontSize: 11, color: "var(--ink-muted)" }}>
@@ -218,6 +249,11 @@ export function PlanStepRow({ step }: { step: Step }) {
         </form>
       </div>
 
+      {/* The inline title editor submits this form (via its form attribute). */}
+      <form id={`rename-${step.id}`} action={planRenameStepAction} style={{ display: "none" }}>
+        <input type="hidden" name="stepId" value={step.id} />
+      </form>
+
       {open && (
         <div style={{ padding: "0 14px 14px", display: "flex", flexDirection: "column", gap: 10, fontSize: 13, lineHeight: 1.6 }}>
           <span>{step.bodyMd}</span>
@@ -255,22 +291,6 @@ export function PlanStepRow({ step }: { step: Step }) {
               it was last checked (R-20), and the review machinery behind the
               scenes keeps its stale flag untouched - only the on-screen
               warning section is removed. */}
-
-          {/* Rename the item in your own words: "find a house" can become
-              "find a house - with parking". */}
-          <form action={planRenameStepAction} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
-            <input type="hidden" name="stepId" value={step.id} />
-            <label style={{ fontSize: 12, color: "var(--ink-muted)", flex: 1, minWidth: 150 }}>
-              Rename this item
-              <input
-                name="title" defaultValue={step.title} required maxLength={80}
-                style={{ display: "block", width: "100%", marginTop: 4, fontSize: 13, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
-              />
-            </label>
-            <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 12.5 }}>
-              Save
-            </button>
-          </form>
 
           {/* Set or change the date YOU want this done by (PM
               2026-12-07). Optional, and clearing it is submitting an
