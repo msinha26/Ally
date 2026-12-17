@@ -36,7 +36,15 @@ export default async function PickDetailsPage({
 
   // Find the pick that produced this view, so feedback attaches to a real
   // impression rather than to a bare place id.
-  await forYou();
+  /* Constitutional 2026-12-16: a curation pipeline failure must not 500
+     this page - Home wraps the same call in safeRail; here the detail card
+     still renders without the pick context. */
+  try {
+    await forYou();
+  } catch (e) {
+    console.warn("pick detail: forYou failed, rendering without pick context -",
+      e instanceof Error ? e.message : String(e));
+  }
   const pick =
     myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId && (!from || p.id.includes(from))) ??
     myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId);
