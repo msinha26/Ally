@@ -116,10 +116,7 @@ export default async function SettingsPage({
 
       {/* ---------- how Ally reaches you (item 20) ---------- */}
       <div id="channels" style={{ scrollMarginTop: 80, ...highlight("channels") }}>
-        <ConnectionsSection
-          connections={m.connections}
-          pending={alerts.gmail || alerts.calendar}
-        />
+        <ConnectionsSection connections={m.connections} />
       </div>
 
       {/* ---------- check-in settings (item 20) ---------- */}

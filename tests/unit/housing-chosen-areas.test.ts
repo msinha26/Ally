@@ -90,11 +90,10 @@ describe("selectedAreasFromAnchor still measures from the anchor for its callers
 
 describe("Home displays the onboarding-chosen area, distinct from the curation dropdown", () => {
   test("the header reads the onboarding home_area answer and labels it as staying-in", () => {
-    assert.ok(HOME.includes('onboardingAnswersOf(me.id).home_area?.value'),
-      "Home reads the person's OWN onboarding answer, per user");
-    assert.ok(HOME.includes('x !== "Not sure yet"'), "'Not sure yet' is not displayed as an area");
-    assert.ok(/staying in \{onboardingAreas\.join\(", "\)\}/.test(HOME),
-      "the onboarding areas render as 'staying in ...' beside the dropdown");
+    assert.ok(HOME.includes('onboardingAnswersOf(me.id).home_area'),
+      "Home still reads the person's OWN onboarding answer, per user");
+    /* PM 2026-12-17: the "staying in ..." line is REMOVED from Home. */
+    assert.ok(!/staying in \{/.test(HOME), "no 'staying in ...' line on Home");
     assert.ok(HOME.includes("current={selectedAreaId()}"),
       "the dropdown still carries only the curation pick - the two are not conflated");
   });
@@ -105,7 +104,12 @@ describe("the housing corner never keys off the curation dropdown's area", () =>
     const housing = HOME.slice(HOME.indexOf("const ref = anchor;"), HOME.indexOf("const ref = anchor;") + 4000);
     assert.ok(!/searchAreaId\(\)/.test(housing),
       "the housing corner's reference must not fall back to the curation dropdown area");
-    assert.ok(HOME.includes("staying in {onboardingAreas.join"),
-      "the onboarding areas are the Home section's own display");
+    assert.ok(!/staying in \{/.test(HOME), "the staying-in display is gone (PM 2026-12-17)");
   });
+});
+
+test("the 'How Ally reaches you' header shows no PENDING badge (PM 2026-12-17)", () => {
+  const c = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/Connections.tsx"), "utf8");
+  assert.ok(!/>Pending</.test(c), "no Pending pill in the connections header");
+  assert.ok(!/pending\?:/.test(c), "the pending prop is gone");
 });

@@ -97,20 +97,19 @@ export function ConnectPrompt({ missing }: { missing: ConnectionKey[] }) {
 /* --------------------------------------------------- the full Me section -- */
 
 export function ConnectionsSection({
-  connections, pending = false,
+  connections,
 }: {
   connections: ConnectionsView;
   /** Something here is still waiting on the person. Marked on the section
       itself (PM 2026-12-07) rather than in a list above it that named the
       same things over again. */
-  pending?: boolean;
 }) {
   return (
     <div id="connections" className="card flat" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
         <strong className="h2">How Ally reaches you</strong>
         <span className="muted" style={{ fontSize: 12 }}>each one separate</span>
-        {pending && <span className="pill pill-warn" style={{ marginLeft: "auto" }}>Pending</span>}
+        {/* PM 2026-12-17: the PENDING badge is removed from this header. */}
       </div>
 
       {/* PM 2026-12-08: no WhatsApp row here - "Only gmail and calendar
