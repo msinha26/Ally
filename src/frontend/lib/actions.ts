@@ -769,7 +769,9 @@ export async function createChatAction(formData: FormData) {
      "tell me about whether" is a weather ask and is sent back for revision. */
   const companyVet = rules.vetCompanyQuestion(questionText);
   if (!companyVet.ok) {
-    redirect(`/chats/new?error=notcompany`);
+    /* PM 2026-12-17: the typed question rides back in ?q= so it stays in the
+       textbox - the person sees which question was refused. */
+    redirect(`/chats/new?error=notcompany&q=${encodeURIComponent(questionText.slice(0, 400))}`);
   }
   /* PM 2026-12-17: keywords alone are not enough - the AI layer judges the
      rest ("connect with someone who..." is valid; "netflix series to

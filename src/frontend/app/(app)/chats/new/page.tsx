@@ -16,11 +16,11 @@ export const dynamic = "force-dynamic";
 export default async function NewChatPage({
   searchParams,
 }: {
-  searchParams: Promise<{ req?: string; draft?: string; error?: string }>;
+  searchParams: Promise<{ req?: string; draft?: string; error?: string; q?: string }>;
 }) {
   await requireUser();
   await areas.getAreas();
-  const { req: reqId, draft: draftId, error } = await searchParams;
+  const { req: reqId, draft: draftId, error, q } = await searchParams;
 
   /* The agree step: Ally's AI summary of what the person is looking for
      (read with their location and personality). The map of notified locals
@@ -146,6 +146,7 @@ export default async function NewChatPage({
       </div>
 
       <CreateChatForm
+        initialQuestion={(q ?? "").slice(0, 400)}
         areas={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
         defaultAreaId={searchAreaId()}
         ownInterests={currentUser().interests}

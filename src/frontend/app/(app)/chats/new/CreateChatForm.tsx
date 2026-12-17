@@ -25,12 +25,17 @@ export function CreateChatForm({
   areas,
   defaultAreaId,
   ownInterests,
+  initialQuestion = "",
 }: {
   areas: Array<{ id: string; name: string }>;
   defaultAreaId: string;
   ownInterests: string[];
+  /** PM 2026-12-17: when Ally sends a question back (not-company / dating),
+     the typed question stays in the box so the person sees WHICH question
+     was refused and can edit it. */
+  initialQuestion?: string;
 }) {
-  const [question, setQuestion] = useState("");
+  const [question, setQuestion] = useState(initialQuestion);
   const [gender, setGender] = useState("any");
   const [tags, setTags] = useState<string[]>([]);
   const [prefAreaId, setPrefAreaId] = useState<string | null>(null);
