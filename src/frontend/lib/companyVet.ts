@@ -24,8 +24,8 @@ import { join } from "node:path";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 8_000;
-/* import.meta.dirname is undefined inside the Next.js server bundle - read
-   the prompt the same cwd-relative way prompts/compose.ts does. */
+/* The Next.js server bundle leaves import.meta.dirname undefined, which
+   500'd every page - read the prompt cwd-relative like compose.ts does. */
 const PROMPT = (() => {
   for (const root of ["lib/prompts", "src/frontend/lib/prompts"]) {
     try {
