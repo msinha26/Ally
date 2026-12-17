@@ -123,7 +123,7 @@ export const PERSONALITY_TYPES = [
   /* social scale - mutually exclusive, exhaustive */
   "Quiet and reserved - I recharge alone, and small groups suit me",
   "Slow to warm up - I watch first, and join in once I'm comfortable",
-  "Easygoing and balanced - I'm fine alone or with people, whatever the day calls for",
+  "Easygoing and balanced - I am just as happy alone as with people, whatever the day calls for",
   "Social and outgoing - I make friends anywhere, and crowds give me energy",
   /* pace - mutually exclusive */
   "The planner - I like knowing what's next",

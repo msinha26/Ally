@@ -45,9 +45,9 @@ test("THE REPORT: her own words about herself are kept, not replaced by a chip",
 
 test("a chip still reads as a label, with no stray article", () => {
   const line = notedLines({
-    meeting_people: "Quiet and thoughtful - I need my own space, small groups, real conversations",
+    meeting_people: "Quiet and reserved - I recharge alone, and small groups suit me",
   } as never)[0]!;
-  assert.equal(line, "You'd describe yourself as quiet and thoughtful.");
+  assert.equal(line, "You'd describe yourself as quiet and reserved.");
   assert.ok(!/as a quiet/.test(line), "an adjective takes no article");
 });
 

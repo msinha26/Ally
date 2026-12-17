@@ -10,7 +10,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVED_FROM_ERROR, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVED_FROM_ERROR, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET, PERSONALITY_TYPES,
   MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, screenFlow,
   LOOKING_FOR_THEMES,
   type Answers,
@@ -1017,7 +1017,7 @@ test("a user keystroke cancels the pending auto-caret so the caret advances with
 });
 
 test("personality types are exhaustive, mutually exclusive, and duplicate-free (PM 2026-12-17)", () => {
-  const types = [...onboarding.PERSONALITY_TYPES];
+  const types = [...PERSONALITY_TYPES];
   /* no duplicates, even after normalising case/whitespace/punctuation */
   const norm = types.map((t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim());
   assert.equal(new Set(norm).size, types.length, "no duplicate personality types");
