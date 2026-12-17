@@ -202,3 +202,24 @@ describe("bookmarks survive a rebuild and unsave removes them (PM 2026-12-17 bug
     assert.ok(!store.savedPicks().some((p) => p.placeId === three[0].placeId));
   });
 });
+
+describe("a rail NEVER renders empty while the city has anything (PM 2026-12-17, fix it forever)", () => {
+  test("an empty area-scoped build widens once to the city ceiling and rebuilds", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const widen = src.match(/if \(req\.picks\.length === 0\) \{\s*req\.radiusKm = rules\.PLACE_RADIUS_KM;[\s\S]*?reviveIfEmpty\(req\);\s*\}/g) ?? [];
+    assert.equal(widen.length, 2, "both home rails widen-once to the city-wide ceiling when empty");
+  });
+
+  test("liking every essential still leaves the rail populated", async () => {
+    for (let i = 0; i < 6; i++) {
+      const e = await store.essentials();
+      if (e.length === 0) break;
+      const unliked = e.find((p) => !store.isLiked(p.id));
+      if (!unliked) break;
+      store.recordFeedback(unliked.id, "like", null);
+    }
+    const e = await store.essentials();
+    assert.ok(e.length > 0, "essentials never empty after liking everything");
+    assert.ok(store.lastGoodHomeList("r-essentials").length > 0);
+  });
+});
