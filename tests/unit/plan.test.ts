@@ -66,7 +66,7 @@ describe("the settle-in plan follows the PM's sequence (2026-12-07)", () => {
        free time, then getting around. */
     const essentialTitles = store.planView().groups.find((g) => g.group === "essentials")!.steps.map((s) => s.title);
     assert.match(essentialTitles[0], /grocery/i);
-    assert.match(essentialTitles[1], /doctor and medical store/i);
+    assert.match(essentialTitles[1], /Find medical store nearby/);
     assert.match(essentialTitles[2], /hospital/i);
   });
 

@@ -148,8 +148,8 @@ test("the toggle's message says done cannot be reset to undone (PM 2026-12-17)",
 
 test("the task name is edited inline in the row - cursor at the end, Enter saves, no separate rename box (PM 2026-12-17)", () => {
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(body, /\{open \? \(\s*<input\s*form=\{`rename-\$\{step\.id\}`\}/,
-    "the title becomes an input when the row is open");
+  assert.match(body, /\{open && !isDone \? \(\s*<input\s*form=\{`rename-\$\{step\.id\}`\}/,
+    "the title becomes an input when the row is open and NOT done");
   assert.match(body, /el\.setSelectionRange\(el\.value\.length, el\.value\.length\)/,
     "the cursor lands at the LAST character");
   assert.match(body, /if \(e\.key === "Enter"\)[\s\S]*?requestSubmit\(\)/, "Enter saves");
@@ -204,5 +204,6 @@ test("edit heading border is light; a DONE step's title and date are not editabl
   assert.match(body, /border: "1px solid var\(--border\)"/, "the inline edit input's border is the light border color");
   assert.match(body, /\{open && !isDone \? \(\s*<input/, "the title input only renders when the step is NOT done");
   assert.match(body, /\{isDone \? \(\s*<span className="muted"[\s\S]*?Done by/, "a done step shows the date as plain text, no form");
-  assert.ok(!/\{isDone \? \(\s*<span className="muted"[\s\S]*?<form/.test(body), "no date form in the done branch");
+  const doneBranch = body.slice(body.indexOf("{isDone ? ("), body.indexOf(") : (", body.indexOf("{isDone ? (")));
+  assert.ok(!doneBranch.includes("<form"), "no date form in the done branch");
 });

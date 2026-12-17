@@ -519,7 +519,7 @@ export const contentItems: ContentItem[] = [
     hint: "Your first few days",
   },
   {
-    id: "ci-doctor", cityId: CITY_ID, group: "essentials", title: "Find a doctor and medical store nearby",
+    id: "ci-doctor", cityId: CITY_ID, group: "essentials", title: "Find medical store nearby",
     bodyMd: "Register with a clinic within walking distance before you need one. Most areas have a 24-hour medical store; find yours now rather than at 2 am.",
     phoneNumbers: ["108 (ambulance)"], officialLinks: [], appliesWhen: { hasPlace: true },
     urgency: 75, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewDue, hint: null,
