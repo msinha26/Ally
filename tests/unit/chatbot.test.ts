@@ -260,3 +260,12 @@ test("the city-answer prompt is v2: non-city and dating questions get the exact 
   assert.match(prompt, /Never share personal details of ANY person in the city/, "no personal details of any person");
   assert.match(prompt, /dating or meeting people/, "dating is named as refused");
 });
+
+test("a clear gap separates the last text character from the thumbs, on cards and in chat (PM 2026-12-17)", () => {
+  const trust = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/Trust.tsx"), "utf8");
+  assert.match(trust, /<span className="row" style=\{\{ marginTop: 12 \}\}>/, "card actions row sits well below the text");
+  assert.match(trust, /gap: 16, flexWrap: "wrap"/, "wider gap between bookmark and thumbs");
+  assert.ok(!/marginTop: 2 \}\}>/.test(trust), "the cramped marginTop 2 is gone");
+  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 8, marginTop: 10 \}\}/, "chat thumbs row below the response");
+  assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 10 \}\}/, "voted thumb keeps the same gap");
+});

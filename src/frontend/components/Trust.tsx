@@ -492,9 +492,11 @@ export function PickCard(props: PickCardProps) {
           under those actions, where they cannot be mistaken for part of
           them. The thumbs keep their hover-reveal; the save and schedule
           controls do not, because they are the card's purpose. */}
-      <span className="row" style={{ marginTop: 2 }}>
-        <span style={{ display: "flex", flexDirection: "column", gap: 2, width: "100%" }}>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      {/* PM 2026-12-17: a clear gap between the last character of the text
+          and the thumbs row - marginTop 2 was cramped. */}
+      <span className="row" style={{ marginTop: 12 }}>
+        <span style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
             {/* PM 2026-12-13: "source, add to rythm, bookmark. remove
                 large the gaps b/w source, add to rythm and bookmark."
                 In that order, sitting together on the left. The
