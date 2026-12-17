@@ -15,6 +15,7 @@ import { redirect } from "next/navigation";
 import * as store from "./store";
 import * as auth from "./auth";
 import * as rules from "./rules";
+import * as companyVetAI from "./companyVet";
 import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
 import { clearSessionCookie, requireUser, setSessionCookie } from "./session";
@@ -769,6 +770,13 @@ export async function createChatAction(formData: FormData) {
   const companyVet = rules.vetCompanyQuestion(questionText);
   if (!companyVet.ok) {
     redirect(`/chats/new?error=notcompany`);
+  }
+  /* PM 2026-12-17: keywords alone are not enough - the AI layer judges the
+     rest ("connect with someone who..." is valid; "netflix series to
+     watch" is not). Fails open on outage, per the vet rule. */
+  const aiVet = await companyVetAI.vetCompanyWithAI(questionText);
+  if (!aiVet.ok) {
+    redirect(`/chats/new?error=${aiVet.reason === "dating" ? "dating" : "notcompany"}`);
   }
   const additionVet = rules.vetAddition(questionText);
   if (rules.misuseCheck(questionText) === "dating" ||
