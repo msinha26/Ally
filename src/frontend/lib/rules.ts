@@ -1232,6 +1232,7 @@ const COMPANY_NEED = [
   "company", "companion", "partner", "buddy", "accompany", "join me",
   "come with", "with me", "together", "gym", "grocery", "errand", "shopping",
   "walk", "hike", "talk", "discuss", "brainstorm", "study", "someone to", "someone for", "anyone for", "anyone to",
+  "connect with", "looking to connect", "someone who", "anyone who",
   "anyone up for", "up for", "foodie", "dinner", "lunch", "coffee with",
   "movie", "outing", "trip", "ride", "cab", "pickup", "drop",
 ];

@@ -302,6 +302,9 @@ describe("questions that do not need company are sent back (PM 2026-12-17)", () 
     assert.ok(rules.vetCompanyQuestion("I need a company to go to the gym with").ok === true);
     assert.ok(rules.vetCompanyQuestion("anyone up for grocery shopping this weekend?").ok === true);
     assert.ok(rules.vetCompanyQuestion("UPSC aspirants to brainstorm with").ok === true);
+    /* no "company" keyword needed - "connect with someone" is company-shaped */
+    assert.ok(rules.vetCompanyQuestion("Looking to connect with someone who has experience of going to the reiki center at Indiranagar").ok === true);
+    assert.ok(rules.vetCompanyQuestion("looking to connect with a foodie").ok === true);
     /* a company keyword wins over a factual opener */
     assert.ok(rules.vetCompanyQuestion("what is the weather and anyone up for a walk?").ok === true);
   });
