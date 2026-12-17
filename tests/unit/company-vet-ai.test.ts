@@ -40,7 +40,8 @@ describe("the AI company-need layer", () => {
        prompt must load cwd-relative like prompts/compose.ts does. */
     const codeOnly = SRC.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!codeOnly.includes("import.meta.dirname"), "no import.meta.dirname in code (crashes the Next bundle)");
-    assert.match(SRC, /lib\/prompts", "src\/frontend\/lib\/prompts/);
+    assert.match(SRC, /composeSystemPrompt\("company-need\.v1\.md"\)/);
+    assert.match(PROMPT, /\{\{_guardrails\.md\}\}/, "the raw prompt composes the shared guardrails");
   });
 
   test("the action runs the AI vet after the keyword vet", () => {
