@@ -3,7 +3,7 @@
  * Run: node --test tests/unit/taste.test.ts
  *
  * These are RANKING signals, never filters. The only hard filters are the
- * person's absolute nos (R-13) and practical fit — a signal may reorder a
+ * person's absolute nos (R-13) and practical fit - a signal may reorder a
  * list, it may never remove something from it.
  */
 
@@ -211,7 +211,9 @@ describe("a reason names the signal it actually came from", () => {
     assert.ok(!f.because.some((b) => /liked before/.test(b)), `claimed a like: ${JSON.stringify(f.because)}`);
     /* PM request 2026-12-03: the meta-commentary is gone - the reason is
        named from the person's side, and never mentions Ally's bookkeeping. */
-    assert.ok(f.because.some((b) => /your preferences/i.test(b)), `no honest wording: ${JSON.stringify(f.because)}`);
+    /* PM 2026-12-17: the generic "your preferences" line is gone from every
+       recommendation - only a real like signal may be named. */
+    assert.ok(!f.because.some((b) => /your preferences/i.test(b)), `still says "your preferences": ${JSON.stringify(f.because)}`);
     assert.ok(!f.because.some((b) => /told Ally/i.test(b)), `still says "told Ally": ${JSON.stringify(f.because)}`);
   });
 

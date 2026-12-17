@@ -1,4 +1,4 @@
-/* S14b — Bookmarks (PM 2026-12-16: split from Rhythm into its own tab).
+/* S14b - Bookmarks (PM 2026-12-16: split from Rhythm into its own tab).
 
    Everything bookmarked on the curation cards lands here the moment it is
    bookmarked (the bookmark is place-keyed, so a rebuilt list keeps it).
@@ -40,7 +40,7 @@ export default async function BookmarksPage() {
           <strong className="h2">No bookmarks yet</strong>
           <span className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
             Tap the bookmark icon on any suggestion in the curation list on the Home page and it will
-            appear here — with the date you bookmarked it and a note you can edit.
+            appear here - with the date you bookmarked it and a note you can edit.
           </span>
         </div>
       ) : (
@@ -76,7 +76,7 @@ export default async function BookmarksPage() {
                   </form>
                 </div>
                 <span className="muted" style={{ fontSize: 12 }}>
-                  Bookmarked on {at ? stamp(at) : "—"}
+                  Bookmarked on {at ? stamp(at) : "-"}
                 </span>
                 {/* The note: why this was bookmarked, editable in place. */}
                 <form action={feedbackAction} style={{ display: "flex", flexDirection: "column", gap: 6 }}>

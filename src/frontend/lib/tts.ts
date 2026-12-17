@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   lib/tts.ts — Deepgram Aura-2 text-to-speech for Ally's voice.
+   lib/tts.ts - Deepgram Aura-2 text-to-speech for Ally's voice.
 
    PM decision 2026-12-08, on the voice-onboarding design (canvas
    "voice-onboarding-design", section 6): "whichever is cheapest and
@@ -7,12 +7,12 @@
    won on the numbers: $30 per 1M characters against ElevenLabs Flash
    v2.5's $40, the same end-to-end latency band in independent
    benchmarks, and the same console and account as the Nova-3 STT key
-   already in SPEECH_TO_TEXT — one vendor for the whole speech stack.
+   already in SPEECH_TO_TEXT - one vendor for the whole speech stack.
    Aura-1 ($15/1M) was considered and rejected as the weaker voice.
 
    The key is SERVER ONLY (TEXT_TO_SPEECH, never NEXT_PUBLIC_), read at
    CALL time so it can be set without restarting the process that loaded
-   this module — the same pattern as deepgramKey() in lib/speech.ts. No
+   this module - the same pattern as deepgramKey() in lib/speech.ts. No
    Deepgram SDK: one fetch, no package installs.
 
    When the key is absent or Deepgram cannot answer, the caller gets

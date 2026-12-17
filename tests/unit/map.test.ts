@@ -2,8 +2,8 @@
  *
  * Run: node --test tests/unit/map.test.ts
  *
- * external-integrations.md section 4: "The map receives only MapPin objects —
- * helperId, areaCentroid, areaName, replied — so even a compromised browser
+ * external-integrations.md section 4: "The map receives only MapPin objects -
+ * helperId, areaCentroid, areaName, replied - so even a compromised browser
  * session cannot learn a person's location from the map, because the page
  * never had it."
  *
@@ -69,7 +69,7 @@ describe("which map surface renders", () => {
   test("with a browser key, the Google map", () => {
     assert.equal(mapsMode("AIzaSyExample"), "google");
   });
-  test("without one, the schematic — the screen still works", () => {
+  test("without one, the schematic - the screen still works", () => {
     assert.equal(mapsMode(undefined), "schematic");
     assert.equal(mapsMode(""), "schematic");
     assert.equal(mapsMode("   "), "schematic");
@@ -77,7 +77,7 @@ describe("which map surface renders", () => {
 });
 
 describe("a position outside the city Ally covers (found with live data)", () => {
-  /* Live geocoding of a Mumbai point returned "Yelahanka" — the nearest
+  /* Live geocoding of a Mumbai point returned "Yelahanka" - the nearest
      Bengaluru centroid, 840 km away. Ally would then have curated Bengaluru
      cafés for someone standing in Mumbai, and said nothing about it. */
 
@@ -153,7 +153,7 @@ describe("the pin the board opens with", () => {
     assert.equal(nearestPinIndex([pin], hsr.centroid), 0);
   });
 
-  test("a pin can say the VIEWER already started a chat — still no position", () => {
+  test("a pin can say the VIEWER already started a chat - still no position", () => {
     const pin = mapPinFor({ id: "u-a", area: hsr, replied: true, chatting: true });
     assert.equal(pin.chatting, true);
     // The chat state is the viewer's own data, not anybody's location, so

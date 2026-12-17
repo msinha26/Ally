@@ -37,7 +37,7 @@ describe("the fixed safety gate", () => {
     }
   });
 
-  test("PHRASES, not words — innocent Hinglish must survive (PRD 5.4)", () => {
+  test("PHRASES, not words - innocent Hinglish must survive (PRD 5.4)", () => {
     /* A broad list is rated a High risk in the PRD for exactly this. */
     for (const ok of [
       "killer filter coffee near me",
@@ -64,7 +64,7 @@ describe("the two layers, in the right order", () => {
   const ROUTE = F("app", "api", "vet", "route.ts");
   const PAGE = F("app", "onboarding", "page.tsx");
 
-  test("safety runs in CODE, before any model — and again on the server", () => {
+  test("safety runs in CODE, before any model - and again on the server", () => {
     /* A client check is a convenience, never a control. */
     assert.match(PAGE, /const fixed = rules\.vetAddition\(v\);/);
     assert.match(ROUTE, /const fixed = rules\.vetAddition\(text\);/);
@@ -92,7 +92,7 @@ describe("the two layers, in the right order", () => {
     assert.match(F("lib", "prompts", "addition-vetter.v1.md"), /"XYZ", "asdf" or "123" is not\s+a language/);
   });
 
-  test("an AREA is never vetted — a place name is not a request", () => {
+  test("an AREA is never vetted - a place name is not a request", () => {
     assert.match(PAGE, /if \(q\.key === "home_area"\) \{/);
   });
 });

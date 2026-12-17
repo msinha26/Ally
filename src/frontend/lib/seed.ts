@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Seed data — Bengaluru
+   Seed data - Bengaluru
 
    Stands in for the database and for every fetched source. Two things matter
    about how it is shaped:
@@ -214,7 +214,7 @@ export const users: User[] = [
   },
 ];
 
-/* PM request 2026-12-03: all newcomer seed data removed — a newcomer
+/* PM request 2026-12-03: all newcomer seed data removed - a newcomer
    exists only through a real signup and onboarding. The demo account is a
    SETTLED local, so nothing on any screen pretends a newcomer said it. */
 /** Never serialised into any response about another person (R-05, PRD 8.3). */
@@ -229,7 +229,7 @@ export const privateAttributes: PrivateAttributes[] = [
 ];
 
 /* PM request 2026-12-03: the newcomer persona's profile is gone with the
-   newcomer. The demo account (a settled local) carries a settled profile —
+   newcomer. The demo account (a settled local) carries a settled profile -
    sparse on purpose: only what a settled person would have said. */
 export const profiles: Profile[] = [
   {
@@ -387,7 +387,7 @@ export const places: Place[] = [
    Each place's records hold ONE distance: metres from the HSR Layout
    reference point. That is enough to answer "how far is this from HSR" and
    nothing else, so a person searching from another area would otherwise be
-   shown HSR's distance under their own area's name — a stated fact that is
+   shown HSR's distance under their own area's name - a stated fact that is
    not true (PRD 8.1).
 
    So a position is derived, once, from the two things the records do hold:

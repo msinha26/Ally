@@ -2,7 +2,7 @@
 
 /* The Create flow on the chat list: speak or type what you're looking for
    (mic lands the transcript in the same box, editable), then pick at
-   least one preference — gender, interest hashtags, or a location — and
+   least one preference - gender, interest hashtags, or a location - and
    press Ask. The question locks once asked. */
 
 import { useState } from "react";
@@ -42,7 +42,7 @@ export function CreateChatForm({
   const toggleTag = (t: string) =>
     setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
 
-  const defaultAreaName = areas.find((a) => a.id === defaultAreaId)?.name ?? "—";
+  const defaultAreaName = areas.find((a) => a.id === defaultAreaId)?.name ?? "-";
   const onAreaChange = (e: { target: { value: string } }) => setPrefAreaId(e.target.value || null);
 
   return (
@@ -130,7 +130,7 @@ export function CreateChatForm({
 
       {prefCount === 0 && (
         <span className="muted" style={{ fontSize: 12.5 }}>
-          Pick at least one preference — who should answer, what they&apos;re into, or where —
+          Pick at least one preference - who should answer, what they&apos;re into, or where -
           otherwise the search is the whole city.
         </span>
       )}

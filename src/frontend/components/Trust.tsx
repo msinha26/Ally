@@ -1,7 +1,7 @@
 "use client";
 
 /* ===========================================================================
-   Trust components — docs/specs/frontend-implementation.md section 3
+   Trust components - docs/specs/frontend-implementation.md section 3
 
    These are not style helpers. Each makes a product rule impossible to break
    by making the illegal state unrepresentable:
@@ -643,7 +643,7 @@ export function PersonSheet({
 /* ------------------------------------------------------------- safety menu -- */
 
 /** Report, Block and Emergency, from every profile and pin (R-27, narrowed by
-    item 11 and the 2026-12-02 review — never on a chat surface). */
+    item 11 and the 2026-12-02 review - never on a chat surface). */
 export function SafetyMenu({
   subjectId, threadId, onBlock, compact, blockButton, showEmergency,
 }: {
@@ -655,7 +655,7 @@ export function SafetyMenu({
       Block rather than two. */
   blockButton?: boolean;
   /** Emergency is on by default. It is OFF wherever the surface leads into a
-      conversation — the people map's profile pane and the chat menu — because
+      conversation - the people map's profile pane and the chat menu - because
       nobody is in danger mid-chat and Block is enough there (item 11). */
   showEmergency?: boolean;
 }) {

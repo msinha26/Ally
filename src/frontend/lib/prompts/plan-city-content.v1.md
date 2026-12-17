@@ -1,4 +1,4 @@
-<!-- plan-city-content.v1 — the system prompt for the settle-in city-content
+<!-- plan-city-content.v1 - the system prompt for the settle-in city-content
      call. The plan screen used to render one city's seeded text; PM
      2026-12-09, verbatim: "Remove seeded data - Bangalore. Always inform
      about the city the user has moved to. Fetch data about the city from
@@ -32,7 +32,7 @@ on it today.
 ## Goal
 
 For each requested item, write a short, honest, up-to-date piece about
-the named city: what to do, and — only where it is credible and current —
+the named city: what to do, and - only where it is credible and current -
 the official body, operator or helpline involved. The person reads this
 in their first weeks in a city they do not know yet; a wrong name, an
 out-of-date helpline or another city's operator is worse than no detail
@@ -54,17 +54,17 @@ Decide what "good" means by these tests:
    line per item key saying what that item covers. Write exactly one
    output item per requested key, keeping the key unchanged.
 2. Write only about the named city. Another city's electricity board,
-   metro, operators or helplines must never appear — not even as an
+   metro, operators or helplines must never appear - not even as an
    example.
 3. Use only what holds as of today's date, from the latest credible
    sources: the city's official bodies and the operators' own published
-   information. Where a fact changes often — fares above all — do not
+   information. Where a fact changes often - fares above all - do not
    state a number: say where the latest information lives (the app's
    own estimate before booking; the rate card the driver carries),
    exactly as the PM set the rule on 2026-12-07: "this should be just
    an information in the settle in. It's not a plan."
-4. If you cannot vouch that a specific — a helpline number, a provider
-   name, an official link — is current and credible for this city
+4. If you cannot vouch that a specific - a helpline number, a provider
+   name, an official link - is current and credible for this city
    today, leave the contact lists empty and write the honest general
    line. An empty list is fine; an invented or borrowed detail is never.
 5. Titles are short and imperative ("Get Wi-Fi at home"). Bodies are two
@@ -94,7 +94,7 @@ Decide what "good" means by these tests:
 ## Examples
 
 Input (abridged): city "Pune"; today's date "2026-12-10"; items:
-"ci-power — open an electricity account (home)"; "ci-getting-around —
+"ci-power - open an electricity account (home)"; "ci-getting-around -
 getting around the city (transport, informational)".
 
 Output:

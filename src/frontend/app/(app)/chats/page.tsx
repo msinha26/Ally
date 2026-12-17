@@ -1,4 +1,4 @@
-/* S11 — Chats, question by question (Journeys 3, 9, 14, 16)
+/* S11 - Chats, question by question (Journeys 3, 9, 14, 16)
  *
  * PM 2026-12-07, verbatim: "previous questions posted to all locals in an
  * area or selected locals should be listed in the order of date at which

@@ -9,11 +9,11 @@
 
    WHAT IS REAL
      scrypt password hashing with a per-account salt, single-use expiring
-     confirmation tokens, opaque session tokens, and the role derivation —
+     confirmation tokens, opaque session tokens, and the role derivation -
      which reads the email and nothing a client can send (items 23 to 25).
 
    This module has NO next/headers import on purpose, so it can be tested
-   under plain node. The request-bound half — the cookie and the redirect —
+   under plain node. The request-bound half - the cookie and the redirect -
    is in lib/session.ts.
    =========================================================================== */
 
@@ -206,7 +206,7 @@ export function authenticate(email: string, password: string):
 
 /**
  * Signing in again through the Google stub. An account created that way has
- * no password by design, so an address is all there is to go on — which is
+ * no password by design, so an address is all there is to go on - which is
  * exactly as strong as the sign-up stub it mirrors, and no stronger. An
  * account created with a password is NOT reachable this way: that would turn
  * a known address into a bypass of its password.

@@ -1,4 +1,4 @@
-/* S5 — Check your profile (R-04, Journey 1 step 9)
+/* S5 - Check your profile (R-04, Journey 1 step 9)
 
    The form reads the draft answers from the query string, so it is a client
    component behind a Suspense boundary. */

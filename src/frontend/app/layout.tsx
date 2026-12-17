@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Ally — your friend in a new city",
+  title: "Ally - your friend in a new city",
   description:
     "An AI companion that helps a newcomer settle in, build a routine and feel they belong within their first 90 days.",
 };

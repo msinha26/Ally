@@ -82,7 +82,7 @@ describe("getting there", () => {
       "a question Ally answered itself must still show that answer");
   });
 
-  test("Home carries NO chat history list — the full list lives in the Chats tab (PM)", () => {
+  test("Home carries NO chat history list - the full list lives in the Chats tab (PM)", () => {
     const bare = HOME.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     assert.ok(!/History/.test(bare), "no History section on Home");
     assert.ok(!/history\.map/.test(bare), "no history rows rendered");
@@ -101,7 +101,7 @@ describe("getting there", () => {
 /* Home's cached lists are not questions, and are not everybody's.
  *
  * PM 2026-12-07: "troubleshoot why curation for bangalore is getting
- * displayed and FIX IT" — a user in Visakhapatnam, area Akkayyapalem, was
+ * displayed and FIX IT" - a user in Visakhapatnam, area Akkayyapalem, was
  * shown Central Silk Board, Bommanahalli Metro Station and Silk Board Bus
  * Stand. All three are in Bengaluru.
  */
@@ -111,7 +111,7 @@ describe("the Home list cache", () => {
   test("THE BUG: the cache key was a constant, in a store shared by everyone", () => {
     /* db() is one in-memory store per process. Keyed on "r-foryou" alone,
        the first person to load Home filled it and everyone after them read
-       their picks — which is why the AREAS were right (live list) and only
+       their picks - which is why the AREAS were right (live list) and only
        the PLACES were someone else's. */
     assert.match(STORE2, /function homeListId\(/);
     assert.match(STORE2, /\$\{kind\}:\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
@@ -144,7 +144,7 @@ describe("the Home list cache", () => {
 
 /* One process, one registry: a city picked by one person is not everyone's.
  *
- * PM 2026-12-07: "Why is area not populated in the dropdown?" — the dropdown
+ * PM 2026-12-07: "Why is area not populated in the dropdown?" - the dropdown
  * showed Barapeta, in Assam, to someone nowhere near it.
  */
 describe("the area registry is not borrowed - it is not touched at all", () => {

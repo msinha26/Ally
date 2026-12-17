@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   await requireUser();
 
   /* Onboarding gate: no app screen renders for a person whose onboarding was
-     never approved — a login, a bookmark or a direct URL all land back on
+     never approved - a login, a bookmark or a direct URL all land back on
      /onboarding to resume, never on /home with a half-built profile. */
   if (!hasCompletedOnboarding()) redirect("/onboarding");
 

@@ -1,6 +1,6 @@
 "use client";
 
-/* S5 — Check your profile (R-04, Journey 1 step 9)
+/* S5 - Check your profile (R-04, Journey 1 step 9)
 
    The profile is created only after confirmation, and the public summary is
    invisible until separately agreed. Two consents, not one.
@@ -40,7 +40,7 @@ export function ReviewForm() {
      the two summaries and the sanitizer judges them; without one, the same
      deterministic composition the screen already had comes back. Either way
      the reply replaces the initial text ONCE, and only if the person has
-     not typed over it — their own fix beats any writing, model or code. */
+     not typed over it - their own fix beats any writing, model or code. */
   useEffect(() => {
     let alive = true;
     fetch("/api/summarize", {
@@ -112,7 +112,7 @@ export function ReviewForm() {
             </div>
 
             {/* Editable in place, no toggle: the person fixes a wrong word
-                the way they fix a wrong word anywhere — by typing over it.
+                the way they fix a wrong word anywhere - by typing over it.
                 Blank lines keep the paragraphs; the empty-paragraph answer
                 is an edit, not a blocker. */}
             <textarea
@@ -141,7 +141,7 @@ export function ReviewForm() {
               <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <strong className="h2">Ally still doesn&apos;t know</strong>
                 <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.5 }} className="muted">
-                  You didn&apos;t cover these in your own words. Ally will ask them next —
+                  You didn&apos;t cover these in your own words. Ally will ask them next -
                   nothing here is missing from your profile by mistake.
                 </p>
                 <ul style={{ margin: 0, paddingLeft: 18, display: "flex", flexDirection: "column", gap: 4 }}>
@@ -183,7 +183,7 @@ export function ReviewForm() {
           </button>
           {/* No "go back and change an answer": both summaries are editable
               right here, which is the way a person actually corrects a
-              misunderstanding — not re-walking twenty questions. */}
+              misunderstanding - not re-walking twenty questions. */}
         </div>
       </main>
     </div>

@@ -1,6 +1,6 @@
 /* The Create flow on the chat list: a mic-first question screen for finding
    company, with preferences (gender / interest hashtags / optional
-   location). After Ask, the question is LOCKED — this same URL with ?req=
+   location). After Ask, the question is LOCKED - this same URL with ?req=
    shows it read-only, and the map of notified locals is one tap away. */
 
 import { requireUser } from "@/lib/session";
@@ -58,7 +58,7 @@ export default async function NewChatPage({
           </form>
           <form action={confirmChatAction} style={{ flex: 1, minWidth: 160 }}>
             <input type="hidden" name="agree" value="0" />
-            <button type="submit" className="btn2" style={{ width: "100%", minHeight: 46 }}>No — let me rephrase</button>
+            <button type="submit" className="btn2" style={{ width: "100%", minHeight: 46 }}>No - let me rephrase</button>
           </form>
         </div>
         <p className="muted" style={{ fontSize: 12, margin: 0 }}>
@@ -97,7 +97,7 @@ export default async function NewChatPage({
             {prefs && prefs.tags.length > 0 ? ` · ${prefs.tags.map((t) => `#${t}`).join(" ")}` : ""}
           </span>
           <span className="muted" style={{ fontSize: 12 }}>
-            You can&apos;t change it here — changing it would mean asking everyone again.
+            You can&apos;t change it here - changing it would mean asking everyone again.
           </span>
         </div>
 
@@ -116,7 +116,7 @@ export default async function NewChatPage({
       <Link href="/chats" className="back">← Your questions</Link>
       {error === "dating" && (
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
-          Ally is <strong>not a dating platform</strong> — for finding a dating partner, please use a
+          Ally is <strong>not a dating platform</strong> - for finding a dating partner, please use a
           dating app. Find Company here is only for occasional company: errands, a gym partner, a
           foodie, someone to talk a topic through with. Repeated dating requests will get you
           barred from the platform.
@@ -125,14 +125,14 @@ export default async function NewChatPage({
       {error === "barred" && (
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
           <strong>You are barred from posting.</strong> Repeated dating-related requests are not
-          allowed on Ally — use a dating platform for that.
+          allowed on Ally - use a dating platform for that.
         </div>
       )}
       <div className="page-head">
         <div>
           <h1 className="h1">Find company</h1>
           <p className="meta" style={{ margin: 0 }}>
-            Speak or type what you&apos;re looking for — a grocery-shopping companion, a UPSC
+            Speak or type what you&apos;re looking for - a grocery-shopping companion, a UPSC
             study buddy, advice on anything.
           </p>
         </div>

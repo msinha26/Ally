@@ -1,4 +1,4 @@
-/* S2 — Consent (R-02, Journey 1 step 2)
+/* S2 - Consent (R-02, Journey 1 step 2)
 
    All five disclosures R-02 requires are here, and the screen does not pass
    review without them. "Not now" returns to S1 and keeps no data. */

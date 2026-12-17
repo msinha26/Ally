@@ -20,7 +20,7 @@ export function ChatPane({
   threadId: string;
   person: PublicPersonView;
   pinnedQuestion: string | null;
-  /** The ask this chat belongs to, when it belongs to one — the way back to
+  /** The ask this chat belongs to, when it belongs to one - the way back to
       the people screen the conversation was started from. */
   requestId: string | null;
   messages: Msg[];

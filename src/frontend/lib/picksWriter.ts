@@ -1,4 +1,4 @@
-/* AI call 5, the Picks writer (HLD section 8) — its RANKING half.
+/* AI call 5, the Picks writer (HLD section 8) - its RANKING half.
  *
  * PM 2026-12-10: "Ensure that the recommendation that we are providing to
  * the user in the curation list depends upon the area that he has selected
@@ -105,7 +105,7 @@ function userMessage(candidates: RankCandidate[], person: RankPerson): string {
     "CANDIDATES, already filtered and already in Ally's own order.",
     "The figures are what the places API returned. Weigh them; never repeat them.",
     ...candidates.map((c) => {
-      const about = [c.categories.join(", "), c.qualities.join(", ")].filter(Boolean).join(" — ");
+      const about = [c.categories.join(", "), c.qualities.join(", ")].filter(Boolean).join(" - ");
       const facts = [
         km(c.distanceM),
         c.rating === null ? "" : `rated ${c.rating}${c.reviewCount ? ` by ${c.reviewCount}` : ""}`,

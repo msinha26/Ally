@@ -1,17 +1,17 @@
 "use client";
 
 /* The locals map, on the Maps JavaScript API.
-   external-integrations.md section 4 — the ONE browser-side Google call.
+   external-integrations.md section 4 - the ONE browser-side Google call.
 
    WHAT THIS COMPONENT IS GIVEN: MapPin objects, and nothing else. An area
    centroid, an area name, whether that person replied. It is not given, and
-   cannot render, anybody's actual position — see lib/map.ts (PRD 8.3, R-05).
+   cannot render, anybody's actual position - see lib/map.ts (PRD 8.3, R-05).
 
    The key is public by necessity. The control is the restrictions on it:
    HTTP referrer limited to this app's origin, and API access limited to Maps
    JavaScript. An unrestricted key is a billing incident waiting to happen.
 
-   If the script fails to load — offline, blocked, referrer refused — the
+   If the script fails to load - offline, blocked, referrer refused - the
    caller's schematic renders instead. A map provider's bad day must not blank
    the screen (PRD 10.6). */
 
@@ -135,7 +135,7 @@ export function GoogleAreaMap({
         for (const m of markersRef.current) {
           (m as { setMap: (v: null) => void }).setMap(null);
         }
-        /* The pin shape (PM request 2026-12-03): a classic teardrop marker —
+        /* The pin shape (PM request 2026-12-03): a classic teardrop marker -
            a circle with a white dot in it and a point at the bottom. The
            PERSON'S pin is dark blue; the LOCALS' pins are red. Selection is
            size, not colour: the selected pin is drawn larger, so a red pin
@@ -179,7 +179,7 @@ export function GoogleAreaMap({
                area centroid; the name is the public profile name. */
             title: pin.you
               ? `You, in ${pin.areaName}`
-              : `${pin.label ? `${pin.label} — ` : ""}${pin.areaName}${pin.replied ? " · replied" : ""}${pin.chatting ? " · chat started" : ""}`,
+              : `${pin.label ? `${pin.label} - ` : ""}${pin.areaName}${pin.replied ? " · replied" : ""}${pin.chatting ? " · chat started" : ""}`,
             icon: teardrop(pin.you ? PIN_BLUE : PIN_RED, pin.id === selectedId ? 40 : 28),
           });
           if (onSelect && !pin.you) {

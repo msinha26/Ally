@@ -183,7 +183,7 @@ describe("validSkips: structural only, the review's judgement stands", () => {
     { key: "name", prompt: "What should Ally call you?", mandatory: true },
   ];
 
-  test("a named upcoming question is honored — no coverage grounding runs", () => {
+  test("a named upcoming question is honored - no coverage grounding runs", () => {
     /* PM rule 2026-12-04: the old coveredBy(answer, key) gate is gone.
        The review said the question is already answered; that stands. */
     assert.deepEqual(validSkips(["weekends"], upcoming), ["weekends"]);

@@ -40,7 +40,7 @@ describe("the versioned prompt file", () => {
     assert.ok(idx("## Examples") < idx("## Output structure"));
   });
 
-  test("never claims a city — Ally serves newcomers and the already-settled, anywhere", () => {
+  test("never claims a city - Ally serves newcomers and the already-settled, anywhere", () => {
     assert.ok(!/Bengaluru|Bangalore/.test(template));
     assert.match(template, /people who already live\s+there/);
   });
@@ -85,7 +85,7 @@ describe("the versioned prompt file", () => {
 
   test("the version history is intact (PRD 12.8)", () => {
     /* The versioned history: each version still exists, and each carries
-       only the rules it had — that is what makes a version a version. */
+       only the rules it had - that is what makes a version a version. */
     const v1 = readFileSync(join(ROOT, "onboarding-clarifier.v1.md"), "utf8");
     const v2 = readFileSync(join(ROOT, "onboarding-clarifier.v2.md"), "utf8");
     const v3 = readFileSync(join(ROOT, "onboarding-clarifier.v3.md"), "utf8");
@@ -382,7 +382,7 @@ describe("the versioned prompt file", () => {
   test("the stated-move-reason rule is in the live version (v9, PM report 2026-12-04)", () => {
     /* PM report 2026-12-04, screenshot "Screenshot 2026-12-04 at 5.59.01
        PM", verbatim: "User had already sprcified tha she is moving
-       because her husband moved" — and the flow still asked "Which of
+       because her husband moved" - and the flow still asked "Which of
        these best describes you?". v9 teaches the review that a SAID
        reason for the move answers moved_reason, and the same sentence
        often says who is coming, answering moved_with. No deterministic
@@ -506,7 +506,7 @@ describe("composeSystemPrompt", () => {
     assert.ok(!/<!--[\s\S]*?-->/.test(composed));
   });
 
-  test("a missing block file means no prompt is sent — the composer throws", () => {
+  test("a missing block file means no prompt is sent - the composer throws", () => {
     assert.throws(() => composeSystemPrompt(CLARIFYER_PROMPT, ["/nowhere"]));
   });
 });
@@ -660,7 +660,7 @@ describe("the clarifier prompt, live version", () => {
        to check its verdict, never a field anyone pins. */
     const meta = new Set(["distress", "verdict", "learned", "follow_up", "follow_up_grounds", "skip_questions"]);
     const fields = [...required.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter((f) => !meta.has(f));
-    assert.ok(fields.length > 5, "parsed too few fields — the regex drifted");
+    assert.ok(fields.length > 5, "parsed too few fields - the regex drifted");
     /* Two tables since v22: the pin-then-skip mapping, and the five LIST
        questions that are pinned but NEVER named. A field must appear in
        exactly one - absent from both is the bug this catches. */

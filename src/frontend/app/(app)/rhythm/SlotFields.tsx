@@ -94,7 +94,7 @@ export function SlotFields({
           <strong>Your calendar has something around then.</strong>
           <span style={{ display: "block", marginTop: 4, fontSize: 13, lineHeight: 1.55 }}>
             Ally can see that {DAYS[weekday]} {startTime}–{endTime} was busy in a recent week. It
-            cannot see what it was, and a one-off is not every week — add it anyway if you know
+            cannot see what it was, and a one-off is not every week - add it anyway if you know
             it is free.
           </span>
           {alternatives.length > 0 && (
@@ -123,7 +123,7 @@ export function SlotFields({
           </strong>
           <span style={{ display: "block", marginTop: 4, fontSize: 13, lineHeight: 1.55 }}>
             {alternatives.length > 0
-              ? "You can still add it here — or take one of these instead:"
+              ? "You can still add it here - or take one of these instead:"
               : "You can still add it here. There is no free window of this length left that day."}
           </span>
           {alternatives.length > 0 && (

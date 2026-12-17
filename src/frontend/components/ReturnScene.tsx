@@ -68,7 +68,7 @@ export function ReturnScene({ className }: { className?: string }) {
       <path d="M288 82 L418 22 L548 82 Z" fill="#C97B4E" />
       <rect x="300" y="78" width="236" height="6" fill="#B9884F" opacity="0.5" />
 
-      {/* the lit window — the warmest thing in the frame */}
+      {/* the lit window - the warmest thing in the frame */}
       <rect x="326" y="108" width="92" height="72" rx="6" fill="url(#rs-win)" />
       <rect x="326" y="108" width="92" height="72" rx="6" fill="none" stroke="#C9A98C" strokeWidth="3" />
       <line x1="372" y1="108" x2="372" y2="180" stroke="#C9A98C" strokeWidth="2.5" />

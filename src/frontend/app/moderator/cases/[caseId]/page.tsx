@@ -1,4 +1,4 @@
-/* S20 — case detail.
+/* S20 - case detail.
 
    The conversation appears ONLY when the reporter shared it. It is not fetched
    and hidden: when the flag is false the store never fetches it at all
@@ -19,10 +19,10 @@ const ACTIONS = [
 ];
 
 /* The ID check's own outcomes. A pass verifies the person and writes the
-   document's name and age group onto their profile BY DEFAULT — the
+   document's name and age group onto their profile BY DEFAULT - the
    document is the source of truth, so there is no second confirmation. */
 const ID_ACTIONS = [
-  { id: "verify_id", label: "Verify — accept the ID", tone: "btn" },
+  { id: "verify_id", label: "Verify - accept the ID", tone: "btn" },
   { id: "reject_id", label: "Reject the ID", tone: "danger" },
 ];
 

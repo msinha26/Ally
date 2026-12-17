@@ -166,7 +166,7 @@ describe("the destination state and city are ASKED, on their own screen (PM rule
     assert.ok(registryCitiesInState("Kerala").includes("Kochi"));
   });
 
-  test("the stored answer is still the city name — the state is the road, not a second answer", () => {
+  test("the stored answer is still the city name - the state is the road, not a second answer", () => {
     /* What the question may store is exactly the validated city list. */
     assert.deepEqual(questionByKey("city")!.options, CITY_OPTIONS);
   });
@@ -278,7 +278,7 @@ describe("the mandatory questions", () => {
     assert.ok(forNew.includes("This week"));
     assert.ok(!forSettled.includes("This week"), "'this week' is a strange answer after five years");
     /* The planning-a-move option (PM request 2026-12-03): offered to someone
-       NEW only — it is the one answer that must never become a date. */
+       NEW only - it is the one answer that must never become a date. */
     assert.ok(forNew.includes(NOT_ARRIVED_YET), "a newcomer can still be on the train");
     assert.ok(!forSettled.includes(NOT_ARRIVED_YET), "'not arrived yet' after five years is not an answer");
     assert.ok(forSettled.some((o) => /years/.test(o)));
@@ -474,7 +474,7 @@ describe("personality types, as many as fit", () => {
     assert.equal(q.type, "multi");
     for (const o of q.options!) {
       assert.ok(!/^\d$/.test(o), `"${o}" must not be a bare number`);
-      assert.match(o, /—/, `each type carries an example: "${o}"`);
+      assert.match(o, /-/, `each type carries an example: "${o}"`);
     }
   });
 
@@ -592,7 +592,7 @@ describe("what you never want suggested", () => {
    out of the rich answer skips a question any more; the AI review of the
    answer (/api/clarify) is the only thing that may, by naming a key. */
 describe("no deterministic coverage: the AI review is the only skipper", () => {
-  /* The chips still ask for every topic, so a person CAN say it all here —
+  /* The chips still ask for every topic, so a person CAN say it all here -
      the review then decides what that covered, not a regex. */
   const RICH =
     "I moved here for work. Weekdays are office and the gym early. Weekends I like a quiet café " +
@@ -749,7 +749,7 @@ describe("where you moved from is a validated city and state", () => {
 
   test("a listed pick passes, and so does a TYPED city with a real state (PM request 2026-12-03)", () => {
     assert.equal(v("Pune, Maharashtra"), null);
-    /* The PM typed "chapra, Bihar" and was refused — only big cities were
+    /* The PM typed "chapra, Bihar" and was refused - only big cities were
        listed. Now the state is what is validated (picked, never typed into
        being) and the city half accepts the person's own words. */
     assert.equal(v("Chhapra, Bihar"), null, "Chhapra is not on the list, but Bihar is real");
@@ -761,7 +761,7 @@ describe("where you moved from is a validated city and state", () => {
   });
 
   /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at
-     5.49.19 PM"): "Remove duplicate state entries" — and PM rule
+     5.49.19 PM"): "Remove duplicate state entries" - and PM rule
      2026-12-04: "PLS ASK destination state and city" (the city is asked
      on its OWN screen now, so nothing shares this card). The move-from
      question is ONE typed "City, State" box: its help teaches the typed
@@ -903,7 +903,7 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
          here does not remove the question. The AI review's skip list is
          the only thing that does. */
       const after = keys({ ...base, about_you: SAYS[k] });
-      assert.ok(after.includes(k), `${k} keeps its place — no deterministic read removes it`);
+      assert.ok(after.includes(k), `${k} keeps its place - no deterministic read removes it`);
       const skipped = screenFlow(base, { [k]: true }).map((q) => q.key);
       assert.ok(!skipped.includes(k), `${k} leaves the flow only when the review names it`);
     }
@@ -954,11 +954,11 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.ok(questionByKey("occupation")!.options!.includes("Currently not working"));
     assert.ok(questionByKey("occupation")!.options!.includes("Homemaker"));
     /* The meeting choice is gender only: women, men, open to both. A job
-       or student status is never part of it — matching reads those from
+       or student status is never part of it - matching reads those from
        the profile, so the question must not re-ask. */
     assert.equal(
       questionByKey("open_to_meet")!.prompt,
-      "Are you open to finding company for everyday things — shopping, a coffee, an event?"
+      "Are you open to finding company for everyday things - shopping, a coffee, an event?"
     );
     assert.ok(/not a dating app/i.test(questionByKey("open_to_meet")!.help!), "the screen says it is not a dating app");
     const meet = questionByKey("open_to_meet")!.options!;
@@ -999,7 +999,7 @@ describe("multi questions: the chips are starting points, or a contract", () => 
     assert.ok(after.some((q) => q.key === "occupation"), "no rule removes it; the review may");
   });
 
-  test("a typed entry joins the selection verbatim — MULTI_SEP keeps it whole", () => {
+  test("a typed entry joins the selection verbatim - MULTI_SEP keeps it whole", () => {
     const picked = joinedMulti(["Veg only", "Odia food, no onion garlic"]);
     const back = picked.split(MULTI_SEP);
     assert.equal(back[0], "Veg only");

@@ -35,7 +35,7 @@ const offered = (own: string[], picked: string[], cityAreas: string[]) =>
   [...new Set([...own, ...picked])]
     .filter((v) => v && v !== "Not sure yet" && !cityAreas.includes(v));
 
-/** Choosing "Not sure yet" — it is the whole answer or nothing. */
+/** Choosing "Not sure yet" - it is the whole answer or nothing. */
 function choose(next: string[]) {
   if (!next.includes("Not sure yet")) return next;
   const reals = next.filter((v) => v !== "Not sure yet");

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   lib/speech.ts — Deepgram Nova-3 speech-to-text for onboarding answers.
+   lib/speech.ts - Deepgram Nova-3 speech-to-text for onboarding answers.
 
    PM instruction 2026-12-08, verbatim: "SPEECH_TO_TEXT is added in
    .env.local to allow user to speak out his details during onboarding
@@ -15,7 +15,7 @@
 
    The key is SERVER ONLY (SPEECH_TO_TEXT, never NEXT_PUBLIC_), read at
    CALL time so it can be set without restarting the process that
-   loaded this module — the same pattern as googleApiKey() in
+   loaded this module - the same pattern as googleApiKey() in
    lib/areas.ts. No Deepgram SDK: one fetch, no package installs.
    --------------------------------------------------------------------------- */
 
@@ -26,7 +26,7 @@ export function deepgramKey(): string | undefined {
   return typeof k === "string" && k.trim() ? k.trim() : undefined;
 }
 
-/* One missing-key warning per process, so the dev log says it once —
+/* One missing-key warning per process, so the dev log says it once -
    the same pattern as the areas Google fallback. A key that is set and
    silently skipped looks exactly like a Deepgram outage otherwise. */
 let warnedNoKey = false;
@@ -52,7 +52,7 @@ const TIMEOUT_MS = 15000;
  *  null when it cannot answer (no key, a timeout, a bad status, an
  *  empty reply). There is NO stand-in transcript: a fake one would be
  *  stored as the person's own words (PM rule 2026-12-04: no
- *  deterministic layer during onboarding — nothing invents an answer). */
+ *  deterministic layer during onboarding - nothing invents an answer). */
 export async function transcribeAudio(
   audio: ArrayBuffer,
   contentType: string,

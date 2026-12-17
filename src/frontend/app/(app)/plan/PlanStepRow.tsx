@@ -35,7 +35,7 @@ const STATUS_TEXT: Record<Step["status"], string> = {
   not_relevant: "Skipped",
 };
 
-/** "14 Dec" — short, because it sits beside the status on one line. */
+/** "14 Dec" - short, because it sits beside the status on one line. */
 function dayMonth(iso: string): string {
   const d = stamp(`${iso}T09:00:00+05:30`);
   return d.split(",")[0] ?? iso;
@@ -187,7 +187,7 @@ export function PlanStepRow({ step }: { step: Step }) {
 
         {/* PM 2026-12-16: the done / not-done toggle sits at the RIGHT side of
             the row, and the status text ("Done" / "To do") sits just BELOW
-            it. DONE IS FINAL — once slid right the switch locks (the store
+            it. DONE IS FINAL - once slid right the switch locks (the store
             refuses the slide-back too); to repeat the item the person adds
             a new one. */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, padding: "0 12px", borderLeft: "1px solid var(--border)" }}>
@@ -199,7 +199,7 @@ export function PlanStepRow({ step }: { step: Step }) {
               role="switch"
               aria-checked={isDone}
               disabled={isDone}
-              aria-label={isDone ? `"${step.title}" is done — done is final` : `Mark "${step.title}" as done`}
+              aria-label={isDone ? `"${step.title}" is done - done is final` : `Mark "${step.title}" as done`}
               title={isDone
                 ? "Slide to mark done. Once done, it can't be reset to undone"
                 : "Slide to mark done. Once done, it can't be reset to undone"}

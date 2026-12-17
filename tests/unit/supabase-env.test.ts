@@ -21,7 +21,7 @@ describe("the Supabase mirror env wiring", () => {
     assert.deepEqual(r, { url: URL_, key: KEY_, on: true });
   });
 
-  test(".env.example's names turn it on too — the mismatch never silences the mirror again", () => {
+  test(".env.example's names turn it on too - the mismatch never silences the mirror again", () => {
     const r = resolveSupabaseEnv({ NEXT_PUBLIC_SUPABASE_URL: URL_, SUPABASE_SERVICE_ROLE_KEY: KEY_ });
     assert.equal(r.on, true);
     assert.equal(r.url, URL_);
@@ -80,7 +80,7 @@ describe("the demo id to database uuid conversion", () => {
 
 /* PM report 2026-12-03 ("All the credentials are correct. Why is data not
  * getting saved"): the lantern ledger's thread id went to the database RAW
- * ("t-12"), while persistThread writes mirrorUuid(thread.id) — so every
+ * ("t-12"), while persistThread writes mirrorUuid(thread.id) - so every
  * lantern award failed the uuid syntax or the foreign key and the ledger
  * stayed empty while threads and messages mirrored fine. The row builder
  * mirrors EVERY id, so the award joins its thread. */

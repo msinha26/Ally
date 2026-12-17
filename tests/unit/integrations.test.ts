@@ -221,7 +221,7 @@ describe("the events client", () => {
 
 describe("matching a Google geocode response to an Ally area", () => {
   /* Real response for 12.9352,77.6245. The FIRST component of the FIRST
-     result is "4th Block" — the sublocality level 2 — and the area Ally
+     result is "4th Block" - the sublocality level 2 - and the area Ally
      knows is "Koramangala", one component further in. Taking
      results[0].address_components[0] silently misses every area. */
   const real = {
@@ -321,7 +321,7 @@ describe("a failing places call degrades, it does not take the page down", () =>
 describe("qualities for a live place come from Google's own review summary", () => {
   /* Ally's editorial records cover its own content only. For a real place it
      has never seen, the only grounded description available is the summary
-     Google itself returns — which is fetched, cited and shown verbatim in the
+     Google itself returns - which is fetched, cited and shown verbatim in the
      Source popover. Inferring from it is traceable; inventing is not. */
 
   test("a summary describing a quiet place yields quiet", () => {
@@ -360,9 +360,9 @@ describe("qualities for a live place come from Google's own review summary", () 
 
 describe("a web search result is not an event (verified against live Brave)", () => {
   /* Real Brave results for "events in HSR Layout Bengaluru this week":
-       "Tech Events in Bengaluru 2026: Meetups, Workshops & AI"  — a listing page
-       "Bengaluru police arrest four for HSR Layout auto driver assault" — news
-       "Events in Bangalore, Today, This Weekend and Upcoming"   — a listing page
+       "Tech Events in Bengaluru 2026: Meetups, Workshops & AI"  - a listing page
+       "Bengaluru police arrest four for HSR Layout auto driver assault" - news
+       "Events in Bangalore, Today, This Weekend and Upcoming"   - a listing page
      None is an event. None carries a venue or a booking link, and `age` is
      when the PAGE was published, not when anything happens. */
 

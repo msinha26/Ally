@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Shared states — docs/specs/frontend-implementation.md section 4
+   Shared states - docs/specs/frontend-implementation.md section 4
 
    Built once and used everywhere, so the rules they carry hold on every screen.
    The important ones:

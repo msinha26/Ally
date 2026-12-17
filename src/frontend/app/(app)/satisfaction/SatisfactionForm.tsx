@@ -2,7 +2,7 @@
 
 import { surveyAction } from "@/lib/actions";
 
-/** The satisfaction rating, 1 to 5 taps — the same shape as the settled
+/** The satisfaction rating, 1 to 5 taps - the same shape as the settled
  *  questions (R-31). Reached from the check-in email sent at day 30, 60
  *  and 90. */
 export function SatisfactionForm({ dayIndex, score }: { dayIndex: 30 | 60 | 90; score: number | null }) {

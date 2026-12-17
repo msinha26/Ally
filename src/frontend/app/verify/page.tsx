@@ -1,4 +1,4 @@
-/* S6 — Verify your ID (R-06, Journeys 1 and 10)
+/* S6 - Verify your ID (R-06, Journeys 1 and 10)
 
    Verification blocks NOTHING before day 14. Full access meanwhile, with the
    profile shown as unverified so others can judge how much weight to give it

@@ -1,5 +1,5 @@
 /* ===========================================================================
-   The city's areas — fetched at RUN TIME, never seeded into the dropdown.
+   The city's areas - fetched at RUN TIME, never seeded into the dropdown.
 
    The question "which areas does the destination city have?" has a real,
    public answer: OpenStreetMap. Every area on every dropdown (Home's "near",
@@ -37,7 +37,7 @@
    So the fetch moved OUT of the request path. scripts/fetch-area-baseline.ts
    asks once, offline and patiently, for every registry city, and commits the
    answer to lib/areaBaseline.ts. A city's neighbourhoods change on the order
-   of years, so asking once is not a cache — it is the right shape for the
+   of years, so asking once is not a cache - it is the right shape for the
    data. This is REFERENCE data, not the seeded demo data the 2026-12-03 rule
    banned: every name and centroid is real OpenStreetMap data for that real
    city, exactly as lib/stateCitiesBaseline.ts holds real state-city rows.
@@ -56,7 +56,7 @@ import { nominatimSearchFirst } from "./nominatim.ts";
 
 /* ANY CITY (PM scope 2026-12-03): the registry serves whichever city the
    acting person is setting up in. One cache entry per city, one Overpass
-   query per city — the bbox comes from lib/cities.ts, never from a
+   query per city - the bbox comes from lib/cities.ts, never from a
    constant here. Switching the active city is one call; the continuity
    areas below belong to Bengaluru alone, so on a cold start with no
    network Bengaluru degrades to its continuity areas and every other
@@ -749,7 +749,7 @@ function plotFor(lat: number, lng: number, cityId: string): { x: number; y: numb
 /** The nearest areas to a given one, by real straight-line distance over
     the RUNTIME list. Home's "Looking for a place?" reads this: what the
     person sees near their office is the city's own areas, measured from
-    the office area's centroid — never a list someone typed into the
+    the office area's centroid - never a list someone typed into the
     code. */
 /* An area the PERSON named, that neither source knew.
  *

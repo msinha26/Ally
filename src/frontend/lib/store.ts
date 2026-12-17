@@ -66,12 +66,12 @@ interface State {
       live grant is written only by the calendar callback route, and the
       token in it is already encrypted (rhythm-and-calendar.md 3.3). */
   calendarGrants: CalendarGrant[];
-  /** Start/end only — see saveBusyBlocks. */
+  /** Start/end only - see saveBusyBlocks. */
   busyBlocks: BusyBlock[];
   /** Who the store is acting for. See actingUserId(). */
   actingUserId: string;
   /** Per request: the landmark the person said they are asking from, if any.
-      Never a coordinate — a landmark id or nothing (item 33). */
+      Never a coordinate - a landmark id or nothing (item 33). */
   askingFrom: Record<string, string | null>;
   /** Per request: the place ids the client returned. A pick that is not in
       here was never fetched, and may not be shown (item 46, PRD 13.2). */
@@ -113,7 +113,7 @@ interface State {
       pick itself does not survive the refresh a like triggers, and a like
       refers to what was on screen, not to a row looked up later. */
   likedSnapshots: Array<{ pickId: string; placeId: string | null; name: string; categories: string[] }>;
-  /** Type and size only. The bytes of an ID are never kept — see
+  /** Type and size only. The bytes of an ID are never kept - see
       submitVerification(). */
   idUploads: Array<{ type: string; size: number; at: string }>;
   blocks: Array<{ blockerId: string; blockedId: string }>;
@@ -352,7 +352,7 @@ export function clearOnboardingDraftFor(userId: string): void {
 export function setActingUser(userId: string): void {
   db().actingUserId = userId;
   /* Any city (PM scope 2026-12-03): the areas registry, the map and the
-     curation serve the city the ACTING PERSON is setting up in — one
+     curation serve the city the ACTING PERSON is setting up in - one
      process, one registry per city, switched here, never a constant. */
   /* PM 2026-12-13: "REMOVE ALL DEFAULTS TO Bengaluru". Someone whose
      city is not set has NO city, and the registry says so rather than
@@ -520,7 +520,7 @@ export function provisionUser(userId: string, email: string): void {
     d.profiles.push({
       userId,
       summaryPrivate:
-        "You have just arrived. Ally doesn't know much about you yet — the questions that come next are how it learns.",
+        "You have just arrived. Ally doesn't know much about you yet - the questions that come next are how it learns.",
       personality: { initiative: "medium", socialEnergy: "ambivert", pace: "steady" },
       budgetDefaultMinor: null,
       currency: "INR",
@@ -805,7 +805,7 @@ export async function createRequest(input: {
   const me = currentUser();
   const p = profile();
   /* An ask carries its own area, or it means "the area I have Ally
-     curating for right now" — the one the Home dropdown set — and only
+     curating for right now" - the one the Home dropdown set - and only
      then the home area. A chosen area is never silently reverted. */
   const known = (id: string | null | undefined): string | null =>
     id && areas.areaById(id) ? id : null;
@@ -846,7 +846,7 @@ export async function createRequest(input: {
     audienceText: input.audienceText ?? null,
     includeBrokers: input.includeBrokers ?? false,
     prefs: input.prefs ?? null,
-    /* AI's one-line summary of what the person is looking for — leads the
+    /* AI's one-line summary of what the person is looking for - leads the
        email each notified local gets. Local-directed asks only. */
     summary: input.kindOverride && ["ask_locals", "housing", "company"].includes(input.kindOverride)
       ? await summarizeQuestion(input.questionText)
@@ -959,7 +959,7 @@ async function answerFromCheckedContent(req: AllyRequest): Promise<void> {
   const qWords = q.split(/\s+/).filter((w) => w.length > 3);
   /* The fallback matcher needs the question to share at least TWO of its
      own words with the item's title (or the item's body to contain a real
-     18-character slice of the question) — one shared word matched anything
+     18-character slice of the question) - one shared word matched anything
      ("where" matched the housing item) and answered the wrong question. */
   const item = seed.contentItems.find((c) => {
     const title = c.title.toLowerCase();
@@ -1093,7 +1093,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
 
   /* Events, when the question is about something happening rather than
      somewhere to be. A separate source, recorded separately, and dropped
-     entirely when the provider has no key — the product runs with places
+     entirely when the provider has no key - the product runs with places
      only, which is the PRD's own fallback (PRD 5.7). */
   /* Stated, or read from the words. The keyword test alone meant Home's
      own rails never fetched an event: their wording ("places near me
@@ -1499,7 +1499,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
 
   /* Events sit at the top when they were asked for: something happening on a
      date beats somewhere that is merely open. Each carries its own booking
-     link on the original site — Ally copies no listing (PRD 6.4). */
+     link on the original site - Ally copies no listing (PRD 6.4). */
   for (const [i, e] of eventPicks.entries()) {
     picks.unshift({
       id: `pk-${req.id}-ev${i}`,
@@ -1594,7 +1594,7 @@ export const SEARCH_LANDMARK_MAX = 80;
  * The nearest landmark, as the person typed it (item 45).
  *
  * A LABEL. Ally has no coordinate for free text, so this never moves a stated
- * distance — distances stay measured from the area's centroid, which is a
+ * distance - distances stay measured from the area's centroid, which is a
  * figure Ally can actually source (PRD 8.1). It refines what the person means
  * and is what the map pin is captioned with.
  */
@@ -2004,7 +2004,7 @@ export async function forYou(): Promise<Pick[]> {
        silently overrode the profile for every user. With nothing asked for,
        personality, likes and learned lines are what rank the list. */
     questionText: "places near me that suit how I like to spend time",
-    /* A neighbourhood, not the 20 km ceiling — see rules.NEARBY_RADIUS_KM,
+    /* A neighbourhood, not the 20 km ceiling - see rules.NEARBY_RADIUS_KM,
        and 10 km when the person said where by landmark or by sharing
        their position (PM 2026-12-14). */
     areaId: searchAreaId(), radiusKm: searchRadiusKm(),
@@ -2205,7 +2205,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   const at = nowIso();
   db().feedback.unshift({ pickId, placeId: pk?.placeId ?? null, action, reason, at });
   /* For this question, this was suggested, and this is what the person did
-     with it — the PM's ledger.
+     with it - the PM's ledger.
 
      PM 2026-12-16: EVERY like, dislike and bookmark is stored in the
      DATABASE, even when the pick row is already gone (a like rebuilds the
@@ -2394,8 +2394,8 @@ export async function resolvePosition(
  * prefer resolvePosition() for anything that starts from a person.
  */
 export function areaNearest(point: { lat: number; lng: number }): Area | null {
-  /* The full RUNTIME list, so a position inside any area of the city —
-     not only one with checked content — resolves to the right one. PM
+  /* The full RUNTIME list, so a position inside any area of the city -
+     not only one with checked content - resolves to the right one. PM
      rule 2026-12-03 ("no test data"): there is no seeded fallback any
      more; an empty list has no honest nearest area, so it answers null
      and the caller says the position couldn't be placed. */
@@ -2452,7 +2452,7 @@ export function askingFromView(requestId: string): {
 /**
  * What ALLY knows about a place, as opposed to what Google returns (item 46).
  *
- * Qualities — "quiet", "long tables", "open late" — are Ally's own content,
+ * Qualities - "quiet", "long tables", "open late" - are Ally's own content,
  * gathered from checked content and from what members have said. They are
  * cited as `ally_records`, never as Google: attributing Ally's editorial
  * judgement to a maps provider would be a false citation (PRD 13.2).
@@ -2521,7 +2521,7 @@ export async function placeDetail(
  *
  * Every one carries a title, a date, a place and a WORKING booking link, or
  * the client drops it: a date with nowhere to book is not an event. Ally
- * never copies a listing (PRD 6.4) — these link out to the original.
+ * never copies a listing (PRD 6.4) - these link out to the original.
  */
 export async function eventsNear(areaId: string): Promise<
   Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>
@@ -2800,7 +2800,7 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
     }
 
     /* Companion-flow preferences (PM: hashtags and/or gender and/or an
-       optional location — at least one is required at the form, and the
+       optional location - at least one is required at the form, and the
        matcher applies whichever are set). */
     if (req.prefs) {
       const g = req.prefs.gender;
@@ -3216,7 +3216,7 @@ export function collapseThread(tid: string): void {
 }
 
 /** The conversation, its participants and the message, to the database
-    mirror — persist-before-deliver, so the ledger holds what actually
+    mirror - persist-before-deliver, so the ledger holds what actually
     happened even if the demo restarts. */
 function mirrorThreadAndMessage(t: Thread, msg: Message): void {
   /* CHAINED, for two foreign keys that were both losing a race
@@ -3267,7 +3267,7 @@ function mirrorThreadAndMessage(t: Thread, msg: Message): void {
 
 /** A helper's reply, judged (AI when the key is set, rules otherwise), and
     the Lantern awarded once per conversation when the reply was a
-    meaningful answer — the PM's rule, a recorded divergence from R-19. */
+    meaningful answer - the PM's rule, a recorded divergence from R-19. */
 export function applyReplyAssessment(
   threadId: string, messageId: string, helperId: string,
   meaningful: boolean, rationale: string, model: string | null
@@ -3465,7 +3465,7 @@ export function caseById(cid: string) {
 
   /* The ID check's own material, for the moderator's eyes only: what the
      document says, the age group it implies, and any mismatch with the
-     profile — the last as one computed line, because the stored age band
+     profile - the last as one computed line, because the stored age band
      itself is the owner's private view and leaves it only as this
      comparison. */
   const subjectUser = userById(c.subjectId);
@@ -3522,7 +3522,7 @@ export function decideCase(cid: string, action: string, rationale: string): void
   /* The ID check's own two outcomes. A pass VERIFIES the person and, by
      default, writes what the ID says onto the profile: the name printed
      on the document, and the age group the printed date of birth puts
-     them in. There is no second confirmation — that is the point of the
+     them in. There is no second confirmation - that is the point of the
      check; the document outranks whatever the profile said before. A
      fail returns the person to unverified and drops the ID's reading, so
      a fresh document can be submitted. */
@@ -3598,7 +3598,7 @@ export async function ensureCityPlanContent(): Promise<void> {
   db().cityPlanContent = [...rest, { userId, cityId, asOf, items }];
 }
 
-/** The city the person moved to, by name — on every plan row's source
+/** The city the person moved to, by name - on every plan row's source
  *  line and the getting-around card (PM rule 2026-12-09: always inform
  *  about the city the user has moved to). A person whose onboarding has
  *  not named a city gets "your city", never some seeded other city. */
@@ -3634,7 +3634,7 @@ export function planView() {
   const fetched = record && record.asOf === today ? record.items : null;
   /* What the source line says the content was checked: today's fetch, or
      today itself while the fetch has not run (the page awaits it first).
-     A record from an earlier day is stale — the review machinery keeps
+     A record from an earlier day is stale - the review machinery keeps
      its flag, only the on-screen warning section is gone (PM 2026-12-09). */
   const asOf = record?.asOf ?? today;
   /* A deleted to do (PM 2026-12-09) is the person's own removal: the row
@@ -3969,7 +3969,7 @@ export function addSlot(input: {
  * the whole point of the demo. In the live build the id comes from Google
  * itself (lib/google-calendar.ts createWeeklyEvent, called by the calendar
  * callback route only after the state, the session and the grant all
- * verified) — and recording the id and the consent in the same assignment
+ * verified) - and recording the id and the consent in the same assignment
  * is what keeps ck_rhythm__calendar_consented true in the real schema too.
  */
 export function connectCalendar(slotId: string, eventId?: string): RhythmSlot | null {
@@ -4039,7 +4039,7 @@ export function revokeBusyGrant(userId: string): void {
 }
 
 /**
- * Revoking deletes the token and LEAVES existing events in place — they are
+ * Revoking deletes the token and LEAVES existing events in place - they are
  * the person's events now, not Ally's (3.3). Used by the disconnect control
  * and nowhere else.
  */
@@ -4255,7 +4255,7 @@ export function progressView() {
   };
 }
 
-/** The person's latest satisfaction rating — the email check-ins at day
+/** The person's latest satisfaction rating - the email check-ins at day
  *  30, 60 and 90. Shown as the satisfaction score on the Reports tab;
  *  null until the person has rated at least once. */
 export function satisfactionView() {
@@ -4393,8 +4393,8 @@ export function connections(): Connections {
  * guessing what the dot still wants.
  *
  * None of these blocks anything: verification blocks nothing before day 14
- * (R-06), being unreachable blocks nothing at all — it only means Ally
- * cannot check in first — and the calendar is still a per-write yes (R-25).
+ * (R-06), being unreachable blocks nothing at all - it only means Ally
+ * cannot check in first - and the calendar is still a per-write yes (R-25).
  * The dot prompts; it never locks.
  */
 export function settingsAlerts(): {
@@ -4509,7 +4509,7 @@ export function setPublicSummaryText(text: string): void {
 
 /** Onboarding is confirmed: the answers become the Profile the person
     (and only they) see. Written ONCE, at the review screen's "Looks
-    right" — the whole point of that screen is that nothing is kept until
+    right" - the whole point of that screen is that nothing is kept until
     the person says it is right. Each field is copied only when the answer
     exists; an unanswered question leaves the field unset, and the Profile
     tab says "not set yet", never a guess. The summary text is the EDITED
@@ -4737,7 +4737,7 @@ export function applyOnboardingAnswers(
   /* What the free text pinned, the wired questions would have stored
      (PM request 2026-12-03): the coverage rule skipped those questions
      ("say it in the chips, never re-asked"), so the pinned values must
-     reach the profile too — or the person sees "not set yet" for things
+     reach the profile too - or the person sees "not set yet" for things
      they answered. Validated the same way the edit form validates: a
      value outside the lists is ignored, never coerced. */
   const u = currentUser();
@@ -4771,7 +4771,7 @@ export function applyOnboardingAnswers(
        never held, picked from the state's live list. The onboarding flow
        warmed the state's live cache when the person chose their state
        (GET /api/cities), so the position the live source reported for
-       the city registers it as a LIVE city — real bounding box, honest
+       the city registers it as a LIVE city - real bounding box, honest
        id, every downstream path (areas, map, travel) works exactly as
        for a registry city. A name neither the registry nor the warm
        live cache knows is still ignored, never coerced. */
@@ -4798,9 +4798,9 @@ export function applyOnboardingAnswers(
     }
   }
   /* Gender: the private attribute, asked once. "Prefer not to say"
-     stays undisclosed — privacy is a choice, not a default to overwrite. */
+     stays undisclosed - privacy is a choice, not a default to overwrite. */
   /* Single or married: a Basics row, not just summary prose (PM request
-     2026-12-03 — "why should we not capture details the user provided?").
+     2026-12-03 - "why should we not capture details the user provided?").
      "Prefer not to say" stores nothing, same as gender: privacy is a
      choice, not a value to overwrite with. */
   if (answers.marital_status === "Single" || answers.marital_status === "Married") {
@@ -4856,7 +4856,7 @@ export function applyOnboardingAnswers(
     const area = areas.areaByName(name);
     if (area) u.homeAreaId = area.id;
   }
-  /* Anchor — the office or college the move is for (PM 2026-12-08: the
+  /* Anchor - the office or college the move is for (PM 2026-12-08: the
      onboarding question now captures its name or address). It used to be
      asked and then dropped on the floor, which is why the Profile could
      never show it. The typed answer is the person's own words, so the
@@ -4872,17 +4872,17 @@ export function applyOnboardingAnswers(
     if (area) u.anchorAreaId = area.id;
   }
   /* The arrival date. The question's own help line says "Ally counts your
-     first 90 days from here" — but the answer was dropped on the floor, so
+     first 90 days from here" - but the answer was dropped on the floor, so
      a fresh signup kept arrivedOn null, dayCount() returned 0, and Reports
      said "Day 0 in Bengaluru" forever: no Moved here on the Profile, and the
      30/60/90 settle-in checkpoints and the day-90 NPS never fired. The
-     option is a RANGE, so the date stored is its conservative end — the
+     option is a RANGE, so the date stored is its conservative end - the
      earliest arrival the answer allows, never a day more than the person
      said. An unknown option is ignored; an existing date is never
      downgraded. */
   if (answers.arrived_on && !u.arrivedOn) {
     /* "Not arrived yet" is deliberately absent from the table: the person
-       has not arrived, arrivedOn stays null and dayCount stays 0 — the
+       has not arrived, arrivedOn stays null and dayCount stays 0 - the
        90-day count starts when they do (PM request 2026-12-03). */
     const ARRIVED_DAYS_AGO: Record<string, number> = {
       /* Someone new to the city. */
@@ -4904,7 +4904,7 @@ export function applyOnboardingAnswers(
   /* Spend: digits only, minor units. */
   const spendDigits = answers.spend_max?.replace(/[^0-9]/g, "");
   if (spendDigits) p.budgetDefaultMinor = Math.round(parseInt(spendDigits, 10) * 100);
-  /* The move reason: a known option, or a "Something else — " answer. */
+  /* The move reason: a known option, or a "Something else - " answer. */
   /* movedReason is a code union, one value per chip ("job" | "transfer" |
      "study" | "staycation" | "homemaker" | "other"), but the question's
      chips are sentences ("I moved for a job"). The raw sentence was being assigned straight into the union,
@@ -4945,7 +4945,7 @@ export function applyOnboardingAnswers(
   /* Openness: any "Yes, ..." opens; "Not right now" closes. */
   if (answers.open_to_meet) p.openToPeople = /^yes/i.test(answers.open_to_meet);
   /* Languages: names to codes; the level is a conservative floor
-     ("conversational") until a level question exists — never a guess at
+     ("conversational") until a level question exists - never a guess at
      fluency, and never a duplicate entry. */
   if (answers.languages) {
     const CODE: Record<string, string> = {
@@ -5017,7 +5017,7 @@ export function applyOnboardingAnswers(
     verification check (the document is the source of truth), and gender
     is the private attribute asked once. Everything else is theirs.
     Every value is validated against the same lists the pickers use, and
-    anything that does not validate is IGNORED, never coerced — the
+    anything that does not validate is IGNORED, never coerced - the
     profile keeps its previous value rather than take a guess. */
 export interface ProfileDetailsInput {
   profession?: string;
@@ -5086,7 +5086,7 @@ export function updateProfileDetails(input: ProfileDetailsInput): void {
     Yes opens (or re-opens) the helper row; no stops it. The weekly limit
     and kind are NOT asked at the toggle: a first yes starts at the default
     cap of 4 a week as a "both" helper, and a returning yes keeps whatever
-    limit and kind the person last had — stopped rows survive, so coming
+    limit and kind the person last had - stopped rows survive, so coming
     back is one move. null stays reserved for "no limit", which only a
     deliberate edit sets; the toggle never touches it. */
 export function setHelperOpen(
@@ -5157,7 +5157,7 @@ export function submitVerification(
      of the NAME and the DATE OF BIRTH on the document: the moderator (in
      the shipped product, the document reader) compares them with the
      profile, and on a pass the profile takes the ID's name and age group
-     BY DEFAULT — the document is the source of truth for who someone is.
+     BY DEFAULT - the document is the source of truth for who someone is.
      The exact date of birth never reaches the profile; only the band does. */
   me.idDetails = idRead ? { name: idRead.name.trim(), dob: idRead.dob } : null;
 

@@ -1,4 +1,4 @@
-/* S8 — Ask, results (Journeys 2, 4, 9)
+/* S8 - Ask, results (Journeys 2, 4, 9)
 
    The three mode chips are pre-selected from the question and switchable.
    "Ask locals instead" is ALWAYS present, even on a good answer (R-10), and is

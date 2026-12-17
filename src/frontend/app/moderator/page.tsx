@@ -1,4 +1,4 @@
-/* S20 — Moderator console (Journeys 1, 15, R-29)
+/* S20 - Moderator console (Journeys 1, 15, R-29)
 
    The same web app behind a role (PRD 10.1), which is why it lives outside the
    newcomer tab shell but inside the same application.

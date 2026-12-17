@@ -1,6 +1,6 @@
 /* The request-bound half of auth: the session cookie and the gate.
  *
- * Split from lib/auth.ts so that module stays testable under plain node —
+ * Split from lib/auth.ts so that module stays testable under plain node -
  * next/headers only resolves inside a request. Everything here is a thin
  * wrapper over lib/auth.ts, which holds the decisions.
  */

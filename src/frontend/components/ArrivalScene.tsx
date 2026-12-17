@@ -2,7 +2,7 @@
  *
  * PM 2026-12-07: "the image to be created MUST look warm, signal that people
  * moved to another city. It will be good if boxes, luggage is shown too to
- * signal that people moved to new city" — and, asked directly, "I don't have
+ * signal that people moved to new city" - and, asked directly, "I don't have
  * license of images."
  *
  * So this is DRAWN, not photographed. That is not a compromise, it is the
@@ -10,7 +10,7 @@
  *
  *   - No licence to hold. Every path below is authored for this repo.
  *   - No network request, no layout shift, ~4 kB inline. next.config.ts
- *     already declares `images: { remotePatterns: [] }` — the app ships no
+ *     already declares `images: { remotePatterns: [] }` - the app ships no
  *     remote images at all, and a stock photo would have been the first.
  *   - It themes. The scene is built from the design tokens, so it warms and
  *     cools with the rest of the app instead of sitting on top of it as a
@@ -20,7 +20,7 @@
  * was framed. That is deliberate: a face in an illustration is a specific
  * person, and whoever is looking at this screen should be able to be the
  * family in it. Warm mid-brown skin, everyday clothes, a child half-running
- * ahead — the first minute in a new home, boxes still taped shut.
+ * ahead - the first minute in a new home, boxes still taped shut.
  */
 
 export function ArrivalScene({ className }: { className?: string }) {
@@ -33,7 +33,7 @@ export function ArrivalScene({ className }: { className?: string }) {
       style={{ width: "100%", height: "auto", display: "block" }}
     >
       <defs>
-        {/* Afternoon light through the window — the whole warmth of the
+        {/* Afternoon light through the window - the whole warmth of the
             scene hangs off this one gradient. */}
         <linearGradient id="as-sun" x1="0" y1="0" x2="0.3" y2="1">
           <stop offset="0%" stopColor="var(--lantern)" stopOpacity="0.55" />

@@ -16,7 +16,7 @@ const FMT = new Intl.DateTimeFormat("en-IN", {
   hour12: true, timeZone: "Asia/Kolkata",
 });
 
-/** "7 Dec, 3:42 pm" — exact, and the same on the server and the client. */
+/** "7 Dec, 3:42 pm" - exact, and the same on the server and the client. */
 export function stamp(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";

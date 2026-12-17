@@ -1,4 +1,4 @@
-/* S1b — Log in (item 2)
+/* S1b - Log in (item 2)
 
    The other way in. Sign-up is on S1; this screen only ever authenticates an
    address that already exists.
@@ -163,7 +163,7 @@ export default async function LoginPage({
           )}
 
           <Link href="/" style={{ fontSize: 13, textAlign: "center" }}>
-            I&apos;m new here — sign up
+            I&apos;m new here - sign up
           </Link>
 
           {/* PM rule 2026-12-03 ("I am entering real customer data. There is

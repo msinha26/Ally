@@ -26,7 +26,7 @@ export function PickActions({
   if (done) {
     return (
       <div className="notice notice-info">
-        Noted — saved against this recommendation. You can see what Ally learned in
+        Noted - saved against this recommendation. You can see what Ally learned in
         How Ally sees you.
       </div>
     );

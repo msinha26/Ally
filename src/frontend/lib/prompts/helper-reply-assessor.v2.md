@@ -1,7 +1,7 @@
-<!-- helper-reply-assessor.v1 — the system prompt for the reply-assessment
+<!-- helper-reply-assessor.v1 - the system prompt for the reply-assessment
      call: is this helper's reply a meaningful answer to the asker's
      question? The judgement feeds the Lantern rule (a meaningful reply
-     earns one Lantern, configurable — the PM's divergence from R-19,
+     earns one Lantern, configurable - the PM's divergence from R-19,
      recorded in the changelog).
      Structure fixed by PRD 12.3, in this order:
      Role → Goal → Instructions → Constraints → Guardrails → Voice →
@@ -75,20 +75,20 @@ something off-topic is not meaningful, however kind.
 
 ## Examples
 
-Input — question: "Where can I find a quiet café to work from?"
-Reply: "There's a small place called Filter on 12th — usually empty
+Input - question: "Where can I find a quiet café to work from?"
+Reply: "There's a small place called Filter on 12th - usually empty
 before noon, and the coffee is good."
 
 Output:
 {"meaningful":true,"rationale":"Names a place, a quiet time and a judgement on the coffee."}
 
-Input — question: "Any idea where I can get North Indian food nearby?"
+Input - question: "Any idea where I can get North Indian food nearby?"
 Reply: "Oh nice, welcome to the area!"
 
 Output:
 {"meaningful":false,"rationale":"Only a greeting; answers nothing."}
 
-Input — question: "Is the 5th block market decent for vegetables?"
+Input - question: "Is the 5th block market decent for vegetables?"
 Reply: "I don't know about that one, but the HSR market on Thursdays is
 great and cheap."
 
@@ -100,6 +100,6 @@ Output:
 Return JSON exactly matching the schema; every field required, no
 additional properties:
 
-- meaningful: boolean — true only when the reply is a real answer to the
+- meaningful: boolean - true only when the reply is a real answer to the
   question
 - rationale: one short line, at most fifteen words, plain English

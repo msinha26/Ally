@@ -1,5 +1,5 @@
 /* ===========================================================================
-   The state's cities — fetched at RUN TIME, never a curated shortlist.
+   The state's cities - fetched at RUN TIME, never a curated shortlist.
 
    PM rule 2026-12-04 ("When a state is selected, all the cities in the
    state must be displayed"): the registry in lib/cities.ts is Ally's
@@ -310,9 +310,9 @@ async function fetchStateCities(state: string): Promise<RawStateCity[] | null> {
   /* PM rule 2026-12-04, underlined ("ALL THE CITIES MUST ALWAYS BE
      FETCHED FOR THE SELECTED STATE AND POPULATED"): one source can be
      down, so THREE independent sources answer before the dropdown
-     degrades. OpenStreetMap first, WIKIDATA second — it ENUMERATES the
+     degrades. OpenStreetMap first, WIKIDATA second - it ENUMERATES the
      state's cities rather than searching for them, needs no key, and
-     carries each city's own coordinates and population — Google last
+     carries each city's own coordinates and population - Google last
      (a text search, not an enumeration, and key-gated). */
   const wiki = await wikidataFetch(state);
   if (wiki) return wiki;
@@ -356,7 +356,7 @@ export function wikidataRowsToCities(body: unknown): RawStateCity[] {
 }
 
 /** The state's cities from Wikidata: resolve the state's item, then ask
-    SPARQL for every city and town located anywhere inside it (P131* — a
+    SPARQL for every city and town located anywhere inside it (P131* - a
     city sits in a district, the district in the state), with coordinates
     (P625) and population (P1082) when known. Two calls, both public, no
     key. Returns null when the state cannot be resolved or the query

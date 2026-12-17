@@ -1,4 +1,4 @@
-<!-- picks-writer.v3 — the system prompt for AI call 5 in HLD section 8,
+<!-- picks-writer.v3 - the system prompt for AI call 5 in HLD section 8,
      the Picks writer. This version does its RANKING half only: the order
      the places are shown in. Every fact beside a pick - distance, travel
      time, hours, price, rating - is substituted by code from the Places
@@ -92,7 +92,7 @@ no rating and no price appears anywhere in the reply - only the order.
 
 ## Output structure
 
-`{"order": ["<candidate id>", ...]}` — every id you were given, once
+`{"order": ["<candidate id>", ...]}` - every id you were given, once
 each, best first.
 
 

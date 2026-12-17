@@ -1,4 +1,4 @@
-/* The Supabase client (PostgREST over fetch — ZERO dependencies, so the
+/* The Supabase client (PostgREST over fetch - ZERO dependencies, so the
    repo's rule stands: tests run on plain node with type stripping, no
    npm install, ever).
 
@@ -7,7 +7,7 @@
    absent): the in-memory store remains the demo's source of truth and stays
    fully functional; when SUPABASE_URL and SUPABASE_SERVICE_KEY are set,
    every write is ALSO mirrored to the database. When they are not set, the
-   mirror is a silent no-op. Nothing in the app waits on the database — a
+   mirror is a silent no-op. Nothing in the app waits on the database - a
    write that cannot reach it logs and moves on, and the next write tries
    again.
 
@@ -23,7 +23,7 @@
    mirror on. The silent mismatch was the live defect of 2026-12-03: the
    example named NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY, the
    code read SUPABASE_URL + SUPABASE_SERVICE_KEY, and the mirror quietly
-   never turned on — no error, no rows, and a PM staring at empty tables. */
+   never turned on - no error, no rows, and a PM staring at empty tables. */
 export function resolveSupabaseEnv(
   env: Record<string, string | undefined> = process.env,
 ): { url: string; key: string; on: boolean } {
@@ -36,7 +36,7 @@ const resolved = resolveSupabaseEnv();
 const URL = resolved.url;
 const KEY = resolved.key;
 
-/* Say it once, where the dev server log is already being read — a mirror
+/* Say it once, where the dev server log is already being read - a mirror
    that is off with no message is indistinguishable from a broken one. The
    plain `node --test` runs skip the log: tests never configure Supabase. */
 if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || process.env.NODE_ENV === "production") {
@@ -44,7 +44,7 @@ if (process.env.NEXT_RUNTIME || process.env.NODE_ENV === "development" || proces
     console.log(`supabase mirror: ON (${URL})`);
   } else {
     console.warn(
-      "supabase mirror: OFF — set SUPABASE_URL and SUPABASE_SERVICE_KEY in .env.local " +
+      "supabase mirror: OFF - set SUPABASE_URL and SUPABASE_SERVICE_KEY in .env.local " +
       "(Settings > API: the project URL and the service_role key; the anon key is refused by RLS). " +
       "Every app write stays in memory; nothing reaches the database until they are set.",
     );

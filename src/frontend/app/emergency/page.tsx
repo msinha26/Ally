@@ -1,4 +1,4 @@
-/* S17 — Emergency (R-27, Journey 11, item 26)
+/* S17 - Emergency (R-27, Journey 11, item 26)
 
    Renamed from "I'm in danger": the screen is what you reach for in an
    emergency, and the old name made it read as a confession rather than a

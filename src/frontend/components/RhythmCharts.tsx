@@ -2,7 +2,7 @@
 
    It replaced a link to another screen, so it has to be readable at a glance
    and has to be about the rhythm: slots across the week, how many Ally writes
-   to a calendar, and how long the rhythm has stood. No settle-in figure — that
+   to a calendar, and how long the rhythm has stood. No settle-in figure - that
    is the plan screen's progress bar, and one thing with two numbers is worse
    than one number.
 

@@ -22,7 +22,7 @@ const HERS = {
   food_veg: "Pani puri | Biryani | Chaat | Pizza | Masala dosa",
   passion: "sketching, painting, stitching",
   languages: "Hindi | English | Bengali | Punjabi",
-  meeting_people: "Social and outgoing — crowds give me energy | Quietly curious",
+  meeting_people: "Social and outgoing - crowds give me energy | Quietly curious",
 };
 
 const pub = (s: string) => ({ summary_private: "You are Billi Bacchi.", summary_public: s });

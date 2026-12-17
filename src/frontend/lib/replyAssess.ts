@@ -3,11 +3,11 @@
    earns one Lantern (configurable in rules.LANTERN_CONFIG).
 
    TWO SOURCES, ONE CONTRACT (the repo's standing pattern):
-   - MISTRAL_API_KEY set: the question is not needed — the reply alone is
+   - MISTRAL_API_KEY set: the question is not needed - the reply alone is
      judged by the model with the composed prompt (helper-reply-assessor.v1)
      and a strict JSON schema.
    - No key, a timeout, a refusal or an off-spec reply: the deterministic
-     fallback judges instead — a real answer, at least forty characters of
+     fallback judges instead - a real answer, at least forty characters of
      it, that was not blocked. Cruder than the model, but the same
      contract, so the demo works offline and the tests stay deterministic.
 

@@ -1,5 +1,5 @@
 /* ===========================================================================
-   lib/voiceRound.ts — the shape of the spoken onboarding interview.
+   lib/voiceRound.ts - the shape of the spoken onboarding interview.
 
    PM decision 2026-12-08 (design canvas "voice-onboarding-design"):
    the voice conversation happens ON the Tell Me About Yourself screen.
@@ -137,7 +137,7 @@ export const VOICE_TREE_ORDER: string[] = [
     applicable catalogue minus everything already answered, plus the
     anchor branch when the person has not found a place. The MODEL picks
     which one is next and which branch runs (PM rule 2026-12-04); this
-    list only bounds the choice — a question not on it can never be
+    list only bounds the choice - a question not on it can never be
     asked, and nothing already answered can be asked twice. */
 export function voiceRemainingQuestions(a: Answers): { key: string; prompt: string; options?: string[]; multi?: boolean }[] {
   const answered = new Set(Object.keys(a).filter((k) => (a[k] ?? "").trim() !== ""));
@@ -263,7 +263,7 @@ export interface VoiceTurn {
 /** The honest empty turn, used when the route cannot answer (no key, a
     timeout, a refusal). The voice round STOPS and every question still
     unanswered stays on the screen as the typed questions they already
-    were — nothing is captured, nothing is skipped, no deterministic
+    were - nothing is captured, nothing is skipped, no deterministic
     stand-in speaks (PM rule 2026-12-04: no deterministic layer during
     onboarding). */
 export function stoppedTurn(): VoiceTurn {
@@ -275,7 +275,7 @@ const MAX_CAPTURED = 2000;
 
 /** Storage hygiene on the converser's turn, never a second reading: the
     words are the model's own output, markup is stripped, lengths are
-    capped, and question_key must name a question on the remaining list —
+    capped, and question_key must name a question on the remaining list -
     a question the flow does not owe can never be asked, and one already
     answered can never be re-asked. Nothing here reads the person's
     words. */

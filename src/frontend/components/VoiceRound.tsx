@@ -1,7 +1,7 @@
 "use client";
 
 /* ---------------------------------------------------------------------------
-   VoiceRound — the spoken interview on the Tell Me About Yourself
+   VoiceRound - the spoken interview on the Tell Me About Yourself
    screen (PM design 2026-12-08, canvas "voice-onboarding-design").
 
    The conversation happens HERE, on the same screen the person types

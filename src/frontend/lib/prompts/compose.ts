@@ -6,7 +6,7 @@
    The seven parts of PRD 12.3, in order, are the contract:
      Role → Goal → Instructions → Constraints → Guardrails → Voice →
      Examples → Output structure.
-   Files are named <call-name>.v<n>.md and are NEVER edited in place — a
+   Files are named <call-name>.v<n>.md and are NEVER edited in place - a
    change is a new version (PRD 12.8). The composer only reads; it is the
    route's job to send the result and the sanitizer's job to judge the
    reply.
@@ -64,11 +64,11 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v3.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken
-   conversation on Tell Me About Yourself). Drives the TALKING only —
+   conversation on Tell Me About Yourself). Drives the TALKING only -
    the reading of each captured answer stays in the clarify call above,
    so neither prompt does the other's job. v2 (2026-12-08, from the live
-   E2E run of v1): the history now carries every exchange — recap,
-   consent, failed attempts — so the model never repeats a said line,
+   E2E run of v1): the history now carries every exchange - recap,
+   consent, failed attempts - so the model never repeats a said line,
    counts retries honestly, and captures the exact option text. v1
    stays untouched beside it (PRD 12.8). */
 export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v2.md";
@@ -81,7 +81,7 @@ export const VOICE_CONVERSER_PROMPT = "onboarding-voice-converser.v2.md";
 export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
 /* The home-page chatbot's city-answer call's live version (PM 2026-12-16:
    a fact question must be answered from the latest credible information
-   about the person's city as of today, with citations — the old loose
+   about the person's city as of today, with citations - the old loose
    title matcher answered an ice-cream question with the housing item).
    v1 is its first version. */
 export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v1.md";
@@ -111,7 +111,7 @@ function readPrompt(name: string, roots: string[]): string {
 
 /** Composes the system message for the onboarding clarifier: the versioned
     prompt file with the shared guardrail and voice blocks filled in. HTML
-    comments (the file's own provenance notes) are stripped — they are for
+    comments (the file's own provenance notes) are stripped - they are for
     the repo, not for the model. Throws if any file is missing or a
     placeholder is left unfilled, so a partial prompt can never be sent. */
 export function composeSystemPrompt(
@@ -126,7 +126,7 @@ export function composeSystemPrompt(
     .replace(`{{${GUARDRAILS_FILE}}}`, guardrails)
     .replace(`{{${VOICE_FILE}}}`, voice)
     /* HTML comments are the files' provenance notes for the repo, stripped
-       from whatever is sent to the model — in the version file AND in the
+       from whatever is sent to the model - in the version file AND in the
        shared blocks. */
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/\n{3,}/g, "\n\n")

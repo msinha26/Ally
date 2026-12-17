@@ -5,7 +5,7 @@
 
    A fact question about the settled-in city is answered by the model with
    the city + today's date and must carry citations; the old loose title
-   matcher (one shared word) is gone — the fallback needs two shared words.
+   matcher (one shared word) is gone - the fallback needs two shared words.
 
    Run: node --test tests/unit/city-answer.test.ts */
 

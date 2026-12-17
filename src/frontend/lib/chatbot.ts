@@ -1,14 +1,14 @@
 /* ---------------------------------------------------------------------------
-   lib/chatbot.ts — the home-page chatbot's constitutional guardrails.
+   lib/chatbot.ts - the home-page chatbot's constitutional guardrails.
 
    The chatbot answers ONLY questions about the city the person moved to (or is
    planning to move to), known from onboarding. Everything else is refused
    politely, in its own category:
 
      - objectionable language (sexual, rude, obscene, vulgar, profanity) is
-       not tolerated — the person is told upfront;
+       not tolerated - the person is told upfront;
      - personal ID details (PAN, Aadhaar, voter ID, …) are never accepted;
-     - no images or multimedia — the input is text only;
+     - no images or multimedia - the input is text only;
      - questions about any OTHER city are refused;
      - companionship questions (people to meet, drinks, …) are redirected to
        the chat screen's Create flow, where locals answer.
@@ -33,11 +33,11 @@ const COMPANIONSHIP = /\b(meet\s?(new\s?)?people|people to meet|hang\s?out|for d
 
 export const LANGUAGE_NOTICE =
   "Please keep it courteous: sexual, rude, obscene, vulgar language or profanity is not tolerated here. " +
-  "Don't share ID details (PAN, Aadhaar, voter ID) — and no images or multimedia, text only.";
+  "Don't share ID details (PAN, Aadhaar, voter ID) - and no images or multimedia, text only.";
 
 export const COMPANION_REDIRECT =
   "For company and meeting people, use the chat screen: tap Create there, post your question, and the locals of your area will be notified and can respond. " +
-  "Ally doesn't recommend areas for meeting people — the locals will tell you.";
+  "Ally doesn't recommend areas for meeting people - the locals will tell you.";
 
 export const FALLBACK =
   "I'm sorry, I might not be able to help. How about you asking this question in the chat where the local people can assist you?";
@@ -54,13 +54,13 @@ export function vetChatbotQuestion(
   if (PROFANITY.some((w) => t.includes(w))) {
     return {
       ok: false, kind: "language",
-      message: "I can't take that — sexual, rude, obscene, vulgar language or profanity isn't tolerated here. Ask about " + cityName + " and I'll help.",
+      message: "I can't take that - sexual, rude, obscene, vulgar language or profanity isn't tolerated here. Ask about " + cityName + " and I'll help.",
     };
   }
   if (PII_TERMS.some((w) => t.includes(w)) || PII_PATTERNS.some((p) => p.test(text))) {
     return {
       ok: false, kind: "pii",
-      message: "Please don't share personal ID details (PAN, Aadhaar, voter ID or similar) here — they're never needed to answer a city question.",
+      message: "Please don't share personal ID details (PAN, Aadhaar, voter ID or similar) here - they're never needed to answer a city question.",
     };
   }
   const other = otherCityNames.find((c) => c && t.includes(c.toLowerCase()));

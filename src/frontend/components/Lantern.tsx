@@ -1,7 +1,7 @@
 /* The Lantern mark (item 28).
 
-   Lanterns are the product's recognition unit — "you lit the way for someone
-   who knew nobody here" — so the count reads better with the thing it counts
+   Lanterns are the product's recognition unit - "you lit the way for someone
+   who knew nobody here" - so the count reads better with the thing it counts
    beside it. Lifted from the mark in components/Logo.tsx.
 
    Decorative: the count is always present as text next to it. */

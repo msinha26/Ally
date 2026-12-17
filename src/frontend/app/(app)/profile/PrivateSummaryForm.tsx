@@ -28,7 +28,7 @@ export function PrivateSummaryForm({ summary }: { summary: string }) {
       />
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <span className="muted" style={{ fontSize: 12 }}>
-          Type over anything that isn&apos;t you — the same way as the review screen. Nothing here
+          Type over anything that isn&apos;t you - the same way as the review screen. Nothing here
           is shown to anyone.
         </span>
         {dirty && (

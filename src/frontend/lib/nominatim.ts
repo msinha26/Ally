@@ -1,4 +1,4 @@
-/* Nominatim — OpenStreetMap's public geocoder, NO KEY, used as the
+/* Nominatim - OpenStreetMap's public geocoder, NO KEY, used as the
    keyless fallback behind every Google geocoding call in the app.
 
    Why it exists: a city like Along, Arunachal Pradesh is in the bundled
@@ -6,7 +6,7 @@
    /api/areas bbox, registerLiveCity, the typed-area pin) used to depend
    on GOOGLE_MAPS_SERVER_KEY alone. A missing or misplaced key then meant
    the city could not be placed at all and its area dropdown stayed
-   honestly empty — which is the correct answer for an unknown city, but
+   honestly empty - which is the correct answer for an unknown city, but
    not for a real one the bundled list already names (PM report
    2026-12-15: "Fix why no area is displayed for Along?").
 

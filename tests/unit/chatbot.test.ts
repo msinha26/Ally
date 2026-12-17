@@ -51,7 +51,7 @@ describe("the guardrails", () => {
     if (!v.ok) assert.equal(v.kind, "language");
   });
 
-  test("PII — PAN, Aadhaar, voter ID, and their number shapes — is refused", () => {
+  test("PII - PAN, Aadhaar, voter ID, and their number shapes - is refused", () => {
     for (const q of ["my aadhaar is 1234 5678 9012", "my PAN is ABCDE1234F", "voter id details", "my pan card number"]) {
       const v = vetChatbotQuestion(q, "Bengaluru", ["Mumbai"]);
       assert.equal(v.ok, false, q);
@@ -155,7 +155,7 @@ describe("the UI pins", () => {
     assert.match(bare, /aria-label="Close the chat"/, "✕ ends the session");
     assert.ok(!/type="file"/.test(bare), "no image/multimedia upload");
     assert.match(bare, /name="question"/, "text input only");
-    assert.ok(!/>Ask</.test(bare), "no Ask button — Enter sends");
+    assert.ok(!/>Ask</.test(bare), "no Ask button - Enter sends");
     assert.match(bare, /rows=\{5\}/, "the typing area is tall");
     assert.match(bare, /requestSubmit/, "Enter submits the form");
     assert.match(bare, /LANGUAGE_NOTICE/, "the rules are shown upfront");
@@ -191,4 +191,9 @@ describe("thumbs on Ally's chatbot responses", () => {
     assert.match(src, /if \(db\(\)\.chatbotFeedback\.some\(\(f\) => f\.userId === actingUserId\(\) && f\.messageId === messageId\)\) return;/);
     assert.match(src, /sbInsert\("chatbot_feedback"|persistChatbotFeedback/);
   });
+});
+
+test("Home does NOT show the 'staying in <areas>' line (PM 2026-12-17)", () => {
+  const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
+  assert.ok(!/staying in \{/.test(home), "the staying-in line is removed from the Home screen");
 });

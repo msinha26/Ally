@@ -147,7 +147,7 @@ describe("the nearest areas: the city's own, measured, never typed into the code
   test("with the live list fetched, the neighbours can be areas Ally has no content for", async () => {
     setAreaFetcherForTests(async () => [
       /* Bellandur sits between HSR and Marathahalli: nearer than
-         Koramangala is to... no — nearer than Jayanagar certainly. */
+         Koramangala is to... no - nearer than Jayanagar certainly. */
       { osmId: 777, name: "Bellandur", lat: 12.935, lng: 77.668 },
     ]);
     await getAreas();

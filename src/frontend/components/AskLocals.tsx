@@ -3,7 +3,7 @@
 /* The one way to reach people, and it looks and reads the same everywhere.
 
    ONE per screen (item 32). It used to appear twice on Home, once per plan
-   step, and as "Ask locals anyway" on results — three wordings and three
+   step, and as "Ask locals anyway" on results - three wordings and three
    shapes for one action, which made it read as a dead end rather than the
    offer it is.
 

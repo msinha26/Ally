@@ -3,7 +3,7 @@
  * Run: node --test tests/unit/auth.test.ts
  *
  * lib/auth.ts is deliberately free of next/headers so it can be tested here
- * under plain node. The request-bound half — the cookie and the redirect —
+ * under plain node. The request-bound half - the cookie and the redirect -
  * lives in lib/session.ts and is exercised in the browser instead.
  */
 

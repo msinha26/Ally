@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Fixed rules — docs/specs/fixed-rules.md
+   Fixed rules - docs/specs/fixed-rules.md
 
    PRD 8.5 lists these as "not AI". They are pure functions with no I/O: every
    input is an argument, so every test is deterministic.
@@ -672,7 +672,7 @@ export function mayPromote(): false {
 export const HOST_PLANS_MIN_LANTERNS = 25;
 
 /** Earned ONLY on a yes. Replying alone earns none; no answer is not a yes. */
-/** Configurable Lantern amounts — the PM's rule, a recorded divergence
+/** Configurable Lantern amounts - the PM's rule, a recorded divergence
     from R-19 ("a yes is the only thing that awards a Lantern"): a
     meaningful helper reply earns MEANINGFUL_REPLY, and a helped-yes adds
     HELPED_BONUS more (3 total for a conversation that ended well). The
@@ -1192,7 +1192,7 @@ export type AdditionRefusal = "harm" | "matchmaking" | "details" | "empty";
  * Only ever REFUSES on the three dangerous kinds. Everything else is
  * allowed through to the model's relevance check, because a fixed list
  * that also tried to judge usefulness would refuse the things nobody
- * thought to list — which for a newcomer is most of what they need.
+ * thought to list - which for a newcomer is most of what they need.
  */
 export function vetAddition(text: string): { ok: true } | { ok: false; reason: AdditionRefusal; message: string } {
   const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
@@ -1207,7 +1207,7 @@ export function vetAddition(text: string): { ok: true } | { ok: false; reason: A
   if (MATCHMAKING_INTENT.some((w) => t.includes(w))) {
     return {
       ok: false, reason: "matchmaking",
-      message: "Ally helps you settle in and find company — it isn't a dating or matrimony service.",
+      message: "Ally helps you settle in and find company - it isn't a dating or matrimony service.",
     };
   }
   if (DETAILS_PROBE.some((w) => t.includes(w))) {
@@ -1327,7 +1327,7 @@ export function idUploadRejection(file: { type: string; size: number }): string 
 }
 
 /** The name as it is printed on an ID, checked the way the file is checked:
-    letters, spaces, dots and hyphens only — the shapes names have on a
+    letters, spaces, dots and hyphens only - the shapes names have on a
     document. Rejections are in the screen's own voice. */
 export function nameOnIdProblem(name: string): string | null {
   const t = name.trim();
@@ -1338,12 +1338,12 @@ export function nameOnIdProblem(name: string): string | null {
 }
 
 /** A date of birth as the ID prints it: a real date, and the person must be
-    18 — Ally is an adults-only service. The band is what the profile keeps;
+    18 - Ally is an adults-only service. The band is what the profile keeps;
     the exact date never leaves the verification check. */
 export function ageBandFromDob(dob: string): "18_24" | "25_34" | "35_44" | "45_plus" | null {
   const d = new Date(`${dob}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return null;
-  /* Age in years, as of today, UTC — a fixed rule with no clock of its own
+  /* Age in years, as of today, UTC - a fixed rule with no clock of its own
      beyond the date the check runs on. */
   const now = new Date();
   let age = now.getUTCFullYear() - d.getUTCFullYear();

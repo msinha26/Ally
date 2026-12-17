@@ -1,4 +1,4 @@
-/* S10 — Locals map (Journeys 3, 4, 9)
+/* S10 - Locals map (Journeys 3, 4, 9)
 
    The map is never a tab. It only ever shows the people notified for ONE
    request, which is why this route always carries a request id: Ally has no
@@ -64,7 +64,7 @@ export default async function PeoplePage({
   const notified = notifiedFor(req.id);
   /* Every local notified for this question (company create-chat, ask-locals
      from a pick, housing ask-local) gets an email with Ally's AI summary of
-     the question and a link to reply — once per local per question. */
+     the question and a link to reply - once per local per question. */
   emailNotifiedLocals(req.id);
 
   /* The person may start chats with MORE THAN ONE helper for this question.
@@ -214,8 +214,8 @@ export default async function PeoplePage({
         </Link>
       </div>
 
-      {/* The people who were filtered out are recorded in the store — every
-          rejection with its reason, which the behaviour tests assert — but
+      {/* The people who were filtered out are recorded in the store - every
+          rejection with its reason, which the behaviour tests assert - but
           they are NEVER shown to the person: naming who else exists and why
           they were excluded explains the rules at the cost of the people
           named. The map shows who IS here.

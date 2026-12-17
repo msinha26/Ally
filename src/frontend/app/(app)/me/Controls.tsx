@@ -95,9 +95,9 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
 }
 
 /** Open to being a helper, as one small yes/no toggle. Once they say yes,
-    two rows say what kind of helping: one row for company — a checkbox
+    two rows say what kind of helping: one row for company - a checkbox
     with WHO beside it (men / women, men only, women only), never three
-    separate rows — and one row for responding to questions. Checking
+    separate rows - and one row for responding to questions. Checking
     neither is the same as saying no. The weekly cap is never asked here:
     a first yes starts at the default cap, a returning yes keeps what the
     person last chose, and no stops instantly. Stopped rows survive, so
@@ -112,7 +112,7 @@ export function HelperToggle({
 }) {
   const [on, setOn] = useState(!stopped);
   /* Which kind boxes are checked, derived from the role the person last
-     chose — the role is the only stored shape, so a returning yes shows
+     chose - the role is the only stored shape, so a returning yes shows
      what they actually had. */
   const [company, setCompany] = useState(role === "company" || role === "both");
   const [questions, setQuestions] = useState(role === "answer" || role === "both");
@@ -145,7 +145,7 @@ export function HelperToggle({
         <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
           <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>What are you open to?</legend>
 
-          {/* ONE row for company, with the "who" beside the checkbox —
+          {/* ONE row for company, with the "who" beside the checkbox -
               men / women, men only, women only are choices, not rows. */}
           <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
             {/* PM 2026-12-17: the men / women dropdown sits to the LEFT of

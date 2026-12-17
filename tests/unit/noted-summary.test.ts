@@ -28,7 +28,7 @@ const HERS = {
   food_drink: "health drink person. I drink carrot juice, amla juice etc.",
   passion: "sketching, painting, stitching",
   absolute_nos: "people who are cunning",
-  meeting_people: "Extrovert — but initially I come across as introvert",
+  meeting_people: "Extrovert - but initially I come across as introvert",
   open_to_meet: "Yes, preferably women",
   hopes: "sort out everything and settle comfortably",
 };

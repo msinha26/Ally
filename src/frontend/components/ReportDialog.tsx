@@ -47,7 +47,7 @@ export function ReportDialog({
     const tooBig = files.find((f) => f.size > REPORT_MAX_SHOT_BYTES);
     const notImage = files.find((f) => !f.type.startsWith("image/"));
     if (tooBig) {
-      setShotError(`Each screenshot must be at most ${mb(REPORT_MAX_SHOT_BYTES)} — ${tooBig.name} is ${mb(tooBig.size)}.`);
+      setShotError(`Each screenshot must be at most ${mb(REPORT_MAX_SHOT_BYTES)} - ${tooBig.name} is ${mb(tooBig.size)}.`);
       setShotNames([]);
       e.target.value = "";
       return;

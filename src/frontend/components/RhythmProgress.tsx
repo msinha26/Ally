@@ -1,7 +1,7 @@
 /* The rhythm, day by day (item 41).
 
    Date and weekday along the axis, done against missed, and only rhythm
-   slots — the settle-in plan has its own progress bar and does not belong
+   slots - the settle-in plan has its own progress bar and does not belong
    here. Today plus the six days before it; the arrows page back a week at a
    time.
 
@@ -154,7 +154,7 @@ export function RhythmProgress({
 
       <span className="muted" style={{ fontSize: 12, lineHeight: 1.5 }}>
         After a slot&apos;s end time passes, Ally emails you one &ldquo;did you make it?&rdquo;
-        — answer it and the day counts as done or missed here. A day you leave unanswered counts
+        - answer it and the day counts as done or missed here. A day you leave unanswered counts
         as neither kept nor missed.
       </span>
     </div>

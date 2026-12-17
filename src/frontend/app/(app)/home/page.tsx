@@ -1,4 +1,4 @@
-/* S7 — Home, and S3 — Home before onboarding (Journeys 2, 5, 6, 14)
+/* S7 - Home, and S3 - Home before onboarding (Journeys 2, 5, 6, 14)
 
    LAYOUT
 
@@ -60,7 +60,7 @@ export default async function HomePage({
      its page render concurrently, so the page must not read the store before
      it has said who it is reading for. */
   await requireUser();
-  /* The city's areas, fetched at run time — this also warms the lookup
+  /* The city's areas, fetched at run time - this also warms the lookup
      every later line on this page does. */
   await areas.getAreas();
   const { location } = await searchParams;
@@ -82,9 +82,7 @@ export default async function HomePage({
      home_area multi-select answer), shown on Home as their own fact -
      distinct from the curation dropdown, which only picks where to
      curate for right now (2026-12-15). "Not sure yet" is not an area. */
-  const onboardingAreas = (onboardingAnswersOf(me.id).home_area?.value ?? "")
-    .split(" | ").map((x) => x.trim())
-    .filter((x) => x && x !== "Not sure yet");
+  /* onboardingAreas was only used for the removed "staying in ..." line. */
 
   const requests = myRequests().filter(
     /* One definition of "this is Home's own list", in the store. */
@@ -95,7 +93,7 @@ export default async function HomePage({
   /* A question that already has a conversation does not need "see who was
      asked" again: the person has talked to somebody, so the question's
      destination is that conversation, not the list of who was notified.
-     The map is the deciding structure — a requestId with a thread in it
+     The map is the deciding structure - a requestId with a thread in it
      goes to the chat, everything else behaves as before. */
   const chatByRequest = new Map<string, string>();
   for (const t of myThreads()) {
@@ -190,15 +188,9 @@ export default async function HomePage({
                 cityName={cityName}
               />
             </span>
-            {/* The onboarding journey's own area choice, displayed as its
-                own fact - NOT the dropdown's curation pick. The dropdown
-                answers "where should Ally look now"; this says where the
-                person said they are staying. */}
-            {onboardingAreas.length > 0 && (
-              <span className="muted" style={{ fontSize: 12, paddingTop: 9 }}>
-                staying in {onboardingAreas.join(", ")}
-              </span>
-            )}
+            {/* PM 2026-12-17: the "staying in Krishna Lanka, Kuragallu,
+                Mandadam, Nulakapeta" line is REMOVED from this position on
+                the Home screen. */}
           </div>
 
           {/* PM 2026-12-08, verbatim: "remove ask locals from this
@@ -475,7 +467,7 @@ export default async function HomePage({
                             {r.name}
                             {beyond && (
                               <span className="muted" style={{ fontSize: 12.5 }}>
-                                {" "}— further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
+                                {" "}- further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
                               </span>
                             )}
                           </span>
@@ -523,7 +515,7 @@ export default async function HomePage({
                   flexWrap: "wrap", fontSize: 12.5,
                 }}
               >
-                <span className="muted">Also try housing websites —</span>
+                <span className="muted">Also try housing websites -</span>
                 {rules.HOUSING_SITES.map((site, i) => (
                   <span key={site.url} style={{ display: "inline-flex", gap: 8 }}>
                     {i > 0 && <span className="muted" aria-hidden="true">·</span>}

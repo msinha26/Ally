@@ -2,7 +2,7 @@
 
 /* The home-page chatbot, in the rail where the history list used to be.
    Collapsed it is a single chat icon; opened it is a vertical chat. The
-   person can cross it out (✕) to end the session — until then it stays.
+   person can cross it out (✕) to end the session - until then it stays.
    Text only: no images or multimedia. Every exchange is also a question in
    the Chats tab. */
 
@@ -137,7 +137,7 @@ export function HomeChatbot({
           <button
             type="submit"
             aria-label="Close the chat"
-            title="Close — this ends the session"
+            title="Close - this ends the session"
             style={{
               border: "none", background: "none", cursor: "pointer", fontSize: 16,
               color: "var(--ink-muted)", minWidth: 34, minHeight: 34,
@@ -153,7 +153,7 @@ export function HomeChatbot({
       <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
         {messages.length === 0 && (
           <span className="muted" style={{ fontSize: 13 }}>
-            Ask anything about {city} — areas, cafés, errands. Answers come from today&apos;s public data, with the source linked.
+            Ask anything about {city} - areas, cafés, errands. Answers come from today&apos;s public data, with the source linked.
           </span>
         )}
         {messages.map((m) => (

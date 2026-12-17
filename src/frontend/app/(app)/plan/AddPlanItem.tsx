@@ -11,9 +11,9 @@
  * it. Collapsed to one control now, and opened on a click.
  *
  * ON THE "show it before" DROPDOWN: the PM is right that it does not
- * scale — "if there are 10 lines, 10 items, and if the user wants to
+ * scale - "if there are 10 lines, 10 items, and if the user wants to
  * place it at the 9th or the 6th spot, how would the user be able to do
- * it?" — and asked for drag and drop instead, to be picked up later. It
+ * it?" - and asked for drag and drop instead, to be picked up later. It
  * is kept until then, because with it removed and nothing in its place
  * there would be no way to position an item at all; a list that can only
  * append is worse than a clumsy chooser.

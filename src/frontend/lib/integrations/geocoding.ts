@@ -1,4 +1,4 @@
-/* Google Geocoding — "find my location".
+/* Google Geocoding - "find my location".
 
    The browser supplies a point once, on a tap (R-08). It is reverse-geocoded
    to a NEIGHBOURHOOD and the point is then dropped. The return type carries
@@ -10,7 +10,7 @@
 
    Either way, NEAREST IS NOT NEAR. A point outside the city resolves to
    nothing and the caller is told, rather than being handed the closest
-   Bengaluru centroid 800 km away — see lib/map.ts areaForPosition. */
+   Bengaluru centroid 800 km away - see lib/map.ts areaForPosition. */
 
 import * as areas from "../areas.ts";
 import { areaForPosition } from "../map.ts";
@@ -21,14 +21,14 @@ import type { GeocodingClient } from "./types.ts";
  * Finds the Ally area named anywhere in a Geocoding response.
  *
  * Google orders components most-specific first, so for a point in Koramangala
- * the first component of the first result is "4th Block" — the sublocality
- * level 2 — and "Koramangala" sits one further in. Reading
+ * the first component of the first result is "4th Block" - the sublocality
+ * level 2 - and "Koramangala" sits one further in. Reading
  * `results[0].address_components[0]` therefore misses every area Ally knows,
  * silently, and falls back to the nearest centroid as if the call had failed.
  *
  * So: scan every component of every result, and take the first that names an
  * area Ally actually covers. Returns null when none do, which is a real
- * answer — an area Ally does not cover is not one it can answer for.
+ * answer - an area Ally does not cover is not one it can answer for.
  */
 export function matchAreaName(body: unknown): string | null {
   const results = (body as { results?: Array<{ address_components?: Array<{ long_name?: string }> }> })?.results ?? [];
@@ -44,7 +44,7 @@ export function matchAreaName(body: unknown): string | null {
 
 /* PM rule 2026-12-03 ("Find my location must work"): every client resolves
    a point against the city's RUNTIME areas (live list, real centroids,
-   CITY_RADIUS_M boundary) — with a key, Google's own answer is preferred
+   CITY_RADIUS_M boundary) - with a key, Google's own answer is preferred
    and the nearest runtime area is the fallback; without one, the nearest
    runtime area IS the answer, because the runtime list is real data, not
    a seed. */
@@ -180,7 +180,7 @@ function live(key: string): GeocodingClient {
       /* Matched against Ally's own areas across every component Google
          returns. Google's named area wins when Ally covers it; when
          Google names nothing Ally knows, the nearest runtime area
-         resolves the point honestly — real areas, real centroids,
+         resolves the point honestly - real areas, real centroids,
          never a seed. */
       const name = matchAreaName(await res.json());
       const a = name ? areas.areaByName(name) : undefined;

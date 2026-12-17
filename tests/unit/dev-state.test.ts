@@ -5,7 +5,7 @@
  *
  * Measured before changing anything: the same account and password gave
  * login 303 -> /home 200 before a restart, and error=mismatch -> /home 307
- * after one. Nothing was wrong with the login flow — the ACCOUNT was gone.
+ * after one. Nothing was wrong with the login flow - the ACCOUNT was gone.
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ describe("the dev store snapshot", () => {
     assert.match(STORE, /startDevStateSnapshots\(\(\) => g\.__allyState\)/);
   });
 
-  test("DISABLED in production — the real server owns Postgres", () => {
+  test("DISABLED in production - the real server owns Postgres", () => {
     assert.match(DEV, /process\.env\.NODE_ENV !== "production"/);
   });
 
@@ -65,13 +65,13 @@ describe("the dev store snapshot", () => {
     assert.match(DEV, /timer\.unref\?\.\(\)/);
   });
 
-  test("it is gitignored — it holds real sign-ups and password hashes", () => {
+  test("it is gitignored - it holds real sign-ups and password hashes", () => {
     const ignore = readFileSync(join(import.meta.dirname, "..", "..", ".gitignore"), "utf8");
     assert.match(ignore, /^\.ally-dev-state\.json$/m);
     assert.match(ignore, /^\.ally-dev-state\.json\.tmp$/m);
   });
 
-  test("it stores HASHES, never a password — the module says so", () => {
+  test("it stores HASHES, never a password - the module says so", () => {
     /* The sentence wraps in the source. */
     assert.match(DEV, /scrypt password HASHES, never a\s+\*?\s*password/);
   });

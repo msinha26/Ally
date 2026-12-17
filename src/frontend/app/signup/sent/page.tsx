@@ -1,4 +1,4 @@
-/* Sign-up, step 2 — check your email (item 1).
+/* Sign-up, step 2 - check your email (item 1).
 
    No session exists yet. Confirming the address is what proves it, so this
    screen is a dead end until the person opens the link. */

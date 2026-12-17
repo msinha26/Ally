@@ -1,4 +1,4 @@
-/* S19 — Your impact, for helpers (Journeys 12, 14, R-32)
+/* S19 - Your impact, for helpers (Journeys 12, 14, R-32)
 
    Totals only. No report reveals any individual newcomer, which is the whole
    done-when of R-32.

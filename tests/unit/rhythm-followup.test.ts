@@ -58,7 +58,7 @@ describe("the follow-up email goes out after the slot's end time, once per occur
     asNewcomer();
     const email = store.currentUser().email;
     const today = new Date();
-    /* ends at 23:59 today — still running */
+    /* ends at 23:59 today - still running */
     store.addSlot({ placeId: null, title: "Gardening", weekday: today.getDay(), startTime: "22:00", endTime: "23:59" });
     ensureRhythmFollowupEmails();
     assert.equal(followupsFor(email).length, 0, "nothing while the slot is still ahead");

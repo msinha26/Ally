@@ -1,6 +1,6 @@
 "use client";
 
-/* S4 — Onboarding (Journey 1 step 8). S5 follows at /onboarding/review.
+/* S4 - Onboarding (Journey 1 step 8). S5 follows at /onboarding/review.
 
    The catalogue and the branching live in lib/onboarding.ts, the AI
    review's response shape and storage hygiene in lib/clarify.ts, so they
@@ -44,7 +44,7 @@ const placeCityOf = (v: string): string | null =>
 
 /* The state → city cascade (PM request 2026-12-03): the state is picked
    first, then only that state's cities are offered. What the caller's
-   `value` holds is the CITY, exactly as the question always stored it —
+   `value` holds is the CITY, exactly as the question always stored it -
    the state is a way to reach the city, never a second answer. The state
    derives from the value when one is already stored, so coming back to
    the question rehydrates the cascade. */
@@ -56,7 +56,7 @@ function StateCityPicker({ value, onValue, state, onState }: {
   /* PM rule 2026-12-04 ("When a state is selected, all the cities in the
      state must be displayed"): the city options are the state's LIVE
      cities (OSM first, Google second, via GET /api/cities), not the
-     registry's shortlist — West Bengal is more than Kolkata. The registry's
+     registry's shortlist - West Bengal is more than Kolkata. The registry's
      own names are merged in first server-side, so a checked city keeps its
      curated position. Until the fetch lands the honest state is a named,
      disabled control, never a dropdown that opens to a shortlist as if it
@@ -124,7 +124,7 @@ function StateCityPicker({ value, onValue, state, onState }: {
           <select
             className="select"
             /* While the state's cities are being fetched the control is
-               named and disabled — never a dropdown that pretends. */
+               named and disabled - never a dropdown that pretends. */
             disabled={loading || nothingLoaded}
             value={citiesHere.includes(value) ? value : ""}
             onChange={(e) => onValue(e.target.value)}
@@ -199,7 +199,7 @@ export default function OnboardingPage() {
      here so a shorter flow is legible, never mysterious. */
   /* The deep-dive follow-up owed by the answer just given, if any: the
      question card is replaced by one targeted question about the gap, and
-     it is never chained — a reply is not itself followed up. */
+     it is never chained - a reply is not itself followed up. */
   const [followUp, setFollowUp] = useState<{ key: string; fu: FollowUp } | null>(null);
   /* PM report 2026-12-07, verbatim: "The answer user provided didn't
      actually answer the qustion. Yet when save was pressed, the answer was
@@ -317,7 +317,7 @@ export default function OnboardingPage() {
      questions are the ACTIVE city's LIVE areas, fetched once the city
      is known. The old chips were a hard-coded Bengaluru list shown in
      every city. Until the fetch lands (or if it fails) the honest state
-     is no chips, just the typed box — never a demo list presented as
+     is no chips, just the typed box - never a demo list presented as
      real. */
   const [runtimeAreas, setRuntimeAreas] = useState<string[] | null>(null);
   useEffect(() => {
@@ -417,13 +417,13 @@ export default function OnboardingPage() {
      DECIDING WHICH QUESTION TO SHOW TO THE USER" - no branch rule decides
      which question shows; every question applies to everyone) MINUS the
      questions the AI review skipped. A question named as skipped
-     must actually disappear from the flow — the "Ally won't ask you
+     must actually disappear from the flow - the "Ally won't ask you
      these" notice names them, so asking one right after that notice is
      a broken promise (the live defect of 2026-12-03: the notice listed
      "Which languages do you speak?" and the very next screen asked it). */
   /* A question asked alongside another (moved_from asks the destination
      city on its own screen, PM request 2026-12-03) never gets a screen
-     of its own while its host is in the flow — but the moment the host
+     of its own while its host is in the flow - but the moment the host
      leaves the flow (a settled local, or a move the reading covered),
      the paired question takes its own screen back, so it is never lost
      and never asked twice. */
@@ -681,7 +681,7 @@ export default function OnboardingPage() {
   /* The question riding this screen, if there is one and it still needs
      an answer: the destination city on the move-from screen. Already
      answered (the reading pinned it, say) or skipped by the reading, it
-     is neither shown nor required — but it is only ever skipped by a
+     is neither shown nor required - but it is only ever skipped by a
      rule, never silently dropped. */
   const pairKey =
     q.asksAlongside && answers[q.asksAlongside] === undefined && !skipped[q.asksAlongside]
@@ -720,8 +720,8 @@ export default function OnboardingPage() {
      follow-up or a skip (PM rule 2026-12-04: "REMOVE DETERMINISTIC LAYER
      DURING ONBOARDING. NO DETERMINISTIC RULES SHOULD BE FLLOWED IN
      ANALYSING CUSTOMER INPUT. NO DETERMINISTIC RULE SHOYLD BE FOLLOWED IN
-     SUGGESTING NEXT OR LATER QUESTIONS"). When the call cannot answer —
-     no key, a timeout, a failure — the answer is stored exactly as
+     SUGGESTING NEXT OR LATER QUESTIONS"). When the call cannot answer -
+     no key, a timeout, a failure - the answer is stored exactly as
      written: nothing is pinned, no follow-up surfaces, no question is
      skipped. There is no deterministic stand-in. */
   async function clarifyAnswer(
@@ -896,12 +896,12 @@ export default function OnboardingPage() {
        later - long enough for a character or two to land in the next
        question's answer, since `draft` is shared by all of them. */
     guidedRun.current += 1;
-    /* The detail either merges into the answer (" — ") or, when the
+    /* The detail either merges into the answer (" - ") or, when the
        question names a detailKey (occupation's exact-work detail is the
        profession field), is stored under that key and the answer stays
        plain. */
     const stored = value !== null && needsDetail
-      ? q.detailKey ? value : `${value} — ${detail.trim()}`
+      ? q.detailKey ? value : `${value} - ${detail.trim()}`
       : value;
 
     const nextAnswers: Answers = { ...answers };
@@ -924,7 +924,7 @@ export default function OnboardingPage() {
       }
     }
     /* The paired question (the destination city on this screen) is
-       stored with the same press of Next — one screen, two answers. */
+       stored with the same press of Next - one screen, two answers. */
     if (pairKey && side.trim() !== "") {
       nextAnswers[pairKey] = side.trim();
       nextSkipped[pairKey] = false;
@@ -1011,7 +1011,7 @@ export default function OnboardingPage() {
          (validated against the upcoming list and never a mandatory one,
          server-side). Skipped silently (PM request 2026-12-03): the flow
          is simply shorter. PM rule 2026-12-04: only the review ever
-         names a skip — no keyword rule does. */
+         names a skip - no keyword rule does. */
       /* A SKIP IS ONLY HONOURED WHEN THE ANSWER IS ACTUALLY THERE.
          PM report 2026-12-14: the profile's "Ally still doesn't know"
          listed seven questions the person was never asked - the stay
@@ -1071,7 +1071,7 @@ export default function OnboardingPage() {
         setHeldOnce((h) => ({ ...h, [q.key]: true }));
         setRetry(
           r.followUp?.prompt
-            ?? "That didn't quite answer the question — could you say a bit more?",
+            ?? "That didn't quite answer the question - could you say a bit more?",
         );
         return;
       }
@@ -1080,7 +1080,7 @@ export default function OnboardingPage() {
          saw, it is asked before the flow moves on. Next with the box
          empty moves on without saving (the old Skip, gone with the
          button itself, PM rule 2026-12-09), and the follow-up is only
-         ever written by the review — no deterministic stand-in (PM
+         ever written by the review - no deterministic stand-in (PM
          rule 2026-12-04). */
       if (r.followUp) {
         const fu: FollowUp = r.followUp;
@@ -1117,8 +1117,8 @@ export default function OnboardingPage() {
      remove several later questions, so the old list is the wrong thing to
      count. */
   function advance(nextAnswers: Answers, nextSkipped: Record<string, boolean>, fromKey: string) {
-    /* Same two rules as the rendered flow — the branch rules AND the
-       skips — so "next question" always means the next question the
+    /* Same two rules as the rendered flow - the branch rules AND the
+       skips - so "next question" always means the next question the
        person will actually see. The skips are PASSED IN, not read from
        state: a setSkipped in the same tick has not landed yet, and a
        just-named skip that does not steer the flow is how a question
@@ -1186,7 +1186,7 @@ export default function OnboardingPage() {
 
 /* Saving the follow-up: the reply is appended to the answer it
     deep-dives (so the profile stays the person's own words), read by the
-    same AI review (never a deterministic read — PM rule 2026-12-04:
+    same AI review (never a deterministic read - PM rule 2026-12-04:
     "NO DETERMINISTIC RULES SHOULD BE FLLOWED IN ANALYSING CUSTOMER
     INPUT"), and the flow continues. When the review cannot answer, the
     reply is still stored as written; nothing else is pinned. Skipping
@@ -1213,7 +1213,7 @@ export default function OnboardingPage() {
         setHeldOnce((h) => ({ ...h, [entry.key]: true }));
         setRetry(
           r.followUp?.prompt
-            ?? "That didn't quite answer it — could you give it another go?",
+            ?? "That didn't quite answer it - could you give it another go?",
         );
         return;
       }
@@ -1277,7 +1277,7 @@ export default function OnboardingPage() {
               <span style={{ display: "block", marginTop: 4 }}>
                 If you&apos;re finding this hard to handle, Tele-MANAS (India&apos;s mental health
                 helpline) is a free call: 14416. For an emergency: 112. Ally is here whenever
-                you&apos;re ready to carry on — nothing is being timed.
+                you&apos;re ready to carry on - nothing is being timed.
               </span>
             </div>
           )}
@@ -1504,14 +1504,14 @@ export default function OnboardingPage() {
                     const v = e.target.value;
                     setDraft(q.type === "money" ? v.replace(/[^0-9]/g, "") : v);
                   }}
-                  aria-label={q.type === "money" ? `${prompt} — in rupees` : prompt}
+                  aria-label={q.type === "money" ? `${prompt} - in rupees` : prompt}
                   style={q.type === "money" ? { paddingLeft: 26 } : undefined}
                 />
               </span>
             )}
 
             {/* A Profile field such as native place: two dropdowns, not a
-                text box — the state first, then the cities of that state.
+                text box - the state first, then the cities of that state.
                 The stored value is one shape, "City, State", exactly what
                 the validated list keeps, so the Profile row and matching
                 read one spelling. While only the state is picked, the
@@ -1562,7 +1562,7 @@ export default function OnboardingPage() {
                   className="input"
                   value={placeStateOf(current) || ""}
                   onChange={(e) => setDraft(e.target.value)}
-                  aria-label={`${prompt} — state or union territory`}
+                  aria-label={`${prompt} - state or union territory`}
                 >
                   {/* PM 2026-12-14: "the dropdown must indicate state and
                       uniion terrority just the way it displayed in the
@@ -1589,7 +1589,7 @@ export default function OnboardingPage() {
                     className="input"
                     value={placeCityOf(current) || ""}
                     onChange={(e) => setDraft(e.target.value ? `${e.target.value}, ${placeStateOf(current) ?? ""}` : (placeStateOf(current) ?? ""))}
-                    aria-label={`${prompt} — city`}
+                    aria-label={`${prompt} - city`}
                   >
                     <option value="">Select a city in {placeStateOf(current)}</option>
                     {citiesInState(placeStateOf(current)!).map((c) => (
@@ -1780,7 +1780,7 @@ export default function OnboardingPage() {
             )}
 
             {/* A state → city cascade: the state first, then only that
-                state's cities — never a flat list that cannot scale
+                state's cities - never a flat list that cannot scale
                 (PM request 2026-12-03). */}
             {q.type === "state-city" && (
               <StateCityPicker
@@ -1873,7 +1873,7 @@ export default function OnboardingPage() {
             )}
 
             {/* Multi-select: tap as many as fit. Tapping one does not turn
-                another off — a person is more than one label. */}
+                another off - a person is more than one label. */}
             {/* PM rule 2026-12-09, verbatim: "WHAT AREAS ARE YOU PLANNING
                 TO SAY AT SHOULD BE A MULTISELECT OPTION ALLOWING USER TO
                 SELECT MAX 5 AREAS". The home-area question is a
@@ -1964,7 +1964,7 @@ export default function OnboardingPage() {
                   {[...new Set([...ownAreas, ...multiNow])]
                     .filter((v) => v && v !== "Not sure yet" && !(runtimeAreas ?? []).includes(v))
                     .map((v) => (
-                      <option key={v} value={v}>{v} — your own</option>
+                      <option key={v} value={v}>{v} - your own</option>
                     ))}
                 </select>
                 <span className="muted" style={{ fontSize: 12 }}>
@@ -2048,7 +2048,7 @@ export default function OnboardingPage() {
                 )}
                 {/* On a question whose options are starting points rather
                     than a contract (looking for, eating preferences,
-                    languages), the person's own words go beside the chips —
+                    languages), the person's own words go beside the chips -
                     typed in, added to the same selection, kept verbatim. */}
                 {q.allowCustom && (
                   <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 4 }}>

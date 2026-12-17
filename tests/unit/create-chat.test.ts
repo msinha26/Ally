@@ -165,7 +165,7 @@ describe("the AI-summary agree step before the map", () => {
     assert.equal(store.chatDraft(), null, "draft consumed");
   });
 
-  test("disagree drops the draft — nothing is sent", async () => {
+  test("disagree drops the draft - nothing is sent", async () => {
     await setup();
     await store.stageChatDraft("UPSC brainstorm buddy", { gender: "women", tags: ["reading"], areaId: null });
     store.dropChatDraft();
@@ -178,7 +178,7 @@ describe("the AI-summary agree step before the map", () => {
     const page = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats", "new", "page.tsx"), "utf8");
     assert.match(page, /Is this what you&apos;re looking for\?/);
     assert.match(page, /Yes, I agree/);
-    assert.match(page, /No — let me rephrase|No —/);
+    assert.match(page, /No - let me rephrase|No -/);
     assert.match(page, /red pins/);
   });
 });

@@ -1,6 +1,6 @@
 /* PM 2026-12-16: "TEST cannot be summarised to 'A newcomer is looking for a
    balanced, easy-to-navigate city with social and quiet spots to settle
-   comfortably.'" — the AI summary restated a generic persona instead of the
+   comfortably.'" - the AI summary restated a generic persona instead of the
    user's actual entered/spoken question. The prompt now requires restating
    THE USER'S OWN ASK; the city/personality context must never replace it.
 

@@ -8,7 +8,7 @@
  * looking_for, marital_status, stay_length, moved_with, weekdays,
  * free_time, meeting_people, housing, has_place, and the three consent
  * decisions rule 5 treats as explicit. Every one was still preserved as
- * raw text in onboarding_answers, so nothing was ever lost — but none of
+ * raw text in onboarding_answers, so nothing was ever lost - but none of
  * it was queryable, which is what matching and any later report need.
  *
  * This test is the ratchet: add a question to lib/onboarding.ts and it
@@ -132,14 +132,14 @@ describe("every onboarding question has a structured home", () => {
        cannot evidence an explicit yes, so each carries its own timestamp. */
     for (const c of ["open_to_people", "checkin_ok", "helper_role"]) {
       assert.ok(profiles.has(c), `profiles.${c} missing`);
-      assert.ok(profiles.has(`${c}_at`), `profiles.${c}_at missing — a consent needs its moment`);
+      assert.ok(profiles.has(`${c}_at`), `profiles.${c}_at missing - a consent needs its moment`);
     }
   });
 
   test("the move reason is a code the database itself enforces", () => {
     /* The app's union is "job" | "transfer" | "study" | "other". The column
        is an enum of exactly those, so a chip's whole sentence cannot be
-       stored by accident — the defect this replaced. */
+       stored by accident - the defect this replaced. */
     assert.match(SQL, /create type moved_reason_kind as enum \('job', 'transfer', 'study', 'other'\)/);
     assert.match(SQL, /add column if not exists moved_reason moved_reason_kind/);
   });

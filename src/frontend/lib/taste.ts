@@ -1,19 +1,19 @@
 /* ===========================================================================
-   Curation signals — who the person is, and what they have told Ally.
+   Curation signals - who the person is, and what they have told Ally.
 
    Three inputs become one ranked list:
 
      LOCATION     the area they are searching, handled upstream: distance and
                   travel time are measured from it (lib/store.ts buildPicks).
-     PERSONALITY  the profile builder's output — initiative, socialEnergy,
-                  pace — mapped to preferences here.
+     PERSONALITY  the profile builder's output - initiative, socialEnergy,
+                  pace - mapped to preferences here.
      LIKES        the places they liked, plus the lines Ally has learned and
                   they can delete.
 
    TWO RULES SHAPE THIS FILE.
 
    A signal RANKS, it never FILTERS. The only hard filters in the product are
-   the person's absolute nos (R-13) and practical fit — open, affordable,
+   the person's absolute nos (R-13) and practical fit - open, affordable,
    reachable. A place that matches nothing about someone still appears, lower
    down, because the alternative is a product that quietly narrows until it
    only ever offers one kind of thing.
@@ -226,10 +226,11 @@ export function fitFor(
   }
   if (likedLift > 0) {
     score += Math.min(0.2, likedLift);
-    /* Name the signal that actually applied. PM request 2026-12-03:
-       the meta-commentary ("what you told Ally you prefer") is gone;
-       the reason is named from the person's side, not Ally's. */
-    because.push(fromALike ? "like the places you've liked before" : "your preferences");
+    /* Name the signal that actually applied. PM 2026-12-03: the
+       meta-commentary ("what you told Ally you prefer") is gone; PM
+       2026-12-17: the generic "your preferences" line below every
+       recommendation is gone too - only the liked-places signal is named. */
+    if (fromALike) because.push("like the places you've liked before");
   }
 
   /* ---- 3. who they are ----
@@ -256,7 +257,7 @@ export function fitFor(
 
      A CONTINUOUS PENALTY, not a threshold. With live Google data the
      candidate pool is large, and a stepped bonus let a quiet place 17 km and
-     67 minutes away outrank a quiet place 2 km away — every step above the
+     67 minutes away outrank a quiet place 2 km away - every step above the
      top band scored identically, so character decided everything. Nothing
      about a café is worth an hour each way on a rail that says "near me".
 
@@ -297,7 +298,7 @@ export function fitFor(
 }
 
 /**
- * Which KINDS of place to look at when the question names none — the For-you
+ * Which KINDS of place to look at when the question names none - the For-you
  * rail, mostly.
  *
  * This used to be a fixed list of café, park and library for everyone, which

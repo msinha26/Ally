@@ -1,4 +1,4 @@
-/* S16 — Report and My reports (Journeys 11, 15, R-27, R-29)
+/* S16 - Report and My reports (Journeys 11, 15, R-27, R-29)
 
    The "share this conversation" toggle is the most important control on this
    screen. It is explicit, it defaults to OFF, and it gates all moderator

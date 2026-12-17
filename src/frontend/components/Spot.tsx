@@ -6,7 +6,7 @@
  * The landing page's warmth now reaches every screen through the shell
  * (.app in globals.css). What was still cold was the EMPTY STATES: a bare
  * line of grey text is where a product feels least cared for, and it is
- * exactly where a newcomer lands first — no locals have joined their area
+ * exactly where a newcomer lands first - no locals have joined their area
  * yet, no picks fit them yet, no feedback exists yet. Those are the moments
  * Ally is asking for patience, and they should look like the rest of it.
  *
@@ -15,7 +15,7 @@
  * request, and built from the design tokens so a palette change carries
  * them along. Each is ~1 kB.
  *
- * Deliberately small and quiet. An empty state is not a poster — it sits
+ * Deliberately small and quiet. An empty state is not a poster - it sits
  * beside two lines of explanation and must not shout over them.
  *
  * There is no <EmptyState> here on purpose. components/States.tsx already
@@ -50,14 +50,14 @@ function Nothing() {
       <path d="M30 56 l12 -14 h36 l12 14 z" fill="#E0B88C" />
       <rect x="30" y="56" width="60" height="34" rx="4" fill="#D8A878" />
       <rect x="56" y="56" width="8" height="34" fill="#B9884F" opacity="0.7" />
-      {/* the flaps, open — nothing in it yet */}
+      {/* the flaps, open - nothing in it yet */}
       <path d="M30 56 l-9 -13 21 -1z" fill="#CF9F6D" />
       <path d="M90 56 l9 -13 -21 -1z" fill="#CF9F6D" />
     </>
   );
 }
 
-/** A lantern, for "quiet for now" — Ally's own mark for patience. */
+/** A lantern, for "quiet for now" - Ally's own mark for patience. */
 function Quiet() {
   return (
     <>

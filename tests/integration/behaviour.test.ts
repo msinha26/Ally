@@ -80,7 +80,7 @@ async function asSomebody(): Promise<void> {
 /* The seeded conversations went with the seeded newcomer (PM request
    2026-12-03): a thread now exists only because a person started one.
    Any test that needs a conversation opens it exactly the way the app
-   does — ask, match, open — and seeds it with the asker's own first
+   does - ask, match, open - and seeds it with the asker's own first
    message, so the thread is a real one with a real other participant. */
 async function openThread(): Promise<{ threadId: string; helperId: string; askerMessageId: string }> {
   const { request } = await store.createRequest({ questionText: "is 4th Street safe at night?", areaId: "area-kora" });
@@ -91,7 +91,7 @@ async function openThread(): Promise<{ threadId: string; helperId: string; asker
   return { threadId: t.id, helperId, askerMessageId: r.message.id };
 }
 
-/* A newcomer exists only through a real signup (PM request 2026-12-03) —
+/* A newcomer exists only through a real signup (PM request 2026-12-03) -
    the seed has none. The settle-in plan is a newcomer's artefact, so the
    plan tests sign one up rather than lean on a persona that is gone. */
 async function asNewcomer(): Promise<void> {
@@ -895,7 +895,7 @@ describe("open to being a helper is one yes/no toggle (R-33)", () => {
 });
 
 /* ===========================================================================
-   Added 2026-12-02 — auth, roles and screen changes.
+   Added 2026-12-02 - auth, roles and screen changes.
    docs/superpowers/specs/2026-12-02-ally-auth-roles-and-screen-changes-design.md
    =========================================================================== */
 
@@ -971,7 +971,7 @@ describe("the search area is the person's, and it moves the picks (item 5)", () 
     }
   });
 
-  test("an ask from Home uses the dropdown's area — a chosen area is never silently reverted", async () => {
+  test("an ask from Home uses the dropdown's area - a chosen area is never silently reverted", async () => {
     /* The live complaint: Indiranagar picked on Home, the question still
        answered for the home area (HSR). The ask carries no area of its
        own, so it must mean the area the person set, not their home. */
@@ -1592,7 +1592,7 @@ describe("the geocoding client is what resolves a shared position (item 44)", ()
   });
 
   test("a position outside the city says so rather than picking the nearest", async () => {
-    /* This test used to assert the opposite — that a far-off point still
+    /* This test used to assert the opposite - that a far-off point still
        resolved to SOME area. Live data showed what that meant: a Mumbai
        position became "Yelahanka", and Ally would have curated Bengaluru
        for someone 840 km away without a word. */
@@ -1847,7 +1847,7 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.ok(me.languages.some((l) => l.code === "kn" && l.level === "conversational"), "a new language lands at the conversational floor");
     assert.ok(me.languages.some((l) => l.code === "hi"), "an already-known language is kept, never duplicated or downgraded");
     assert.equal(me.basics.areaName, "HSR Layout", "the home area lands");
-    assert.equal(me.basics.anchorName, "Indiranagar", "the office answer lands — it used to be asked and then dropped");
+    assert.equal(me.basics.anchorName, "Indiranagar", "the office answer lands - it used to be asked and then dropped");
     assert.equal(store.currentUser().anchorAreaId, "area-indi");
     assert.equal(store.profile().budgetDefaultMinor, 40000, "spend lands in minor units");
     /* movedReason is typed "job" | "transfer" | "study" | "other" | null.
@@ -1860,16 +1860,16 @@ describe("confirming onboarding writes the Profile (R-04)", () => {
     assert.equal(me.openToPeople, true, "openness lands");
 
     /* Single or married: asked in onboarding, now captured as a Basics row
-       (PM request 2026-12-03) — it used to live only in summary prose. */
+       (PM request 2026-12-03) - it used to live only in summary prose. */
     store.applyOnboardingAnswers({ marital_status: "Single" }, "");
     assert.equal(store.meView().privateAttributes.maritalStatus, "single", "the marital answer lands on the private attribute");
-    /* "Prefer not to say" stores nothing — privacy is a choice, not a value
+    /* "Prefer not to say" stores nothing - privacy is a choice, not a value
        to overwrite with. */
     store.applyOnboardingAnswers({ marital_status: "Prefer not to say" }, "");
     assert.equal(store.meView().privateAttributes.maritalStatus, "single", "prefer-not-to-say never overwrites the stored answer");
 
     /* Any city (PM scope 2026-12-03): the destination-city answer lands on
-       the person, and the areas registry follows — the person's own city
+       the person, and the areas registry follows - the person's own city
        is served, never a typed-in one. */
     store.applyOnboardingAnswers({ city: "Pune" }, "");
     assert.equal(store.currentUser().cityId, "city-pun", "the city answer lands");
@@ -1966,7 +1966,7 @@ describe("the ID verification check reads the name and the date of birth (R-06)"
 
   test("a submission carries the document's name and DOB, and a mismatch is named", () => {
     /* 1980 puts the person in 45_plus, where the profile's own answer
-       (25_34, set here the way onboarding sets it) is not — so BOTH halves
+       (25_34, set here the way onboarding sets it) is not - so BOTH halves
        of the check, name and age, are seen to mismatch. */
     store.applyOnboardingAnswers({ age_band: "25 to 34" } as never, "");
     store.submitVerification(
@@ -1995,7 +1995,7 @@ describe("the ID verification check reads the name and the date of birth (R-06)"
     assert.equal(me.verificationState, "verified");
     /* The document outranks the profile: the name and the age group come
        from the ID, with no second confirmation. The DOB itself never
-       reaches the profile — only the band does. */
+       reaches the profile - only the band does. */
     assert.equal(me.displayName, "Meha A Sinha");
     assert.equal(me.initials, "ME");
     const view = store.meView();
@@ -2037,7 +2037,7 @@ describe("the Profile tab's edit (everything but name and gender)", () => {
     assert.equal(m.basics.areaName, "Koramangala");
     assert.deepEqual(m.absoluteNos, ["malls", "crowded bars"]);
 
-    /* A name or gender is not even an input the function accepts — and a
+    /* A name or gender is not even an input the function accepts - and a
        value outside the city's own lists is ignored, never coerced. */
     store.updateProfileDetails({ homeAreaName: "Narnia" });
     assert.equal(store.meView().basics.areaName, "Koramangala", "a made-up area never lands");

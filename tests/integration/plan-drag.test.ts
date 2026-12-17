@@ -70,7 +70,7 @@ describe("the UI wires the drag", () => {
     assert.match(SECTION, /onDrop=\{drop\}/);
     assert.match(SECTION, /planMoveStepAction/);
     assert.match(SECTION, /e\.dataTransfer\.getData\("text\/plan-step"\)/);
-    assert.match(SECTION, /Nothing here yet — drag an item here/,
+    assert.match(SECTION, /Nothing here yet - drag an item here/,
       "an empty section is still a visible drop target");
   });
 

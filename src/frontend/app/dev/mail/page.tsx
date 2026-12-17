@@ -17,7 +17,7 @@ export const dynamic = "force-dynamic";
 export default function DevMailPage() {
   /* Development only, and enforced rather than asserted. In production this
      route would publish the address of everyone who has signed up, and a live
-     confirmation link for each — rule 4, and an account takeover. */
+     confirmation link for each - rule 4, and an account takeover. */
   if (process.env.NODE_ENV === "production") notFound();
 
   const messages = outbox();

@@ -1,4 +1,4 @@
-/* S9 — Pick details (Journeys 2, 5, 8) */
+/* S9 - Pick details (Journeys 2, 5, 8) */
 
 import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";

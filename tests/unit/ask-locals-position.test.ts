@@ -57,7 +57,7 @@ describe("the ask-locals form and map (PM 2026-12-16)", () => {
     assert.match(gmap, /PIN_BLUE = "#1b3b6f"/);
     assert.match(gmap, /PIN_RED = "#d0312d"/);
     assert.match(gmap, /pin\.you \? PIN_BLUE : PIN_RED/);
-    assert.match(gmap, /pin\.label \? `\$\{pin\.label\} — ` : ""/, "hover title carries the local's name");
+    assert.match(gmap, /pin\.label \? `\$\{pin\.label\} - ` : ""/, "hover title carries the local's name");
   });
 });
 

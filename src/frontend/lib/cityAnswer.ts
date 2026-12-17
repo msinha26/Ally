@@ -7,8 +7,8 @@
 
    A fact question about the settled-in city now goes to Mistral with the
    CHATBOT_ANSWER_PROMPT (city + TODAY'S DATE in the user message) and a
-   strict JSON schema: { answer, sources[] }. The reply is sanitized —
-   https URLs only, strings capped, at most 5 sources — and only then used.
+   strict JSON schema: { answer, sources[] }. The reply is sanitized -
+   https URLs only, strings capped, at most 5 sources - and only then used.
 
    Without a key, on a timeout, a refusal or an off-spec reply, this returns
    null and the caller falls back to the checked-content answer, so the app
@@ -43,7 +43,7 @@ function cleanStr(v: unknown, cap: number): string | null {
     at most 5 sources. An answer with no usable source is still allowed when
     it honestly says it cannot answer (empty sources); an answer with text
     but no sources at all is treated as off-spec only when it does not look
-    like an honest no — the model's own words decide. */
+    like an honest no - the model's own words decide. */
 export function sanitizeCityAnswer(raw: unknown): CityAnswer | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
   const rec = raw as Record<string, unknown>;
@@ -134,7 +134,7 @@ async function callMistral(question: string, cityName: string, today: string): P
 }
 
 /** Answer one city question from the latest credible information, with
-    citations. Null when there is no key or the call fails — the caller's
+    citations. Null when there is no key or the call fails - the caller's
     fallback then answers. */
 export async function answerCityQuestion(
   question: string,

@@ -3,7 +3,7 @@
 /* Which map the screen gets.
 
    The Maps JavaScript API when a browser key is configured, and the existing
-   schematic otherwise — including when the script fails to load, is blocked,
+   schematic otherwise - including when the script fails to load, is blocked,
    or has its referrer refused. The screen works either way, because a map
    provider's bad day must not blank it (PRD 10.6).
 

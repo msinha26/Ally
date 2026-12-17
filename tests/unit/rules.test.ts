@@ -1,4 +1,4 @@
-/* Tests for the fixed rules — docs/specs/fixed-rules.md
+/* Tests for the fixed rules - docs/specs/fixed-rules.md
  *
  * Run: node --test tests/unit/
  *

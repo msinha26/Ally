@@ -1,4 +1,4 @@
-/* S1 — Welcome and sign in (PRD 7.2, Journey 1) */
+/* S1 - Welcome and sign in (PRD 7.2, Journey 1) */
 
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
@@ -112,7 +112,7 @@ export default async function WelcomePage({
             {/* With the OAuth key pair set this is the real flow: the
                 round trip to Google, with Ally never seeing a password.
                 Without it, the stub asks for the address and takes the same
-                path as email — including the confirmation link, which both
+                path as email - including the confirmation link, which both
                 routes send (item 1). */}
             {googleOAuthConfigured() ? (
               <a

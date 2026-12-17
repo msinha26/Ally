@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Google sign-in — the real OAuth 2.0 authorisation-code flow with PKCE
+   Google sign-in - the real OAuth 2.0 authorisation-code flow with PKCE
    (auth-consent-and-authorization.md section 1.1).
 
    LIVE   when GOOGLE_OAUTH_CLIENT_ID and GOOGLE_OAUTH_CLIENT_SECRET are both
@@ -10,8 +10,8 @@
           the key pair is the whole difference, as with lib/integrations/.
 
    This module is deliberately free of next/headers, so it can be tested under
-   plain node (tests/unit/google-oauth.test.ts). The request-bound half — the
-   state cookie and the redirects — lives in the two route handlers.
+   plain node (tests/unit/google-oauth.test.ts). The request-bound half - the
+   state cookie and the redirects - lives in the two route handlers.
 
    The scope is `openid email profile` ONLY. The Calendar scope is a separate
    grant, requested later and only if the person wants a rhythm slot written

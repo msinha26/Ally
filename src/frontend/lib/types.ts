@@ -83,7 +83,7 @@ export interface HelperSettings {
   userId: string;
   role: HelperRole;
   /** Who the helper is company for, asked only when the role includes
-      company, as ONE row with a choice — not three separate rows.
+      company, as ONE row with a choice - not three separate rows.
       Optional: absent means "men / women", the existing behaviour. */
   companyFor?: "any" | "men" | "women";
   areas: string[];
@@ -147,7 +147,7 @@ export interface User {
   /** What the submitted ID says, as typed from the document at upload:
       the name printed on it and the date of birth printed on it. Kept
       until the check decides, then applied or dropped. The exact date of
-      birth is NEVER stored on the profile — only the age band is. */
+      birth is NEVER stored on the profile - only the age band is. */
   idDetails?: { name: string; dob: string } | null;
 }
 
@@ -188,7 +188,7 @@ export interface OutboxMessage {
 /**
  * The Google Calendar grant, per person (rhythm-and-calendar.md 3.3). The
  * refresh token is stored ENCRYPTED (lib/google-calendar.ts, AES-256-GCM
- * under GOOGLE_TOKEN_ENCRYPTION_KEY) — the plaintext never enters this store,
+ * under GOOGLE_TOKEN_ENCRYPTION_KEY) - the plaintext never enters this store,
  * never appears in a cookie or a response, and revoking the connection
  * deletes the row outright.
  */
@@ -240,7 +240,7 @@ export interface Profile {
   /* "Summary at a glance" (profile tab). Each is asked once, in onboarding or
      the first check-in, and shown back verbatim. Undefined means not asked or
      not answered: the screen says "not set yet", never a guess. The current
-     city and the move date are NOT here — they derive from the User (cityId,
+     city and the move date are NOT here - they derive from the User (cityId,
      arrivedOn), which is where they were already recorded. */
   profession?: string;
   movedFrom?: string;
@@ -412,7 +412,7 @@ export interface Pick {
       the Routes API, so the Source popover can say it is an estimate. */
   travelTimeEstimated: boolean;
   /** For an event pick: when it happens. A FACT, so it is substituted here in
-      code and never written into `reason` — the checker refuses digits in a
+      code and never written into `reason` - the checker refuses digits in a
       writer-produced reason (PRD 13.2). */
   startsAt: string | null;
 }
@@ -432,7 +432,7 @@ export interface AllyRequest {
   audience: Audience;
   audienceText: string | null;
   includeBrokers: boolean;
-  /** AI's one-line summary of what the person is looking for — what the
+  /** AI's one-line summary of what the person is looking for - what the
    *  locals' email leads with. Null for Ally's own curation requests. */
   summary?: string | null;
   /** Companion-flow preferences chosen on /chats/new: gender, interest
@@ -506,7 +506,7 @@ export interface Thread {
   participantIds: string[];
   startedAt: string;
   lastUsedAt: string | null;
-  /** "Did this help you?" — the sole gate on Lanterns (R-19). */
+  /** "Did this help you?" - the sole gate on Lanterns (R-19). */
   outcome: { helped: boolean; answeredAt: string } | null;
 }
 
@@ -608,7 +608,7 @@ export interface RhythmSlot {
   id: string;
   userId: string;
   /** When the slot was added. The only honest basis for "how long has this
-      rhythm stood" — arrival is not one. */
+      rhythm stood" - arrival is not one. */
   createdAt: string;
   placeId: string | null;
   title: string;
@@ -627,7 +627,7 @@ export interface RhythmSlot {
  * it. Ally never asks per slot (R-25): there is no notification behind this,
  * only a control on the Rhythm screen for someone who wants to keep score.
  *
- * Absence is absence. An unmarked day is "not marked", never "missed" —
+ * Absence is absence. An unmarked day is "not marked", never "missed" -
  * Ally does not know, and saying otherwise would be stating a fact it has no
  * source for (PRD 8.1).
  */

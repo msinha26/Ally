@@ -1,13 +1,13 @@
-/* S15 — Settings (items 20, 28, 29)
+/* S15 - Settings (items 20, 28, 29)
 
    The CONTROLS, and only the controls: what others see of you, KYC,
    the ways Ally reaches you, check-ins, opening yourself as a helper, and
-   deleting the account. Who you ARE — the story, the summary at a glance,
-   basics, likes — lives on the Profile tab.
+   deleting the account. Who you ARE - the story, the summary at a glance,
+   basics, likes - lives on the Profile tab.
 
    Two things here are the point of it:
 
-     the two outstanding tasks — KYC, and connecting a tool — are
+     the two outstanding tasks - KYC, and connecting a tool - are
      named at the top and highlighted in place, rather than sitting as two
      permanent cards on Home (item 29). The Settings tab carries a dot while
      either is outstanding, so it is visible from every screen.

@@ -3,8 +3,8 @@
 
    external-integrations.md section 4:
 
-     "The map receives only MapPin objects — helperId, areaCentroid, areaName,
-      replied — so even a compromised browser session cannot learn a person's
+     "The map receives only MapPin objects - helperId, areaCentroid, areaName,
+      replied - so even a compromised browser session cannot learn a person's
       location from the map, because the page never had it."
 
    THE TYPE IS THE CONTROL. There is no field on a MapPin for a person's own
@@ -68,7 +68,7 @@ export type MapsMode = "google" | "schematic";
 
 /**
  * Which surface to render. The Maps JavaScript API when a browser key is
- * configured, and the hand-drawn schematic otherwise — the screen works
+ * configured, and the hand-drawn schematic otherwise - the screen works
  * either way, because a missing key must degrade rather than blank the map
  * (PRD 10.6).
  */
@@ -82,7 +82,7 @@ export const MAP_DEFAULT_ZOOM = 13;
 /**
  * Where the back arrow on the locals map goes.
  *
- * Reaching it from Home — "Ask locals instead" — creates a request purely to
+ * Reaching it from Home - "Ask locals instead" - creates a request purely to
  * carry the question, so sending the person "back" to that request's answer
  * screen lands them somewhere they have never been. Back has to mean back.
  *
@@ -92,7 +92,7 @@ export const MAP_DEFAULT_ZOOM = 13;
  */
 export function backFromPeopleMap(from: string | undefined, requestId: string): string {
   /* From the chat list's Create flow, back goes to the (locked) question
-     screen — the person can see what they said, not change it. */
+     screen - the person can see what they said, not change it. */
   if (from === "home") return "/home";
   if (from === "chats") return `/chats/new?req=${requestId}`;
   return `/ask/${requestId}`;
@@ -100,8 +100,8 @@ export function backFromPeopleMap(from: string | undefined, requestId: string): 
 
 /**
  * How far from a known neighbourhood a position can be and still count as
- * "in this city". Generous — Bengaluru is large, and the runtime area
- * list may name areas far from the checked content — but finite.
+ * "in this city". Generous - Bengaluru is large, and the runtime area
+ * list may name areas far from the checked content - but finite.
  */
 export const CITY_RADIUS_M = 40_000;
 
@@ -137,7 +137,7 @@ export function areaForPosition(point: { lat: number; lng: number }): {
  * thing the right pane shows is the person least far away, rather than
  * whoever the list happened to be ordered by.
  *
- * Distances tie by design — everyone in one area shares a centroid — and a
+ * Distances tie by design - everyone in one area shares a centroid - and a
  * tie keeps the earlier index, so it is stable across renders.
  */
 export function nearestPinIndex(

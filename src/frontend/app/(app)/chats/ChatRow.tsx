@@ -2,8 +2,8 @@
 
 /* One row per conversation, collapsed (item 12).
 
-   Every row carries exactly one status — Helped, Didn't help, or Awaiting
-   your answer — and nothing else competes with it. Expanding shows the last
+   Every row carries exactly one status - Helped, Didn't help, or Awaiting
+   your answer - and nothing else competes with it. Expanding shows the last
    message and, while the answer is still outstanding, the question that awards
    a Lantern (R-19).
 

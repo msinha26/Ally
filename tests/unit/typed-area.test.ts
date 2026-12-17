@@ -21,7 +21,7 @@ describe("the typed area is visible", () => {
     /* value={multiNow[0]} with no matching <option> renders blank, so
        the value was held in state the control could not show. */
     assert.match(ONB, /!\(runtimeAreas \?\? \[\]\)\.includes\(v\)/);
-    assert.match(ONB, /\{v\} — your own/);
+    assert.match(ONB, /\{v\} - your own/);
   });
 
   test("Add APPENDS on the multiselect, capped at five (PM 2026-12-09)", () => {

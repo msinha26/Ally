@@ -137,7 +137,7 @@ export function RadiusFinder({
           <strong style={{ fontSize: 14 }}>Nobody within {radiusKm} km yet</strong>
           <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
             {nextAt !== null
-              ? `The nearest person who can answer is about ${nextAt} km away — slide out to ${Math.ceil(nextAt)} km to see them.`
+              ? `The nearest person who can answer is about ${nextAt} km away - slide out to ${Math.ceil(nextAt)} km to see them.`
               : `Ally is new here. Your question is saved, and the moment someone within ${maxKm} km joins and chooses to answer, Ally can ask them.`}
           </span>
         </div>

@@ -69,7 +69,7 @@ export interface PlacesClient {
     degraded: boolean;
   }>;
 
-  /** GET https://places.googleapis.com/v1/places/{placeId} — the costlier tier,
+  /** GET https://places.googleapis.com/v1/places/{placeId} - the costlier tier,
       so it is called on pick details only, never for a list. */
   placeDetails(placeId: string): Promise<PlaceResult | null>;
 }
@@ -80,7 +80,7 @@ export interface GeocodingClient {
   /**
    * GET maps/api/geocode/json?latlng=…&result_type=sublocality
    *
-   * Returns an AREA. The point is used once and dropped — the return type has
+   * Returns an AREA. The point is used once and dropped - the return type has
    * no coordinate in it, which is the control (PRD 10.3, R-08).
    */
   reverseToArea(point: { lat: number; lng: number }): Promise<{

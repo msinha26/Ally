@@ -2,7 +2,7 @@
 
    PM: the day-30/60/90 check-in email goes out on the first preferred day
    ON OR AFTER the checkpoint (weekend pref → Saturday/Sunday; Wednesday
-   pref → next Wednesday). Question emails to LOCALS are not scheduled — they
+   pref → next Wednesday). Question emails to LOCALS are not scheduled - they
    go out the moment a question is posted. The WhatsApp channel checkbox
    stays visible but disabled (not connected yet).
 
@@ -71,7 +71,7 @@ describe("ensureSatisfactionEmails waits for the preferred day", () => {
     store.updateCheckins({ preferredDay: String(other) });
     ensureSatisfactionEmails();
     assert.equal(store.db().outbox.filter((m) => m.subject.startsWith("How is Ally working for you")).length, 0,
-      "day-30 falls today, but the preferred day is tomorrow's weekday — wait");
+      "day-30 falls today, but the preferred day is tomorrow's weekday - wait");
   });
 
   test("pref = today's weekday: sent today", () => {

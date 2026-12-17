@@ -1,4 +1,4 @@
-/* Google Routes — travel time, not just distance.
+/* Google Routes - travel time, not just distance.
 
    PRD 4.3 ranks on travel time from the chosen location. One batched call per
    request, up to 20 destinations. Failure degrades to straight-line distance
@@ -32,7 +32,7 @@ const stub: RoutesClient = {
 
 /* One matrix call per mode. THREE calls per request, not one: the same
     origin and destinations, with only travelMode changing. The Routes API
-    prices per element, so this triples the curation call's cost — accepted,
+    prices per element, so this triples the curation call's cost - accepted,
     because "12 min away" is only useful when it names how. */
 const MODES: Array<{ mode: "WALK" | "TWO_WHEELER" | "DRIVE"; key: keyof TravelSeconds }> = [
   { mode: "WALK", key: "walk" },

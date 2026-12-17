@@ -4,7 +4,7 @@
  *
  * lib/google-oauth.ts is deliberately free of next/headers so it can be
  * tested here under plain node. The two things that cannot be tested without
- * Google — the consent screen and the live token exchange — are covered by
+ * Google - the consent screen and the live token exchange - are covered by
  * injected fetchFn responses and by the linking policy test in auth.test.ts
  * territory (confirmViaGoogle, below).
  */
@@ -76,7 +76,7 @@ describe("the redirect to Google", () => {
     assert.equal(q.get("state"), "st");
     assert.equal(q.get("code_challenge_method"), "S256");
     assert.equal(q.get("prompt"), "select_account");
-    /* The Calendar scope is a separate, later grant — never requested here. */
+    /* The Calendar scope is a separate, later grant - never requested here. */
     assert.ok(!q.get("scope")!.includes("calendar"));
   });
 });

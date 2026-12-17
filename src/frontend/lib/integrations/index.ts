@@ -2,7 +2,7 @@
    The outside APIs curation depends on.
 
    One register, one client per API, one shape in both modes. A key in the
-   environment is the whole difference between the stub and the live call —
+   environment is the whole difference between the stub and the live call -
    see docs/specs/external-integrations.md, which describes each HTTP call and
    is what these clients implement.
 
@@ -45,7 +45,7 @@ export { EVENTS_SOURCE_NAME } from "./events.ts";
 export const CURATION_APIS: CurationApi[] = [
   {
     id: "places.searchNearby",
-    name: "Google Places — Nearby Search",
+    name: "Google Places - Nearby Search",
     host: "places.googleapis.com",
     envKey: "GOOGLE_MAPS_SERVER_KEY",
     supplies: "The candidate places near the area being searched, with rating, review count, price level and opening hours",
@@ -54,16 +54,16 @@ export const CURATION_APIS: CurationApi[] = [
   },
   {
     id: "places.details",
-    name: "Google Places — Place Details",
+    name: "Google Places - Place Details",
     host: "places.googleapis.com",
     envKey: "GOOGLE_MAPS_SERVER_KEY",
-    supplies: "One place in full, including reviews, for the pick-details screen only — the costlier SKU tier",
+    supplies: "One place in full, including reviews, for the pick-details screen only - the costlier SKU tier",
     sourceKind: "google_places",
     degradesTo: "The pick still shows what the list call returned",
   },
   {
     id: "geocoding.reverse",
-    name: "Google Geocoding — reverse to a neighbourhood",
+    name: "Google Geocoding - reverse to a neighbourhood",
     host: "maps.googleapis.com",
     envKey: "GOOGLE_MAPS_SERVER_KEY",
     supplies: "Turns a tapped location into an AREA. The point is used once and dropped (R-08, PRD 10.3)",
@@ -72,7 +72,7 @@ export const CURATION_APIS: CurationApi[] = [
   },
   {
     id: "routes.matrix",
-    name: "Google Routes — Compute Route Matrix",
+    name: "Google Routes - Compute Route Matrix",
     host: "routes.googleapis.com",
     envKey: "GOOGLE_MAPS_SERVER_KEY",
     supplies: "Travel time from the chosen area to each candidate, which is what ranking uses rather than distance alone (PRD 4.3)",
@@ -81,12 +81,12 @@ export const CURATION_APIS: CurationApi[] = [
   },
   {
     id: "events.search",
-    name: "Brave Search — events this week",
+    name: "Brave Search - events this week",
     host: "api.search.brave.com",
     envKey: "BRAVE_SEARCH_API_KEY",
     supplies: "Events in the area for the next 7 days, each with a working booking link on the original site",
     sourceKind: "web_search",
-    degradesTo: "The product runs with places only — the PRD's own documented fallback (PRD 5.7)",
+    degradesTo: "The product runs with places only - the PRD's own documented fallback (PRD 5.7)",
   },
 ];
 

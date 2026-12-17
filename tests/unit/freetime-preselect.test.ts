@@ -46,7 +46,7 @@ describe("the live clarifier prompt prepopulates the free evening screen (v32, P
 
   test("the PM instruction is quoted verbatim in the free_time bullet", () => {
     const body = stripComments(live);
-    assert.match(body, /- free_time: string — her free evening, PREPOPULATED \(v32, PM\s+2026-12-09, verbatim: "User had answered the question in "Tell me\s+about yourself"\.\. Answer must be pre-populated"\)/,
+    assert.match(body, /- free_time: string - her free evening, PREPOPULATED \(v32, PM\s+2026-12-09, verbatim: "User had answered the question in "Tell me\s+about yourself"\.\. Answer must be pre-populated"\)/,
       "quoted verbatim, across the prompt's line wraps, double period kept");
   });
 
@@ -59,8 +59,8 @@ describe("the live clarifier prompt prepopulates the free evening screen (v32, P
   test("the v30 free-text block rule and its weekday and weekend bullets stay in place above it", () => {
     const body = stripComments(live);
     assert.match(body, /plain text box shows EXACTLY the string you return/);
-    assert.match(body, /- weekdays: string — her typical weekday, PREPOPULATED/);
-    assert.match(body, /- weekends: string — her weekends, PREPOPULATED/);
+    assert.match(body, /- weekdays: string - her typical weekday, PREPOPULATED/);
+    assert.match(body, /- weekends: string - her weekends, PREPOPULATED/);
   });
 
   test("an answer about weekends still does not answer free_time", () => {

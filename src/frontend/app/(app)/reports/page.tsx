@@ -2,11 +2,11 @@
 
    Three reports, in the order the request named them:
 
-     1. Helping others, and its impact — totals only, never an individual
+     1. Helping others, and its impact - totals only, never an individual
         newcomer (R-32), with the small-cohort suppression that rule needs.
-     2. Settle-in progress — the plan's progress and the four settled
+     2. Settle-in progress - the plan's progress and the four settled
         questions at days 30, 60 and 90 (R-31).
-     3. Rhythm report — the same figures the Rhythm screen shows inline.
+     3. Rhythm report - the same figures the Rhythm screen shows inline.
 
    Abuse reports are NOT here. They live at /me/reports, reached from the
    Emergency screen and from a chat's Report profile, because filing one is
@@ -58,7 +58,7 @@ export default async function ReportsPage({
       <div className="page-head">
         <div>
           <h1 className="h1">Reports</h1>
-          {/* The city is never asked in onboarding — Ally covers one city —
+          {/* The city is never asked in onboarding - Ally covers one city -
               so the label reads the person's own city record, not a typed-in
               name that would survive the second city by mistake. */}
           <p className="meta" style={{ margin: 0 }}>
@@ -145,7 +145,7 @@ export default async function ReportsPage({
         ) : (
           <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
             Not rated yet. An email goes out at day 30, 60 and 90 after you arrive asking you to rate
-            Ally from 1 to 5 — your latest rating is shown here. (In development the email lands in the{" "}
+            Ally from 1 to 5 - your latest rating is shown here. (In development the email lands in the{" "}
             <Link href="/dev/mail" style={{ fontSize: 13 }}>dev mailbox</Link>.)
           </span>
         )}

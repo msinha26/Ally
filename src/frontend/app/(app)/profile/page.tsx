@@ -1,4 +1,4 @@
-/* Profile — the person's own page.
+/* Profile - the person's own page.
 
    Everything the person has told Ally about themselves, and everything Ally
    has learned, in one place: the header facts (area, verification, Lanterns),
@@ -56,7 +56,7 @@ export default async function ProfilePage({
   const arrived = me.arrivedOn ? new Date(me.arrivedOn) : null;
   const movedHere = arrived
     ? `${MONTHS[arrived.getMonth()]} ${arrived.getFullYear()}`
-    : /* She answered the arrival question — "Not arrived yet" — so
+    : /* She answered the arrival question - "Not arrived yet" - so
          "not set yet" is a lie about her own answer (PM request
          2026-12-03). Her answer is shown as she gave it. */
       m.onboardingAnswers.arrived_on?.value === NOT_ARRIVED_YET
@@ -139,7 +139,7 @@ export default async function ProfilePage({
         <Row label="Passion and hobbies" value={p.passion ?? "not set yet"} />
         <Row label="Goals and aspirations" value={p.goals ?? "not set yet"} />
         <span className="muted" style={{ fontSize: 12 }}>
-          Anything not set yet, Ally asks for in onboarding or a check-in — it is never guessed.
+          Anything not set yet, Ally asks for in onboarding or a check-in - it is never guessed.
         </span>
       </div>
 
@@ -171,7 +171,7 @@ export default async function ProfilePage({
         />
         {/* The PM's rule (2026-12-03): the user's own answers belong in
             Basics. Asked in onboarding, stored on the private attributes,
-            shown here — never guessed, "Prefer not to say" is an answer
+            shown here - never guessed, "Prefer not to say" is an answer
             too. The PUBLIC summary still excludes it by design (R-privacy):
             this row is the person's own view of their own answer. */}
         <Row label="Single or married" value={MARITAL[m.privateAttributes.maritalStatus ?? "undisclosed"]} />
@@ -210,7 +210,7 @@ export default async function ProfilePage({
 
       {/* ---------- sign out ---------- */}
       {/* Signing out is about the person's identity, so it lives on the
-          Profile tab, beside the account itself — not among the controls. */}
+          Profile tab, beside the account itself - not among the controls. */}
       <form action="/logout" method="post">
         <button type="submit" className="btn2" style={{ width: "100%" }}>Sign out</button>
       </form>

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   lib/weather.ts — today's weather for the settled-in city, from a credible
+   lib/weather.ts - today's weather for the settled-in city, from a credible
    public source, with the source link the person can verify against.
 
    Open-Meteo (keyless, public API) by the city's own coordinates. The fetcher
@@ -14,7 +14,7 @@ export interface WeatherNow {
   condition: string;
   rainMm: number | null;
   windKmh: number | null;
-  /** YYYY-MM-DD, the day this reading is for — "latest" means today. */
+  /** YYYY-MM-DD, the day this reading is for - "latest" means today. */
   asOf: string;
   sourceName: string;
   sourceUrl: string;

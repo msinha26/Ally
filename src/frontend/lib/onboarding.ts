@@ -18,7 +18,7 @@
 
    R-03 says "every question skippable". Five are mandatory here: name, new or
    settled, where you moved from, when you arrived, and tell us about yourself.
-   Ally cannot produce one useful suggestion without them — the day count, the
+   Ally cannot produce one useful suggestion without them - the day count, the
    30/60/90 clock, the plan, every distance rule and the whole personalisation
    layer depend on them. This is a PM decision taken after R-03 was written.
    The PRD and docs/specs/onboarding-and-profile.md both need updating to
@@ -35,7 +35,7 @@ export type QType =
   | "area" | "time" | "multi" | "place"
   /* A state → city cascade (PM request 2026-12-03): the state is picked
      first, then the city from that state's. What is STORED is the city
-     name, exactly as before — the state is a way to reach it, not an
+     name, exactly as before - the state is a way to reach it, not an
      answer in itself. */
   | "state-city";
 export type Answers = Record<string, string>;
@@ -61,7 +61,7 @@ export interface Question {
   /** When set, the detail is stored under its own key (occupation's
       exact-work detail is stored as the profession FIELD), so the main
       answer stays plain and the Profile rows keep their own columns.
-      Without it the detail is merged into the answer with " — ". */
+      Without it the detail is merged into the answer with " - ". */
   detailKey?: string;
   /* `appliesWhen` is DELETED (PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER")): no branch rule decided which question
      shows. Every question is in the flow for everyone; only the AI
@@ -70,7 +70,7 @@ export interface Question {
   /** The chips are starting points, and the person's own words go beside
       them: a multi-select question with this flag renders a type-your-own
       box under the chips, and anything typed in joins the selection as it
-      is, verbatim — typed answers always win, exactly as the "looking for"
+      is, verbatim - typed answers always win, exactly as the "looking for"
       question always worked. Only for questions where a real answer can
       honestly fall outside the list: cuisines and preferences, languages.
       Never for questions whose options are a contract the app depends on
@@ -90,7 +90,7 @@ export interface Question {
   /** A hard rule on the answer, in the person's words when it fails. The
       page shows the message and keeps Next disabled until it passes. */
   validate?: (value: string) => string | null;
-  /** The prompt can depend on an earlier answer — the office question is
+  /** The prompt can depend on an earlier answer - the office question is
       worded for a student, a homemaker's spouse, or whoever fits. */
   promptFor?: (a: Answers) => string;
   /** Another question's key asked ON THIS SCREEN, above this question:
@@ -108,18 +108,18 @@ export interface Question {
     ₹ figures with anything else are refused, so what is stored is a number. */
 export const MONEY_RE = /^[1-9]\d{0,6}$/;
 
-export const MONEY_ERROR = "Whole rupees only — numbers, no letters, symbols or decimals.";
+export const MONEY_ERROR = "Whole rupees only - numbers, no letters, symbols or decimals.";
 
 /** Personality types, as a person would describe themselves, each with an
     example of what it looks like. Multi-select: one label never fits. */
 export const PERSONALITY_TYPES = [
-  "Quiet and thoughtful — I need my own space, small groups, real conversations",
-  "Social and outgoing — I make friends anywhere, and crowds give me energy",
-  "Slow to warm up — I watch first, and join in once I'm comfortable",
-  "Introvert with exceptions — I mostly keep to myself, but I do like meeting people",
-  "The planner — I like knowing what's next",
-  "The spontaneous one — I decide on the way there",
-  "The helper — I like being useful to the people around me",
+  "Quiet and thoughtful - I need my own space, small groups, real conversations",
+  "Social and outgoing - I make friends anywhere, and crowds give me energy",
+  "Slow to warm up - I watch first, and join in once I'm comfortable",
+  "Introvert with exceptions - I mostly keep to myself, but I do like meeting people",
+  "The planner - I like knowing what's next",
+  "The spontaneous one - I decide on the way there",
+  "The helper - I like being useful to the people around me",
 ];
 
 /** Eating preferences, multi-select: what someone eats, what they drink,
@@ -142,7 +142,7 @@ export const EATING_PREFERENCES = [
   "Jain food",
 ];
 
-/** The separator for a multi-select answer in storage. Never ", " — an
+/** The separator for a multi-select answer in storage. Never ", " - an
     option may itself contain one. */
 export const MULTI_SEP = " | ";
 
@@ -155,18 +155,18 @@ const isNew = (a: Answers) => a.is_new === IS_NEW_YES;
 
 /* ------------------------------------------------- name and place rules --- */
 
-/** Letters only — no digits, no symbols. Spaces between words are fine,
+/** Letters only - no digits, no symbols. Spaces between words are fine,
     because names are more than one word; a trailing space is not. */
 export const NAME_RE = /^[A-Za-z]+(?:[ ][A-Za-z]+)*$/;
 
-export const NAME_ERROR = "Please enter a valid name — letters only, no numbers or symbols.";
+export const NAME_ERROR = "Please enter a valid name - letters only, no numbers or symbols.";
 
 /** Where people move from: the city and state, picked from a list so the
     name of the place is one Ally can actually validate and show. In the
     shipped product this list is served by the Places API; here it is fixed,
     with the same contract: what is stored is a real place, spelled one way. */
 /** Someone planning a move: they answer onboarding BEFORE the train ride.
- *  The arrival question's "not arrived yet" option — the one answer that
+ *  The arrival question's "not arrived yet" option - the one answer that
  *  must never become a counted-from date. */
 export const NOT_ARRIVED_YET = "Not arrived yet";
 
@@ -589,12 +589,12 @@ export const MOVE_FROM_CITIES: { city: string; state: string }[] = [
   { city: "Silvassa", state: "Dadra and Nagar Haveli and Daman and Diu" },
   { city: "Daman", state: "Dadra and Nagar Haveli and Daman and Diu" },
 ];
-/** "Pune, Maharashtra" — the one stored shape for a place of origin. */
+/** "Pune, Maharashtra" - the one stored shape for a place of origin. */
 export const cityState = (c: { city: string; state: string }) => `${c.city}, ${c.state}`;
 
 export const MOVE_FROM_OPTIONS = MOVE_FROM_CITIES.map(cityState);
 
-/** The states in that list, in the list's order, never twice — the first
+/** The states in that list, in the list's order, never twice - the first
     dropdown of a place question. */
 /* PM report 2026-12-13 (the move-from screen with Manipur chosen and
    exactly one city under it, below the words "Every city and town in
@@ -669,7 +669,7 @@ export const citiesInState = (state: string): string[] => {
   return [...registry, ...extra].sort((a, b) => a.localeCompare(b));
 };
 
-export const MOVE_FROM_ERROR = "Pick your state, then your city — or type your city if it isn't listed.";
+export const MOVE_FROM_ERROR = "Pick your state, then your city - or type your city if it isn't listed.";
 
 /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.49.19 PM"):
    "Remove duplicate state entries". The move-from screen asks the state
@@ -681,8 +681,8 @@ export const MOVED_FROM_ERROR = "Type your city and state. For example: Patna, B
 /** A place of origin is honest when the STATE is real (picked from the
     list, never typed into being) and the city is either from the list
     or the person's own typed words. No fixed list can hold every Indian
-    town — "Chhapra, Bihar" was refused on 2026-12-03 because only the
-    big cities were listed — so the city half accepts what the person
+    town - "Chhapra, Bihar" was refused on 2026-12-03 because only the
+    big cities were listed - so the city half accepts what the person
     says; the state half never does. */
 export const isRealPlace = (v: string): boolean => {
   const t = v.trim();
@@ -704,12 +704,12 @@ export const isRealPlace = (v: string): boolean => {
     a starter into the answer box; whatever it covers, Ally won't ask again.
     The list matches what the Profile tab shows back AND the whole-person
     question set: weekdays, weekends, free time, food, drink, how you meet
-    people, what you want from the city — and who you are: languages,
+    people, what you want from the city - and who you are: languages,
     single or married, what you do, your work, your passions, why you moved,
     what you'd never want suggested, how to address you, meeting people
     through Ally, where you're from, and who's coming with you. The
     chips are what the AI review is told to read for; whatever the answer
-    covers, the review — not a keyword rule — keeps the question from
+    covers, the review - not a keyword rule - keeps the question from
     being asked twice (PM rule 2026-12-04). */
 /* A chip can ask for one topic or, after the 2026-12-03 merge request
     ("PLS KEEP THEM UNIQUE. REMOVE DUPLICATION"), several: `also` names the
@@ -741,7 +741,7 @@ export const ABOUT_YOU_CHIPS: {
   /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
      looked the same to the person answering, because they are the same
      question to them. The chip takes "What I do: I work as a product
-     manager" — one sentence covers the category AND the exact work —
+     manager" - one sentence covers the category AND the exact work -
      and "What I do: I am a homemaker" or "I am not working right now"
      covers the category alone. */
   { key: "occupation", also: ["profession"], label: "What I do", seed: "For work, I (professional, student, homemaker) " },
@@ -794,7 +794,7 @@ export const ABOUT_YOU_CHIPS: {
     seed: "Right now I live in (an area in {city}) ",
     onlyWhen: (a) => !!a.arrived_on && a.arrived_on !== NOT_ARRIVED_YET,
   },
-  /* Where the day happens — a different thing from where they live, and a
+  /* Where the day happens - a different thing from where they live, and a
      question of its own if the chips don't say it. Worded for ANYONE
      (PM request 2026-12-03: "why only college/office? can't anyone be
      not working?"): a homemaker, someone between jobs or retired all
@@ -846,10 +846,10 @@ export const ABOUT_YOU_HELP =
   /* PM 2026-12-14: "there is no chip anymore". The chips were replaced by
      the guided sequence on 2026-12-13 and this line still pointed at
      them - telling a person to tap something that is not on the screen. */
-  "Whatever you'd tell someone you just met. Ally asks one line at a time — " +
+  "Whatever you'd tell someone you just met. Ally asks one line at a time - " +
   "finish each one in your own words, by typing or by speaking. " +
   "Anything you cover here, Ally won't ask again. " +
-  /* PM request 2026-12-04: say why detail is worth the person's time —
+  /* PM request 2026-12-04: say why detail is worth the person's time -
      the richness of this one answer is what personalises everything
      Ally recommends after it. */
   "The more detailed and accurate the information you provide, the better " +
@@ -864,7 +864,7 @@ export const QUESTIONS: Question[] = [
     validate: (v) => (NAME_RE.test(v.trim()) ? null : NAME_ERROR),
   },
 
-  /* The destination city. Any city (PM scope 2026-12-03) — this is the
+  /* The destination city. Any city (PM scope 2026-12-03) - this is the
      question the whole app reads: the areas registry, the map, the prose
      and the company search all take the city from here, never from a
      constant. Someone planning a move answers it before they land.
@@ -912,10 +912,10 @@ export const QUESTIONS: Question[] = [
   {
     key: "city", group: "essential", mandatory: true,
     prompt: "Which city are you setting up in?",
-    help: "Ally curates for this city — its areas, its places, its people. If you haven't moved yet, pick where you're headed. Pick your state first, then your city.",
+    help: "Ally curates for this city - its areas, its places, its people. If you haven't moved yet, pick where you're headed. Pick your state first, then your city.",
     /* A cascade, not a flat list (PM request 2026-12-03): there can be
        many cities, so the state is chosen first and only that state's
-       cities are offered. `options` stays for validation and tests —
+       cities are offered. `options` stays for validation and tests -
        what is stored is still a registry city name. */
     type: "state-city",
     options: CITY_OPTIONS,
@@ -1262,7 +1262,7 @@ export const QUESTIONS: Question[] = [
 
 
   /* --- their move, in the order a person tells it: what brought them,
-         how long they're here, who came with them — and only then where
+         how long they're here, who came with them - and only then where
          their day happens. --- */
   {
     key: "moved_reason", group: "situation",
@@ -1356,7 +1356,7 @@ export const QUESTIONS: Question[] = [
 
   /* --- more of who they are, matching what Profile and Settings store:
          languages, marital status, occupation, the work itself, passion.
-         EACH is skipped if the rich answer covered it — the chips on
+         EACH is skipped if the rich answer covered it - the chips on
          question 3 ask for these by name, and the deterministic read
          (clarify.ts) pins the stored value out of the text. --- */
   {
@@ -1364,7 +1364,7 @@ export const QUESTIONS: Question[] = [
     prompt: "Which languages do you speak? Pick all that fit.",
     type: "multi", options: LANGUAGES,
     allowCustom: true,
-    help: "Pick from the list and type anything else you speak — Ally keeps your words.",
+    help: "Pick from the list and type anything else you speak - Ally keeps your words.",
   },
 
   /* RETIRED question "profession" ("And what exactly do you do?"):
@@ -1372,11 +1372,11 @@ export const QUESTIONS: Question[] = [
      Working professional pick does. The profession FIELD stays (the
      Profile row, the AI review's pinning, behaviour and profileText read
      it), it is asked for by the "What I do" chip's `also` list, and it is
-     filled by this screen's detail — it is no longer a question with a
+     filled by this screen's detail - it is no longer a question with a
      screen of its own. */
   {
     /* The one Profile row onboarding never asked (the 2026-12-03 request):
-       home, before here. A Profile FIELD, so it is picked, not typed — a
+       home, before here. A Profile FIELD, so it is picked, not typed - a
        state dropdown, then a city dropdown from the same validated list
        "Where did you move from?" uses. What is stored is one shape:
        "Lucknow, Uttar Pradesh".
@@ -1426,10 +1426,10 @@ export const QUESTIONS: Question[] = [
 
   {
     key: "food_veg", group: "you",
-    prompt: "Tell us about your eating preferences — pick all that fit.",
+    prompt: "Tell us about your eating preferences - pick all that fit.",
     type: "multi", options: EATING_PREFERENCES,
     allowCustom: true,
-    help: "Anything you eat that isn't here, type it in below — Ally keeps your words.",
+    help: "Anything you eat that isn't here, type it in below - Ally keeps your words.",
   },
 
   {
@@ -1458,7 +1458,7 @@ export const QUESTIONS: Question[] = [
      is RETIRED from the onboarding flow. The ANCHOR survives as a field:
      the Profile's edit screen sets it, and nothing asks for it here (the
      deterministic anchorIn read that pinned a volunteered day-place is
-     gone with the rest of the layer — PM rule 2026-12-04). */
+     gone with the rest of the layer - PM rule 2026-12-04). */
 
   /* --- about you. Nothing a keyword rule reads from question 3 skips
          any of these (PM rule 2026-12-04); only the AI review of the
@@ -1522,7 +1522,7 @@ export const QUESTIONS: Question[] = [
 
   {
     key: "open_to_meet", group: "preferences",
-    prompt: "Are you open to finding company for everyday things — shopping, a coffee, an event?",
+    prompt: "Are you open to finding company for everyday things - shopping, a coffee, an event?",
     help: "Ally only ever introduces people who said yes, and only based on your preference here. This is not a dating app. Your preference is private.",
     type: "choice",
     /* Gender preference ONLY (2026-12-03). Occupation, student status and
@@ -1711,8 +1711,8 @@ export function applicableFor(a: Answers): Question[] {
     applicable questions minus the AI review's skips, minus any question
     another question asks on its own screen (moved_from asks the
     destination city). A paired question returns to its own screen the
-    moment its host leaves the flow — a settled local, or a move the
-    review skipped — so it is never lost and never asked twice. */
+    moment its host leaves the flow - a settled local, or a move the
+    review skipped - so it is never lost and never asked twice. */
 export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Question[] {
   const inFlow = applicableFor(a).filter((x) => !skip[x.key]);
   const pairedAway = new Set(

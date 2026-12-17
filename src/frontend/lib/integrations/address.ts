@@ -1,4 +1,4 @@
-/* Forward geocoding — "can this office or college actually be found?"
+/* Forward geocoding - "can this office or college actually be found?"
  *
  * PM report 2026-12-10, on a complete and valid address being told "That
  * didn't answer the question yet": "This is a complete VALID address. The

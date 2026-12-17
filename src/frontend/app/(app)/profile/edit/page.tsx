@@ -1,4 +1,4 @@
-/* Edit your details — the Profile tab's own edit screen.
+/* Edit your details - the Profile tab's own edit screen.
 
    NAME and GENDER are deliberately not here: the name is what the ID
    verification check confirms (the document outranks a typed field, and

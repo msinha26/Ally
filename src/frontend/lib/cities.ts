@@ -1,6 +1,6 @@
 /* The cities Ally covers (PM scope, 2026-12-03: "any city, not one").
 
-   A city here is a name, a timezone, and a bounding box — nothing more.
+   A city here is a name, a timezone, and a bounding box - nothing more.
    Everything else about a city is DERIVED at run time: its areas arrive
    from OpenStreetMap inside the bbox (lib/areas.ts), and its content
    (checked places, settle-in steps) is Ally's own curation, added city by
@@ -47,7 +47,7 @@ export const CITIES: CityInfo[] = [
     bbox: { south: 22.90, west: 72.40, north: 23.25, east: 72.85 } },
   /* The wider registry (PM report 2026-12-03: the destination question
      listed only seven states). A city is a name, a state, a timezone and
-     a generous bounding box — data, not code, so the state row, the
+     a generous bounding box - data, not code, so the state row, the
      cascade and the Overpass/Google area fetch all pick these up without
      any change elsewhere. A registry city's areas still come from the
      live source; nothing here seeds an area list. */
@@ -131,7 +131,7 @@ export const cityById = (id: string) =>
 
 /* The state → city cascade the onboarding question walks (PM request
    2026-12-03): the states the registry actually covers, in registry
-   order, deduplicated — the list is data, so a new city's state appears
+   order, deduplicated - the list is data, so a new city's state appears
    the moment the city does. */
 export const STATES_COVERED: string[] = [...new Set(CITIES.map((c) => c.state))];
 
@@ -180,7 +180,7 @@ export const ALL_STATES: string[] = [
 ];
 
 /* PM rule 2026-12-04: a city the person picked from the state's LIVE list
-   that the registry never held still has to behave like a city — its
+   that the registry never held still has to behave like a city - its
    areas are fetched inside a bounding box, the map centres on it, travel
    is measured from it. The live registry holds those cities at RUN TIME,
    derived from the live source's own position for the city. It is never
@@ -194,7 +194,7 @@ const liveMap = () => (liveG.__allyLiveCities ??= new Map());
 const cityNameKey = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Register (or find) a live city at its real position. The box is generous
-    on purpose — the same rule as a registry city's: everything a person
+    on purpose - the same rule as a registry city's: everything a person
     would call "in <city>" sits inside it, and the area fetch needs a box
     that never cuts a suburb in half. Idempotent: the same name returns the
     same city, so ids stay joinable. */

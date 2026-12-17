@@ -24,7 +24,7 @@ export function ensureSatisfactionEmails(): void {
   const todayKey = dateKeyOf(new Date());
   for (const day of SATISFACTION_DAYS) {
     /* The check-in waits for the first preferred day on or after the
-       checkpoint date — a Friday day-30 with a weekend preference goes out
+       checkpoint date - a Friday day-30 with a weekend preference goes out
        on Saturday; a Thursday day-30 with a Wednesday preference goes out
        the following Wednesday. */
     const due = dateKeyOf(scheduledCheckinDate(me.arrivedOn, day, pref));
@@ -106,7 +106,7 @@ export function sendLocalQuestionEmail(to: string, summary: string, question: st
     subject: "A newcomer near you asked something",
     body:
       `${summary}\n\nTheir question: "${question}"\n\n` +
-      "Open Ally to reply — your answer goes straight to them. If you'd rather not answer, ignore this.",
+      "Open Ally to reply - your answer goes straight to them. If you'd rather not answer, ignore this.",
     link,
     sentAt: new Date().toISOString(),
   });
@@ -144,7 +144,7 @@ export function sendConfirmationEmail(to: string, link: string): void {
   });
 }
 
-/** The satisfaction check-in email, sent at day 30, 60 and 90 after arrival —
+/** The satisfaction check-in email, sent at day 30, 60 and 90 after arrival -
  *  on the person's preferred day on or after the checkpoint date (see
  *  scheduledCheckinDate). The link opens the in-app rating page; the score the
  *  person picks there is captured against that day and shown on the Reports
@@ -177,7 +177,7 @@ function dateKeyOf(d: Date): string {
  *  plus the checkpoint, moved forward to the first preferred day on or
  *  after it. "weekend" → next Saturday/Sunday; a weekday number → next such
  *  weekday; "any"/unset → the checkpoint date itself. Question emails to
- *  LOCALS are not scheduled — they go out the moment a question is posted. */
+ *  LOCALS are not scheduled - they go out the moment a question is posted. */
 export function scheduledCheckinDate(arrivedOnISO: string, dayIndex: number, pref: string | null): Date {
   const d = new Date(arrivedOnISO);
   d.setHours(12, 0, 0, 0);
@@ -201,7 +201,7 @@ function recentRhythmNotes(): string[] {
   for (const d of rhythmDays(0)) {
     for (const o of d.occurrences) {
       if (o.outcome === null) {
-        notes.push(`Your "${o.title}" ${d.isToday ? "today" : "on " + d.date} — how did it go?`);
+        notes.push(`Your "${o.title}" ${d.isToday ? "today" : "on " + d.date} - how did it go?`);
       }
     }
   }

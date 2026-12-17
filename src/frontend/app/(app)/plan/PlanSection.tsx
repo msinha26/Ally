@@ -86,7 +86,7 @@ export function PlanSection({
       </form>
       {steps.length === 0 && info.length === 0 && (
         <p className="muted" style={{ fontSize: 12, margin: 0, padding: "2px 2px 6px" }}>
-          Nothing here yet — drag an item here to file it under this section.
+          Nothing here yet - drag an item here to file it under this section.
         </p>
       )}
     </div>

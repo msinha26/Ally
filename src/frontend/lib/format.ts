@@ -67,14 +67,14 @@ export function preferredTravelMode(seconds: {
    `subway_station`, never a bare `subway`, so a sandwich shop is never
    mistaken for a station. */
 const TRANSPORT: Array<[RegExp, string]> = [
-  [/subway_station|metro/, "A metro station — for getting across the city"],
-  [/light_rail|tram/, "A tram stop — for getting across the city"],
-  [/train_station|railway_station|railway/, "A railway station — for trains in and out of the city"],
-  [/bus_station|bus_stop/, "A bus stop — for getting across the city"],
+  [/subway_station|metro/, "A metro station - for getting across the city"],
+  [/light_rail|tram/, "A tram stop - for getting across the city"],
+  [/train_station|railway_station|railway/, "A railway station - for trains in and out of the city"],
+  [/bus_station|bus_stop/, "A bus stop - for getting across the city"],
   [/taxi/, "A taxi stand"],
   [/ferry/, "A ferry ghat"],
   /* Only when nothing above said WHICH kind. Never names a mode. */
-  [/transit|transport/, "A public transport stop — for getting across the city"],
+  [/transit|transport/, "A public transport stop - for getting across the city"],
 ];
 
 const USEFUL_FOR: Array<[RegExp, string]> = [

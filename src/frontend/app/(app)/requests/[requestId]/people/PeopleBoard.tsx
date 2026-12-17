@@ -11,7 +11,7 @@ interface Entry {
   person: PublicPersonView;
   areaName: string;
   plot: { x: number; y: number };
-  /** The AREA's centroid — the only position the page ever holds. */
+  /** The AREA's centroid - the only position the page ever holds. */
   areaCentroid: { lat: number; lng: number };
   replied: boolean;
   matchReason: Record<string, unknown>;
@@ -104,7 +104,7 @@ export function PeopleBoard({
                   className="pin"
                   style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
                   aria-label={`Open ${e.person.displayName}, ${e.areaName}${e.chat ? ", chat started" : ""}`}
-                  title={`${e.person.displayName} — ${e.areaName}`}
+                  title={`${e.person.displayName} - ${e.areaName}`}
                   aria-pressed={i === sel}
                   onClick={() => { setSel(i); setSheetOpen(true); }}
                 >

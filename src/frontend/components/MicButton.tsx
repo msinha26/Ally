@@ -1,7 +1,7 @@
 "use client";
 
 /* ---------------------------------------------------------------------------
-   MicButton — speak an onboarding answer instead of typing it.
+   MicButton - speak an onboarding answer instead of typing it.
 
    PM instruction 2026-12-08, verbatim: "SPEECH_TO_TEXT is added in
    .env.local to allow user to speak out his details during onboarding
@@ -12,7 +12,7 @@
    It records with MediaRecorder (browser built-in, no SDK), posts the
    audio blob to /api/stt (the server holds the key), and hands the
    transcript back. The transcript lands in the SAME answer box, where
-   the person can edit it before saving — the stored record is the
+   the person can edit it before saving - the stored record is the
    transcript, and the existing /api/clarify review reads it like any
    typed answer. English only for now.
    --------------------------------------------------------------------------- */

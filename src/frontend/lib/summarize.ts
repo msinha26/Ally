@@ -10,7 +10,7 @@
 
    WHAT IS CHECKED (each is a rule the PM set, in her own words):
    - only, only, only from the answers: the texts must not name a person,
-     place or thing the answer set never named — checked by the
+     place or thing the answer set never named - checked by the
      never-invented scan below
    - never sexual, derogatory, offensive or foul: rules.bannedWordCheck,
      the same floor the chat uses, plus the sexual-intent list
@@ -54,7 +54,7 @@ function answerWords(answers: Record<string, string>): string {
   return " " + Object.values(answers).join(" ").toLowerCase() + " ";
 }
 
-/** A label with a fragment after it — "Your weekends: napping games" —
+/** A label with a fragment after it - "Your weekends: napping games" -
     is form output and forbidden in either text. The colon rule needs
     care: a natural sentence can carry one ("Work-wise, you're an
     accountant" does not; "One thing: I love filter coffee" does), so
@@ -97,7 +97,7 @@ const PUBLIC_FORBIDDEN: RegExp[] = [
 ];
 
 /** A gendered pronoun in a text whose answer set states no gender: the
-    inference the PM forbade. Only the pronouns — "she enjoys…" is an
+    inference the PM forbade. Only the pronouns - "she enjoys…" is an
     inference when the answers never said it; "woman" as the person's
     own word is checked the same way, via the answers. */
 function genderedInferred(text: string, answers: Record<string, string>): boolean {
@@ -106,8 +106,8 @@ function genderedInferred(text: string, answers: Record<string, string>): boolea
   return /\b(she|he)\b/i.test(text);
 }
 
-/** A city named in a summary must be one of THIS person's cities — where
- *  they are settling, where they came from, or where they are from — and a
+/** A city named in a summary must be one of THIS person's cities - where
+ *  they are settling, where they came from, or where they are from - and a
  *  model naming any other has invented a fact about them.
  *
  *  PM 2026-12-14 ("ALL DEFAULT TO Bengaluru MUST BE REMOVED"): Bengaluru
@@ -170,7 +170,7 @@ function itemsOf(value: string): string[] {
  *  no summary repeats the half after the dash, so the label is what
  *  counts as having named it. */
 function sayable(item: string): string {
-  return item.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase();
+  return item.split(" - ")[0]!.split(" - ")[0]!.trim().toLowerCase();
 }
 
 /** True when the text names SOME of a stored list and not the rest. */
@@ -186,7 +186,7 @@ function namesPartOfAList(text: string, answers: Record<string, string>): boolea
 }
 
 /** Judge a model reply. Returns the sanitized texts when every rule
-    holds, or null when anything is off-spec — the caller then uses the
+    holds, or null when anything is off-spec - the caller then uses the
     deterministic composition. No repair, no partial credit. */
 export function sanitizeSummaries(
   raw: unknown,

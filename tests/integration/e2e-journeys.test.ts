@@ -1,4 +1,4 @@
-/* Thorough end-to-end regression: every user journey driven at store level —
+/* Thorough end-to-end regression: every user journey driven at store level -
    signup→onboarding→home rails, search origins, curation feedback, ask-locals
    from a pick with locals emailed, chat-list ordering on reply, the
    create-chat companion flow with preferences, housing exact-area ask, rhythm
@@ -42,7 +42,7 @@ async function signup(email: string) {
   store.setSearchArea("area-hsr", 1);
 }
 
-/* J1 — onboarding → home rails */
+/* J1 - onboarding → home rails */
 async function j1() {
   await signup("j1@example.in");
   check("city established", !!store.currentUser().cityId);
@@ -55,7 +55,7 @@ async function j1() {
   check("essentials carry medical/grocery", [...cats].some((c) => /hospital|clinic|pharmacy|grocery/i.test(c)));
 }
 
-/* J2 — search origins */
+/* J2 - search origins */
 async function j2() {
   await signup("j2@example.in");
   check("dropdown pick selects", store.selectedAreaId() === "area-hsr");
@@ -69,7 +69,7 @@ async function j2() {
   check("stale gesture rejected", store.searchOrigin() === "area" && store.selectedAreaId() === "area-hsr");
 }
 
-/* J3 — feedback on curation */
+/* J3 - feedback on curation */
 async function j3() {
   await signup("j3@example.in");
   const { request } = await store.createRequest({ questionText: "a quiet cafe to read", arriveAtMinutes: 11 * 60 });
@@ -92,7 +92,7 @@ async function j3() {
   check("unsave resets bookmark", !store.isSavedPick(c.id));
 }
 
-/* J4 — pick detail → ask locals from the place → map pins + emails */
+/* J4 - pick detail → ask locals from the place → map pins + emails */
 async function j4() {
   await signup("j4@example.in");
   const { request } = await store.createRequest({
@@ -111,7 +111,7 @@ async function j4() {
   check("map back from chats goes to locked question", backFromPeopleMap("chats", request.id) === `/chats/new?req=${request.id}`);
 }
 
-/* J5 — chats list ordering: a reply surfaces the question on top */
+/* J5 - chats list ordering: a reply surfaces the question on top */
 async function j5() {
   await signup("j5@example.in");
   const q1 = (await store.createRequest({ questionText: "best preschool near HSR?", kindOverride: "ask_locals", areaId: "area-hsr" })).request;
@@ -131,7 +131,7 @@ async function j5() {
   check("unanswered stays below with null updatedAt", qs[1].request.id === q2.id && qs[1].updatedAt === null);
 }
 
-/* J6 — create-chat companion flow with preferences */
+/* J6 - create-chat companion flow with preferences */
 async function j6() {
   await signup("j6@example.in");
   const warm = (await store.createRequest({ questionText: "warm up pool", kindOverride: "company", areaId: "area-hsr" })).request;
@@ -157,7 +157,7 @@ async function j6() {
   check("double-post returns the same request", again.request.id === request.id);
 }
 
-/* J7 — housing ask from an area row: exact-area locals only */
+/* J7 - housing ask from an area row: exact-area locals only */
 async function j7() {
   await signup("j7@example.in");
   const { request } = await store.createRequest({
@@ -172,7 +172,7 @@ async function j7() {
   check("summary present for housing too", !!request.summary);
 }
 
-/* J8 — rhythm: slot, follow-up email after end, mark drives the report */
+/* J8 - rhythm: slot, follow-up email after end, mark drives the report */
 async function j8() {
   await signup("j8@example.in");
   const y = new Date(); y.setDate(y.getDate() - 1);
@@ -191,7 +191,7 @@ async function j8() {
   check("report shows the done day", day?.done === 1 && day?.unmarked === 0);
 }
 
-/* J9 — plan: slider, rename, delete, add */
+/* J9 - plan: slider, rename, delete, add */
 async function j9() {
   await signup("j9@example.in");
   const custom = store.addCustomPlanStep("Learn Bharatanatyam nearby", null);
@@ -212,7 +212,7 @@ async function j9() {
   check("done is final: slide-back refused, completedAt stays", back.note !== null && row?.status === "done" && !!row.completedAt);
 }
 
-/* J10 — reports: day count, satisfaction email + score, no seeded chats */
+/* J10 - reports: day count, satisfaction email + score, no seeded chats */
 async function j10() {
   await signup("j10@example.in");
   check("no seeded chats", store.db().threads.length === 0);
@@ -229,7 +229,7 @@ async function j10() {
 }
 
 
-/* J11 — settings: Gmail + Calendar connect, KYC submit → verify */
+/* J11 - settings: Gmail + Calendar connect, KYC submit → verify */
 async function j11() {
   await signup("j11@example.in");
   check("boot: calendar not connected", !store.connections().googleCalendar.connected);
@@ -259,7 +259,7 @@ async function j11() {
 }
 
 
-/* J12 — home chatbot: city-scoped, guardrails, visible in /chats */
+/* J12 - home chatbot: city-scoped, guardrails, visible in /chats */
 async function j12() {
   await signup("j12@example.in");
   check("chatbot starts closed (icon only)", store.chatbotSession().open === false);

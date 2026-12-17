@@ -21,17 +21,17 @@
      under it), free text is capped and stripped of markup or injection
      shapes, and a field the person already answered is never
      overwritten. No rule reads the person's words to judge the model's
-     claim any more — the model's reading stands.
+     claim any more - the model's reading stands.
    - validSkips: the model's skip suggestions reduced to what the flow
-     can honor — keys that really are in the upcoming list, never a
+     can honor - keys that really are in the upcoming list, never a
      mandatory question, never a duplicate. No deterministic coverage
      check grounds or vetoes a skip.
    - notedLines: what the review pinned, as one-line notices.
    - knownAreaNames: the active city's runtime area names, for the
      schema's enum and the sanitizer's list.
 
-   When the review call cannot answer — no MISTRAL_API_KEY, a timeout, a
-   refusal, an off-spec reply — NOTHING is pinned, NO follow-up surfaces
+   When the review call cannot answer - no MISTRAL_API_KEY, a timeout, a
+   refusal, an off-spec reply - NOTHING is pinned, NO follow-up surfaces
    and NO question is skipped: the answer is stored exactly as written
    and the wired questions carry the flow. There is no deterministic
    stand-in, per the same rule that retired the deterministic follow-up
@@ -233,13 +233,13 @@ export const FOLLOW_UP_HELP =
 /** What the clarify API route returns. */
 export interface ClarifyResult {
   /** The AI review's follow-up question, or null. Null also when the
-      call could not answer — there is no deterministic stand-in. */
+      call could not answer - there is no deterministic stand-in. */
   followUp: FollowUp | null;
   /** Fields to fill, already validated against the stored option lists
       and already joined with MULTI_SEP. Empty is a fine answer. */
   extracted: Partial<Answers>;
   /** "mistral" when the live review answered, "none" when it could not
-      (no key, a timeout, a refusal) — there is no "rules" source. */
+      (no key, a timeout, a refusal) - there is no "rules" source. */
   source: "mistral" | "none";
   /** True only when the answer signalled real distress (PRD 8.6). */
   distress?: boolean;
@@ -275,7 +275,7 @@ export interface UpcomingQuestion {
 
 /* ------------------------------------------- model output, made safe to store --- */
 
-/** The stored eating labels, one canonical spelling — what the model's
+/** The stored eating labels, one canonical spelling - what the model's
     array items are matched against. */
 const EATING_ALLOWED = [
   "Veg only", "Eggitarian", "Chicken and fish, no red meat", "Non-veg, red meat too",
@@ -292,7 +292,7 @@ const MARITAL_ALLOWED = chipsOf("marital_status");
 const GENDER_ALLOWED = chipsOf("gender");
 
 /** The model's raw JSON, reduced to what Ally can actually store. THE
-    RULE (PM 2026-12-04): the model's reading is the reading — no
+    RULE (PM 2026-12-04): the model's reading is the reading - no
     deterministic pass checks it against the person's words. What remains
     is shape hygiene: every structured value must be one Ally stores (an
     area of the active city, a preference, a language, a stored label),
@@ -418,7 +418,7 @@ export function sanitizeExtracted(
     if (drink) out.food_drink = drink;
   }
   /* Free-text fields: kept as plain sentences in the person's own words,
-     capped. No support test runs against the answer text any more — the
+     capped. No support test runs against the answer text any more - the
      model read the answer, its reading stands. */
   const freeTextFields: [keyof Answers, number][] = [
     ["profession", 120], ["passion", 160], ["native_place_likes", 160],
@@ -647,7 +647,7 @@ export function sanitizeExtracted(
     that really are in the upcoming list, never a mandatory question (the
     R-03 divergence is a PM decision, not the model's), never a
     duplicate. PM rule 2026-12-04: no deterministic coverage check
-    grounds or vetoes a skip — the review's judgement is the judgement. */
+    grounds or vetoes a skip - the review's judgement is the judgement. */
 /** Questions that hold a LIST, so naming one item never finishes them.
  *
  *  A PARTIAL answer pins what was said and the question comes back with
@@ -698,14 +698,14 @@ export function validSkips(requested: unknown, upcoming: UpcomingQuestion[]): st
 
 /* ------------------------------------------------------------ the notices --- */
 
-/* PM request 2026-12-03: no "— noted, so the ... question is already
-   answered" tails, no "— noted", no "private as always". Each line is just
+/* PM request 2026-12-03: no "- noted, so the ... question is already
+   answered" tails, no "- noted", no "private as always". Each line is just
    the plain fact, in the person's words. */
 /* The drink labels that sit in the EATING question's option list (chips):
    they are what the person DRINKS, never eats. */
 const DRINK_LABELS = ["Green tea", "Black coffee", "Coffee lover", "Tea lover"];
 
-/** "a, b and c" — a list as a person would read it aloud. Joining a
+/** "a, b and c" - a list as a person would read it aloud. Joining a
     MULTI_SEP list with ", " left the last item hanging; joining it with
     nothing at all left the separator itself on screen ("hate rude people
     | hate spicy food"). */
@@ -965,7 +965,7 @@ export function notedLines(extracted: Partial<Answers>): string[] {
       .map((l) => {
         const v = l.trim();
         if (!chips.has(v.toLowerCase())) return inTheirWords(v);
-        return v.split(" — ")[0]!.split(" - ")[0]!.trim().toLowerCase();
+        return v.split(" - ")[0]!.split(" - ")[0]!.trim().toLowerCase();
       });
     if (labels.length > 0)
       /* NO ARTICLE. Every one of the seven chips is either an adjective

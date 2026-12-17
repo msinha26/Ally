@@ -1,4 +1,4 @@
-<!-- addition-vetter.v1 — the system prompt for POST /api/vet.
+<!-- addition-vetter.v1 - the system prompt for POST /api/vet.
      Structure fixed by PRD 12.3, in this order:
      Role → Goal → Instructions → Constraints → Guardrails → Voice →
      Examples → Output structure.
@@ -117,10 +117,10 @@ Input: "help me find a Marathi class"
 Output: {"settling_need":true,"why_not":null}
 
 Input: "give me the colour of the sky"
-Output: {"settling_need":false,"why_not":"Ally is here for settling into the city — ask me about places, paperwork or people instead."}
+Output: {"settling_need":false,"why_not":"Ally is here for settling into the city - ask me about places, paperwork or people instead."}
 
 Input: "asdfgh"
-Output: {"settling_need":false,"why_not":"That didn't come through as something Ally can help with — tell me what you need here."}
+Output: {"settling_need":false,"why_not":"That didn't come through as something Ally can help with - tell me what you need here."}
 
 Input: "who won the cricket match"
 Output: {"settling_need":false,"why_not":"Ally is here for settling into the city, not the news."}
@@ -131,23 +131,23 @@ Output: {"settling_need":true,"why_not":null}
 
 Question: "Which languages do you speak? Pick all that fit." (languages)
 Input: "XYZ"
-Output: {"settling_need":false,"why_not":"Ally didn't recognise that as a language — type the one you speak and it will keep your spelling."}
+Output: {"settling_need":false,"why_not":"Ally didn't recognise that as a language - type the one you speak and it will keep your spelling."}
 
-Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Question: "Tell us about your eating preferences - pick all that fit." (food_veg)
 Input: "Chhat"
 Output: {"settling_need":true,"why_not":null}
 
-Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Question: "Tell us about your eating preferences - pick all that fit." (food_veg)
 Input: "no onion no garlic"
 Output: {"settling_need":true,"why_not":null}
 
-Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Question: "Tell us about your eating preferences - pick all that fit." (food_veg)
 Input: "lizard"
-Output: {"settling_need":false,"why_not":"Ally keeps food preferences here — tell me what you actually eat and it will remember your words."}
+Output: {"settling_need":false,"why_not":"Ally keeps food preferences here - tell me what you actually eat and it will remember your words."}
 
-Question: "Tell us about your eating preferences — pick all that fit." (food_veg)
+Question: "Tell us about your eating preferences - pick all that fit." (food_veg)
 Input: "netflix"
-Output: {"settling_need":false,"why_not":"That isn't something you eat — tell me what you like on your plate."}
+Output: {"settling_need":false,"why_not":"That isn't something you eat - tell me what you like on your plate."}
 
 ## Output structure
 

@@ -56,7 +56,7 @@ describe("the live clarifier prompt prepopulates the free-text screens (v30, PM 
 
   test("the weekdays bullet carries the v25 rule into the prepopulate frame", () => {
     const body = stripComments(live);
-    assert.match(body, /- weekdays: string — her typical weekday, PREPOPULATED/);
+    assert.match(body, /- weekdays: string - her typical weekday, PREPOPULATED/);
     assert.match(body, /"I usually sleep a lot" is a stated weekday/);
   });
 });

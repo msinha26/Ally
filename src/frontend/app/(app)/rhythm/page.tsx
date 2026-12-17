@@ -1,4 +1,4 @@
-/* S14 — Rhythm (Journey 8, R-25)
+/* S14 - Rhythm (Journey 8, R-25)
 
    The routine half of "Settled by day 90". Two things here are requirements
    rather than choices:
@@ -101,7 +101,7 @@ export default async function RhythmPage({
       {calendar === "failed" && (
         <div role="alert" className="notice notice-warn">
           Ally couldn&apos;t reach Google Calendar this time. Your slot is saved and your reminders
-          still work — try the calendar again any time.
+          still work - try the calendar again any time.
         </div>
       )}
 
@@ -121,7 +121,7 @@ export default async function RhythmPage({
         <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <strong className="h2" style={{ fontSize: 15 }}>No rhythm yet</strong>
           <span className="muted" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
-            A rhythm is the handful of things you do every week — a café on Friday evenings, a
+            A rhythm is the handful of things you do every week - a café on Friday evenings, a
             class, a walk, a call home. It does not have to be a place.
           </span>
           <span className="muted" style={{ fontSize: 13.5, lineHeight: 1.6 }}>

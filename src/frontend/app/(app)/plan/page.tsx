@@ -1,4 +1,4 @@
-/* S13 — Settle-in plan (Journey 6, R-20)
+/* S13 - Settle-in plan (Journey 6, R-20)
 
    Every step comes from checked content and shows its source. A hint is a
    suggestion, never a deadline: no overdue state, no red, no missed-step

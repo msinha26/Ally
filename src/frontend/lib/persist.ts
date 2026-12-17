@@ -3,11 +3,11 @@
    in-memory store stays the demo's truth; the database is the ledger the
    PM asked for:
 
-   - onboarding answers stored FIRST, raw, per question key — so the
+   - onboarding answers stored FIRST, raw, per question key - so the
      profile can be re-derived without re-asking
    - the AI's summaries stored against the SAME user's onboarding answers
    - every later profile change a NEW profile_history row: what changed,
-     who changed it, when — nothing overwritten, the live row is just the
+     who changed it, when - nothing overwritten, the live row is just the
      newest version
    - pick feedback (liked / not for me, per question and suggestion)
    - conversations: the thread, its participants, every message, the
@@ -205,7 +205,7 @@ export async function persistAnswerColumns(
   });
 }
 
-/** Step 3: the version history — append-only, who and when. The live row is
+/** Step 3: the version history - append-only, who and when. The live row is
     the newest version; this row is the proof of what changed. */
 export async function persistProfileVersion(
   userId: string,
@@ -584,7 +584,7 @@ export async function persistReplyAssessment(
 /** One lantern_events row, with EVERY id mirrored. Pure, so tests pin it.
     PM report 2026-12-03 ("All the credentials are correct. Why is data
     not getting saved"): the thread id went to the database RAW while
-    persistThread writes mirrorUuid(thread.id) — so every lantern award
+    persistThread writes mirrorUuid(thread.id) - so every lantern award
     row failed the uuid syntax or the foreign key and the ledger stayed
     empty while threads and messages mirrored fine. The same demo id maps
     to the same uuid everywhere, so the row joins its thread. */

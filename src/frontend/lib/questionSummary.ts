@@ -1,5 +1,5 @@
 /* ---------------------------------------------------------------------------
-   lib/questionSummary.ts — Ally's one-line summary of a question put to locals.
+   lib/questionSummary.ts - Ally's one-line summary of a question put to locals.
 
    PM: "AI will summarize the question that the user has specified, what he
    is looking for, and AI will send email to all these users, locals, and so

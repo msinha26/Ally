@@ -5,7 +5,7 @@
 
    Every mutation runs on the server. The browser holds no keys and calls no
    model or outside tool directly (PRD 10.1), which is as true here as it is in
-   the architecture of record — in a real deployment each of these becomes an
+   the architecture of record - in a real deployment each of these becomes an
    HTTP call to the NestJS app server, against the contracts in
    docs/specs/openapi.yaml.
    =========================================================================== */
@@ -42,7 +42,7 @@ export async function signupAction(formData: FormData) {
   });
   /* A malformed address or a short password are the person's own input, so
      they are told. "That address already has an account" is NOT: it would
-     answer, for any address, whether that person is on Ally — the exact
+     answer, for any address, whether that person is on Ally - the exact
      question `authenticate` refuses. A taken address lands on the same screen
      as a fresh one, and the email (unsent here) carries the difference. */
   if ("error" in result && result.error !== "taken") {
@@ -95,8 +95,8 @@ export async function loginGoogleAction(formData: FormData) {
 }
 
 /** Where a sign-in lands. A moderator goes to the console as before. A user
-    whose onboarding was never approved — signed up, pressed back, logged in;
-    or answered two questions and closed the browser — is sent back to
+    whose onboarding was never approved - signed up, pressed back, logged in;
+    or answered two questions and closed the browser - is sent back to
     /onboarding to resume, never onto /home with a half-built profile.
     profile.confirmedAt is set only by "Looks right", so it is the marker. */
 function postLoginPath(account: Account): string {
@@ -223,7 +223,7 @@ export async function askLocalsAction(requestId: string, formData?: FormData) {
 
 /**
  * Item 8. A Curated pane has no request of its own, so one is created here
- * and matched behind the person's tap — never before it. Nobody is notified
+ * and matched behind the person's tap - never before it. Nobody is notified
  * by a list being displayed (R-03, PRD 8.7).
  */
 export async function askLocalsAboutListAction(formData: FormData) {
@@ -245,7 +245,7 @@ export async function askLocalsAboutListAction(formData: FormData) {
   redirect(`/requests/${request.id}/people?from=home`);
 }
 
-/** Item 33. A landmark id or nothing — never a coordinate. */
+/** Item 33. A landmark id or nothing - never a coordinate. */
 export async function setAskingFromAction(formData: FormData) {
   await requireUser();
   const requestId = String(formData.get("requestId") ?? "");
@@ -425,7 +425,7 @@ export async function sendMessageAction(formData: FormData) {
   try {
     const sent = store.sendMessage(threadId, body);
     /* The reply-assessment call: a helper's meaningful reply earns its
-       Lantern (the PM's rule). Fire-and-forget — the message is already
+       Lantern (the PM's rule). Fire-and-forget - the message is already
        delivered; the judgement lands when it lands. */
     if (!sent.blocked) void store.judgeReply(threadId, sent.message.id);
   } catch {
@@ -456,7 +456,7 @@ export async function outcomeAction(formData: FormData) {
 /* "Share my number" was removed from the chat menu with item 11: the three
    options that remain are Chat, Report profile and Block. Disclosing your own
    number by typing it as chat text still works, which is the only mechanism
-   R-23 ever allowed — the system never shares a number on anyone's behalf. */
+   R-23 ever allowed - the system never shares a number on anyone's behalf. */
 
 /* --------------------------------------------------------- block, report --- */
 
@@ -752,7 +752,7 @@ export async function surveyAction(formData: FormData) {
 
 /** The Create flow on the chat list: a spoken-or-typed question about
  *  finding company, plus at least one preference (gender, interest
- *  hashtags, or a location). Once Ask is pressed the question is locked —
+ *  hashtags, or a location). Once Ask is pressed the question is locked -
  *  the map of notified locals is the next screen, and back from there shows
  *  the question read-only. */
 export async function createChatAction(formData: FormData) {
@@ -856,7 +856,7 @@ export async function removeLearningAction(formData: FormData) {
 export async function publicSummaryAction(formData: FormData) {
   await requireUser();
   /* The summary is the person's own words: they may EDIT it, not only hide
-     it. An empty edit is refused server-side — the summary never renders as
+     it. An empty edit is refused server-side - the summary never renders as
      an empty statement. */
   const edited = String(formData.get("summary") ?? "").trim();
   if (edited.length > 0) store.setPublicSummaryText(edited);
@@ -877,9 +877,9 @@ export async function publicSummaryAction(formData: FormData) {
     the helper row with the kind chosen beside the slider (PRD Journey 5, R-33). */
 export async function helperOpenAction(formData: FormData) {
   await requireUser();
-  /* The toggle sends yes/no, plus what kind of helping — one row of
+  /* The toggle sends yes/no, plus what kind of helping - one row of
      company with WHO beside it (any / men / women), and responding to
-     questions — but only once they said
+     questions - but only once they said
      yes. The two kind boxes fold into the one stored role. Checking
      neither kind while saying yes is the same as saying no: a helper
      nobody can match is not a helper. The weekly cap is never asked here:
@@ -964,7 +964,7 @@ export async function uploadIdAction(formData: FormData) {
   if (why) redirect(`/verify?error=${encodeURIComponent(why)}`);
 
   /* The verification check is a check of the NAME and the DATE OF BIRTH
-     on the document, so both are read at upload — typed from the photo
+     on the document, so both are read at upload - typed from the photo
      here, read by the document reader in the shipped product. The browser
      requiring them is a courtesy; these are the checks that decide. */
   const nameOnId = String(formData.get("nameOnId") ?? "");
@@ -975,12 +975,12 @@ export async function uploadIdAction(formData: FormData) {
   if (!band)
     redirect(
       `/verify?error=${encodeURIComponent(
-        "Enter the date of birth printed on your ID — Ally is only for people 18 or older."
+        "Enter the date of birth printed on your ID - Ally is only for people 18 or older."
       )}`
     );
 
   /* Metadata and the document's own words only. The bytes are never read
-     and never stored — see store.submitVerification for why. */
+     and never stored - see store.submitVerification for why. */
   store.submitVerification({ type: file.type, size: file.size }, { name: nameOnId, dob: dobOnId });
 
   revalidatePath("/verify");
@@ -993,7 +993,7 @@ export async function uploadIdAction(formData: FormData) {
  * The Profile tab's Edit page. Everything EXCEPT the name and the gender:
  * the name is what the ID verification check confirms (the document
  * outranks a typed field), and gender is the private attribute asked
- * once. Values that fail their rule are dropped here, not coerced — the
+ * once. Values that fail their rule are dropped here, not coerced - the
  * profile keeps what it had.
  */
 export async function saveProfileDetailsAction(formData: FormData) {
@@ -1034,7 +1034,7 @@ export async function saveProfileDetailsAction(formData: FormData) {
   redirect("/profile?saved=1");
 }
 
-/** The Profile tab's "How Ally sees you", edited in place — the same way
+/** The Profile tab's "How Ally sees you", edited in place - the same way
  * the review screen works: type over the words that aren't you. */
 export async function savePrivateSummaryAction(formData: FormData) {
   await requireUser();
@@ -1059,7 +1059,7 @@ export async function submitVerificationAction() {
 export async function decideCaseAction(formData: FormData) {
   /* The /moderator layout gates the RENDER. An action is a separate entry
      point that any signed-in person can reach, so the role is checked here
-     too — this one removes accounts and resets Lanterns (item 22). */
+     too - this one removes accounts and resets Lanterns (item 22). */
   const { role } = await requireUser();
   if (!rules.mayUseModeratorConsole(role)) return;
 

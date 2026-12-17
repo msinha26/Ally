@@ -1,4 +1,4 @@
-/* S12 — Chat (Journeys 3, 9, 14, 15, 16)
+/* S12 - Chat (Journeys 3, 9, 14, 15, 16)
 
    On a phone this is its own screen. Above 860px the chat list sits beside the
    open chat, because "a phone is too small for both" (PRD 7.1).

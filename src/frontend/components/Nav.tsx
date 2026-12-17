@@ -3,14 +3,14 @@
 /* Seven tabs. A left sidebar above 860px, a bottom bar at or below it (PRD 7.1).
    One component, two rendered forms, so the two can never drift apart.
 
-   The Settings tab carries a red dot while anything still needs the person —
+   The Settings tab carries a red dot while anything still needs the person -
    verification, or a way for Ally to reach them (item 29). One dot for any
    number of tasks, with the count in the accessible name, so the dot is never
    the only carrier. It reuses .blink, which already degrades to a static
    outline under prefers-reduced-motion.
 
    The Profile tab is the person's own page: who they are, what they told
-   Ally, and what Ally has learned. Settings keeps the controls —
+   Ally, and what Ally has learned. Settings keeps the controls -
    verification, channels, check-ins, deleting the account. */
 
 import Link from "next/link";

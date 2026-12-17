@@ -3,7 +3,7 @@
 /* The ID upload (item 27).
 
    The limits are STATED above the control, checked here for immediacy, and
-   checked again in the server action — which is the one that counts, because
+   checked again in the server action - which is the one that counts, because
    `accept` and this handler are both the browser's and the browser is not
    trusted (rules.idUploadRejection).
 
@@ -75,7 +75,7 @@ export function IdUpload() {
 
       <span className="muted" style={{ fontSize: 12 }}>
         The verification check reads the name and date of birth on your ID. If the check passes,
-        your profile takes the name and the age group from your ID — the document is the source
+        your profile takes the name and the age group from your ID - the document is the source
         of truth. Your date of birth itself is never shown to anyone.
       </span>
 

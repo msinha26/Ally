@@ -3,7 +3,7 @@
 /* Where Ally is curating for (items 5, 37, 45).
 
    Three controls, ONE row: the area select, the nearest landmark and
-   "Where I am now" answer one question — where — so they sit together and
+   "Where I am now" answer one question - where - so they sit together and
    wrap rather than stack:
 
      1. the area           a select

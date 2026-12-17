@@ -1,5 +1,5 @@
 /* ===========================================================================
-   Google Calendar — the separate consent grant and the write path for rhythm
+   Google Calendar - the separate consent grant and the write path for rhythm
    slots (rhythm-and-calendar.md section 3).
 
    LIVE   when the sign-in key pair is set (GOOGLE_OAUTH_CLIENT_ID and
@@ -40,11 +40,11 @@
 
    3. One event per slot, after a yes (section 3.2). The body is exactly the
       spec's: weekly RRULE, Asia/Kolkata, a popup reminder an hour before,
-      and NO attendees — Ally never invites anyone on someone's behalf.
+      and NO attendees - Ally never invites anyone on someone's behalf.
 
    Tokens (section 3.3): the grant asks for access_type=offline, so Google
    returns a refresh token. It is stored encrypted (AES-256-GCM under
-   GOOGLE_TOKEN_ENCRYPTION_KEY) in the in-process store, keyed to the user —
+   GOOGLE_TOKEN_ENCRYPTION_KEY) in the in-process store, keyed to the user -
    never in a cookie, never in the browser. Revoking the connection on /me
    deletes the token and leaves existing events in place: they are the
    person's events now.
@@ -55,7 +55,7 @@
 
    This module is deliberately free of next/headers, so it can be tested
    under plain node (tests/unit/google-calendar.test.ts). The request-bound
-   half — the pending-slot cookie and the redirects — lives in the two
+   half - the pending-slot cookie and the redirects - lives in the two
    calendar route handlers.
    =========================================================================== */
 
@@ -89,7 +89,7 @@ export const CALENDAR_BUSY_SCOPE = "https://www.googleapis.com/auth/calendar.fre
 
 const FREEBUSY_ENDPOINT = "https://www.googleapis.com/calendar/v3/freeBusy";
 
-/** A block of time the person is not free. START AND END ONLY — there is
+/** A block of time the person is not free. START AND END ONLY - there is
     no title field here, and there is nowhere for one to arrive from. */
 export interface BusyWindow {
   start: string;
@@ -193,7 +193,7 @@ export { pkcePair, randomState };
 
 /**
  * The pending slot rides in the state itself, so the callback cannot write to
- * any slot other than the one the person just tapped — and a state that does
+ * any slot other than the one the person just tapped - and a state that does
  * not verify never reaches a write at all. `state` is what Google echoes
  * back, so the slot id is bound to the random half by position, and the
  * callback checks BOTH halves before anything is written.

@@ -1,6 +1,6 @@
 /* The profile text: the two review-screen summaries, pinned to natural
  * sentences. A label with a fragment after it ("Your weekends: napping
- * games") is form output, not a person — this test refuses it.
+ * games") is form output, not a person - this test refuses it.
  *
  * Run: node --test tests/unit/profileText.test.ts
  */
@@ -29,7 +29,7 @@ const FRAGMENTS: Record<string, string> = {
   weekdays: "office work only hindi",
   weekends: "napping games",
   hopes: "company nice one",
-  meeting_people: "The planner — I like knowing what's next | Quiet and thoughtful — I need my own space, small groups, real conversations",
+  meeting_people: "The planner - I like knowing what's next | Quiet and thoughtful - I need my own space, small groups, real conversations",
   absolute_nos: "malls",
 };
 
@@ -363,7 +363,7 @@ describe("the guided (numbered) about-you blob never reaches the profile raw", (
     weekends: "go out with my family, I teach my daughter",
     free_time: "I generally go through my daughter's homework",
     hopes: "lots of friends",
-    meeting_people: "Quiet and thoughtful — I need my own space, small groups, real conversations",
+    meeting_people: "Quiet and thoughtful - I need my own space, small groups, real conversations",
     absolute_nos: "traffic, pollution",
     spend_max: "444", open_to_meet: "Yes, preferably women",
     checkin_ok: "Yes, that's fine",

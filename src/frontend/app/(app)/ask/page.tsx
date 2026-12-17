@@ -1,4 +1,4 @@
-/* S8 — Ask, entry form.
+/* S8 - Ask, entry form.
 
    Reached from Home, or from the Plan screen’s "Ask locals instead".
    Once a question exists it gets its own URL at /ask/[requestId], because a
@@ -39,7 +39,7 @@ export default async function AskEntryPage({
   /* PM 2026-12-16: when the ask comes from a pick ("Ask locals instead" on
      D-Mart's page), the question is ABOUT that place - pre-fill for it. */
   const placeholder =
-    place ? `Ask about ${place} — e.g. does it have what I need?`
+    place ? `Ask about ${place} - e.g. does it have what I need?`
     : mode === "company" ? "Someone to go to a café with on Saturday"
     : mode === "housing" ? "A 1 BHK near my office, furnished, up to ₹25,000"
     : mode === "ask_locals" ? "Is 4th Street safe at night?"
@@ -57,7 +57,7 @@ export default async function AskEntryPage({
           What do you want?
           <textarea name="question" className="textarea" placeholder={placeholder} required />
           {place && (
-            <span className="muted" style={{ fontSize: 12.5 }}>About {place} — people in this area will see your question.</span>
+            <span className="muted" style={{ fontSize: 12.5 }}>About {place} - people in this area will see your question.</span>
           )}
         </label>
 
@@ -69,7 +69,7 @@ export default async function AskEntryPage({
             <input type="hidden" name="areaId" value={area ?? searchAreaId()} />
             <input type="hidden" name="radiusKm" value="10" />
             <span className="muted" style={{ fontSize: 13 }}>
-              About <strong>{place}</strong> in {mapArea?.name ?? "your area"} — locals within 10 km are
+              About <strong>{place}</strong> in {mapArea?.name ?? "your area"} - locals within 10 km are
               auto-selected.
             </span>
           </>
@@ -81,14 +81,14 @@ export default async function AskEntryPage({
             <input type="hidden" name="areaId" value={area} />
             <input type="hidden" name="areaOnly" value="1" />
             <span className="muted" style={{ fontSize: 13 }}>
-              For {mapArea?.name ?? "this area"} — only locals of {mapArea?.name ?? "this area"} are
+              For {mapArea?.name ?? "this area"} - only locals of {mapArea?.name ?? "this area"} are
               asked.
             </span>
           </>
         ) : (
         <label className="field">
           Where should Ally look?
-          {/* The person's chosen area — the one Home curates for — is
+          {/* The person's chosen area - the one Home curates for - is
               what the question is about. Never a hard-coded default. */}
           {/* PM report 2026-12-14: this dropdown was EMPTY, and asking
               anyway threw "createRequest: no area chosen" at the person
@@ -114,7 +114,7 @@ export default async function AskEntryPage({
           {areas.areasSnapshot().length === 0 && (
             <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
               Ally couldn&apos;t load this city&apos;s areas just now, so it has nowhere to look
-              yet. Try again in a moment — a question needs a place to be about.
+              yet. Try again in a moment - a question needs a place to be about.
             </span>
           )}
         </label>

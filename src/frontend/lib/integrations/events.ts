@@ -1,11 +1,11 @@
-/* Events — a web search, because there is no events API.
+/* Events - a web search, because there is no events API.
 
    PRD 10.3: no public API or MCP from District or BookMyShow, and Ally never
    copies a listing or scrapes a ticketing site (PRD 6.4). So it searches, and
    links out to the original.
 
    FOUR THINGS ARE REQUIRED of every event: a title, a date, a place and a
-   WORKING booking link. Missing any one and the event is dropped — a date
+   WORKING booking link. Missing any one and the event is dropped - a date
    with nowhere to book is not an event, it is a rumour.
 
    With no key the product runs with places only. That is the PRD's own
@@ -32,14 +32,14 @@ function complete(e: Partial<EventResult>): e is EventResult {
  * One search result to an event, or null.
  *
  * VERIFIED AGAINST LIVE BRAVE, 2026-12-02. A web search for "events in HSR
- * Layout this week" returns web pages ABOUT events — listing sites, city
+ * Layout this week" returns web pages ABOUT events - listing sites, city
  * guides, and in one case a news story about an assault. Not one carried a
  * venue or a booking link, and `age` / `page_age` is when the PAGE was
  * published, not when anything happens.
  *
  * So a bare search result can never become an event. It is promoted only
- * when the result carries STRUCTURED event data — a real start time and a
- * real venue — which in practice means schema.org `Event` markup read from
+ * when the result carries STRUCTURED event data - a real start time and a
+ * real venue - which in practice means schema.org `Event` markup read from
  * the page itself. Until that extraction step exists this returns null for
  * everything a plain web search produces, which is the correct answer: an
  * invented date on a page Ally has not read is exactly the kind of fact the
@@ -99,7 +99,7 @@ function live(key: string): EventsClient {
         };
 
         /* Incomplete is dropped, never patched. Today this drops everything a
-           plain web search returns — see eventFromSearchResult. */
+           plain web search returns - see eventFromSearchResult. */
         const events = (body.web?.results ?? [])
           .map(eventFromSearchResult)
           .filter((e): e is EventResult => e !== null)

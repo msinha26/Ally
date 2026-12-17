@@ -2,7 +2,7 @@ import { correctSpelling } from "./spelling.ts";
 import { EATING_PREFERENCES, possessiveOther } from "./onboarding.ts";
 
 /* The profile text: the answers, turned into the two summaries the review
-   screen shows (and only ever natural sentences — see the note below).
+   screen shows (and only ever natural sentences - see the note below).
 
    In its own module so a unit test can pin the words: the review screen is
    a client component, and untested words drift. */
@@ -18,16 +18,16 @@ import { EATING_PREFERENCES, possessiveOther } from "./onboarding.ts";
    BOTH summaries are written as a person speaks: complete sentences, and
    PARAGRAPHS, not one wall of text. The private one talks TO the person
    ("You are…"); the public one is the person's own voice ("I'm…"), because
-   that is what a helper reads — the person, in their own words.
+   that is what a helper reads - the person, in their own words.
 
    And never a label with a fragment after it. "What you're passionate
-   about: talk to people", "Your weekends: napping games" — that is form
+   about: talk to people", "Your weekends: napping games" - that is form
    output, not a person; a unit test pins that no summary line is one
    (2026-12-03). The person's own words are kept verbatim inside a real
    sentence; only Ally's scaffolding (a/an, the frame around them) is
    Ally's. */
 
-/** The arrival question's "not arrived yet" option — same string as
+/** The arrival question's "not arrived yet" option - same string as
     onboarding.ts's NOT_ARRIVED_YET (this module is deliberately import-free;
     a unit test pins the two are equal). */
 const NOT_ARRIVED_YET = "Not arrived yet";
@@ -196,7 +196,7 @@ function toYouWords(t: string): string {
     .replace(/\bme\b/gi, "you")
     .replace(/\bI\b/g, "you")
     .replace(/\bI\b/gi, "you");
-  /* "With new people, you am…" — the am/is belonged to the "I" that
+  /* "With new people, you am…" - the am/is belonged to the "I" that
      became "you". */
   return revoiced.replace(/\byou (?:am|is)\b/gi, "you are");
 }
@@ -278,7 +278,7 @@ function sentence(s: string): string {
 }
 
 /** A stored value opened into a sentence: first letter lowercased, trailing
-    stop dropped — the sentence around it carries the punctuation. */
+    stop dropped - the sentence around it carries the punctuation. */
 const lc = (s: string): string => {
   /* Leading dots too: a stored chip answer can begin with the guided
      starter's "..." ("..I do household work"), and "is ..I do" is not a
@@ -289,7 +289,7 @@ const lc = (s: string): string => {
 
 /** A profession, said either as a sentence ("I work as a product manager")
     or as a bare noun ("Accountant"), read into one natural sentence. The
-    a/an is Ally's scaffolding around the person's own word — their word is
+    a/an is Ally's scaffolding around the person's own word - their word is
     never paraphrased, never summarised. */
 function workPhrase(who: "you" | "I", profession: string): string {
   const t = profession.trim().replace(/[.!?]+$/, "");
@@ -364,7 +364,7 @@ const leisureFromAbout = (about: string): string => {
 };
 
 /** The label a person chose, without the example clause after the dash. */
-const shortLabel = (o: string): string => o.split(" — ")[0];
+const shortLabel = (o: string): string => o.split(" - ")[0];
 
 function anchorLine(a: Record<string, string>): string {
   if (!a.anchor_address) return "";
@@ -426,8 +426,8 @@ function buildParagraphs(a: Record<string, string>): string[] {
       move.push(`You moved to ${to}${from}${when}.`);
     }
     if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
-    if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
-      move.push(sentence(a.moved_reason.slice("Something else — ".length)));
+    if (a.moved_reason?.startsWith("Something else - ") && a.moved_reason.length > "Something else - ".length)
+      move.push(sentence(a.moved_reason.slice("Something else - ".length)));
     const withLine = a.arrived_on === NOT_ARRIVED_YET ? WITH_LINE_PLANNED : WITH_LINE_ARRIVED;
     if (a.moved_with) {
       /* THEIR OWN WORDS WHEN NO CHIP FITS. PM 2026-12-14: "USER HAD
@@ -460,8 +460,8 @@ function buildParagraphs(a: Record<string, string>): string[] {
        from the profile entirely (found 2026-12-14 while checking that a
        typed answer is saved: it was saved, and then not shown). */
     if (a.moved_reason && REASON_LINE[a.moved_reason]) move.push(REASON_LINE[a.moved_reason]);
-    if (a.moved_reason?.startsWith("Something else — ") && a.moved_reason.length > "Something else — ".length)
-      move.push(sentence(a.moved_reason.slice("Something else — ".length)));
+    if (a.moved_reason?.startsWith("Something else - ") && a.moved_reason.length > "Something else - ".length)
+      move.push(sentence(a.moved_reason.slice("Something else - ".length)));
   }
   paragraphs.push(move);
 
@@ -573,7 +573,7 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (a.spend_max) rules.push(`The most you'd spend at a time on food or coffee is about ₹${a.spend_max.replace(/[^\d]/g, "")}.`);
   if (a.checkin_ok && CHECKIN_LINE[a.checkin_ok]) rules.push(CHECKIN_LINE[a.checkin_ok]);
   if (a.open_to_meet === "Yes, open to both") rules.push("You're open to Ally introducing you to new people.");
-  if (a.open_to_meet?.startsWith("Yes, preferably")) rules.push(`You're open to meeting new people — ${a.open_to_meet.replace("Yes, preferably ", "preferably ")}.`);
+  if (a.open_to_meet?.startsWith("Yes, preferably")) rules.push(`You're open to meeting new people - ${a.open_to_meet.replace("Yes, preferably ", "preferably ")}.`);
   if (a.open_to_meet === "Not right now") rules.push("You'd rather Ally didn't introduce you to anyone for now.");
   if (!isNew && a.helper_role && HELPER_LINE[a.helper_role]) rules.push(HELPER_LINE[a.helper_role]);
   if (rules.length) paragraphs.push(rules);

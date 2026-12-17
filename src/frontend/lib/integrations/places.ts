@@ -31,8 +31,8 @@ const DETAIL_FIELD_MASK = [
  * Ally's category vocabulary, translated to Google place types.
  *
  * These are NOT the same language. Ally says "late night" and "bookshop";
- * Google's types table has `bar` and `book_store`, and answers 400 — the
- * whole call, not just that type — for anything not in its table. A space in
+ * Google's types table has `bar` and `book_store`, and answers 400 - the
+ * whole call, not just that type - for anything not in its table. A space in
  * a type name is enough to fail the request.
  *
  * An unknown category is DROPPED rather than sent: a request that fails
@@ -136,7 +136,7 @@ export function toGoogleTypes(categories: string[]): string[] {
  *
  * Ally's editorial records (`allyQualitiesFor`) cover its own content only.
  * For a real place it has never seen, the summary Google returns is the one
- * grounded description available — it is fetched, it is recorded in the
+ * grounded description available - it is fetched, it is recorded in the
  * grounding ledger, and it is shown verbatim in the Source popover. Reading
  * "quiet spot" out of it is traceable to that source; deciding a place is
  * quiet without one would not be (PRD 13.2).
@@ -247,7 +247,7 @@ function live(key: string): PlacesClient {
               circle: { center: { latitude: centre.lat, longitude: centre.lng }, radius: radiusM },
             },
             /* Ally's vocabulary is not Google's. An empty list after mapping
-               means "no type filter", which searches wider — better than a
+               means "no type filter", which searches wider - better than a
                request Google refuses outright. */
             includedTypes: toGoogleTypes(includedTypes),
             maxResultCount,

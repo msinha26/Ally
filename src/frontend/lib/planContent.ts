@@ -9,13 +9,13 @@
    - With MISTRAL_API_KEY: the city, today's date and the item keys go to
      Mistral chat completions with the PLAN_CITY_PROMPT (composed with the
      shared guardrail and voice blocks) and a STRICT JSON schema, and the
-     reply is funnelled through sanitizeCityItems — the model proposes,
+     reply is funnelled through sanitizeCityItems - the model proposes,
      the rules decide (the repo's standing pattern).
    - No key, a timeout, a refusal or an off-spec reply: the offline
      composition answers instead. It is the city-agnostic skeleton from
      the seed (which carries no city's providers, helplines or operators
      any more) with the person's own city named on the getting-around
-     card, and it is stamped with today's date — same response shape, so
+     card, and it is stamped with today's date - same response shape, so
      the demo works offline and the tests stay deterministic.
 
    Only the AI call's structured output is matched against the app's own
@@ -95,7 +95,7 @@ export function sanitizeCityItems(raw: unknown): Record<string, CityPlanItem> | 
     data (PM rule 2026-12-09); the only city name in the text is the
     person's own, on the getting-around card, and the date the store
     stamps on it is today's. Nothing here is a specific that could go
-    stale — that is the point of the fallback. */
+    stale - that is the point of the fallback. */
 export function genericCityItems(cityName: string): Record<string, CityPlanItem> {
   const items: Record<string, CityPlanItem> = {};
   for (const ci of seed.contentItems) {
@@ -156,7 +156,7 @@ function systemPrompt(): string {
 function userMessage(cityName: string, today: string): string {
   const lines = seed.contentItems.map(
     (c) =>
-      `${c.id} — ${c.title.toLowerCase()} (${c.group}${c.informational ? ", informational, never a task" : ""})`,
+      `${c.id} - ${c.title.toLowerCase()} (${c.group}${c.informational ? ", informational, never a task" : ""})`,
   );
   return (
     `The city the person has moved to: ${cityName}\n` +

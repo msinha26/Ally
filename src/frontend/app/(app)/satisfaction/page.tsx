@@ -1,4 +1,4 @@
-/* The satisfaction rating page — the link inside the day-30/60/90 check-in
+/* The satisfaction rating page - the link inside the day-30/60/90 check-in
    email opens here. The person taps 1 to 5, the score is captured against
    that day, and the latest rating is shown as the satisfaction score on
    the Reports tab. The WhatsApp variant of the check-in is not built yet. */

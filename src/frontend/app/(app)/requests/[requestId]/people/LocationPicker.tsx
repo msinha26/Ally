@@ -6,7 +6,7 @@
 
      - "Use my current location", which reads the browser's position and
        immediately resolves it to the NEAREST NEIGHBOURHOOD. The coordinate is
-       never sent to Ally and never stored — `areaNearest` runs on it and the
+       never sent to Ally and never stored - `areaNearest` runs on it and the
        area id is what gets saved (PRD 8.3, R-05).
      - pick an area, then type a landmark near you: a public place
        anyone could name. The list is no longer offered as a dropdown:
@@ -59,7 +59,7 @@ export function LocationPicker({
       <div>
         <strong className="h2" style={{ fontSize: 15 }}>Where are you asking from?</strong>
         <span className="meta" style={{ display: "block", marginTop: 2 }}>
-          {landmarkName ? `Near ${landmarkName}` : "Your neighbourhood"} — this is what the pin shows.
+          {landmarkName ? `Near ${landmarkName}` : "Your neighbourhood"} - this is what the pin shows.
         </span>
       </div>
 
