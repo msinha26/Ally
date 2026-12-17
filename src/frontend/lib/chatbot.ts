@@ -10,8 +10,10 @@
      - personal ID details (PAN, Aadhaar, voter ID, …) are never accepted;
      - no images or multimedia - the input is text only;
      - questions about any OTHER city are refused;
-     - companionship questions (people to meet, drinks, …) are redirected to
-       the chat screen's Create flow, where locals answer.
+     - companionship / dating questions (people to meet, drinks, …) are
+       refused too: the chat never sends the person to the locals.
+   Every refusal for a non-city question is ONE sentence: "I am sorry. I can
+   respond to questions pertaining to {city} only."
    --------------------------------------------------------------------------- */
 
 export type ChatbotVerdict =
@@ -29,18 +31,22 @@ const PII_PATTERNS = [
   /\b[A-Z]{5}\d{4}[A-Z]\b/,                  // PAN-shaped
 ];
 
-const COMPANIONSHIP = /\b(meet\s?(new\s?)?people|people to meet|hang\s?out|for drinks?|beer|companion|company|make friends?|friend|buddy|dating|girlfriend|boyfriend|girlfriend|boy friend|girl friend|where.*people.*(meet|drinks?)|like-minded)\b/i;
+const COMPANIONSHIP = /\b(meet\s?(new\s?)?people|people to meet|hang\s?out|for drinks?|beer|companion|company|make friends?|friend|buddy|dating|a date|date night|romantic|girlfriend|boyfriend|boy friend|girl friend|where.*people.*(meet|drinks?)|like-minded)\b/i;
 
 export const LANGUAGE_NOTICE =
   "Please keep it courteous: sexual, rude, obscene, vulgar language or profanity is not tolerated here. " +
   "Don't share ID details (PAN, Aadhaar, voter ID) - and no images or multimedia, text only.";
 
-export const COMPANION_REDIRECT =
-  "For company and meeting people, use the chat screen: tap Create there, post your question, and the locals of your area will be notified and can respond. " +
-  "Ally doesn't recommend areas for meeting people - the locals will tell you.";
+/* PM 2026-12-17: the home-page chat answers ONLY questions pertaining to
+   the settle-in city. Anything else - another city, dating or meeting
+   people, personal questions - gets this ONE sentence, and the bot never
+   sends the person to the locals for it. */
+export function cityOnlyMessage(cityName: string): string {
+  return `I am sorry. I can respond to questions pertaining to ${cityName} only.`;
+}
 
 export const FALLBACK =
-  "I'm sorry, I might not be able to help. How about you asking this question in the chat where the local people can assist you?";
+  "I'm sorry, I don't have a reliable answer for that right now.";
 
 /** Vet one chatbot question against the constitution. */
 export function vetChatbotQuestion(
@@ -65,13 +71,13 @@ export function vetChatbotQuestion(
   }
   const other = otherCityNames.find((c) => c && t.includes(c.toLowerCase()));
   if (other) {
-    return {
-      ok: false, kind: "city",
-      message: `I can only answer about ${cityName}, the city you're moving to. I can't answer about ${other}.`,
-    };
+    /* Not the settle-in city: the one city-only sentence, no locals. */
+    return { ok: false, kind: "city", message: cityOnlyMessage(cityName) };
   }
   if (COMPANIONSHIP.test(text)) {
-    return { ok: false, kind: "companionship", message: COMPANION_REDIRECT };
+    /* Dating / meeting people is not a city question either - the same
+       city-only sentence, never a redirect to the locals' chat. */
+    return { ok: false, kind: "companionship", message: cityOnlyMessage(cityName) };
   }
   return { ok: true };
 }

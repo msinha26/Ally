@@ -17,7 +17,7 @@ import * as auth from "../../src/frontend/lib/auth.ts";
 import * as areas from "../../src/frontend/lib/areas.ts";
 import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import * as integ from "../../src/frontend/lib/integrations/index.ts";
-import { vetChatbotQuestion, FALLBACK, COMPANION_REDIRECT, LANGUAGE_NOTICE } from "../../src/frontend/lib/chatbot.ts";
+import { vetChatbotQuestion, FALLBACK, cityOnlyMessage, LANGUAGE_NOTICE } from "../../src/frontend/lib/chatbot.ts";
 import { setWeatherFetcherForTests } from "../../src/frontend/lib/weather.ts";
 
 integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
@@ -66,14 +66,23 @@ describe("the guardrails", () => {
     assert.equal(vetChatbotQuestion("which area of Bengaluru is best for families?", "Bengaluru", ["Mumbai"]).ok, true);
   });
 
-  test("companionship questions redirect to the chat screen's Create", () => {
-    const v = vetChatbotQuestion("where can I meet people for drinks?", "Bengaluru", ["Mumbai"]);
-    assert.equal(v.ok, false);
-    if (!v.ok) {
-      assert.equal(v.kind, "companionship");
-      assert.equal(v.message, COMPANION_REDIRECT);
-      assert.match(v.message, /chat screen/);
+  test("companionship and dating questions get the city-only sentence, never a locals redirect (PM 2026-12-17)", () => {
+    for (const q of ["where can I meet people for drinks?", "I want a girlfriend in Bengaluru", "find me a date"]) {
+      const v = vetChatbotQuestion(q, "Bengaluru", ["Mumbai"]);
+      assert.equal(v.ok, false, q);
+      if (!v.ok) {
+        assert.equal(v.kind, "companionship", q);
+        assert.equal(v.message, cityOnlyMessage("Bengaluru"), q);
+        assert.ok(!/chat screen|locals/i.test(v.message), "never sent to the locals");
+      }
     }
+  });
+
+  test("other-city questions get the same city-only sentence (PM 2026-12-17)", () => {
+    const v = vetChatbotQuestion("which area of Mumbai is best?", "Bengaluru", ["Mumbai"]);
+    assert.equal(v.ok, false);
+    if (!v.ok) assert.equal(v.message, cityOnlyMessage("Bengaluru"));
+    assert.match(v.message, /^I am sorry\. I can respond to questions pertaining to Bengaluru only\.$/);
   });
 
   test("the notice names the rules: no profanity, no PII, no images", () => {
@@ -99,15 +108,15 @@ describe("a chatbot exchange", () => {
     await store.chatbotAsk("which area of Mumbai is best?");
     const s = store.chatbotSession();
     assert.equal(s.messages.length, 2);
-    assert.match(s.messages[1].text, /only answer about Bengaluru/);
+    assert.equal(s.messages[1].text, cityOnlyMessage("Bengaluru"));
     assert.equal(store.myQuestions().length, 0);
   });
 
-  test("an unanswerable city question gets the exact fallback, pointing at chat", async () => {
+  test("an unanswerable question gets the polite fallback with NO locals redirect (PM 2026-12-17)", async () => {
     await store.chatbotAsk("zzqqxx vvv unanswerable thing about Bengaluru");
     const s = store.chatbotSession();
     assert.equal(s.messages[1].text, FALLBACK);
-    assert.match(FALLBACK, /How about you asking this question in the chat/);
+    assert.ok(!/locals|chat screen|asking this question/i.test(FALLBACK), "the fallback never sends the person to the locals");
   });
 
   test("weather in the settled-in city is answered from today's reading, with the source link", async () => {
@@ -125,7 +134,7 @@ describe("a chatbot exchange", () => {
   test("weather about ANOTHER city is refused by the city guard first", async () => {
     await store.chatbotAsk("what's the weather in Mumbai today?");
     const last = store.chatbotSession().messages.at(-1)!;
-    assert.match(last.text, /only answer about Bengaluru/);
+    assert.equal(last.text, cityOnlyMessage("Bengaluru"));
   });
 
   test("no credible reading available → the polite fallback", async () => {
@@ -240,4 +249,14 @@ test("liking a chat response persists to the database with the click's date-time
   store.recordChatbotFeedback(allyMsg.id, "dislike");
   assert.equal(store.chatbotVoteOf(allyMsg.id), "like", "the vote is locked once given");
   assert.equal(store.db().chatbotFeedback.filter((f) => f.messageId === allyMsg.id).length, 1);
+});
+
+test("the city-answer prompt is v2: non-city and dating questions get the exact refusal, personal details never shared (PM 2026-12-17)", () => {
+  const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  assert.match(compose, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v2\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v2.md"), "utf8");
+  assert.match(prompt, /I am sorry\. I can respond to questions pertaining to \{city\} only\./, "the exact city-only sentence");
+  assert.ok(/Never suggest asking locals/.test(prompt), "the model never redirects to locals");
+  assert.match(prompt, /Never share personal details of ANY person in the city/, "no personal details of any person");
+  assert.match(prompt, /dating or meeting people/, "dating is named as refused");
 });

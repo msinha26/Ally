@@ -267,10 +267,10 @@ async function j12() {
   check("opening shows the session", store.chatbotSession().open === true);
   await store.chatbotAsk("which area of Mumbai is best?");
   let s = store.chatbotSession();
-  check("other-city question refused", /only answer about Bengaluru/.test(s.messages.at(-1)!.text));
+  check("other-city question refused with the city-only sentence", /pertaining to Bengaluru only/.test(s.messages.at(-1)!.text));
   await store.chatbotAsk("where can I meet people for drinks?");
   s = store.chatbotSession();
-  check("companionship redirected to chat Create", /chat screen/.test(s.messages.at(-1)!.text));
+  check("companionship refused with the city-only sentence, no locals redirect", /pertaining to Bengaluru only/.test(s.messages.at(-1)!.text) && !/chat screen|locals/i.test(s.messages.at(-1)!.text));
   await store.chatbotAsk("my aadhaar is 1234 5678 9012, what now");
   s = store.chatbotSession();
   check("PII refused", /don't share personal ID details/i.test(s.messages.at(-1)!.text));
