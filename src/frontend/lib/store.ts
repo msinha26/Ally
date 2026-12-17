@@ -384,8 +384,14 @@ export async function chatbotAsk(question: string): Promise<void> {
   s.open = true;
   db().chatbot[uid] = s;
   const push = (role: "user" | "ally", text: string, sources?: Array<{ name: string; url: string }>, requestId?: string) => {
-    s.messages.push({ id: id("cm"), role, text, sources, requestId: requestId ?? null, at: nowIso() });
+    const msg = { id: id("cm"), role, text, sources, requestId: requestId ?? null, at: nowIso() };
+    s.messages.push(msg);
+    /* Constitutional audit 2026-12-16: every chatbot exchange - the
+       question asked and Ally's response - is stored with its date-time. */
+    persist.mirror(() => persist.persistChatbotMessage(uid, msg));
   };
+  /* The chat with Ally was initiated now: store the session's start. */
+  persist.mirror(() => persist.persistChatbotSession(uid, nowIso()));
 
   push("user", question);
   const cityName = myCityNameOf(uid);
@@ -803,6 +809,12 @@ export async function createRequest(input: {
     createdAt: nowIso(),
   };
   db().requests.unshift(req);
+  /* Constitutional audit 2026-12-16: the question is stored in the database
+     with its creation date-time the moment it is asked. */
+  persist.mirror(async () => {
+    await mirrorUserRow(me.id);
+    await persist.persistRequest(req);
+  });
 
   /* Distress replaces the result; it never accompanies one (PRD 8.3). */
   if (routed.reason === "distress") {

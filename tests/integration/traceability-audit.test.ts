@@ -101,3 +101,37 @@ describe("one full journey, end to end, every link timestamped", () => {
     assert.equal(store.isSavedPick(picks[2].id), true);
   });
 });
+
+describe("questions and the home chatbot are persisted with date-times", () => {
+  const PERSIST_SRC = PERSIST;
+
+  test("every asked question is stored at creation time", () => {
+    assert.match(STORE, /db\(\)\.requests\.unshift\(req\);\s*\n\s*\/\* Constitutional audit[\s\S]*?persist\.persistRequest\(req\)/);
+    assert.match(PERSIST_SRC, /export async function persistRequest\(/);
+    assert.match(PERSIST_SRC, /sbUpsert\("requests", \[requestRow\(req\)\], "id"\)/);
+    assert.match(PERSIST_SRC, /created_at: req\.createdAt \?\? nowIso\(\)/,
+      "the question's own creation date-time, not the mirror's");
+  });
+
+  test("the chatbot session start and every exchange are stored", () => {
+    assert.match(PERSIST_SRC, /export async function persistChatbotSession\(/);
+    assert.match(PERSIST_SRC, /sbUpsert\("chatbot_sessions"/);
+    assert.match(PERSIST_SRC, /export async function persistChatbotMessage\(/);
+    assert.match(PERSIST_SRC, /sbInsert\("chatbot_messages"/);
+    assert.match(STORE, /persist\.persistChatbotSession\(uid, nowIso\(\)\)/);
+    assert.match(STORE, /persist\.persistChatbotMessage\(uid, msg\)/);
+  });
+
+  test("behaviour: asking a question records it with createdAt", async () => {
+    const { request } = await store.createRequest({ questionText: "best biryani within 5 km?" });
+    assert.ok(!Number.isNaN(Date.parse(request.createdAt)), "createdAt is a real date-time");
+    assert.ok(store.db().requests.some((r) => r.id === request.id));
+  });
+
+  test("behaviour: a chatbot exchange is timestamped per message", async () => {
+    await store.chatbotAsk("which area of Bengaluru is good for a young professional?");
+    const s = store.chatbotSession();
+    assert.ok(s.messages.length >= 2, "question and answer both stored");
+    for (const m of s.messages) assert.ok(!Number.isNaN(Date.parse(m.at)), "each message has a date-time");
+  });
+});

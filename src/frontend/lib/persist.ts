@@ -255,7 +255,7 @@ export async function persistPublicSummary(
     kind, area and status. */
 export function requestRow(req: {
   id: string; userId: string; kind: string; questionText: string;
-  areaId: string | null; status: string;
+  areaId: string | null; status: string; createdAt?: string;
 }): Record<string, unknown> {
   return {
     id: mirrorUuid(req.id),
@@ -265,7 +265,49 @@ export function requestRow(req: {
     area_id: req.areaId,
     status: req.status,
     updated_at: nowIso(),
+    /* The question's own creation date-time (constitutional audit 2026-12-16:
+       "user questions must be persisted in DB with date and time of
+       creation") - not the moment the mirror got round to writing it. */
+    created_at: req.createdAt ?? nowIso(),
   };
+}
+
+/** PM 2026-12-16 (constitutional audit): EVERY question the user asks is
+ *  stored in the database with its creation date-time, the moment it is
+ *  asked - not only when feedback later rides the pick_feedback chain. */
+export async function persistRequest(req: {
+  id: string; userId: string; kind: string; questionText: string;
+  areaId: string | null; status: string; createdAt?: string;
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("requests", [requestRow(req)], "id");
+}
+
+/** The home chatbot's session: when the chat with Ally was initiated. */
+export async function persistChatbotSession(userId: string, openedAt: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("chatbot_sessions", [{
+    user_id: mirrorUuid(userId),
+    opened_at: openedAt,
+  }], "user_id");
+}
+
+/** One chatbot exchange: the question asked and Ally's response, each with its
+ *  own date-time, linked to the request it created when there was one. */
+export async function persistChatbotMessage(
+  userId: string,
+  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string },
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbInsert("chatbot_messages", [{
+    id: mirrorUuid(msg.id),
+    user_id: mirrorUuid(userId),
+    role: msg.role,
+    text: msg.text,
+    sources: msg.sources && msg.sources.length > 0 ? JSON.stringify(msg.sources) : null,
+    request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
+    created_at: msg.at,
+  }]);
 }
 
 /** A feedback reason maps onto the schema's enum; NO reason (a like, a
