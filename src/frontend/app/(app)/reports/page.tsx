@@ -65,8 +65,9 @@ export default async function ReportsPage({
             {currentUser().arrivedOn
               ? `Day ${v.dayCount} in ${cityById(currentUser().cityId ?? "")?.name ?? "your city"}`
               /* PM rule 2026-12-04 ("Why should user be interested in the
-                 count?"): the count sentence is gone; the state is enough. */
-              : "Not arrived yet"}
+                 count?"): the count sentence is gone; the state is enough.
+                 PM 2026-12-17: "Not arrived yet" is removed from Reports too. */
+              : ""}
           </p>
         </div>
       </div>

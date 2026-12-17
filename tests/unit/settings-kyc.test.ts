@@ -90,3 +90,8 @@ test("the Settings header no longer says 'Who you are is on Profile...' (PM 2026
   const settings = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/settings/page.tsx"), "utf8");
   assert.ok(!settings.includes("Who you are is on Profile"), "the line is removed");
 });
+
+test("Reports does not show 'Not arrived yet' (PM 2026-12-17)", () => {
+  const r = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/reports/page.tsx"), "utf8");
+  assert.ok(!r.includes('"Not arrived yet"'), "the fallback text is gone from Reports");
+});
