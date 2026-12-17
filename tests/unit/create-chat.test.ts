@@ -294,6 +294,9 @@ describe("questions that do not need company are sent back (PM 2026-12-17)", () 
     assert.ok(rules.vetCompanyQuestion("what is the capital of France?").ok === false);
     assert.ok(rules.vetCompanyQuestion("where to find the best samosa?").ok === false);
     assert.ok(rules.vetCompanyQuestion("what should I do in my free time?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("how do I do yoga?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("what netflix series to watch?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("any online course for python?").ok === false);
     /* ...unless a company keyword is in it */
     assert.ok(rules.vetCompanyQuestion("where to find someone for the best samosa run?").ok === true);
     assert.ok(rules.vetCompanyQuestion("I need a company to go to the gym with").ok === true);

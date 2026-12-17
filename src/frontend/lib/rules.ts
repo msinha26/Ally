@@ -1245,6 +1245,10 @@ const NOT_COMPANY = [
      passes. */
   "where to find", "where can i find", "best ", "what should i do",
   "free time", "recommend", "suggest", "things to do",
+  /* PM 2026-12-17: online / on-phone / solo activities never need company -
+     "how do I do yoga", "what netflix series to watch". */
+  "netflix", "series", "to watch", "how do i", "how to do", "tutorial",
+  "online", "youtube", "learn ", "course", "workout at home", "yoga",
 ];
 
 export function vetCompanyQuestion(text: string): { ok: true } | { ok: false; message: string } {
