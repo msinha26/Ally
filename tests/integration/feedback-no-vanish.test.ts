@@ -3,7 +3,7 @@
    feedback-triggered rebuild used to throw/wipe: an uncaught
    rejectModelFacts killed the build and the checker's fail path set
    picks = []. */
-import { test, beforeEach } from "node:test";
+import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -135,4 +135,27 @@ test("the housing answer screen carries no 'Also try' website backup section (re
     "utf8",
   );
   assert.match(peoplePage, /of \$\{areaName\} were asked \(housing: this area only\)/);
+});
+
+describe("safeRail falls back to the last good list, never [] (PM 2026-12-17, constitutional)", () => {
+  test("home page passes lastGoodHomeList as the safeRail fallback for both curation rails", () => {
+    const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
+    assert.match(home, /safeRail\(essentials\(\), lastGoodHomeList\("r-essentials"\)\)/);
+    assert.match(home, /safeRail\(forYou\(\), lastGoodHomeList\("r-foryou"\)\)/);
+    assert.ok(!/safeRail\(essentials\(\), \[\]/.test(home), "essentials must not fall back to []");
+    assert.ok(!/safeRail\(forYou\(\), \[\]/.test(home), "forYou must not fall back to []");
+  });
+
+  test("the store exposes the last good list per rail", async () => {
+    const e1 = await store.essentials();
+    const f1 = await store.forYou();
+    assert.ok(e1.length > 0 && f1.length > 0);
+    store.recordFeedback(e1[0].id, "like", null);
+    store.recordFeedback(f1[0].id, "not_for_me", "too_far");
+    assert.ok(store.lastGoodHomeList("r-essentials").length > 0, "essentials last-good kept");
+    assert.ok(store.lastGoodHomeList("r-foryou").length > 0, "forYou last-good kept");
+    /* and the rails themselves are still populated after the clicks */
+    assert.ok((await store.essentials()).length > 0);
+    assert.ok((await store.forYou()).length > 0);
+  });
 });

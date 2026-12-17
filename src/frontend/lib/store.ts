@@ -1906,6 +1906,14 @@ export function isHomeListRequest(id: string): boolean {
    the rails - "all the recommendations vanish" after a like/dislike
    (PM 2026-12-16). The old row is still dropped; this is the fallback. */
 const lastGoodHomeLists = new Map<string, Pick[]>();
+
+/** The last non-empty list a rail showed, for the page's safeRail fallback:
+ *  PM 2026-12-17, constitutional - "curation must NEVER vanish on
+ *  like/dislike clicks". A rail whose rebuild THROWS is caught by safeRail,
+ *  and the fallback must be the last good list, not an empty array. */
+export function lastGoodHomeList(kind: (typeof HOME_LIST_IDS)[number]): Pick[] {
+  return lastGoodHomeLists.get(homeListId(kind)) ?? [];
+}
 /* Request ids whose latest build enforced area membership (members non-empty). */
 const areaFilteredRequests = new Set<string>();
 

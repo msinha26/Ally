@@ -27,7 +27,7 @@ import { HomeChatbot } from "@/components/HomeChatbot";
 import type { Area } from "@/lib/types";
 import Link from "next/link";
 import {
-  chatbotSession, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, likedPlaces,
+  chatbotSession, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces,
   onboardingAnswersOf,
   eventsForHome, isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
@@ -112,8 +112,10 @@ export default async function HomePage({
      must never 500 the whole page and blank every section - each rail is
      read through safeRail, which falls back to an empty list. */
   const eventsP = safeRail(eventsForHome(), [] as Awaited<ReturnType<typeof eventsForHome>>);
-  const basics = await safeRail(essentials(), [] as Awaited<ReturnType<typeof essentials>>);
-  const picks = await safeRail(forYou(), [] as Awaited<ReturnType<typeof forYou>>);
+  /* PM 2026-12-17, constitutional: curation must NEVER vanish on like/dislike -
+     if a rail rebuild throws, safeRail falls back to the LAST GOOD list, not []. */
+  const basics = await safeRail(essentials(), lastGoodHomeList("r-essentials"));
+  const picks = await safeRail(forYou(), lastGoodHomeList("r-foryou"));
   /* The third rail (PM 2026-12-14). */
   const events = await eventsP;
   const eventsWhere = me.searchLandmark
