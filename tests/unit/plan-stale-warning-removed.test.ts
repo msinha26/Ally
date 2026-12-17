@@ -40,7 +40,7 @@ describe("the stale warning section is removed from the plan step card (PM rule 
 
   test("the source line still shows where the step came from (R-20, untouched)", () => {
     const body = stripComments(ROW);
-    assert.match(body, /Source: \{step\.source\.name\}, last checked \{step\.source\.lastCheckedAt\}\. Kept by/);
+    assert.ok(!/Source: \{step\.source\.name\}/.test(body), "the generic source line is removed from to-do items (PM 2026-12-17)");
   });
 
   test("the rest of the card is untouched", () => {

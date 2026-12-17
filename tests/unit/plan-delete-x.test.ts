@@ -64,7 +64,7 @@ describe("the small x on the row (PM rule 2026-12-09)", () => {
     assert.match(body, /planStepAction/);
     assert.match(body, /planTargetDateAction/);
     assert.match(body, /Done by \(optional\)/);
-    assert.match(body, /Source: \{step\.source\.name\}, last checked \{step\.source\.lastCheckedAt\}\. Kept by/);
+    assert.ok(!/Source: \{step\.source\.name\}/.test(body), "the generic source line is removed from to-do items (PM 2026-12-17)");
   });
 });
 

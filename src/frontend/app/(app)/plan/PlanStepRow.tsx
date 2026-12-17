@@ -242,11 +242,10 @@ export function PlanStepRow({ step }: { step: Step }) {
             </span>
           )}
 
-          {/* Every step shows where it came from (R-20). */}
-          <span className="muted" style={{ fontSize: 12 }}>
-            Source: {step.source.name}, last checked {step.source.lastCheckedAt}. Kept by{" "}
-            {step.ownerName}.
-          </span>
+          {/* PM 2026-12-17: the generic "Source: ... last checked ... Kept
+              by ..." line is REMOVED from every to-do item - it is the same
+              provenance text on every row and adds nothing the person acts
+              on. */}
 
           {/* PM rule 2026-12-09, verbatim: "Remove this section" (screenshot:
               the yellow "This may be out of date. It is past its review
