@@ -5183,6 +5183,21 @@ export function submitVerification(
 
 export { seed };
 
+/* ---------------------------------------------------------------- misuse strikes -- */
+
+/** PM 2026-12-17: a dating/matchmaking request on the Find Company screen is
+ *  refused AND counted - repeated requests bar the person from the
+ *  platform. Returns the number of strikes now on record. */
+export function recordMisuseStrike(kind: "warning" | "under_review"): number {
+  const uid = actingUserId();
+  db().strikes.push({ userId: uid, messageId: `misuse-${Date.now()}`, kind });
+  return db().strikes.filter((s) => s.userId === uid).length;
+}
+
+export function misuseStrikeCount(): number {
+  return db().strikes.filter((s) => s.userId === actingUserId()).length;
+}
+
 /* ---------------------------------------------------------------- account deletion -- */
 
 /** PM 2026-12-17, constitutional: "Delete my account" actually deletes -

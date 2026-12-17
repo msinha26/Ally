@@ -10,6 +10,7 @@
    Run: node --test tests/unit/create-chat.test.ts */
 
 import { test, describe, beforeEach } from "node:test";
+import * as rules from "../../src/frontend/lib/rules.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -253,4 +254,34 @@ test("Enter sends the question to Ally (Shift+Enter is a new line)", () => {
   assert.match(FORM, /onKeyDown=\{\(e\) => \{/);
   assert.match(FORM, /if \(e\.key === "Enter" && !e\.shiftKey && canAsk\)/);
   assert.match(FORM, /e\.currentTarget\.form\?\.requestSubmit\(\)/);
+});
+
+/* PM 2026-12-17: Find Company is for occasional company only - dating is an
+   absolute no: refused with the dating-platform message, counted as a strike,
+   barred on repeats. Errand/study/gym questions pass through. */
+describe("dating guard on the Find Company screen", () => {
+  const ACTIONS_SRC = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
+  const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/chats/new/page.tsx"), "utf8");
+
+  test("a dating/matchmaking question is refused, struck, and barred on repeats", () => {
+    assert.match(ACTIONS_SRC, /rules\.misuseCheck\(questionText\) === "dating"/);
+    assert.match(ACTIONS_SRC, /additionVet\.reason === "matchmaking"/);
+    assert.match(ACTIONS_SRC, /store\.recordMisuseStrike\("warning"\)/);
+    assert.match(ACTIONS_SRC, /misuseStrikeCount\(\) >= 3/);
+    assert.match(ACTIONS_SRC, /redirect\("\/chats\/new\?error=barred"\)/);
+    assert.match(ACTIONS_SRC, /redirect\("\/chats\/new\?error=dating"\)/);
+    assert.match(PAGE, /not a dating platform/);
+    assert.match(PAGE, /use a\s+dating app/);
+    assert.match(PAGE, /barred from posting/i);
+  });
+
+  test("errand / study / gym company questions are NOT dating", () => {
+    assert.equal(rules.misuseCheck("I need a company to go to the gym with"), null);
+    assert.equal(rules.misuseCheck("anyone up for grocery shopping this weekend?"), null);
+    assert.equal(rules.misuseCheck("UPSC aspirants to brainstorm with"), null);
+    assert.equal(rules.misuseCheck("looking for a date tonight"), "dating");
+    assert.equal(rules.misuseCheck("find me a girlfriend"), "dating");
+    const v = rules.vetAddition("find me a wife");
+    assert.ok(v.ok === false && v.reason === "matchmaking");
+  });
 });

@@ -760,6 +760,20 @@ export async function createChatAction(formData: FormData) {
   const questionText = String(formData.get("question") ?? "").trim();
   if (!questionText) return;
 
+  /* PM 2026-12-17: Find Company is for occasional company (errands, gym,
+     talking something through) - NEVER dating. A dating request is
+     refused with the dating-platform message and counted; repeated
+     requests bar the person. */
+  const additionVet = rules.vetAddition(questionText);
+  if (rules.misuseCheck(questionText) === "dating" ||
+      (additionVet.ok === false && additionVet.reason === "matchmaking")) {
+    store.recordMisuseStrike("warning");
+    if (store.misuseStrikeCount() >= 3) {
+      redirect("/chats/new?error=barred");
+    }
+    redirect("/chats/new?error=dating");
+  }
+
   const gender = String(formData.get("gender") ?? "any");
   const tags = formData.getAll("tag").map((t) => String(t).trim()).filter(Boolean);
   const prefAreaId = String(formData.get("prefAreaId") ?? "") || null;

@@ -16,11 +16,11 @@ export const dynamic = "force-dynamic";
 export default async function NewChatPage({
   searchParams,
 }: {
-  searchParams: Promise<{ req?: string; draft?: string }>;
+  searchParams: Promise<{ req?: string; draft?: string; error?: string }>;
 }) {
   await requireUser();
   await areas.getAreas();
-  const { req: reqId, draft: draftId } = await searchParams;
+  const { req: reqId, draft: draftId, error } = await searchParams;
 
   /* The agree step: Ally's AI summary of what the person is looking for
      (read with their location and personality). The map of notified locals
@@ -114,6 +114,20 @@ export default async function NewChatPage({
   return (
     <div className="wrap mid">
       <Link href="/chats" className="back">← Your questions</Link>
+      {error === "dating" && (
+        <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+          Ally is <strong>not a dating platform</strong> — for finding a dating partner, please use a
+          dating app. Find Company here is only for occasional company: errands, a gym partner, a
+          foodie, someone to talk a topic through with. Repeated dating requests will get you
+          barred from the platform.
+        </div>
+      )}
+      {error === "barred" && (
+        <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+          <strong>You are barred from posting.</strong> Repeated dating-related requests are not
+          allowed on Ally — use a dating platform for that.
+        </div>
+      )}
       <div className="page-head">
         <div>
           <h1 className="h1">Find company</h1>
