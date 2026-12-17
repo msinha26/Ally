@@ -463,11 +463,14 @@ export default async function HomePage({
                         && r.metres > rules.ANCHOR_PREFERRED_KM * 1000;
                       return (
                         <div key={r.id || r.name} className="row" style={{ fontSize: 14 }}>
-                          <span>
-                            {r.name}
+                          <span style={{ display: "flex", flexDirection: "column" }}>
+                            <span>{r.name}</span>
+                            {/* PM 2026-12-17: the distance note is SUBTEXT
+                                below the area name, never appended to the
+                                row label. */}
                             {beyond && (
                               <span className="muted" style={{ fontSize: 12.5 }}>
-                                {" "}- further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
+                                further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
                               </span>
                             )}
                           </span>

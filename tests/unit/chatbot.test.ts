@@ -197,3 +197,10 @@ test("Home does NOT show the 'staying in <areas>' line (PM 2026-12-17)", () => {
   const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
   assert.ok(!/staying in \{/.test(home), "the staying-in line is removed from the Home screen");
 });
+
+test("the 'further than the N km you wanted' note is subtext below the area name (PM 2026-12-17)", () => {
+  const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
+  assert.ok(!/\{r\.name\}\s*\{beyond/.test(home), "not appended to the name in the same line");
+  assert.match(home, /<span style=\{\{ display: "flex", flexDirection: "column" \}\}>\s*<span>\{r\.name\}<\/span>/);
+  assert.match(home, /further than the \{rules\.ANCHOR_PREFERRED_KM\} km you wanted/);
+});
