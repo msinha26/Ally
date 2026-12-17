@@ -40,8 +40,8 @@ describe("the connections section offers exactly two connects (PM 2026-12-08)", 
     assert.ok(!/Your number and your email address/.test(CONNECTIONS));
   });
 
-  test("the settings page's pending pill tracks only the two connects it shows", () => {
-    assert.match(SETTINGS, /pending=\{alerts\.gmail \|\| alerts\.calendar\}/);
+  test("the PENDING pill is removed from the connections header (PM 2026-12-17)", () => {
+    assert.ok(!/pending=\{/.test(SETTINGS), "no pending prop passed to ConnectionsSection");
     assert.ok(!/alerts\.whatsapp/.test(SETTINGS));
   });
 });

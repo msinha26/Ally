@@ -89,10 +89,7 @@ describe("selectedAreasFromAnchor still measures from the anchor for its callers
 });
 
 describe("Home displays the onboarding-chosen area, distinct from the curation dropdown", () => {
-  test("the header reads the onboarding home_area answer and labels it as staying-in", () => {
-    assert.ok(HOME.includes('onboardingAnswersOf(me.id).home_area'),
-      "Home still reads the person's OWN onboarding answer, per user");
-    /* PM 2026-12-17: the "staying in ..." line is REMOVED from Home. */
+  test("the staying-in line is removed from Home; the dropdown keeps only the curation pick (PM 2026-12-17)", () => {
     assert.ok(!/staying in \{/.test(HOME), "no 'staying in ...' line on Home");
     assert.ok(HOME.includes("current={selectedAreaId()}"),
       "the dropdown still carries only the curation pick - the two are not conflated");
