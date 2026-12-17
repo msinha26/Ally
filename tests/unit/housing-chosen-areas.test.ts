@@ -37,8 +37,10 @@ describe("the housing corner follows the onboarding answers (six cases)", () => 
 
   test("the 10 km question counts as shown only when its answer exists", () => {
     assert.ok(HOME.includes("anchor_nearer"), "the answer, not a guess, decides");
-    assert.ok(/!hasChosen && nearer && ref/.test(HOME),
-      "suggestions are computed only when the question was actually answered");
+    /* PM 2026-12-17: within-10km answers now also list other areas within
+       the cap alongside the chosen ones. */
+    assert.ok(/withinOnly && ref/.test(HOME),
+      "suggestions are computed when 'within 10 km' was answered and an anchor exists");
   });
 
   test("chosen areas: all of them, nearest first, each with a contact-local link", () => {
