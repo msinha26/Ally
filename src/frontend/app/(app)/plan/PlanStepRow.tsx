@@ -132,7 +132,7 @@ export function PlanStepRow({ step }: { step: Step }) {
                 is open the title becomes an input (cursor at the last
                 character, Enter saves); there is no separate rename box.
                 The input submits the hidden form below via its form attr. */}
-            {open ? (
+            {open && !isDone ? (
               <input
                 form={`rename-${step.id}`}
                 name="title"
@@ -156,7 +156,7 @@ export function PlanStepRow({ step }: { step: Step }) {
                 style={{
                   display: "block", width: "100%", fontFamily: "'Plus Jakarta Sans', sans-serif",
                   fontSize: 14, fontWeight: 700, color: isDone ? "var(--ink-muted)" : "var(--ink)",
-                  padding: "2px 4px", borderRadius: 6, border: "1px solid var(--accent)",
+                  padding: "2px 4px", borderRadius: 6, border: "1px solid var(--border)",
                   background: "var(--bg, #fff)",
                 }}
               />
@@ -295,6 +295,13 @@ export function PlanStepRow({ step }: { step: Step }) {
           {/* Set or change the date YOU want this done by (PM
               2026-12-07). Optional, and clearing it is submitting an
               empty box. */}
+          {/* PM 2026-12-17: a DONE step is locked - the date cannot be edited
+              or saved any more; it shows as plain text. */}
+          {isDone ? (
+            <span className="muted" style={{ fontSize: 12 }}>
+              Done by {step.targetDate ? dayMonth(step.targetDate) : "-"}
+            </span>
+          ) : (
           <form action={planTargetDateAction} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
             <input type="hidden" name="stepId" value={step.id} />
             <label style={{ fontSize: 12, color: "var(--ink-muted)", flex: 1, minWidth: 150 }}>
@@ -308,6 +315,7 @@ export function PlanStepRow({ step }: { step: Step }) {
               Save
             </button>
           </form>
+          )}
         </div>
       )}
     </div>

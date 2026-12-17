@@ -198,3 +198,11 @@ test("the men/women dropdown sits LEFT of the 'Being company for' label (PM 2026
   const labelAt = body.indexOf("<span>Being company for</span>");
   assert.ok(selAt >= 0 && labelAt > selAt, "dropdown comes before the label in the row");
 });
+
+test("edit heading border is light; a DONE step's title and date are not editable (PM 2026-12-17)", () => {
+  const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(body, /border: "1px solid var\(--border\)"/, "the inline edit input's border is the light border color");
+  assert.match(body, /\{open && !isDone \? \(\s*<input/, "the title input only renders when the step is NOT done");
+  assert.match(body, /\{isDone \? \(\s*<span className="muted"[\s\S]*?Done by/, "a done step shows the date as plain text, no form");
+  assert.ok(!/\{isDone \? \(\s*<span className="muted"[\s\S]*?<form/.test(body), "no date form in the done branch");
+});
