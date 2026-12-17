@@ -446,13 +446,17 @@ export async function persistCuration(
   if (!supabaseOn()) return;
   await sbUpsert("requests", [requestRow(req)], "id");
   if (picks.length > 0) {
+    /* on_conflict on (request_id, rank) - the schema's unique constraint -
+       not on id: a rebuilt list can re-mirror the same slot under a fresh
+       pick id, and an id-only conflict target 409s on the (request_id, rank)
+       constraint (seen in the server logs). */
     await sbUpsert("picks", picks.map((p) => ({
       id: mirrorUuid(p.id),
       request_id: mirrorUuid(req.id),
       rank: p.rank,
       name: p.name,
       reason: p.reason,
-    })), "id");
+    })), "request_id,rank");
   }
 }
 

@@ -36,3 +36,13 @@ describe("every mirrored table exists in the schema, with RLS", () => {
     }
   });
 });
+
+test("picks upsert conflicts on the (request_id, rank) unique constraint, not id (PM 2026-12-17 409 fix)", () => {
+  const p = readFileSync(join(ROOT, "src/frontend/lib/persist.ts"), "utf8");
+  assert.match(p, /sbUpsert\("picks",[\s\S]*?"request_id,rank"\)/);
+});
+
+test("the pick_feedback_action enum includes unsave (PM 2026-12-17 400 fix)", () => {
+  const schema = readFileSync(join(ROOT, "supabase/schema.sql"), "utf8");
+  assert.match(schema, /pick_feedback_action as enum \([^)]*'unsave'[^)]*\)/);
+});

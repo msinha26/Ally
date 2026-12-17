@@ -33,7 +33,11 @@ create extension if not exists citext;
 create type member_kind as enum ('newcomer', 'settled');
 create type answer_modality as enum ('typed', 'spoken');
 create type profile_change_source as enum ('onboarding', 'ai_draft', 'user_edit');
-create type pick_feedback_action as enum ('accept', 'reject', 'like', 'save', 'went', 'not_for_me', 'wrong');
+create type pick_feedback_action as enum ('accept', 'reject', 'like', 'save', 'unsave', 'went', 'not_for_me', 'wrong');
+-- PM 2026-12-17: 'unsave' was missing - un-bookmarking 400'd on the enum
+-- (server log: invalid input value for enum pick_feedback_action: "unsave").
+-- For existing databases, also run:
+--   alter type pick_feedback_action add value if not exists 'unsave';
 create type pick_feedback_reason as enum ('too_far', 'too_loud', 'too_costly', 'other');
 create type thread_kind as enum ('locals', 'housing', 'company', 'group');
 create type thread_state as enum ('open', 'collapsed', 'frozen', 'closed');
