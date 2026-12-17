@@ -19,7 +19,7 @@
    not-company cases without any network.
    --------------------------------------------------------------------------- */
 
-import { composeSystemPrompt } from "./prompts/compose";
+import { composeSystemPrompt } from "./prompts/compose.ts";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 8_000;
