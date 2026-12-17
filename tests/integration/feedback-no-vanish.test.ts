@@ -159,3 +159,24 @@ describe("safeRail falls back to the last good list, never [] (PM 2026-12-17, co
     assert.ok((await store.forYou()).length > 0);
   });
 });
+
+describe("a crossed-out item never comes back - not after Plan, not after more feedback (PM 2026-12-17)", () => {
+  test("hide -> planView -> rails still exclude it; a later like does not revive it", async () => {
+    const e0 = await store.essentials();
+    const f0 = await store.forYou();
+    assert.ok(e0.length > 0 && f0.length > 0);
+    const victim = [...e0, ...f0][0];
+    assert.ok(victim.placeId, "the card carries a place id");
+    store.hidePlace(victim.placeId!, victim.id);
+    const gone = (ps: Array<{ placeId: string | null }>) => !ps.some((p) => p.placeId === victim.placeId);
+    assert.ok(gone(await store.essentials()), "hidden right after crossing out");
+    assert.ok(gone(await store.forYou()));
+    store.planView(); // visiting the Plan tab
+    assert.ok(gone(await store.essentials()), "still hidden after visiting Plan");
+    assert.ok(gone(await store.forYou()), "still hidden after visiting Plan");
+    store.recordFeedback((await store.forYou())[0].id, "like", null); // more feedback -> rebuild
+    assert.ok(gone(await store.essentials()), "a later like must not revive the crossed-out item");
+    assert.ok(gone(await store.forYou()));
+    assert.ok(store.isHiddenPlace(victim.placeId!));
+  });
+});
