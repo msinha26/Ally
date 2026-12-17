@@ -1696,6 +1696,11 @@ export default function OnboardingPage() {
                   }}
                   onChange={(e) => {
                     const next = e.target.value;
+                    /* PM 2026-12-17: the person's own keystroke always wins -
+                       cancel any pending auto-caret from a just-finished
+                       starter, so the caret advances with every character
+                       they type instead of being yanked or left behind. */
+                    caretToEnd.current = false;
                     /* An edit that would change one of Ally's starters is
                        refused outright (PM 2026-12-14). The animation is
                        exempt: typing.current is true only while Ally is
