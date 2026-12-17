@@ -292,6 +292,10 @@ describe("questions that do not need company are sent back (PM 2026-12-17)", () 
     assert.ok(v.ok === false && /doesn't require company/.test(v.message) && /Please revise your question/.test(v.message));
     assert.ok(rules.vetCompanyQuestion("will it rain tomorrow?").ok === false);
     assert.ok(rules.vetCompanyQuestion("what is the capital of France?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("where to find the best samosa?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("what should I do in my free time?").ok === false);
+    /* ...unless a company keyword is in it */
+    assert.ok(rules.vetCompanyQuestion("where to find someone for the best samosa run?").ok === true);
     assert.ok(rules.vetCompanyQuestion("I need a company to go to the gym with").ok === true);
     assert.ok(rules.vetCompanyQuestion("anyone up for grocery shopping this weekend?").ok === true);
     assert.ok(rules.vetCompanyQuestion("UPSC aspirants to brainstorm with").ok === true);

@@ -1231,7 +1231,7 @@ export function vetAddition(text: string): { ok: true } | { ok: false; reason: A
 const COMPANY_NEED = [
   "company", "companion", "partner", "buddy", "accompany", "join me",
   "come with", "with me", "together", "gym", "grocery", "errand", "shopping",
-  "walk", "hike", "talk", "discuss", "brainstorm", "study", "someone to",
+  "walk", "hike", "talk", "discuss", "brainstorm", "study", "someone to", "someone for", "anyone for", "anyone to",
   "anyone up for", "up for", "foodie", "dinner", "lunch", "coffee with",
   "movie", "outing", "trip", "ride", "cab", "pickup", "drop",
 ];
@@ -1239,6 +1239,12 @@ const NOT_COMPANY = [
   "weather", "forecast", "rain", "temperature", "what is", "what are",
   "tell me about", "explain", "how does", "how do", "who is", "when is",
   "define", "meaning of", "capital of", "population of",
+  /* PM 2026-12-17: city-info asks are Ally's own answers, not company -
+     "where to find best samosa", "what should I do in my free time". A
+     company keyword still wins first, so "where to find a gym partner"
+     passes. */
+  "where to find", "where can i find", "best ", "what should i do",
+  "free time", "recommend", "suggest", "things to do",
 ];
 
 export function vetCompanyQuestion(text: string): { ok: true } | { ok: false; message: string } {
