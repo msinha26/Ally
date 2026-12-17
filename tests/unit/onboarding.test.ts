@@ -5,6 +5,8 @@
  */
 
 import { test, describe } from "node:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 
 import {
