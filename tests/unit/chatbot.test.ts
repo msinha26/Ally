@@ -216,3 +216,28 @@ test("within-10km answer also lists other areas within the cap, all sorted by di
 test("the textbox is cleared once the question is sent (PM 2026-12-17)", () => {
   assert.match(CHATBOT, /<form\s+action=\{chatbotAskAction\}\s+onSubmit=\{\(\) => setQuestion\(""\)\}/);
 });
+
+test("liking a chat response persists to the database with the click's date-time (PM 2026-12-17)", async () => {
+  asNewcomer();
+  await store.chatbotAsk("best samosa in HSR Layout");
+  const s = store.chatbotSession();
+  const allyMsg = s.messages.find((m) => m.role === "ally")!;
+  assert.ok(allyMsg, "an Ally response exists to vote on");
+  store.recordChatbotFeedback(allyMsg.id, "like");
+  /* stored in the ledger with its own timestamp... */
+  const row = store.db().chatbotFeedback.find((f) => f.messageId === allyMsg.id);
+  assert.ok(row && row.action === "like", "the like is stored against the message");
+  assert.ok(row!.at && !Number.isNaN(Date.parse(row!.at)), "with the date-time it was given");
+  /* ...and mirrored to chatbot_feedback with the CLICK's time, after the
+     message row itself so the message_id foreign key holds. */
+  const persistSrc = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+  assert.match(persistSrc, /sbInsert\("chatbot_feedback", \[\{[\s\S]*?message_id: mirrorUuid\(messageId\),[\s\S]*?created_at: at,[\s\S]*?\}\]\)/);
+  const storeSrc = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  assert.match(storeSrc, /persist\.mirror\(\(\) => persist\.persistChatbotMessage\(uid, msg\)\)/,
+    "the exchange itself is mirrored when created, before any vote can be mirrored");
+  assert.match(storeSrc, /persist\.mirror\(async \(\) => \{\s*await mirrorUserRow\(actingUserId\(\)\);\s*await persist\.persistChatbotFeedback\(/);
+  /* locked: a dislike afterwards cannot replace the like */
+  store.recordChatbotFeedback(allyMsg.id, "dislike");
+  assert.equal(store.chatbotVoteOf(allyMsg.id), "like", "the vote is locked once given");
+  assert.equal(store.db().chatbotFeedback.filter((f) => f.messageId === allyMsg.id).length, 1);
+});
