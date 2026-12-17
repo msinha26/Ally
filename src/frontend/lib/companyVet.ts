@@ -24,8 +24,18 @@ import { join } from "node:path";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 8_000;
-const PROMPT = readFileSync(
-  join(import.meta.dirname, "prompts", "company-need.v1.md"), "utf8");
+/* import.meta.dirname is undefined inside the Next.js server bundle - read
+   the prompt the same cwd-relative way prompts/compose.ts does. */
+const PROMPT = (() => {
+  for (const root of ["lib/prompts", "src/frontend/lib/prompts"]) {
+    try {
+      return readFileSync(join(root, "company-need.v1.md"), "utf8");
+    } catch {
+      /* try the next root */
+    }
+  }
+  return "";
+})();
 
 let fetcherForTests: typeof fetch | null = null;
 export function setCompanyVetFetcherForTests(f: typeof fetch | null): void {

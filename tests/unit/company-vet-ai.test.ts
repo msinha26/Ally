@@ -36,6 +36,10 @@ describe("the AI company-need layer", () => {
     assert.match(PROMPT, /This question doesn't require company - Ally can answer it in the Home chat\. Please revise your question\./);
     assert.match(PROMPT, /Ally is not a dating platform/);
     assert.match(SRC, /response_format: \{ type: "json_object" \}/);
+    /* import.meta.dirname is undefined in the Next server bundle - the
+       prompt must load cwd-relative like prompts/compose.ts does. */
+    assert.ok(!SRC.includes("import.meta.dirname"), "no import.meta.dirname (crashes the Next bundle)");
+    assert.match(SRC, /lib\/prompts", "src\/frontend\/lib\/prompts/);
   });
 
   test("the action runs the AI vet after the keyword vet", () => {
