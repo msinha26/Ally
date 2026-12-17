@@ -45,17 +45,16 @@ export default async function ChatsPage() {
               : `${questions.length} posted · ${answered} with replies`}
           </p>
         </div>
-        {/* PM 2026-12-16: renamed "Create" to "Ask New". Mic-first companion
-            flow — speak what you're looking for, pick preferences, Ask, map
-            of who was emailed, back here. */}
-        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Ask New</Link>
+        {/* PM 2026-12-17: renamed to "Find Company" - this flow is only for
+            finding company for local errands. */}
+        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company</Link>
       </div>
 
       {questions.length === 0 ? (
         <Empty
           title="You haven't asked anything yet"
           body="When you ask locals something, the question and every reply to it live here."
-          action={{ label: "Ask a new question", href: "/chats/new" }}
+          action={{ label: "Find company for an errand", href: "/chats/new" }}
         />
       ) : (
         <QuestionsList questions={questions} />
