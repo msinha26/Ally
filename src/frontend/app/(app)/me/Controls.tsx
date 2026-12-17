@@ -148,7 +148,8 @@ export function HelperToggle({
           {/* ONE row for company, with the "who" beside the checkbox —
               men / women, men only, women only are choices, not rows. */}
           <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-            <span>Being company for</span>
+            {/* PM 2026-12-17: the men / women dropdown sits to the LEFT of
+                the "Being company for" label. */}
             <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
               <select
                 name="companyFor"
@@ -172,6 +173,7 @@ export function HelperToggle({
                 aria-label="Being company for"
               />
             </span>
+            <span>Being company for</span>
           </div>
 
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>

@@ -190,3 +190,11 @@ describe("an ADD button after the last item of every category (PM 2026-12-17)", 
     assert.ok(a && b && c);
   });
 });
+
+test("the men/women dropdown sits LEFT of the 'Being company for' label (PM 2026-12-17)", () => {
+  const c = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/me/Controls.tsx"), "utf8");
+  const body = c.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const selAt = body.indexOf('name="companyFor"');
+  const labelAt = body.indexOf("<span>Being company for</span>");
+  assert.ok(selAt >= 0 && labelAt > selAt, "dropdown comes before the label in the row");
+});
