@@ -163,7 +163,9 @@ function Row({
         {/* PM 2026-12-16: the pill says the connection's own words -
             "Connected" when it is, "Pending" when it is not - not a
             generic On/Off. */}
-        <span className={connected ? "pill pill-safe" : "pill pill-neutral"}>
+        {/* PM 2026-12-17: "Pending" here is the SAME warn color as the KYC
+            Pending pill - one color for one state across the settings screen. */}
+        <span className={connected ? "pill pill-safe" : "pill pill-warn"}>
           {connected ? "Connected" : "Pending"}
         </span>
       </div>

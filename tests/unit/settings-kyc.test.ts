@@ -77,3 +77,11 @@ describe("verification is renamed to KYC (PM 2026-12-08)", () => {
     assert.match(SETTINGS, /href="\/verify"/);
   });
 });
+
+test("the Google Calendar 'Pending' pill uses the same warn color as KYC's (PM 2026-12-17)", () => {
+  const c = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/Connections.tsx"), "utf8");
+  assert.match(c, /connected \? "pill pill-safe" : "pill pill-warn"/);
+  const settings = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/settings/page.tsx"), "utf8");
+  assert.match(settings, /: "Pending"\}/);
+  assert.ok(settings.includes('"pill pill-warn"'), "KYC Pending is pill-warn too");
+});
