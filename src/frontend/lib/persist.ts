@@ -292,6 +292,20 @@ export async function persistChatbotSession(userId: string, openedAt: string): P
   }], "user_id");
 }
 
+/** PM 2026-12-16: a locked thumbs vote on an Ally chatbot response, with the
+ *  moment it was given. Append-only: once given it is never changed or deleted. */
+export async function persistChatbotFeedback(
+  userId: string, messageId: string, action: string, at: string,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbInsert("chatbot_feedback", [{
+    user_id: mirrorUuid(userId),
+    message_id: mirrorUuid(messageId),
+    action: action as never,
+    created_at: at,
+  }]);
+}
+
 /** One chatbot exchange: the question asked and Ally's response, each with its
  *  own date-time, linked to the request it created when there was one. */
 export async function persistChatbotMessage(

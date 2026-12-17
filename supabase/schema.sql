@@ -295,6 +295,73 @@ alter table profiles
   add column if not exists helper_role text,
   add column if not exists helper_role_at timestamptz;
 
+-- ---------- sessions, search, bookmarks, reply votes, chatbot (2026-12-16) --------
+-- Constitutional audit: the full trace - login sessions, every "where"
+-- gesture, bookmarks, votes on locals' replies, and the home chatbot -
+-- is stored here, each row with its own created_at.
+
+create table if not exists sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id),
+  token text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists sessions_user_idx on sessions (user_id, created_at desc);
+
+create table if not exists search_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id),
+  origin text not null,
+  area_id text,
+  landmark text,
+  created_at timestamptz not null default now()
+);
+create index if not exists search_events_user_idx on search_events (user_id, created_at desc);
+
+create table if not exists saved_picks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id),
+  pick_id uuid not null references picks(id),
+  note text,
+  created_at timestamptz not null default now(),
+  unique (user_id, pick_id)
+);
+
+create table if not exists response_feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id),
+  request_id uuid references requests(id),
+  message_id uuid not null references messages(id),
+  action text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists response_feedback_user_idx on response_feedback (user_id, created_at desc);
+
+create table if not exists chatbot_sessions (
+  user_id uuid primary key references users(id),
+  opened_at timestamptz not null default now()
+);
+
+create table if not exists chatbot_messages (
+  id uuid primary key,
+  user_id uuid not null references users(id),
+  role text not null,
+  text text not null,
+  sources jsonb,
+  request_id uuid references requests(id),
+  created_at timestamptz not null default now()
+);
+create index if not exists chatbot_messages_user_idx on chatbot_messages (user_id, created_at desc);
+
+create table if not exists chatbot_feedback (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id),
+  message_id uuid not null references chatbot_messages(id),
+  action text not null,
+  created_at timestamptz not null default now(),
+  unique (user_id, message_id)
+);
+
 -- ---------- row-level security ---------------------------------------------------
 -- The app server writes with the service key (which bypasses RLS by design);
 -- RLS exists so no client key can ever read another person's rows. Client
@@ -313,6 +380,13 @@ alter table messages enable row level security;
 alter table thread_outcomes enable row level security;
 alter table helper_reply_assessments enable row level security;
 alter table lantern_events enable row level security;
+alter table sessions enable row level security;
+alter table search_events enable row level security;
+alter table saved_picks enable row level security;
+alter table response_feedback enable row level security;
+alter table chatbot_sessions enable row level security;
+alter table chatbot_messages enable row level security;
+alter table chatbot_feedback enable row level security;
 
 create policy "own rows" on onboarding_answers
   for all using (user_id = auth.uid());
@@ -321,6 +395,20 @@ create policy "own rows" on profiles
 create policy "own rows" on profile_history
   for select using (user_id = auth.uid());
 create policy "own rows" on pick_feedback
+  for all using (user_id = auth.uid());
+create policy "own rows" on sessions
+  for all using (user_id = auth.uid());
+create policy "own rows" on search_events
+  for all using (user_id = auth.uid());
+create policy "own rows" on saved_picks
+  for all using (user_id = auth.uid());
+create policy "own rows" on response_feedback
+  for all using (user_id = auth.uid());
+create policy "own rows" on chatbot_sessions
+  for all using (user_id = auth.uid());
+create policy "own rows" on chatbot_messages
+  for all using (user_id = auth.uid());
+create policy "own rows" on chatbot_feedback
   for all using (user_id = auth.uid());
 create policy "own rows" on thread_outcomes
   for all using (user_id = auth.uid());

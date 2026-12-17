@@ -325,6 +325,8 @@ export interface ChatbotMessage {
   /** The request this exchange created, so the thread is visible in /chats. */
   requestId?: string | null;
   at: string;
+  /** The person's locked thumbs vote on Ally's response (PM 2026-12-16). */
+  vote?: "like" | "dislike" | null;
 }
 
 export interface ChatbotSession {

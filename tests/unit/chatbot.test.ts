@@ -166,3 +166,27 @@ test("the home chatbot is text-only - no mic / speak option (PM 2026-12-16)", ()
   assert.ok(!CHATBOT.includes("MicButton"), "no MicButton in the home chatbot");
   assert.ok(!/speak|voice/i.test(CHATBOT.replace(/\/\*[\s\S]*?\*\//g, "")), "no speak/voice wording");
 });
+
+/* PM 2026-12-16: thumbs below Ally's chatbot response - hover-revealed,
+   curation-styled, and LOCKED once clicked. */
+describe("thumbs on Ally's chatbot responses", () => {
+  test("the vote control renders only for ally messages, inside a hover host", () => {
+    assert.match(CHATBOT, /\{m\.role === "ally" && <ChatbotVote messageId=\{m\.id\} vote=\{m\.vote \?\? null\} \/>\}/);
+    assert.match(CHATBOT, /className=\{m\.role === "ally" \? "hover-host" : undefined\}/);
+    assert.match(CHATBOT, /className="hover-reveal"/);
+  });
+
+  test("once voted, only the voted thumb remains, filled and not a form", () => {
+    assert.match(CHATBOT, /if \(vote\) \{/);
+    assert.match(CHATBOT, /hover-reveal is-answered/);
+    assert.match(CHATBOT, /<ThumbIcon down=\{vote === "dislike"\} filled \/>/);
+    const votedBranch = CHATBOT.slice(CHATBOT.indexOf("if (vote) {"), CHATBOT.indexOf('className="hover-reveal" style'));
+    assert.ok(!votedBranch.includes("<form"), "the voted state has no form - it cannot be changed or undone");
+  });
+
+  test("the store locks the vote: a second vote on the same message is ignored", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.match(src, /if \(db\(\)\.chatbotFeedback\.some\(\(f\) => f\.userId === actingUserId\(\) && f\.messageId === messageId\)\) return;/);
+    assert.match(src, /sbInsert\("chatbot_feedback"|persistChatbotFeedback/);
+  });
+});

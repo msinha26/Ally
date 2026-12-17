@@ -7,7 +7,7 @@
    the Chats tab. */
 
 import { useState } from "react";
-import { chatbotAskAction, chatbotToggleAction } from "@/lib/actions";
+import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
 import { LANGUAGE_NOTICE } from "@/lib/chatbot";
 
 interface Msg {
@@ -16,6 +16,82 @@ interface Msg {
   text: string;
   sources?: Array<{ name: string; url: string }>;
   requestId?: string | null;
+  vote?: "like" | "dislike" | null;
+}
+
+/* Thumbs up/down below ALLY's response, looking exactly like the curation
+   thumbs (border-only; the glyph fills when pressed). PM 2026-12-16: they
+   appear only on hover over the response; once clicked, only the clicked
+   thumb remains and the vote is LOCKED - it can never be changed or undone. */
+function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "dislike" | null }) {
+  const baseBtn = {
+    font: "inherit" as const, minHeight: 22, minWidth: 26, padding: "2px 0",
+    display: "inline-flex" as const, alignItems: "center", justifyContent: "center",
+    borderRadius: 999, background: "transparent",
+  };
+  const ThumbIcon = ({ down, filled }: { down?: boolean; filled?: boolean }) => (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {down ? (
+        <>
+          <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z" />
+          <path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" />
+        </>
+      ) : (
+        <>
+          <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z" />
+          <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+        </>
+      )}
+    </svg>
+  );
+  /* Voted: only the voted thumb stays, filled, and locked (no form, no toggle). */
+  if (vote) {
+    return (
+      <span className="hover-reveal is-answered" style={{ display: "inline-flex", marginTop: 4 }}>
+        <span
+          aria-label={vote === "like" ? "You liked this answer" : "You disliked this answer"}
+          title={vote === "like" ? "Liked" : "Not helpful"}
+          style={{
+            ...baseBtn,
+            border: `1px solid ${vote === "like" ? "var(--lantern-ink)" : "var(--danger)"}`,
+            color: vote === "like" ? "var(--lantern-ink)" : "var(--danger)",
+            cursor: "default",
+          }}
+        >
+          <ThumbIcon down={vote === "dislike"} filled />
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="hover-reveal" style={{ display: "inline-flex", gap: 6, marginTop: 4 }}>
+      <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
+        <input type="hidden" name="messageId" value={messageId} />
+        <input type="hidden" name="action" value="like" />
+        <button
+          type="submit"
+          aria-label="Like this answer"
+          title="Like"
+          style={{ ...baseBtn, border: "1px solid var(--border)", color: "var(--ink-muted)", cursor: "pointer" }}
+        >
+          <ThumbIcon />
+        </button>
+      </form>
+      <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
+        <input type="hidden" name="messageId" value={messageId} />
+        <input type="hidden" name="action" value="dislike" />
+        <button
+          type="submit"
+          aria-label="Dislike this answer"
+          title="Not helpful"
+          style={{ ...baseBtn, border: "1px solid var(--border)", color: "var(--ink-muted)", cursor: "pointer" }}
+        >
+          <ThumbIcon down />
+        </button>
+      </form>
+    </span>
+  );
 }
 
 export function HomeChatbot({
@@ -83,6 +159,7 @@ export function HomeChatbot({
         {messages.map((m) => (
           <div
             key={m.id}
+            className={m.role === "ally" ? "hover-host" : undefined}
             style={{
               alignSelf: m.role === "user" ? "flex-end" : "flex-start",
               maxWidth: "88%",
@@ -105,6 +182,9 @@ export function HomeChatbot({
                 ))}
               </span>
             )}
+            {/* PM 2026-12-16: thumbs below ALLY's response only, revealed on
+                hover; once voted, only the voted thumb remains, locked. */}
+            {m.role === "ally" && <ChatbotVote messageId={m.id} vote={m.vote ?? null} />}
           </div>
         ))}
       </div>

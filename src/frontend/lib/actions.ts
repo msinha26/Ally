@@ -797,6 +797,17 @@ export async function chatbotAskAction(formData: FormData) {
   revalidatePath("/chats");
 }
 
+/** PM 2026-12-16: a thumbs up/down below Ally's chatbot response. Locked
+ *  once given - the store ignores any later change or un-vote. */
+export async function chatbotFeedbackAction(formData: FormData) {
+  await requireUser();
+  const messageId = String(formData.get("messageId") ?? "");
+  const action = String(formData.get("action") ?? "");
+  if (!messageId || (action !== "like" && action !== "dislike")) return;
+  store.recordChatbotFeedback(messageId, action);
+  revalidatePath("/home");
+}
+
 /** Open (chat icon) or cross out (✕) the chatbot. Crossing it out ends the
  *  session; the exchanges stay visible in the Chats tab. */
 export async function chatbotToggleAction(formData: FormData) {

@@ -128,6 +128,14 @@ interface State {
     action: "like" | "dislike";
     at: string;
   }>;
+  /** PM 2026-12-16: a like/dislike on an ALLY chatbot response. LOCKED once
+   *  given - it cannot be changed or taken back. */
+  chatbotFeedback: Array<{
+    userId: string;
+    messageId: string;
+    action: "like" | "dislike";
+    at: string;
+  }>;
   /** Append-only, per user: every profile version, who changed it and when
       (the PM's continuity rule). The live profile row is the newest
       version; this is the proof of what changed. */
@@ -216,6 +224,7 @@ function build(): State {
     profileHistory: [],
     feedback: [],
     responseFeedback: [],
+    chatbotFeedback: [],
     strikes: [],
     consent: null,
     onboardingAnswers: {},
@@ -364,7 +373,30 @@ export function outbox(): OutboxMessage[] {
  *  it (the messages stay, and every exchange is a request visible in /chats). */
 export function chatbotSession(): ChatbotSession {
   const uid = actingUserId();
-  return db().chatbot[uid] ?? { open: false, messages: [] };
+  const s = db().chatbot[uid] ?? { open: false, messages: [] };
+  return { open: s.open, messages: s.messages.map((m) => ({ ...m, vote: chatbotVoteOf(m.id) })) };
+}
+
+/** The acting person's locked vote on one chatbot response, if any. */
+export function chatbotVoteOf(messageId: string): "like" | "dislike" | null {
+  const f = db().chatbotFeedback.find((x) => x.messageId === messageId && x.userId === actingUserId());
+  return f ? f.action : null;
+}
+
+/** PM 2026-12-16: a thumbs up/down below Ally's chatbot response. LOCKED:
+ *  once a vote exists for the message it cannot be changed to the other
+ *  thumb or un-voted - the call is ignored. Stored with its date-time and
+ *  mirrored to the database. */
+export function recordChatbotFeedback(messageId: string, action: "like" | "dislike"): void {
+  const m = db().chatbot[actingUserId()]?.messages.find((x) => x.id === messageId);
+  if (!m || m.role !== "ally") return;
+  if (db().chatbotFeedback.some((f) => f.userId === actingUserId() && f.messageId === messageId)) return;
+  const at = nowIso();
+  db().chatbotFeedback.push({ userId: actingUserId(), messageId, action, at });
+  persist.mirror(async () => {
+    await mirrorUserRow(actingUserId());
+    await persist.persistChatbotFeedback(actingUserId(), messageId, action, at);
+  });
 }
 
 export function setChatbotOpen(open: boolean): void {
