@@ -56,3 +56,5 @@ Exactly one JSON object, nothing else:
 - Company needed: {"ok": true}
 - Not company: {"ok": false, "reason": "not-company", "message": "This question doesn't require company - Ally can answer it in the Home chat. Please revise your question."}
 - Dating: {"ok": false, "reason": "dating", "message": "Ally is not a dating platform - please use a dating app for that."}
+
+{{_guardrails.md}}

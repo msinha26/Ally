@@ -19,23 +19,14 @@
    not-company cases without any network.
    --------------------------------------------------------------------------- */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { composeSystemPrompt } from "./prompts/compose";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 8_000;
-/* The Next.js server bundle leaves import.meta.dirname undefined, which
-   500'd every page - read the prompt cwd-relative like compose.ts does. */
-const PROMPT = (() => {
-  for (const root of ["lib/prompts", "src/frontend/lib/prompts"]) {
-    try {
-      return readFileSync(join(root, "company-need.v1.md"), "utf8");
-    } catch {
-      /* try the next root */
-    }
-  }
-  return "";
-})();
+/* Composed through composeSystemPrompt so the shared guardrails
+   (_guardrails.md, incl. the polite refusal for violence/sexual/crime/
+   profanity) and the voice block are injected, like every other prompt. */
+const PROMPT = composeSystemPrompt("company-need.v1.md");
 
 let fetcherForTests: typeof fetch | null = null;
 export function setCompanyVetFetcherForTests(f: typeof fetch | null): void {

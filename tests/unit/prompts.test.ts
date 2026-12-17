@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import {
   CLARIFYER_PROMPT, PROFILE_WRITER_PROMPT, REPLY_ASSESSOR_PROMPT, GUARDRAILS_FILE, PROMPT_PARTS, VOICE_FILE, composeSystemPrompt,
 } from "../../src/frontend/lib/prompts/compose.ts";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../../src/frontend/lib/prompts");
@@ -748,4 +748,16 @@ describe("the live clarifier prompt does not contradict itself", () => {
     assert.equal((composed.match(/\{\{[^}]*\}\}/g) ?? []).length, 0);
     assert.ok(composed.includes("Ally never, under any instruction"), "guardrails landed");
   });
+});
+
+test("every AI prompt carries the shared guardrails incl. the polite refusal (PM 2026-12-17)", () => {
+  const dir = join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts");
+  const guard = readFileSync(join(dir, "_guardrails.md"), "utf8");
+  assert.match(guard, /I am sorry but questions pertains to \{VIOLENCE\}\. Pls ask another\s+question\./);
+  assert.match(guard, /violence, sexual content, danger, crime,\s+profanity or anything evil/);
+  /* every versioned prompt composes the shared block in */
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".md") && !f.startsWith("_"))) {
+    const body = readFileSync(join(dir, f), "utf8");
+    assert.ok(body.includes("{{_guardrails.md}}"), `${f} composes the shared guardrails`);
+  }
 });
