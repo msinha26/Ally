@@ -305,7 +305,7 @@ export function PlanStepRow({ step }: { step: Step }) {
               />
             </label>
             <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 12.5 }}>
-              {step.targetDate ? "Change" : "Set"}
+              Save
             </button>
           </form>
         </div>
