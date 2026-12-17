@@ -25,6 +25,7 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { meView, settingsAlerts } from "@/lib/store";
+import { deleteAccountAction } from "@/lib/actions";
 import { Avatar } from "@/components/Trust";
 import { PublicSummaryToggle, CheckinSettingsForm, HelperToggle } from "../me/Controls";
 import { ConnectionsSection } from "@/components/Connections";
@@ -154,7 +155,9 @@ export default async function SettingsPage({
           Everything about you is erased within 30 days. Reports and moderator decisions are kept for
           a year, for other people&apos;s safety.
         </span>
-        <button type="button" className="danger">Delete my account</button>
+        <form action={deleteAccountAction}>
+          <button type="submit" className="danger">Delete my account</button>
+        </form>
       </div>
     </div>
   );

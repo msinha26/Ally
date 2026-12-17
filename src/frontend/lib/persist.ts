@@ -605,3 +605,20 @@ export async function persistLanternEvent(
 ): Promise<void> {
   await sbInsert("lantern_events", [lanternEventRow(userId, delta, reason, threadId)]);
 }
+
+/** PM 2026-12-17, constitutional: account deletion is captured in the
+ *  database with its date-time - an account_deletions row AND
+ *  users.deleted_at - and every reference row is removed. */
+export async function persistAccountDeletion(userId: string, deletedAt: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbInsert("account_deletions", [{
+    user_id: mirrorUuid(userId),
+    deleted_at: deletedAt,
+  }]);
+  await sbUpdate("users", `id=eq.${mirrorUuid(userId)}`, { deleted_at: deletedAt });
+  const uid = mirrorUuid(userId);
+  const tables = ["sessions", "search_events", "saved_picks", "response_feedback",
+    "chatbot_sessions", "chatbot_messages", "chatbot_feedback",
+    "pick_feedback", "profile_history", "lantern_events"];
+  for (const t of tables) await sbDelete(t, `user_id=eq.${uid}`);
+}

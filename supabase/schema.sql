@@ -362,6 +362,17 @@ create table if not exists chatbot_feedback (
   unique (user_id, message_id)
 );
 
+-- ---------- account deletion (2026-12-17) ---------------------------------------
+-- Constitutional: the deletion date-time is captured; the users row is marked
+-- deleted_at and an append-only account_deletions row records the moment.
+
+alter table users add column if not exists deleted_at timestamptz;
+
+create table if not exists account_deletions (
+  user_id uuid primary key references users(id),
+  deleted_at timestamptz not null default now()
+);
+
 -- ---------- row-level security ---------------------------------------------------
 -- The app server writes with the service key (which bypasses RLS by design);
 -- RLS exists so no client key can ever read another person's rows. Client
@@ -387,6 +398,7 @@ alter table response_feedback enable row level security;
 alter table chatbot_sessions enable row level security;
 alter table chatbot_messages enable row level security;
 alter table chatbot_feedback enable row level security;
+alter table account_deletions enable row level security;
 
 create policy "own rows" on onboarding_answers
   for all using (user_id = auth.uid());
@@ -409,6 +421,8 @@ create policy "own rows" on chatbot_sessions
 create policy "own rows" on chatbot_messages
   for all using (user_id = auth.uid());
 create policy "own rows" on chatbot_feedback
+  for all using (user_id = auth.uid());
+create policy "own rows" on account_deletions
   for all using (user_id = auth.uid());
 create policy "own rows" on thread_outcomes
   for all using (user_id = auth.uid());

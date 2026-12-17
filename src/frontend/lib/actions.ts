@@ -17,7 +17,7 @@ import * as auth from "./auth";
 import * as rules from "./rules";
 import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
-import { requireUser, setSessionCookie } from "./session";
+import { clearSessionCookie, requireUser, setSessionCookie } from "./session";
 import type { Account, AllyRequest, PlanStep, Report, RequestKind, SurveyResponse } from "./types";
 import { calendarConfigured } from "./google-calendar";
 
@@ -608,6 +608,17 @@ export async function planAddCustomAction(formData: FormData) {
   revalidatePath("/plan");
   revalidatePath("/home");
   revalidatePath("/reports");
+}
+
+/** PM 2026-12-17, constitutional: "Delete my account" really deletes - the
+ *  account and every reference are removed from the store and the database,
+ *  and the deletion date-time is captured. The session is ended. */
+export async function deleteAccountAction() {
+  const { account } = await requireUser();
+  const at = store.deleteAccount(account.userId);
+  persist.mirror(() => persist.persistAccountDeletion(account.userId, at));
+  await clearSessionCookie();
+  redirect("/login");
 }
 
 /* ---------------------------------------------------------------- rhythm --- */

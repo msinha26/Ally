@@ -5155,3 +5155,72 @@ export function submitVerification(
 }
 
 export { seed };
+
+/* ---------------------------------------------------------------- account deletion -- */
+
+/** PM 2026-12-17, constitutional: "Delete my account" actually deletes -
+ *  the account and EVERY reference to the user are removed from the store,
+ *  and the deletion date-time is returned so it can be captured in the
+ *  database (account_deletions row + users.deleted_at). Reports and
+ *  moderation cases are kept for other people's safety, per the settings
+ *  copy, with the reporter link anonymised. Returns the deletion timestamp. */
+export function deleteAccount(userId: string): string {
+  const d = db();
+  const at = nowIso();
+  const accountIds = new Set(d.accounts.filter((a) => a.userId === userId).map((a) => a.id));
+  const reqIds = new Set(d.requests.filter((r) => r.userId === userId).map((r) => r.id));
+  const threadIds = new Set(
+    d.threads.filter((t) => (t.participantIds ?? []).includes(userId) || (t.requestId !== null && reqIds.has(t.requestId))).map((t) => t.id),
+  );
+  const slotIds = new Set(d.rhythmSlots.filter((s) => s.userId === userId).map((s) => s.id));
+  d.accounts = d.accounts.filter((a) => a.userId !== userId);
+  d.sessions = d.sessions.filter((s) => !accountIds.has(s.accountId));
+  d.users = d.users.filter((u) => u.id !== userId);
+  d.profiles = d.profiles.filter((p) => p.userId !== userId);
+  d.privateAttributes = d.privateAttributes.filter((p) => p.userId !== userId);
+  d.learnings = d.learnings.filter((l) => l.userId !== userId);
+  d.helperSettings = d.helperSettings.filter((h) => h.userId !== userId);
+  d.placeFlags = d.placeFlags.filter((f) => f.userId !== userId);
+  d.requests = d.requests.filter((r) => r.userId !== userId);
+  d.notifications = d.notifications.filter((n) => !reqIds.has(n.requestId));
+  d.threads = d.threads.filter((t) => !threadIds.has(t.id));
+  d.messages = d.messages.filter((m) => !threadIds.has(m.threadId) && m.senderId !== userId);
+  d.planSteps = d.planSteps.filter((s) => s.userId !== userId);
+  d.rhythmSlots = d.rhythmSlots.filter((s) => s.userId !== userId);
+  d.rhythmMarks = d.rhythmMarks.filter((m) => !slotIds.has(m.slotId));
+  d.surveys = d.surveys.filter((s) => s.userId !== userId);
+  d.checkins = d.checkins.filter((c) => c.userId !== userId);
+  d.connections = d.connections.filter((c) => c.userId !== userId);
+  /* Feedback/bookmark rows point at picks, whose ids embed the request id
+     ("pk-<requestId>-<rank>") - drop every row tied to the user's requests. */
+  d.feedback = d.feedback.filter((f) => !reqIds.has(pickRequestId(f.pickId)));
+  d.savedPickIds = d.savedPickIds.filter((id) => !reqIds.has(pickRequestId(id)));
+  d.likedPickIds = d.likedPickIds.filter((id) => !reqIds.has(pickRequestId(id)));
+  d.likedSnapshots = d.likedSnapshots.filter((s) => !reqIds.has(pickRequestId(s.pickId)));
+  d.hiddenPlaceIds = [];
+  d.responseFeedback = d.responseFeedback.filter((f) => f.userId !== userId && !reqIds.has(f.requestId ?? ""));
+  d.chatbotFeedback = d.chatbotFeedback.filter((f) => f.userId !== userId);
+  d.profileHistory = d.profileHistory.filter((h) => h.userId !== userId);
+  d.lanternEvents = d.lanternEvents.filter((e) => e.userId !== userId);
+  d.strikes = d.strikes.filter((s) => s.userId !== userId);
+  d.blocks = d.blocks.filter((b) => b.blockerId !== userId && b.blockedId !== userId);
+  d.idUploads = [];
+  d.cases = d.cases.filter((c) => c.subjectId !== userId);
+  d.reports = d.reports.map((r) => (r.reporterId === userId ? { ...r, reporterId: "deleted" } : r));
+  delete d.chatbot[userId];
+  delete d.chatDrafts[userId];
+  delete d.onboardingAnswers[userId];
+  delete d.onboardingDrafts[userId];
+  delete d.askingFrom[userId];
+  delete d.candidateIds[userId];
+  d.calendarGrants = d.calendarGrants.filter((g) => g.userId !== userId);
+  if (d.busyBlocks) d.busyBlocks = d.busyBlocks.filter((b) => b.userId !== userId);
+  d.consent = null;
+  return at;
+}
+
+function pickRequestId(pickId: string): string {
+  /* pick ids are positional: "pk-<requestId>-<rank>" */
+  const m = pickId.match(/^pk-(.+)-\d+$/);
+  return m ? m[1] : pickId;
+}

@@ -112,7 +112,9 @@ export function CreateChatForm({
       </div>
 
       <label className="field">
-        Where? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span>
+        {/* PM 2026-12-17: "(optional)" sits NEXT to "Where?", not below it -
+            one inline span so the flex-column label cannot wrap it. */}
+        <span>Where? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></span>
         <select
           name="prefAreaId"
           className="select"
