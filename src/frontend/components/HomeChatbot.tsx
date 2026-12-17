@@ -191,7 +191,13 @@ export function HomeChatbot({
 
       {/* No Ask button: Enter sends, Shift+Enter makes a new line. The
           typing area is tall enough to read what you wrote. */}
-      <form action={chatbotAskAction} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {/* PM 2026-12-17: once a question is sent and answered, the textbox is
+          cleared - the question already lives in the chat above. */}
+      <form
+        action={chatbotAskAction}
+        onSubmit={() => setQuestion("")}
+        style={{ display: "flex", flexDirection: "column", gap: 8 }}
+      >
         <textarea
           name="question"
           className="textarea"

@@ -212,3 +212,7 @@ test("within-10km answer also lists other areas within the cap, all sorted by di
   assert.match(home, /const rows = \[...chosen, ...suggestions\]/);
   assert.match(home, /sort\(\(x, y\) => \(x\.metres \?\? Infinity\) - \(y\.metres \?\? Infinity\)\)/);
 });
+
+test("the textbox is cleared once the question is sent (PM 2026-12-17)", () => {
+  assert.match(CHATBOT, /<form\s+action=\{chatbotAskAction\}\s+onSubmit=\{\(\) => setQuestion\(""\)\}/);
+});
