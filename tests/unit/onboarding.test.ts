@@ -1009,6 +1009,7 @@ describe("multi questions: the chips are starting points, or a contract", () => 
 
 test("a user keystroke cancels the pending auto-caret so the caret advances with every character (PM 2026-12-17)", () => {
   const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
-  const onChange = page.slice(page.indexOf("onChange={(e) => {"), page.indexOf("onChange={(e) => {") + 600);
+  const at = page.indexOf("keepsStarters(next)");
+  const onChange = page.slice(at - 700, at + 100);
   assert.match(onChange, /caretToEnd\.current = false;/, "onChange cancels the pending auto-caret first");
 });
