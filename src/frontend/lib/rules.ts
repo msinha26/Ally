@@ -1219,6 +1219,44 @@ export function vetAddition(text: string): { ok: true } | { ok: false; reason: A
   return { ok: true };
 }
 
+/* ------------------------------------------- does this need COMPANY? -- */
+
+/** PM 2026-12-17: the Find Company screen only accepts questions that
+ *  genuinely need another person - errands, a gym partner, someone to
+ *  talk a topic through with. "tell me about whether" (weather) or any
+ *  factual/definitional ask does NOT need company: Ally answers those on
+ *  the Home chat. Fixed rules live in code (constitution rule 6); a
+ *  company keyword anywhere in the text wins over a factual opener, so
+ *  "what is the weather AND anyone up for a walk" still passes. */
+const COMPANY_NEED = [
+  "company", "companion", "partner", "buddy", "accompany", "join me",
+  "come with", "with me", "together", "gym", "grocery", "errand", "shopping",
+  "walk", "hike", "talk", "discuss", "brainstorm", "study", "someone to",
+  "anyone up for", "up for", "foodie", "dinner", "lunch", "coffee with",
+  "movie", "outing", "trip", "ride", "cab", "pickup", "drop",
+];
+const NOT_COMPANY = [
+  "weather", "forecast", "rain", "temperature", "what is", "what are",
+  "tell me about", "explain", "how does", "how do", "who is", "when is",
+  "define", "meaning of", "capital of", "population of",
+];
+
+export function vetCompanyQuestion(text: string): { ok: true } | { ok: false; message: string } {
+  const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
+  if (!t.trim()) return { ok: false, message: "Type a question first." };
+  if (COMPANY_NEED.some((w) => t.includes(w))) return { ok: true };
+  if (NOT_COMPANY.some((w) => t.includes(w))) {
+    return {
+      ok: false,
+      message: "This question doesn't require company - Ally can answer it in the Home chat. Please revise your question.",
+    };
+  }
+  /* Neither list matched: a short imperative like "anyone for biryani?"
+     is company-shaped; anything else long and unmatched is allowed to
+     the summary step rather than wrongly refused. */
+  return { ok: true };
+}
+
 /* --------------------------------------------------------------- distress -- */
 
 /**

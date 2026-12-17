@@ -285,3 +285,27 @@ describe("dating guard on the Find Company screen", () => {
     assert.ok(v.ok === false && v.reason === "matchmaking");
   });
 });
+
+describe("questions that do not need company are sent back (PM 2026-12-17)", () => {
+  test("'tell me about whether' and factual asks are flagged; company asks pass", () => {
+    let v = rules.vetCompanyQuestion("tell me about whether");
+    assert.ok(v.ok === false && /doesn't require company/.test(v.message) && /Please revise your question/.test(v.message));
+    assert.ok(rules.vetCompanyQuestion("will it rain tomorrow?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("what is the capital of France?").ok === false);
+    assert.ok(rules.vetCompanyQuestion("I need a company to go to the gym with").ok === true);
+    assert.ok(rules.vetCompanyQuestion("anyone up for grocery shopping this weekend?").ok === true);
+    assert.ok(rules.vetCompanyQuestion("UPSC aspirants to brainstorm with").ok === true);
+    /* a company keyword wins over a factual opener */
+    assert.ok(rules.vetCompanyQuestion("what is the weather and anyone up for a walk?").ok === true);
+  });
+
+  test("the action redirects with error=notcompany and the page shows the revise message", () => {
+    const A = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
+    const P = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/chats/new/page.tsx"), "utf8");
+    assert.match(A, /rules\.vetCompanyQuestion\(questionText\)/);
+    assert.match(A, /redirect\("\/chats\/new\?error=notcompany"\)/);
+    assert.match(P, /error === "notcompany"/);
+    assert.match(P, /doesn&apos;t require company/);
+    assert.match(P, /Please revise your question/);
+  });
+});

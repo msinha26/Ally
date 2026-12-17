@@ -764,6 +764,12 @@ export async function createChatAction(formData: FormData) {
      talking something through) - NEVER dating. A dating request is
      refused with the dating-platform message and counted; repeated
      requests bar the person. */
+  /* PM 2026-12-17: Find Company only takes questions that NEED company -
+     "tell me about whether" is a weather ask and is sent back for revision. */
+  const companyVet = rules.vetCompanyQuestion(questionText);
+  if (!companyVet.ok) {
+    redirect(`/chats/new?error=notcompany`);
+  }
   const additionVet = rules.vetAddition(questionText);
   if (rules.misuseCheck(questionText) === "dating" ||
       (additionVet.ok === false && additionVet.reason === "matchmaking")) {

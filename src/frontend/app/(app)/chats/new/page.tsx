@@ -122,6 +122,13 @@ export default async function NewChatPage({
           barred from the platform.
         </div>
       )}
+      {error === "notcompany" && (
+        <div className="card flat" style={{ borderColor: "var(--warn-border, var(--border))", fontSize: 13.5, lineHeight: 1.55 }}>
+          This question doesn&apos;t require company - Ally can answer it in the Home chat.
+          Please revise your question to something you need company for - an errand, a gym
+          partner, someone to talk a topic through with.
+        </div>
+      )}
       {error === "barred" && (
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
           <strong>You are barred from posting.</strong> Repeated dating-related requests are not
