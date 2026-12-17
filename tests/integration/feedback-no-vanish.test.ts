@@ -223,3 +223,11 @@ describe("a rail NEVER renders empty while the city has anything (PM 2026-12-17,
     assert.ok(store.lastGoodHomeList("r-essentials").length > 0);
   });
 });
+
+test("trace check: exactly one widen block per rail, to the 20km ceiling, never reset to 5km (PM 2026-12-17)", () => {
+  const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  const widen20 = src.match(/req\.radiusKm = rules\.PLACE_RADIUS_KM;/g) ?? [];
+  const widen5 = src.match(/req\.radiusKm = rules\.NEARBY_RADIUS_KM;/g) ?? [];
+  assert.equal(widen20.length, 2, "both rails widen to the 20km ceiling exactly once");
+  assert.equal(widen5.length, 0, "no widen block may reset the radius back to 5km (the vanish bug)");
+});

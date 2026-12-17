@@ -2129,22 +2129,6 @@ export async function essentials(): Promise<Pick[]> {
     }
     reviveIfEmpty(req);
   }
-  reviveIfEmpty(req);
-  /* PM 2026-12-17, "FIX IT FOREVER": a rail must never render its empty
-     state while the city has anything to offer. In a sparse neighbourhood
-     the area-scoped fetch can legitimately come back empty - so widen ONCE
-     to the city-wide ceiling and rebuild before giving up. */
-  if (req.picks.length === 0) {
-    req.radiusKm = rules.NEARBY_RADIUS_KM;
-    try {
-      await buildPicksAsync(req, 11 * 60);
-    } catch (e) {
-      console.warn(`home list ${req.id} widened rebuild failed -`,
-        e instanceof Error ? e.message : String(e));
-      req.picks = [];
-    }
-    reviveIfEmpty(req);
-  }
   return req.picks;
 }
 
