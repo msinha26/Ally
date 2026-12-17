@@ -23,7 +23,7 @@ export function AddAnything({ existing, busy }: {
      written when this was the only way to add a slot that was not a place,
      so it had to announce that; now it is the main way in and reads like a
      disclaimer. It also cannot say "another" to someone with none. */
-  const label = existing.length === 0 ? "Add to your rhythm" : "Add another to your rhythm";
+  const label = existing.length === 0 ? "Add to your rhythm" : "Add more to Rythm";
 
   if (!open) {
     return (

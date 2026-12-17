@@ -180,3 +180,25 @@ describe("a crossed-out item never comes back - not after Plan, not after more f
     assert.ok(store.isHiddenPlace(victim.placeId!));
   });
 });
+
+describe("bookmarks survive a rebuild and unsave removes them (PM 2026-12-17 bug)", () => {
+  test("3 bookmarked items all show on the bookmark screen, latest first, even after a rebuild; unsave removes", async () => {
+    const e = await store.essentials();
+    const f = await store.forYou();
+    const three = [...e, ...f].slice(0, 3);
+    assert.ok(three.length === 3);
+    for (const p of three) store.recordFeedback(p.id, "save", null);
+    let saved = store.savedPicks();
+    assert.equal(saved.length, 3, "all three visible right after bookmarking");
+    /* a like on another item rebuilds the rails and renumbers pick ids */
+    store.recordFeedback((await store.forYou())[0].id, "like", null);
+    saved = store.savedPicks();
+    assert.equal(saved.length, 3, "still all three after the rebuild - the bug was these vanished");
+    const ats = saved.map((p) => store.savedPickAt(p.placeId!)!);
+    for (let i = 1; i < ats.length; i++) assert.ok(ats[i - 1] >= ats[i], "latest bookmark first (ties allowed)");
+    /* un-bookmark from the curation list removes it from the bookmark screen */
+    store.recordFeedback(three[0].id, "unsave", null);
+    assert.equal(store.savedPicks().length, 2);
+    assert.ok(!store.savedPicks().some((p) => p.placeId === three[0].placeId));
+  });
+});

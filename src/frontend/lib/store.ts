@@ -103,6 +103,10 @@ interface State {
   reports: Report[];
   cases: ModerationCase[];
   savedPickIds: string[];
+  /** PM 2026-12-17: a snapshot of every bookmarked pick (name, place, when),
+     so the bookmark screen shows it even after a rebuild renumbers the ids
+     and the pick row is gone from the live lists. */
+  savedSnapshots: Array<{ pickId: string; placeId: string | null; name: string; at: string }>;
   /* Places the person CROSSED OUT. PM 2026-12-13: "An item which was once
      crossed out will never be displayed to user in recommened curation
      again." Keyed by PLACE, not by pick: a pick id is rebuilt every time
@@ -215,6 +219,7 @@ function build(): State {
     reports: [],
     cases: [],
     savedPickIds: [],
+    savedSnapshots: [],
     hiddenPlaceIds: [],
     likedPickIds: [],
     likedSnapshots: [],
@@ -2256,11 +2261,20 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
   if (action === "save") {
     if (!db().savedPickIds.includes(pickId)) db().savedPickIds.push(pickId);
     if (pk) pk.saved = true;
+    /* Snapshot the bookmark so the bookmarks screen can show it even when
+       the pick row is rebuilt away (PM 2026-12-17). */
+    const placeId = pk?.placeId ?? null;
+    if (placeId && !db().savedSnapshots.some((s2) => s2.placeId === placeId)) {
+      db().savedSnapshots.push({ pickId, placeId, name: pk?.name ?? pickId, at: nowIso() });
+    }
   }
-  /* The bookmark is a toggle, so it can be taken back. */
+  /* The bookmark is a toggle, so it can be taken back - from the curation
+     card OR the bookmarks screen; both remove the same snapshot. */
   if (action === "unsave") {
     db().savedPickIds = db().savedPickIds.filter((x) => x !== pickId);
     if (pk) pk.saved = false;
+    const placeId = pk?.placeId ?? null;
+    if (placeId) db().savedSnapshots = db().savedSnapshots.filter((s2) => s2.placeId !== placeId);
   }
 
   // Across requests, feedback becomes a learning the person can correct.
@@ -2337,10 +2351,35 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
      from. The pick row is deliberately NOT removed here any more. */
 }
 
+/** Latest save/unsave verdict for a PLACE (the ledger is unshifted, so the
+ *  first matching row is the newest). */
+export function isSavedPlace(placeId: string): boolean {
+  const latest = db().feedback.find((f) =>
+    (f.action === "save" || f.action === "unsave") && f.placeId === placeId);
+  return latest?.action === "save";
+}
+
 export function savedPicks(): Pick[] {
-  /* By place as well as by pick id: a rebuilt list renumbers the ids, and
-     a bookmark made on the old id must still show (PM report 2026-12-15). */
-  return db().requests.flatMap((r) => r.picks).filter((p) => isSavedPick(p.id));
+  /* PM 2026-12-17 (bug: "bookmarked 3 items, none visible on the bookmark
+     screen"): the screen must NOT depend on the pick rows still being in
+     the live lists - a like/dislike rebuild drops and renumbers them. The
+     savedSnapshots ledger carries the bookmark; live rows are preferred
+     when the place is still curated. Latest bookmark first. */
+  const live = db().requests.flatMap((r) => r.picks).filter((p) => p.placeId && isSavedPick(p.id));
+  const livePlaces = new Set(live.map((p) => p.placeId));
+  const snaps = db().savedSnapshots
+    .filter((s2) => s2.placeId && isSavedPlace(s2.placeId) && !livePlaces.has(s2.placeId))
+    .map((s2, i): Pick => ({
+      id: s2.pickId, rank: i + 1, name: s2.name, placeId: s2.placeId, eventId: null,
+      distanceM: 0, travelTimeS: null, travelMode: null,
+      reason: "", saved: true, unbacked: false, safetyFlag: null, categories: [],
+      whyItFits: [], reviewSummary: null, travelTimeEstimated: false, startsAt: null,
+      source: { name: "Bookmarked", date: s2.at, confidence: "high", confidenceReason: "", openUrl: "" },
+    }));
+  const byPlace = new Map<string, string>();
+  for (const f of db().feedback) if ((f.action === "save" || f.action === "unsave") && f.placeId) byPlace.set(f.placeId, f.at);
+  const atOf = (p: Pick) => (p.placeId && byPlace.get(p.placeId)) || "";
+  return [...live, ...snaps].sort((a, b) => atOf(b).localeCompare(atOf(a)));
 }
 
 /* The bookmark's own note ("why I saved this") and the moment it was
