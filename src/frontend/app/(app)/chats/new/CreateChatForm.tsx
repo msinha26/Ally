@@ -13,7 +13,7 @@ const GENDERS = [
   { value: "any", label: "Anyone" },
   { value: "women", label: "Women" },
   { value: "men", label: "Men" },
-  { value: "other", label: "Other" },
+  /* PM 2026-12-17: "Other" is removed - "Anyone" already covers it. */
 ];
 
 const SUGGESTED_TAGS = [

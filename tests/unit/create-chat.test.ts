@@ -326,3 +326,12 @@ test("the refused question stays in the textbox (PM 2026-12-17)", () => {
   assert.match(form, /initialQuestion\?: string;/);
   assert.match(form, /useState\(initialQuestion\)/);
 });
+
+test("the gender selector has Anyone / Women / Men and no Other (PM 2026-12-17)", () => {
+  const form = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/chats/new/CreateChatForm.tsx"), "utf8");
+  const genders = form.match(/const GENDERS = \[[\s\S]*?\];/)[0];
+  assert.match(genders, /"any", label: "Anyone"/);
+  assert.match(genders, /"women"/);
+  assert.match(genders, /"men"/);
+  assert.ok(!/"other"/.test(genders), "no Other option - Anyone covers it");
+});
