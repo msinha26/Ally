@@ -19,7 +19,9 @@ import { composeSystemPrompt, CHATBOT_ANSWER_PROMPT } from "./prompts/compose.ts
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 10_000;
-const CAPS = { answer: 900, name: 80, url: 300 } as const;
+/* PM 2026-12-17: the answer must NOT be truncated - caps are ceilings
+   against abuse, not cuts on real answers. */
+const CAPS = { answer: 6000, name: 80, url: 300 } as const;
 
 export interface CityAnswer {
   text: string;
@@ -51,7 +53,7 @@ export function sanitizeCityAnswer(raw: unknown): CityAnswer | null {
   if (!text) return null;
   const sources: Array<{ name: string; url: string }> = [];
   if (Array.isArray(rec.sources)) {
-    for (const s of rec.sources.slice(0, 5)) {
+    for (const s of rec.sources.slice(0, 12)) {
       if (typeof s !== "object" || s === null) continue;
       const sr = s as Record<string, unknown>;
       const name = cleanStr(sr.name, CAPS.name);
@@ -109,7 +111,7 @@ async function callMistral(question: string, cityName: string, today: string): P
       body: JSON.stringify({
         model: MODEL,
         temperature: 0,
-        max_tokens: 1200,
+        max_tokens: 2600,
         messages: [
           { role: "system", content: composeSystemPrompt(CHATBOT_ANSWER_PROMPT) },
           {

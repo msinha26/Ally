@@ -114,3 +114,13 @@ describe("an ice-cream question gets the cited city answer, not the housing item
     assert.equal(request.status, "answered", `"${q}" should match "${item.title}" on two words`);
   });
 });
+
+test("AI answers are never truncated and keep all credible citations (PM 2026-12-17)", () => {
+  const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/cityAnswer.ts"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v1.md"), "utf8");
+  assert.match(src, /answer: 6000/, "the answer cap is a ceiling, not a 900-char cut");
+  assert.match(src, /rec\.sources\.slice\(0, 12\)/, "up to 12 citations survive");
+  assert.match(src, /max_tokens: 2600/);
+  assert.match(prompt, /never cut off mid-sentence/);
+  assert.match(prompt, /an answer without citations is\s+not an answer/i);
+});

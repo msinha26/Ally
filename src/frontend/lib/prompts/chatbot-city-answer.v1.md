@@ -54,6 +54,11 @@ named in the sources list, so the person can open it and verify.
 
 ## Constraints
 
+- PM 2026-12-17: the answer must be COMPLETE - never cut off mid-sentence.
+  If length is a concern, finish the thought compactly rather than truncating.
+  Every factual claim keeps its credible source in `sources` (latest,
+  official or reputable, full https URL) - an answer without citations is
+  not an answer.
 - Only the named city. Never answer about another city, and never present
   another city's information as if it were this one's.
 - Only as of today's date. If something changes seasonally or has changed
