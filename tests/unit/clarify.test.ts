@@ -381,7 +381,7 @@ describe("a LIST question is never skipped, whatever the model says", () => {
 });
 
 test("v51: 'parents will join later' in Tell Me About Yourself answers moved_with and is never asked again (PM 2026-12-18)", () => {
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v54.md"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
   assert.match(prompt, /JOINING LATER" IS AN ANSWER/, "the rule exists");
   assert.match(prompt, /"Family joining later"/, "the exact option is named");
   assert.match(prompt, /my parents\s+will join me later/i, "her phrasing is covered");
@@ -394,8 +394,8 @@ test("v51: 'parents will join later' in Tell Me About Yourself answers moved_wit
 
 test("v52: saying 'I am single' in Tell Me About Yourself pins marital_status and is never asked again (PM 2026-12-18)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v54\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v54.md"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v56\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
   assert.match(prompt, /SAYING THE STATUS IN HER OWN WORDS IS AN ANSWER/);
   assert.match(prompt, /"I am single"/, "her phrasing is covered");
   assert.match(prompt, /marital_status: "Single"/, "pins Single");
@@ -420,10 +420,10 @@ test("a stored answer is never asked again - native_place, marital_status, moved
   assert.ok(withAbout.some((q) => q.key === "about_you"), "the Tell Me About Yourself screen is not suppressed");
 });
 
-test("v54: stated food pins food_veg and the eating screen preselects those chips (PM 2026-12-18)", () => {
+test("v56: stated food pins food_veg and the eating screen preselects those chips (PM 2026-12-18)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v54\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v54.md"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v56\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
   assert.match(prompt, /FOOD STATED LIGHTS THE FOOD CHIPS/);
   assert.match(prompt, /food_veg: \["Veg only", "South Indian"\]/, "worked example pins the chips");
   assert.match(prompt, /Do NOT name food_veg in skip_questions/, "list questions pin, never skip");
@@ -434,4 +434,31 @@ test("v54: stated food pins food_veg and the eating screen preselects those chip
   /* list questions stay in the flow even when pinned, so the chips show */
   const flow = screenFlow({ food_veg: "Veg only | South Indian" } as never, {});
   assert.ok(flow.some((q) => q.key === "food_veg"), "the eating screen still comes, with the pins showing");
+});
+
+test("v56 + schema: a stated drink fills food_drink, the drink box never arrives empty, and the question is skipped (PM 2026-12-18)", () => {
+  const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v56\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  assert.match(prompt, /A DRINK STATED FILLS THE DRINK BOX/);
+  assert.match(prompt, /food_drink: "filter coffee, black"/, "worked example pins the drink verbatim");
+  assert.match(prompt, /Never null when the\s+answer states a drink/);
+  /* the schema no longer narrows the field to coffee/tea */
+  const route = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/api/clarify/route.ts"), "utf8");
+  assert.match(route, /PREPOPULATED \(PM 2026-12-18[\s\S]*?ANY drink[\s\S]*?'fresh juice', 'plain water'/);
+  assert.ok(!/description: "How they take their coffee or tea, in their words\. Null if not said\."/.test(route),
+    "the coffee-or-tea-only description that made the model return null is gone");
+  /* code: a pinned drink stores verbatim and removes the question */
+  const flow = screenFlow({ food_drink: "filter coffee, black" } as never, {});
+  assert.ok(!flow.some((q) => q.key === "food_drink"), "drink question not re-asked once stored");
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.match(page, /draft !== "" \? draft : answers\[q\.key\] \?\? ""/, "the box pre-fills from the stored answer");
+});
+
+test("v56: a stated weekday fills the weekday box and skips the question (PM 2026-12-18)", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  assert.match(prompt, /A WEEKDAY STATED FILLS THE WEEKDAY BOX/);
+  assert.match(prompt, /weekdays: "mostly meetings and gym in the evening"/);
+  const flow = screenFlow({ weekdays: "mostly meetings and gym" } as never, {});
+  assert.ok(!flow.some((q) => q.key === "weekdays"), "weekday question not re-asked once stored");
 });

@@ -138,7 +138,13 @@ function extractionSchema(areaNames: string[]) {
         },
         food_drink: {
           type: ["string", "null"],
-          description: "How they take their coffee or tea, in their words. Null if not said.",
+          description:
+            "PREPOPULATED (PM 2026-12-18: a drink stated in Tell Me About " +
+            "Yourself must fill this, or the drink screen arrives empty): ANY drink " +
+            "they say they have, in their own words, with how they take it when " +
+            "stated - 'filter coffee, no sugar', 'chai', 'fresh juice', 'plain water'. " +
+            "'None' when they said they drink none of it. Null only when the answer " +
+            "says nothing about drinks.",
         },
         /* PM 2026-12-03 ("MISTRAL_API_KEY was set yesterday. WHY WAS THE AI
            NOT CALLED"): these fields were never in the schema, so the model

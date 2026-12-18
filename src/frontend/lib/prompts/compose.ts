@@ -45,7 +45,7 @@ export const VOICE_FILE = "_voice.md";
    screens shows exactly the returned string in its box, so a topic the
    answer stated (weekdays and kin) is returned in her own words, and
    null only when the answer says nothing about that topic. */
-export const CLARIFYER_PROMPT = "onboarding-clarifier.v54.md";
+export const CLARIFYER_PROMPT = "onboarding-clarifier.v56.md";
 /* The profile-writing call's live version (PRD 12.8: a change is a new
    version file, never an edit in place).
    v3 (PM 2026-12-09, verbatim: "Every sentence in the profile must
