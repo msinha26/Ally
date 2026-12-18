@@ -628,11 +628,14 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
        replaced by the guided sequence on 2026-12-13 and this line still
        told the person to tap one. The promise it defends - that anything
        covered here is not asked again - is unchanged. */
-    assert.match(help, /one line at a time/i, "it describes the guided sequence");
+    /* CHANGED 2026-12-18: the help text was rewritten crisp - 17 sentences,
+       type or mic, the 10-second wait. */
+    assert.match(help, /17 short sentences, one at a time/i, "it says how many lines there are");
+    assert.match(help, /tap the mic and speak it/i, "either input mode is named");
+    assert.match(help, /wait about 10 seconds/i, "the wait for the next sentence is named");
     assert.ok(!/chip/i.test(help), "and never points at a control that is gone");
     assert.match(help, /won't ask again/i, "and it promises not to ask twice (the AI review keeps that promise)");
-    assert.match(help, /more detailed and accurate/i, "it asks for detail");
-    assert.match(help, /personalised for your needs/i, "and promises personalisation back");
+    assert.match(help, /more correct and detailed/i, "it asks for correct, detailed answers");
     for (const k of [
       "weekdays", "weekends", "free_time", "hopes", "food_veg", "food_drink", "meeting_people",
       "languages", "marital_status", "occupation", "passion", "moved_reason",
