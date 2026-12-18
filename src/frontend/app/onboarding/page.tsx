@@ -1679,7 +1679,7 @@ export default function OnboardingPage() {
                         position: "absolute", inset: 0,
                         padding: "11px 14px", border: "1px solid transparent",
                         fontFamily: "inherit", fontWeight: 400,
-                        fontSize: 15.5, lineHeight: 1.7,
+                        fontSize: 15.5, lineHeight: 2.1,  /* PM 2026-12-18: a visible gap between sentences */
                         whiteSpace: "pre-wrap", wordBreak: "break-word",
                         overflow: "hidden", pointerEvents: "none",
                         color: "var(--ink)",
@@ -1694,7 +1694,7 @@ export default function OnboardingPage() {
                   style={{
                     minHeight: guided ? 180 : 96,
                     fontSize: guided ? 15.5 : undefined,
-                    lineHeight: guided ? 1.7 : undefined,
+                    lineHeight: guided ? 2.1 : undefined,
                     /* Guided: the backdrop paints the text (starters bold),
                        this layer keeps only the caret. */
                     ...(guided ? { color: "transparent", caretColor: "var(--ink)", background: "transparent" } : {}),

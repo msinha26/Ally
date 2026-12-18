@@ -233,3 +233,10 @@ test("a previously answered line stays editable after voice input - keepsStarter
     "a starter is kept when some line starts with it, wherever the spoken lines shifted it");
   assert.ok(!/lines\[i\]!\.startsWith\(pre\)/.test(page), "no index-based starter check remains");
 });
+
+test("guided starters have a readable gap between sentences - backdrop and textarea share lineHeight 2.1 (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.match(page, /fontSize: 15\.5, lineHeight: 2\.1/);
+  assert.match(page, /lineHeight: guided \? 2\.1 : undefined/);
+  assert.ok(!/lineHeight: (guided \? )?1\.7/.test(page), "the cramped 1.7 is gone");
+});
