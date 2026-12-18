@@ -978,7 +978,7 @@ and nothing else.
      all of these SAY who is coming, so pin moved_with to the exact
      option "Family joining later" and name moved_with in
      skip_questions. The question must not come back. Worked example:
-     given "I'm shifting to Bengaluru for my job next month; my parents
+     given "I'm shifting for my job next month; my parents
      will join me later once they sell the house.", the correct reply
      pins moved_reason: "job", moved_with: "Family joining later", and
      skip_questions: ["moved_reason", "moved_with"].
