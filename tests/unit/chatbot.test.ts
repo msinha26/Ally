@@ -269,3 +269,15 @@ test("a clear gap separates the last text character from the thumbs, on cards an
   assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 8, marginTop: 10 \}\}/, "chat thumbs row below the response");
   assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 10 \}\}/, "voted thumb keeps the same gap");
 });
+
+test("sign-up works in production: /signup/sent shows the confirmation link from the outbox (dev mailbox stays 404) (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/signup/sent/page.tsx"), "utf8");
+  assert.match(page, /process\.env\.NODE_ENV === "production"/);
+  assert.match(page, /outbox\(\)/, "the link is read from the outbox");
+  assert.match(page, /Confirm your email for Ally/, "the confirmation mail is matched");
+  assert.match(page, /<Link href=\{confirmLink\}/, "production shows the link directly");
+  const devMail = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/dev/mail/page.tsx"), "utf8");
+  assert.match(devMail, /if \(process\.env\.NODE_ENV === "production"\) notFound\(\)/, "the dev mailbox still 404s in production");
+  const confirm = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/signup/confirm/route.ts"), "utf8");
+  assert.ok(!/notFound\(\)/.test(confirm), "the confirm route works in production");
+});
