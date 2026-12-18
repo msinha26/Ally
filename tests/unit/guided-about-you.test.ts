@@ -205,3 +205,10 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
       "the reasoning is recorded at the site");
   });
 });
+
+test("starters stay bold in voice mode: boldStarters matches by content, not line index (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.match(page, /prefixes\.find\(\(pre\) => line\.startsWith\(pre\)\)/,
+    "a line is matched against ANY revealed prefix, so a spoken transcript line cannot unbold the starters");
+  assert.ok(!/const p = prefixes\[i\];/.test(page), "no line-index matching remains");
+});

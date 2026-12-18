@@ -561,11 +561,17 @@ export default function OnboardingPage() {
     const lines = text.split("\n");
     return lines.map((line, i) => {
       const nl = i < lines.length - 1 ? "\n" : "";
-      const p = prefixes[i];
+      /* PM 2026-12-18: match by CONTENT, not by line index. When the person
+         speaks instead of typing, the transcript lands as its own line and
+         shifts every later line down - index-based matching left the
+         starters plain in voice mode. Any revealed starter prefix bolds
+         its line wherever it sits. */
+      const p = prefixes.find((pre) => line.startsWith(pre))
+        ?? prefixes.find((pre) => line.length > 0 && pre.startsWith(line));
       if (p && line.startsWith(p)) {
         return <Fragment key={i}><strong>{p}</strong>{line.slice(p.length)}{nl}</Fragment>;
       }
-      if (p && line.length > 0 && p.startsWith(line)) {
+      if (p && line.length > 0) {
         return <Fragment key={i}><strong>{line}</strong>{nl}</Fragment>;
       }
       return <Fragment key={i}>{line}{nl}</Fragment>;
