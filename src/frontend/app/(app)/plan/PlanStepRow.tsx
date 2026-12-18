@@ -43,6 +43,9 @@ function dayMonth(iso: string): string {
 
 export function PlanStepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
+  /* True while the editor is just opening: the caret is forced to the end
+     of the text; the first keystroke or click hands it to the person. */
+  const caretAtEnd = useRef(true);
   const isDone = step.status === "done";
   const addedOn = (step.createdAt ?? step.source.lastCheckedAt).slice(0, 10);
   /* PM 2026-12-16: any plan item can be DRAGGED onto any section. The grip
@@ -119,7 +122,10 @@ export function PlanStepRow({ step }: { step: Step }) {
 
         <button
           type="button"
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            caretAtEnd.current = true;
+            setOpen((v) => !v);
+          }}
           aria-expanded={open}
           style={{
             flex: 1, minWidth: 0, display: "flex", alignItems: "center",
@@ -146,17 +152,36 @@ export function PlanStepRow({ step }: { step: Step }) {
                 ref={(el) => {
                   if (el) {
                     el.focus();
+                    /* PM 2026-12-17: the cursor MUST ALWAYS be after the
+                       last character when the editor opens. Set once now
+                       and once more after the next paint - some browsers
+                       reset the selection after the ref callback returns. */
+                    const toEnd = () => el.setSelectionRange(el.value.length, el.value.length);
+                    toEnd();
+                    requestAnimationFrame(toEnd);
+                  }
+                }}
+                onFocus={(e) => {
+                  /* A focus that arrives while the editor is just opening
+                     still puts the caret at the end; once the person has
+                     typed or clicked, the caret is theirs. */
+                  if (caretAtEnd.current) {
+                    const el = e.currentTarget;
                     el.setSelectionRange(el.value.length, el.value.length);
                   }
                 }}
                 onKeyDown={(e) => {
+                  caretAtEnd.current = false;
                   if (e.key === "Enter") {
                     e.preventDefault();
                     e.stopPropagation();
                     e.currentTarget.form?.requestSubmit();
                   }
                 }}
-                onClick={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  caretAtEnd.current = false;
+                  e.stopPropagation();
+                }}
                 style={{
                   display: "block", width: "100%", fontFamily: "'Plus Jakarta Sans', sans-serif",
                   fontSize: 14, fontWeight: 700, color: isDone ? "var(--ink-muted)" : "var(--ink)",

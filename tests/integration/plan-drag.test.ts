@@ -124,7 +124,7 @@ describe("drag up/down within the same section (PM 2026-12-16)", () => {
     assert.match(ROW, /onDrop=\{dropOnRow\}/);
     /* the switch column comes AFTER the title button and BEFORE the x */
     const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    const titleAt = body.indexOf("onClick={() => setOpen");
+    const titleAt = body.indexOf("setOpen((v) => !v)");
     const switchAt = body.indexOf('role="switch"');
     const xAt = body.indexOf("planDeleteStepAction", switchAt);
     assert.ok(titleAt >= 0 && switchAt > titleAt && xAt > switchAt,
@@ -207,4 +207,14 @@ test("edit heading border is light; a DONE step's title and date are not editabl
   assert.match(body, /\{isDone \? \(\s*<span className="muted"[\s\S]*?Done by/, "a done step shows the date as plain text, no form");
   const doneBranch = body.slice(body.indexOf("{isDone ? ("), body.indexOf(") : (", body.indexOf("{isDone ? (")));
   assert.ok(!doneBranch.includes("<form"), "no date form in the done branch");
+});
+
+test("the cursor is ALWAYS after the last character when the editor opens (PM 2026-12-17)", () => {
+  const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(body, /const caretAtEnd = useRef\(true\);/);
+  assert.match(body, /requestAnimationFrame\(toEnd\)/, "caret re-set after the next paint, some browsers reset it after the ref callback");
+  assert.match(body, /onFocus=\{\(e\) => \{[\s\S]*?if \(caretAtEnd\.current\)[\s\S]*?el\.setSelectionRange\(el\.value\.length, el\.value\.length\);/,
+    "a focus arriving while the editor just opened still lands at the end");
+  assert.match(body, /onKeyDown=\{\(e\) => \{\s*caretAtEnd\.current = false;/, "the first keystroke hands the caret to the person");
+  assert.match(body, /caretAtEnd\.current = true;\s*setOpen\(\(v\) => !v\)/, "reopening the row re-arms the end caret");
 });
