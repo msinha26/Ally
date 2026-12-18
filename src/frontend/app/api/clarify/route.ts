@@ -803,8 +803,14 @@ export async function POST(request: Request) {
       console.warn(`clarify: verdict "${verdictOf(raw)}" OVERRIDDEN for ${questionKey || "(none)"} - the model also wrote learned="${learned}", so the answer said something (PM 2026-12-07)`);
     }
 
+    /* PM 2026-12-18: a junk or non-answer ("test test", "ABC", "XYZ...",
+       spoken or typed) must re-ask its wired question after Next. On a
+       vague/silent verdict the model may still name skip_questions - that
+       is now dropped: nothing pinned, nothing skipped, so the question
+       comes back in the flow. The contradicted case keeps its partial. */
+    const nonAnswer = (verdictOf(raw) === "vague" || verdictOf(raw) === "silent") && !contradicted;
     const result: ClarifyResult = {
-      extracted,
+      extracted: nonAnswer ? {} : extracted,
       followUp,
       verdict: contradicted ? "partial" : verdictOf(raw),
       source: "mistral",
@@ -828,15 +834,17 @@ export async function POST(request: Request) {
        * one of the five LIST questions (the biryani rule - a partial
        * answer pins but never skips), and never name a question that
        * is not actually coming up. */
-      skip: validSkips(
-        [
-          ...(Array.isArray((raw as Record<string, unknown>).skip_questions)
-            ? ((raw as Record<string, unknown>).skip_questions as unknown[])
-            : []),
-          ...Object.keys(extracted),
-        ],
-        body.upcoming ?? [],
-      ),
+      skip: nonAnswer
+        ? []
+        : validSkips(
+            [
+              ...(Array.isArray((raw as Record<string, unknown>).skip_questions)
+                ? ((raw as Record<string, unknown>).skip_questions as unknown[])
+                : []),
+              ...Object.keys(extracted),
+            ],
+            body.upcoming ?? [],
+          ),
     };
     return Response.json(result);
   } catch (e) {

@@ -524,3 +524,14 @@ test("v59: the model maps a described personality semantically onto the seven ex
   assert.match(prompt, /one chip per dimension/);
   assert.match(prompt, /EXACT chip string so the screen preselects it/);
 });
+
+test("PM 2026-12-18: a junk/spoken non-answer (verdict vague or silent) pins nothing and skips nothing - the wired question is re-asked after Next", () => {
+  const route = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/api/clarify/route.ts"), "utf8");
+  assert.match(route, /const nonAnswer = \(verdictOf\(raw\) === "vague" \|\| verdictOf\(raw\) === "silent"\) && !contradicted;/);
+  assert.match(route, /extracted: nonAnswer \? \{\} : extracted,/);
+  assert.match(route, /skip: nonAnswer\s*\? \[\]/);
+  /* and the flow: with nothing pinned and nothing skipped, the question stays */
+  const flow = screenFlow({ about_you: "1. ...\nXYZ\n2. ...\nABC" } as never, {});
+  assert.ok(flow.some((q) => q.key === "weekdays"), "a junk answer does not remove the weekday question");
+  assert.ok(flow.some((q) => q.key === "native_place"), "nor the native-place question");
+});

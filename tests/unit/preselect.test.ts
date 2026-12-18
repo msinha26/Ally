@@ -91,8 +91,10 @@ describe("pins and skips cannot disagree", () => {
     /* So this can never skip a mandatory question, never skip one of the
        five LIST questions, and never name one that is not coming up. */
     const added = ROUTE.indexOf("...Object.keys(extracted)");
-    const validated = ROUTE.indexOf("skip: validSkips(");
+    const validated = ROUTE.indexOf("validSkips(");
     assert.ok(validated > -1 && validated < added, "the pins go INTO validSkips");
+    /* PM 2026-12-18: a vague/silent (junk) answer skips nothing at all. */
+    assert.match(ROUTE, /skip: nonAnswer\s*\?\s*\[\]/);
   });
 
   test("THE BIRYANI RULE SURVIVES: a list question pins but never skips", () => {
