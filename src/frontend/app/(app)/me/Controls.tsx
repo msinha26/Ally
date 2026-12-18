@@ -147,10 +147,21 @@ export function HelperToggle({
 
           {/* ONE row for company, with the "who" beside the checkbox -
               men / women, men only, women only are choices, not rows. */}
-          <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-            {/* PM 2026-12-17: the men / women dropdown sits to the LEFT of
-                the "Being company for" label. */}
+          {/* PM 2026-12-18: one left-aligned row, no space-between - the
+              label sat alone at the far right edge, detached from the
+              checkbox it describes. Order: checkbox, label, then the
+              who-dropdown. */}
+          <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
             <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              <input
+                type="checkbox"
+                name="company"
+                checked={company}
+                onChange={(e) => setCompany(e.target.checked)}
+                style={{ width: 18, height: 18, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
+                aria-label="Being company for"
+              />
+              <span>Being company for</span>
               <select
                 name="companyFor"
                 value={who}
@@ -164,16 +175,7 @@ export function HelperToggle({
                 <option value="men">men only</option>
                 <option value="women">women only</option>
               </select>
-              <input
-                type="checkbox"
-                name="company"
-                checked={company}
-                onChange={(e) => setCompany(e.target.checked)}
-                style={{ width: 18, height: 18, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
-                aria-label="Being company for"
-              />
             </span>
-            <span>Being company for</span>
           </div>
 
           <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>

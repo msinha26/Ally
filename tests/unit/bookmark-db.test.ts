@@ -87,3 +87,14 @@ test("bookmarkRows() answers with every bookmark, dated, latest first, and drops
   assert.equal(disliked.length, 1);
   assert.ok(liked[0].at && disliked[0].at, "like and dislike are stored with date-time");
 });
+
+test("bookmarks never show a raw pick id as the name; the unsave control reads Save (PM 2026-12-18)", () => {
+  const storeSrc = readFileSync(join(ROOT, "src/frontend/lib/store.ts"), "utf8");
+  assert.match(storeSrc, /const snap = db\(\)\.savedSnapshots\.find\(\(s2\) => s2\.pickId === id\);/,
+    "snapshot name resolves the display name");
+  assert.match(storeSrc, /const name = snap\?\.name && snap\.name !== id \? snap\.name : id;/);
+  const page = readFileSync(join(ROOT, "src/frontend/app/(app)/bookmarks/page.tsx"), "utf8");
+  assert.ok(!page.includes("Remove the bookmark"), "no remove wording");
+  assert.match(page, /title="Save"/);
+  assert.match(page, /aria-label=\{`Save \$\{pk\.name\}`\}/);
+});

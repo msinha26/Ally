@@ -306,3 +306,18 @@ test("the home page no longer carries the chat history list", () => {
   assert.ok(!/history\.map/.test(bare), "no history list rendered");
   assert.match(bare, /Your last question/, "the single last-question card stays, linking to /chats");
 });
+
+test("PM 2026-12-18: the ask-result screen is never called - Ask lands on /chats, /ask/[id] redirects there, nothing links it", () => {
+  const actions = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
+  assert.match(actions, /redirect\("\/chats"\);/, "askAction lands on the chat list (Company CTA) with the new question on top");
+  assert.ok(!/redirect\(`\/ask\/\$\{/.test(actions), "no action redirects to /ask/[id] any more");
+  const askPage = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/ask/[requestId]/page.tsx"), "utf8");
+  assert.match(askPage, /redirect\("\/chats"\)/, "/ask/[id] itself redirects to /chats - it must never render");
+  const map = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/map.ts"), "utf8");
+  assert.ok(!map.includes("`/ask/${r.id}`"), "map destinations never point at /ask/[id]");
+  const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
+  assert.ok(!home.includes("`/ask/${r.id}`"), "home rail fallback never points at /ask/[id]");
+  const storeSrc = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  assert.match(storeSrc, /\.sort\(\(a, b\) => \(b\.updatedAt \?\? b\.postedAt\)\.localeCompare\(a\.updatedAt \?\? a\.postedAt\)\)/,
+    "the chat list sorts newest first, so the just-asked question is on top");
+});

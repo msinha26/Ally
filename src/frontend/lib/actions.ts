@@ -179,11 +179,11 @@ export async function askAction(formData: FormData) {
      distinguished by the request's own status, not by the form's mode:
      the router decides whether something needs local judgement, so that
      is what decides where the person lands. */
-  /* PM 2026-12-16: after "Ask", a question that went to locals opens the
-     MAP, not the question list: every local asked gets a red pin (the
-     person's own is blue), hover shows who they are. */
-  const toLocals = request.status === "notifying" || request.needsLocalJudgement;
-  redirect(toLocals ? `/requests/${request.id}/people?from=home` : `/ask/${request.id}`);
+  /* PM 2026-12-18: the ask-result screen (/ask/[id]) is redundant and is
+     never called - after "Ask" the person lands on the chat list, which
+     carries the Company CTA, with the just-asked question on top
+     (myQuestions sorts newest first). */
+  redirect("/chats");
 }
 
 export async function setModeAction(requestId: string, mode: RequestKind) {
@@ -198,7 +198,7 @@ export async function setModeAction(requestId: string, mode: RequestKind) {
     audience: req.audience,
     includeBrokers: req.includeBrokers,
   });
-  redirect(`/ask/${request.id}`);
+  redirect("/chats");
 }
 
 /** Notifying locals needs the person's explicit go-ahead (PRD 8.7). */

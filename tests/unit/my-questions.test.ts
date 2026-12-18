@@ -74,12 +74,9 @@ describe("the chat screen", () => {
 });
 
 describe("getting there", () => {
-  test("Ask lands on the MAP when the question went to locals, else the answer", () => {
-    /* PM 2026-12-16: after Ask, a locals question opens /requests/[id]/people
-       (blue own pin, red local pins, hover names) - not the chat list. */
-    assert.match(ACTIONS, /const toLocals = request\.status === "notifying" \|\| request\.needsLocalJudgement/);
-    assert.match(ACTIONS, /toLocals \? `\/requests\/\$\{request\.id\}\/people\?from=home` : `\/ask\/\$\{request\.id\}`/,
-      "a question Ally answered itself must still show that answer");
+  test("Ask always lands on the chat list with the Company CTA (PM 2026-12-18: /ask/[id] is never called)", () => {
+    assert.match(ACTIONS, /redirect\("\/chats"\);/);
+    assert.ok(!/toLocals \?/.test(ACTIONS), "no branch sends anyone to /ask/[id] or the map after Ask");
   });
 
   test("Home carries NO chat history list - the full list lives in the Chats tab (PM)", () => {

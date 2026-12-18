@@ -95,7 +95,7 @@ export function backFromPeopleMap(from: string | undefined, requestId: string): 
      screen - the person can see what they said, not change it. */
   if (from === "home") return "/home";
   if (from === "chats") return `/chats/new?req=${requestId}`;
-  return `/ask/${requestId}`;
+  return `/chats`;
 }
 
 /**

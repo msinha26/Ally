@@ -603,7 +603,7 @@ function destinationFor(r: { id: string; status: string }, chatByRequest: Map<st
   if (chat) return `/chats/${chat}`;
   return r.status === "notifying" || r.status === "no_match"
     ? `/requests/${r.id}/people`
-    : `/ask/${r.id}`;
+    : `/chats`;
 }
 
 function outcomeOf(r: {

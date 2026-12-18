@@ -260,3 +260,9 @@ test("PM 2026-12-18: the area-membership filter only counts as a hard filter whe
   assert.match(src, /if \(!cur \|\| r\.picks\.length >= cur\.length\) lastGoodHomeLists\.set/,
     "the last good list only grows, never shrinks");
 });
+
+test("PM 2026-12-18: demo locals exist for ANY ask with an area, so the map has pins in dev - including a default places ask", () => {
+  const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  assert.match(src, /if \(req\.areaId\) \{\s*ensureDemoLocals\(req\.areaId, 10\);/,
+    "the demo pool is ensured for any request with an area, not only ask_locals/housing/company");
+});

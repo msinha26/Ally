@@ -2474,8 +2474,12 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
   for (const id of db().savedPickIds) {
     if (merged.has(id)) continue;
     const fb = db().feedback.find((f) => f.action === "save" && f.pickId === id);
+    /* PM 2026-12-18: the display name comes from the snapshot ledger - a
+       raw pick id like "pk-r-essentials:..." must never reach the screen. */
+    const snap = db().savedSnapshots.find((s2) => s2.pickId === id);
+    const name = snap?.name && snap.name !== id ? snap.name : id;
     merged.set(id, {
-      pickId: id, name: id, placeId: fb?.placeId ?? null,
+      pickId: id, name, placeId: fb?.placeId ?? snap?.placeId ?? null,
       at: fb?.at ?? "", note: null,
     });
   }
@@ -2484,7 +2488,7 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
     const existing = merged.get(d.pickId);
     merged.set(d.pickId, {
       pickId: d.pickId,
-      name: d.name || existing?.name || d.pickId,
+      name: d.name || existing?.name || db().savedSnapshots.find((s2) => s2.pickId === d.pickId)?.name || d.pickId,
       placeId: existing?.placeId ?? null,
       at: d.at || existing?.at || "",
       note: existing?.note ?? null,
@@ -2885,7 +2889,10 @@ export function matchHelpers(req: AllyRequest): MatchOutcome {
   const forCompany = req.kind === "company";
   /* PM 2026-12-16 (demo): an ask to locals must have locals to show - make
      sure the area's demo pool exists (created/updated in the DB, capped). */
-  if (req.areaId && (req.kind === "ask_locals" || req.kind === "housing" || forCompany)) {
+  /* PM 2026-12-18: the demo pool must exist for ANY ask that has an area,
+     not only ask_locals/housing/company - a default ask is kind "places"
+     and without this the map had zero locals to pin in dev. */
+  if (req.areaId) {
     ensureDemoLocals(req.areaId, 10);
   }
   /* PM 2026-12-16: a curation for an AREA notifies that area's locals; a

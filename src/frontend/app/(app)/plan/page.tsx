@@ -8,7 +8,6 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, ensureCityPlanContent, planView, seed } from "@/lib/store";
 import { PlanSection } from "./PlanSection";
-import { AddPlanItem } from "./AddPlanItem";
 
 /* The PM's sequence (feedback 2026-12-07): housing first, then the home,
    then the essential stores and medical, then everyday and personal, then
@@ -75,12 +74,9 @@ export default async function PlanPage() {
         />
       ))}
 
-      {/* The person's own items (PM feedback 2026-12-07, verbatim: "the user
-          can have an option to add any item ... So one item could be find,
-          you know, a dance class, either online or nearby. So the user
-          should have an option to enter in the sequence in which she wants,
-          like, she wants this learn dance class to be before this item"). */}
-      <AddPlanItem steps={everyStep.map((x) => ({ id: x.id, title: x.title }))} />
+      {/* PM 2026-12-18: NO "Add" CTA after "Getting around" (or anywhere on
+          this screen) - "Add another item" must never be shown. The
+          AddPlanItem control is gone from the plan page entirely. */}
 
       {allBasicsDone && (
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>

@@ -100,9 +100,10 @@ describe("pickWhyItFits: one line, one source of truth", () => {
       "the pick carries the API review summary so the line can be computed at render time",
     );
     /* Every card render goes through the render-time helper. */
+    /* PM 2026-12-18: /ask/[requestId] now redirects to /chats, so it no
+       longer renders a card - the card render lives on the home rail. */
     for (const page of [
       "src/frontend/app/(app)/home/page.tsx",
-      "src/frontend/app/(app)/ask/[requestId]/page.tsx",
     ]) {
       const src = readFileSync(ROOT + "/" + page, "utf8");
       assert.ok(

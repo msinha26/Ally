@@ -62,7 +62,8 @@ describe("the milestone bar is gone; every category section is on one screen", (
     assert.match(body, /\{GROUP_ORDER\.map\(\(g\) => \(\s*<PlanSection/);
     assert.match(body, /label=\{GROUP_LABEL\[g\] \?\? g\}/);
     assert.match(body, /steps=\{groups\.find\(\(x\) => x\.group === g\)\?\.steps \?\? \[\]\}/);
-    assert.match(body, /<AddPlanItem steps=\{everyStep\.map/);
+    assert.ok(!body.includes("<AddPlanItem"), "no Add CTA on the plan page (PM 2026-12-18)");
+    assert.ok(!body.includes("Add another item"), "\"Add another item\" must never be shown");
   });
 });
 

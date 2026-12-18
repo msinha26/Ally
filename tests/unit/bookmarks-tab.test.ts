@@ -46,7 +46,7 @@ describe("the Bookmarks tab UI", () => {
     assert.match(BM, /name="action" value="unsave"/, "delete is the unsave toggle");
     assert.match(BM, /Bookmarked on/, "bookmarked date is shown");
     assert.match(BM, /name="action" value="note"/, "editable note form");
-    assert.match(BM, /title="Remove the bookmark/, "hover explains the icon");
+    assert.match(BM, /title="Save"/, "hover reads Save (PM 2026-12-18)");
   });
 });
 

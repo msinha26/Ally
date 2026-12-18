@@ -112,18 +112,18 @@ describe("the way back from the locals map", () => {
     assert.equal(backFromPeopleMap("home", "r-9"), "/home");
   });
 
-  test("arriving from an answer goes back to that answer", () => {
-    assert.equal(backFromPeopleMap("ask", "r-9"), "/ask/r-9");
+  test("arriving from an answer goes back to the chat list (PM 2026-12-18: /ask/[id] is never called)", () => {
+    assert.equal(backFromPeopleMap("ask", "r-9"), "/chats");
   });
 
-  test("with nothing recorded it goes to the answer, as before", () => {
-    assert.equal(backFromPeopleMap(undefined, "r-9"), "/ask/r-9");
+  test("with nothing recorded it goes to the chat list", () => {
+    assert.equal(backFromPeopleMap(undefined, "r-9"), "/chats");
   });
 
   test("an unrecognised origin never becomes an open redirect", () => {
-    assert.equal(backFromPeopleMap("https://evil.example", "r-9"), "/ask/r-9");
-    assert.equal(backFromPeopleMap("//evil.example", "r-9"), "/ask/r-9");
-    assert.equal(backFromPeopleMap("/anything", "r-9"), "/ask/r-9");
+    assert.equal(backFromPeopleMap("https://evil.example", "r-9"), "/chats");
+    assert.equal(backFromPeopleMap("//evil.example", "r-9"), "/chats");
+    assert.equal(backFromPeopleMap("/anything", "r-9"), "/chats");
   });
 });
 

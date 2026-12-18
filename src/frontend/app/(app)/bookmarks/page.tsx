@@ -64,8 +64,8 @@ export default async function BookmarksPage() {
                     <input type="hidden" name="back" value="/bookmarks" />
                     <button
                       type="submit"
-                      title="Remove the bookmark (the icon on the curation card resets too)"
-                      aria-label={`Remove the bookmark on ${pk.name}`}
+                      title="Save"
+                      aria-label={`Save ${pk.name}`}
                       style={{
                         font: "inherit", border: "none", background: "none", cursor: "pointer",
                         color: "var(--lantern-ink)", padding: "4px 2px", lineHeight: 1,

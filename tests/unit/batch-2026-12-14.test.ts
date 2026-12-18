@@ -94,7 +94,7 @@ describe("rhythm & bookmarks (separate tabs since 2026-12-16)", () => {
 
   test("a bookmark can be removed from the bookmarks tab via the icon toggle", () => {
     assert.ok(BMARKS.includes('name="action" value="unsave"'));
-    assert.ok(BMARKS.includes("Remove the bookmark"), "hover explains the filled bookmark icon");
+    assert.ok(BMARKS.includes('title="Save"'), "hover reads Save (PM 2026-12-18)");
     assert.ok(!BMARKS.includes("hidePlaceAction"), "removing a bookmark is not crossing out");
   });
 });
