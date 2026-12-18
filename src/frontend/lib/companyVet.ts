@@ -25,8 +25,16 @@ const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 8_000;
 /* Composed through composeSystemPrompt so the shared guardrails
    (_guardrails.md, incl. the polite refusal for violence/sexual/crime/
-   profanity) and the voice block are injected, like every other prompt. */
-const PROMPT = composeSystemPrompt("company-need.v1.md");
+   profanity) and the voice block are injected, like every other prompt.
+   LAZY, not at module load: this module is imported by lib/actions.ts and
+   so by every page - composing at import time meant a missing prompt file
+   (e.g. a serverless bundle whose cwd has no lib/prompts) threw during
+   module evaluation and 500'd EVERY page, not just the vet route. */
+let PROMPT: string | null = null;
+function prompt(): string {
+  if (PROMPT === null) PROMPT = composeSystemPrompt("company-need.v1.md");
+  return PROMPT;
+}
 
 let fetcherForTests: typeof fetch | null = null;
 export function setCompanyVetFetcherForTests(f: typeof fetch | null): void {
@@ -56,7 +64,7 @@ export async function vetCompanyWithAI(text: string): Promise<CompanyVetVerdict>
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: PROMPT },
+          { role: "system", content: prompt() },
           { role: "user", content: text.slice(0, 400) },
         ],
       }),
