@@ -1148,7 +1148,8 @@ export const QUESTIONS: Question[] = [
       if (does.includes("Student"))
         return "Since you are a student, what is your college/university name and address?";
       if (does.includes("Working professional") || does.includes("Freelancer"))
-        return "Since you are a professional, what is your office name and address?";
+        /* PM 2026-12-18: name the settle-in city in the question itself. */
+        return `Since you are a professional, what is your office name and address in ${a.city ?? "your new city"}?`;
       /* PM 2026-12-09, verbatim: "Since the user mentioned in
          "tell me about yourself" that she moved because her husband had
          to move for work, ask in the question - What is your husband's

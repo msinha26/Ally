@@ -1030,3 +1030,9 @@ test("personality types are exhaustive, mutually exclusive, and duplicate-free (
   /* pace dimension is exclusive */
   assert.ok(types.some((t) => t.startsWith("The planner")) && types.some((t) => t.startsWith("The spontaneous")));
 });
+
+test("the professional office question names the settle-in city (PM 2026-12-18)", () => {
+  const q = questionByKey("anchor_address")!;
+  const out = q.promptFor!({ occupation: "Working professional", city: "Bengaluru" } as Answers);
+  assert.equal(out, "Since you are a professional, what is your office name and address in Bengaluru?");
+});

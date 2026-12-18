@@ -505,8 +505,8 @@ test("v57: a described personality lights the exact personality chips on the mee
 test("v58: the model judges meaning, not phrases - examples are illustrations, and every upcoming question is evaluated (PM 2026-12-18)", () => {
   const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /JUDGE THE MEANING, NEVER PATTERN-MATCH THE PHRASE/);
-  assert.match(prompt, /ILLUSTRATIONS of the judgement, not a checklist of phrases to match/);
-  assert.match(prompt, /recognise the meaning, do not wait for/);
+  assert.match(prompt, /ILLUSTRATIONS of the judgement,\s+not a checklist of phrases to\s+match/);
+  assert.match(prompt, /recognise the meaning,\s+do not wait for/);
   assert.match(prompt, /Decide for EVERY upcoming question/);
   assert.match(prompt, /never invent/);
   /* and the code still has no deterministic skip layer: validSkips only validates the model's keys */
