@@ -67,9 +67,12 @@ describe("advance never wraps to question 1", () => {
        the one it sits in. The point of the test is unchanged: forward,
        never back to question 1. */
     /* 12 -> 11 on 2026-12-14: anchor_nearer leaves an empty-answer flow
-       (see above), so the next unanswered slot moves up one. The point
-       of the test is unchanged: forward, never back to question 1. */
-    assert.equal(got, 11);
+       (see above), so the next unanswered slot moves up one. 11 -> 9 on
+       2026-12-18: a stored answer now removes its own question from the
+       flow (PM: never ask what was already answered), so the recomputed
+       flow is shorter and the next unanswered slot sits two earlier. The
+       point of the test is unchanged: forward, never back to question 1. */
+    assert.equal(got, 9);
   });
 
   test("when the answered question LEAVES the flow, it still goes forward", () => {
@@ -115,7 +118,13 @@ describe("advance never wraps to question 1", () => {
     const ans: Answers = {};
     for (const q of flow) ans[q.key] = "x";
     delete ans[flow[3].key];
-    assert.equal(advance(ans, {}, flow[flow.length - 1].key), 3);
+    /* 2026-12-18: stored answers drop out of the flow, so the recomputed
+       flow is shorter and the gap sits at a new index - assert on the
+       QUESTION landed on, not the raw number. */
+    const gotGap = advance(ans, {}, flow[flow.length - 1].key);
+    assert.notEqual(gotGap, 0, "never question 1");
+    const gapFlow = screenFlow(ans, {});
+    assert.equal(gapFlow[gotGap as number]?.key, flow[3].key, "lands back on the gap question");
   });
 
   test("the invariant is checked FIRST, on its own terms", () => {
