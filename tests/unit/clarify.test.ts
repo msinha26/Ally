@@ -24,6 +24,8 @@ import { join } from "node:path";
 /* The route source this suite pins wiring in (see the suite at the
    bottom): the frontend root, two levels above tests/unit. */
 const ROOT_FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
+const COMPOSE_SRC = readFileSync(join(ROOT_FRONTEND, "lib/prompts/compose.ts"), "utf8");
+const CURRENT_PROMPT = COMPOSE_SRC.match(/CLARIFYER_PROMPT = "([^"]+)"/)![1];
 
 import { joinedMulti, screenFlow, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import * as clarify from "../../src/frontend/lib/clarify.ts";
@@ -381,7 +383,7 @@ describe("a LIST question is never skipped, whatever the model says", () => {
 });
 
 test("v51: 'parents will join later' in Tell Me About Yourself answers moved_with and is never asked again (PM 2026-12-18)", () => {
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /JOINING LATER" IS AN ANSWER/, "the rule exists");
   assert.match(prompt, /"Family joining later"/, "the exact option is named");
   assert.match(prompt, /my parents\s+will join me later/i, "her phrasing is covered");
@@ -394,8 +396,8 @@ test("v51: 'parents will join later' in Tell Me About Yourself answers moved_wit
 
 test("v52: saying 'I am single' in Tell Me About Yourself pins marital_status and is never asked again (PM 2026-12-18)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v56\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v\d+\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /SAYING THE STATUS IN HER OWN WORDS IS AN ANSWER/);
   assert.match(prompt, /"I am single"/, "her phrasing is covered");
   assert.match(prompt, /marital_status: "Single"/, "pins Single");
@@ -422,8 +424,8 @@ test("a stored answer is never asked again - native_place, marital_status, moved
 
 test("v56: stated food pins food_veg and the eating screen preselects those chips (PM 2026-12-18)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v56\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v\d+\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /FOOD STATED LIGHTS THE FOOD CHIPS/);
   assert.match(prompt, /food_veg: \["Veg only", "South Indian"\]/, "worked example pins the chips");
   assert.match(prompt, /Do NOT name food_veg in skip_questions/, "list questions pin, never skip");
@@ -438,8 +440,8 @@ test("v56: stated food pins food_veg and the eating screen preselects those chip
 
 test("v56 + schema: a stated drink fills food_drink, the drink box never arrives empty, and the question is skipped (PM 2026-12-18)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v56\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v\d+\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /A DRINK STATED FILLS THE DRINK BOX/);
   assert.match(prompt, /food_drink: "filter coffee, black"/, "worked example pins the drink verbatim");
   assert.match(prompt, /Never null when the\s+answer states a drink/);
@@ -456,7 +458,7 @@ test("v56 + schema: a stated drink fills food_drink, the drink box never arrives
 });
 
 test("v56: a stated weekday fills the weekday box and skips the question (PM 2026-12-18)", () => {
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /A WEEKDAY STATED FILLS THE WEEKDAY BOX/);
   assert.match(prompt, /weekdays: "mostly meetings and gym in the evening"/);
   const flow = screenFlow({ weekdays: "mostly meetings and gym" } as never, {});
@@ -483,6 +485,19 @@ test("AUDIT (PM 2026-12-18): skip/re-ask decisions are AI-only - no phrase or ke
   const ob = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/onboarding.ts"), "utf8");
   assert.match(ob, /typeof v === "string" && v\.trim\(\) !== ""/, "stored-answer check is on the stored field, never on the person's words");
   /* 5. the prompt makes the model review every question (instruction 7) */
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
   assert.match(prompt, /Review EVERY one of\s+them against the answer/, "the model must evaluate each upcoming question against the answer");
+});
+
+test("v57: a described personality lights the exact personality chips on the meeting_people screen (PM 2026-12-18)", () => {
+  const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v\d+\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
+  assert.match(prompt, /A PERSONALITY DESCRIBED LIGHTS THE PERSONALITY CHIPS/);
+  assert.match(prompt, /EXACT chip string/, "chips join on the exact string");
+  assert.match(prompt, /Never paraphrase a chip/);
+  assert.match(prompt, /Do NOT name meeting_people in skip_questions/, "list question: pin, never skip");
+  /* extraction joins the model's chips on PERSONALITY_TYPES and the screen preselects from the stored pin */
+  const flow = screenFlow({ meeting_people: "The planner - I like knowing what's next" } as never, {});
+  assert.ok(flow.some((q) => q.key === "meeting_people"), "personality screen still comes, with the pin showing");
 });
