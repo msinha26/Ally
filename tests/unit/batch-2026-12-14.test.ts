@@ -63,9 +63,10 @@ describe("the guided screen's own text", () => {
       "seventeen of seventeen answered must not leave the bar a quarter full");
   });
 
-  test("nothing invites a press of a disabled button", () => {
+  test("nothing invites a press of a disabled button, and no redundant count line above the mic (PM 2026-12-18: the milestone bar already shows the count)", () => {
     assert.ok(!/keep going, or press Next whenever/.test(PAGE));
-    assert.match(PAGE, /\$\{guidedAnswered\} of \$\{starters\.length\} answered\./);
+    assert.ok(!/of \$\{starters\.length\} answered/.test(PAGE), "the N-of-M count line is removed");
+    assert.match(PAGE, /Math\.round\(\(guidedAnswered \/ starters\.length\) \* 100\)/, "the milestone bar still shows the count");
   });
 
   test("completeness is read from the stored answer, not the cleared draft", () => {
