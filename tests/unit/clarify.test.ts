@@ -501,3 +501,15 @@ test("v57: a described personality lights the exact personality chips on the mee
   const flow = screenFlow({ meeting_people: "The planner - I like knowing what's next" } as never, {});
   assert.ok(flow.some((q) => q.key === "meeting_people"), "personality screen still comes, with the pin showing");
 });
+
+test("v58: the model judges meaning, not phrases - examples are illustrations, and every upcoming question is evaluated (PM 2026-12-18)", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
+  assert.match(prompt, /JUDGE THE MEANING, NEVER PATTERN-MATCH THE PHRASE/);
+  assert.match(prompt, /ILLUSTRATIONS of the judgement, not a checklist of phrases to match/);
+  assert.match(prompt, /recognise the meaning, do not wait for/);
+  assert.match(prompt, /Decide for EVERY upcoming question/);
+  assert.match(prompt, /never invent/);
+  /* and the code still has no deterministic skip layer: validSkips only validates the model's keys */
+  const vsk = clarify.validSkips(["weekdays"], [{ key: "weekdays", prompt: "p", mandatory: false }]);
+  assert.deepEqual(vsk, ["weekdays"]);
+});
