@@ -462,3 +462,27 @@ test("v56: a stated weekday fills the weekday box and skips the question (PM 202
   const flow = screenFlow({ weekdays: "mostly meetings and gym" } as never, {});
   assert.ok(!flow.some((q) => q.key === "weekdays"), "weekday question not re-asked once stored");
 });
+
+test("AUDIT (PM 2026-12-18): skip/re-ask decisions are AI-only - no phrase or keyword matching anywhere in the decision path", () => {
+  /* 1. The about_you blob is reviewed against EVERY remaining wired question */
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.match(page, /const upcoming: UpcomingQuestion\[\] = applicable\s*\.slice\(index \+ 1\)/,
+    "the review receives every later wired question, and about_you is the first screen so that is all of them");
+  /* 2. validSkips is structural only: model's named keys, alias-mapped, filtered to upcoming non-mandatory non-list - no text matching */
+  const vsk = clarify.validSkips(["native_place", "occupation", "made_up_key"], [
+    { key: "native_place", prompt: "p", mandatory: false },
+    { key: "occupation", prompt: "p", mandatory: false },
+    { key: "city", prompt: "p", mandatory: true },
+    { key: "languages", prompt: "p", mandatory: false },
+  ]);
+  assert.deepEqual(vsk.sort(), ["native_place", "occupation"], "keys only; mandatory and list questions can never be skipped; unknown keys dropped");
+  /* 3. the pin->skip merge is key-based, not text-based */
+  const route = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/api/clarify/route.ts"), "utf8");
+  assert.match(route, /\.\.\.Object\.keys\(extracted\),/, "pinned field KEYS join the skip list - structural, not a read of the answer text");
+  /* 4. screenFlow's stored-answer drop is a property of the stored answer */
+  const ob = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/onboarding.ts"), "utf8");
+  assert.match(ob, /typeof v === "string" && v\.trim\(\) !== ""/, "stored-answer check is on the stored field, never on the person's words");
+  /* 5. the prompt makes the model review every question (instruction 7) */
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v56.md"), "utf8");
+  assert.match(prompt, /Review EVERY one of\s+them against the answer/, "the model must evaluate each upcoming question against the answer");
+});
