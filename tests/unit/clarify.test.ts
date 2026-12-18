@@ -513,3 +513,14 @@ test("v58: the model judges meaning, not phrases - examples are illustrations, a
   const vsk = clarify.validSkips(["weekdays"], [{ key: "weekdays", prompt: "p", mandatory: false }]);
   assert.deepEqual(vsk, ["weekdays"]);
 });
+
+test("v59: the model maps a described personality semantically onto the seven existing chips (PM 2026-12-18)", () => {
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
+  assert.match(prompt, /MAP THE PERSONALITY TO THE CHIPS THAT EXIST/);
+  assert.match(prompt, /INTELLIGENTLY map what she is like onto the personality chips/);
+  for (const chip of ["Quiet and reserved", "Slow to warm up", "Easygoing and balanced", "Social and outgoing", "The planner", "The spontaneous one", "The helper"])
+    assert.ok(prompt.includes(chip), `chip listed: ${chip}`);
+  assert.match(prompt, /I keep to myself" maps to chip 1/);
+  assert.match(prompt, /one chip per dimension/);
+  assert.match(prompt, /EXACT chip string so the screen preselects it/);
+});

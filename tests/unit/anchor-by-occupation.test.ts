@@ -16,10 +16,10 @@ const Q = questionByKey("anchor_address")!;
 const asked = (a: Record<string, string>) =>
   applicableFor(a as never).some((x) => x.key === "anchor_address");
 const wording = (a: Record<string, string>) => Q.promptFor!(a as never);
-const NO_PLACE = { has_place: "Not yet" };
+const NO_PLACE = { has_place: "Not yet", city: "the settle-in city" };
 
 const STUDENT = "Since you are a student, what is your college/university name and address?";
-const PRO = "Since you are a professional, what is your office name and address?";
+const PRO = "Since you are a professional, what is your office name and address in the settle-in city?";
 const SPOUSE = "Since your spouse is a professional, what is your spouse's office name and address?";
 
 describe("the college question is asked ONLY of a student", () => {
