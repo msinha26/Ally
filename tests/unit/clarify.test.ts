@@ -496,7 +496,7 @@ test("v57: a described personality lights the exact personality chips on the mee
   assert.match(prompt, /A PERSONALITY DESCRIBED LIGHTS THE PERSONALITY CHIPS/);
   assert.match(prompt, /EXACT chip string/, "chips join on the exact string");
   assert.match(prompt, /Never paraphrase a chip/);
-  assert.match(prompt, /Do NOT name meeting_people in skip_questions/, "list question: pin, never skip");
+  assert.match(prompt, /Do NOT name meeting_people in\s+skip_questions/, "list question: pin, never skip");
   /* extraction joins the model's chips on PERSONALITY_TYPES and the screen preselects from the stored pin */
   const flow = screenFlow({ meeting_people: "The planner - I like knowing what's next" } as never, {});
   assert.ok(flow.some((q) => q.key === "meeting_people"), "personality screen still comes, with the pin showing");
