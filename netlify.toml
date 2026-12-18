@@ -13,3 +13,7 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # NEXT_PUBLIC_ vars are shipped to the browser by design (the Google Maps
+  # browser key is referrer-restricted); Netlify's secrets scan must not
+  # fail the build on them.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY"
