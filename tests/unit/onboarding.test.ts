@@ -990,15 +990,14 @@ describe("multi questions: the chips are starting points, or a contract", () => 
     }
   });
 
-  test("an answered field no longer hides its own question (no branch rules)", () => {
-    /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER": the !a.occupation branch rule was a deterministic rule deciding
-       which question shows. It is gone: the question keeps its place,
-       and only the AI review that pinned the field may also name the
-       question as already answered. */
+  test("an answered field hides its own question (PM 2026-12-18) - a stored answer is never asked again", () => {
+    /* PM 2026-12-18, verbatim shape: "Why is native place asked when it was already said in tell me about yourself". The review pins fields and names skips as two outputs of one call and they can drift; a stored non-list, non-mandatory answer now removes its own question deterministically - a property of the stored answer, not a read of free text. Mandatory questions (the destination city) stay: the screen hydrates from the stored pick. */
     const before = screenFlow({ about_you: "A free evening for me is reading." } as Answers);
     assert.ok(before.some((q) => q.key === "occupation"));
     const after = screenFlow({ occupation: "Working professional", profession: "I work as a content writer" } as Answers);
-    assert.ok(after.some((q) => q.key === "occupation"), "no rule removes it; the review may");
+    assert.ok(!after.some((q) => q.key === "occupation"), "a stored answer hides its own question");
+    const withCity = screenFlow({ city: "Pune" } as Answers);
+    assert.ok(withCity.some((q) => q.key === "city"), "the mandatory destination city screen always shows, hydrated");
   });
 
   test("a typed entry joins the selection verbatim - MULTI_SEP keeps it whole", () => {

@@ -1723,12 +1723,41 @@ export function applicableFor(a: Answers): Question[] {
     destination city). A paired question returns to its own screen the
     moment its host leaves the flow - a settled local, or a move the
     review skipped - so it is never lost and never asked twice. */
+/** The five list questions (clarify.ts owns the canonical export; this
+    module cannot import it back - clarify imports this one). A list
+    answer pins but never skips: the screen returns with the chips
+    showing so more can be added. */
+const LIST_QUESTION_KEYS: readonly string[] = [
+  "food_veg", "looking_for", "languages", "meeting_people", "absolute_nos",
+];
+
 export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Question[] {
   const inFlow = applicableFor(a).filter((x) => !skip[x.key]);
   const pairedAway = new Set(
     inFlow.filter((x) => x.asksAlongside).map((x) => x.asksAlongside!)
   );
-  return inFlow.filter((x) => !pairedAway.has(x.key));
+  /* PM 2026-12-18: a question whose answer is ALREADY STORED is never asked
+     again. The AI review pins fields and names skips as two outputs of one
+     call and they can drift apart - native_place pinned but not named, and
+     "What is your native place?" came back anyway. This is not a read of
+     the person's free text (PM rule 2026-12-04): it is a property of the
+     stored answer, like the mandatory check. The five LIST questions are
+     exempt - a partial list answer pins but the screen returns with the
+     chips showing, so more can be added. about_you is exempt too: it is the
+     first screen and its blob is not an answer to a wired question.
+     MANDATORY questions are exempt as well - the destination city is
+     mandatory and always shown, with the stored answer hydrating the
+     cascade; the city always comes from the person's own pick, never a
+     default. */
+  const answered = new Set(
+    Object.keys(a).filter((k) => {
+      if (k === "about_you" || LIST_QUESTION_KEYS.includes(k)) return false;
+      if (questionByKey(k)?.mandatory) return false;
+      const v = (a as Record<string, unknown>)[k];
+      return typeof v === "string" && v.trim() !== "";
+    })
+  );
+  return inFlow.filter((x) => !pairedAway.has(x.key) && !answered.has(x.key));
 }
 
 export function questionByKey(key: string): Question | undefined {

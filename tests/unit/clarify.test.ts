@@ -381,7 +381,7 @@ describe("a LIST question is never skipped, whatever the model says", () => {
 });
 
 test("v51: 'parents will join later' in Tell Me About Yourself answers moved_with and is never asked again (PM 2026-12-18)", () => {
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v52.md"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v53.md"), "utf8");
   assert.match(prompt, /JOINING LATER" IS AN ANSWER/, "the rule exists");
   assert.match(prompt, /"Family joining later"/, "the exact option is named");
   assert.match(prompt, /my parents\s+will join me later/i, "her phrasing is covered");
@@ -394,8 +394,8 @@ test("v51: 'parents will join later' in Tell Me About Yourself answers moved_wit
 
 test("v52: saying 'I am single' in Tell Me About Yourself pins marital_status and is never asked again (PM 2026-12-18)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v52\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v52.md"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v53\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v53.md"), "utf8");
   assert.match(prompt, /SAYING THE STATUS IN HER OWN WORDS IS AN ANSWER/);
   assert.match(prompt, /"I am single"/, "her phrasing is covered");
   assert.match(prompt, /marital_status: "Single"/, "pins Single");
@@ -403,4 +403,19 @@ test("v52: saying 'I am single' in Tell Me About Yourself pins marital_status an
   assert.match(prompt, /single but committed/);
   const flow = screenFlow({ marital_status: "Single" } as never, { marital_status: true });
   assert.ok(!flow.some((q) => q.key === "marital_status"), "Single or married? is not asked again");
+});
+
+test("a stored answer is never asked again - native_place, marital_status, moved_with all drop out of the flow (PM 2026-12-18)", () => {
+  const withNative = screenFlow({ native_place: "Pune, Maharashtra" } as never, {});
+  assert.ok(!withNative.some((q) => q.key === "native_place"), "native place not asked when stored");
+  const withMarital = screenFlow({ marital_status: "Single" } as never, {});
+  assert.ok(!withMarital.some((q) => q.key === "marital_status"));
+  const withMoved = screenFlow({ moved_with: "Family joining later" } as never, {});
+  assert.ok(!withMoved.some((q) => q.key === "moved_with"));
+  /* list questions still return, so more can be added - with the pin showing */
+  const withLangs = screenFlow({ languages: "Hindi | English" } as never, {});
+  assert.ok(withLangs.some((q) => q.key === "languages"), "languages screen still comes, preselected");
+  /* about_you is exempt (it is the first screen, not an answer to a wired question) */
+  const withAbout = screenFlow({ about_you: "blob" } as never, {});
+  assert.ok(withAbout.some((q) => q.key === "about_you"), "the Tell Me About Yourself screen is not suppressed");
 });
