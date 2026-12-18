@@ -231,3 +231,32 @@ test("trace check: exactly one widen block per rail, to the 20km ceiling, never 
   assert.equal(widen20.length, 2, "both rails widen to the 20km ceiling exactly once");
   assert.equal(widen5.length, 0, "no widen block may reset the radius back to 5km (the vanish bug)");
 });
+
+test("PM 2026-12-18: many like/dislike clicks in a row - no card ever vanishes from the rails", async () => {
+  const e0 = await store.essentials();
+  const f0 = await store.forYou();
+  const before = new Set([...e0, ...f0].map((p) => p.placeId ?? p.id));
+  assert.ok(before.size >= 5);
+  let n = 0;
+  for (const p of [...e0, ...f0]) {
+    store.recordFeedback(p.id, n % 2 === 0 ? "like" : "not_for_me", null);
+    store.refreshForYou();
+    n++;
+  }
+  const e1 = await store.essentials();
+  const f1 = await store.forYou();
+  const after = new Set([...e1, ...f1].map((p) => p.placeId ?? p.id));
+  const vanished = [...before].filter((x) => !after.has(x));
+  assert.equal(vanished.length, 0, `cards vanished: ${vanished.join(",")}`);
+  assert.ok(e1.length > 0 && f1.length > 0, "rails stay populated");
+});
+
+test("PM 2026-12-18: the area-membership filter only counts as a hard filter when it actually removed candidates; a same-length rebuild with a different tail is backfilled, not dropped", () => {
+  const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  assert.match(src, /if \(members\.length > 0 && members\.length < kept\.length\) areaFilteredRequests\.add\(req\.id\);/,
+    "area filter marked hard only when it removed candidates");
+  assert.match(src, /if \(!areaFilteredRequests\.has\(req\.id\)\) \{\s*const seen = new Set\(req\.picks\.map/,
+    "backfill runs on replacement too, not only on a shorter list");
+  assert.match(src, /if \(!cur \|\| r\.picks\.length >= cur\.length\) lastGoodHomeLists\.set/,
+    "the last good list only grows, never shrinks");
+});

@@ -1240,10 +1240,15 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   const attachedAreaId = req.areaId ?? "";
   const members = kept.filter((k) => areaNearest(k.result.location)?.id === attachedAreaId);
   const verified = members.length > 0 ? members : kept;
-  /* Remember when the area-membership filter actually bit: in that case a
-     shorter rebuilt list is a LEGITIMATE filter, not a thin fetch, and the
-     backfill below must not undo it. */
-  if (members.length > 0) areaFilteredRequests.add(req.id); else areaFilteredRequests.delete(req.id);
+  /* Remember when the area-membership filter actually REMOVED candidates:
+     only when some kept place fell outside the attached area. When every
+     kept place is a member (the normal home build), the filter bit on
+     nothing, and marking the request would wrongly suppress the
+     vanish-backfill below for every later, merely thinner rebuild
+     (PM 2026-12-18: liking/disliking several cards made the rails lose
+     them). */
+  if (members.length > 0 && members.length < kept.length) areaFilteredRequests.add(req.id);
+  else areaFilteredRequests.delete(req.id);
 
   /* 3. Travel time from the area being searched, one batched call. */
   const travel = await routesClient().travelTimes({
@@ -1944,7 +1949,15 @@ const areaFilteredRequests = new Set<string>();
 export function refreshForYou(): void {
   for (const r of db().requests) {
     if (isHomeListRequest(r.id) && r.picks.length > 0) {
-      lastGoodHomeLists.set(r.id, r.picks);
+      /* PM 2026-12-18: the last good list must only GROW, never shrink. A
+         feedback rebuild can come back shorter (prominence varies call to
+         call); storing that shorter list would erase the cards it dropped
+         from the backfill pool, and the next thinner rebuild could not
+         restore them - cards vanished after several like/dislike clicks.
+         Crossed-out and absolute-no cards are still filtered out at
+         backfill time, so keeping them here is safe. */
+      const cur = lastGoodHomeLists.get(r.id);
+      if (!cur || r.picks.length >= cur.length) lastGoodHomeLists.set(r.id, r.picks);
     }
   }
   db().requests = db().requests.filter((r) => !isHomeListRequest(r.id));
@@ -1963,15 +1976,16 @@ function reviveIfEmpty(req: AllyRequest): void {
   }
   /* PM 2026-12-16: "liked a few, went back, toggled a like/dislike on an
      already-answered one - the recommendation BELOW it vanished." The
-     feedback-triggered rebuild is a fresh fetch and can come back SHORTER
-     (prominence varies call to call); the old guard only covered the empty
-     case. Backfill from the last good list so no card ever vanishes - a
-     disliked card stays by design, and a liked one too.
+     feedback-triggered rebuild is a fresh fetch and can come back with a
+     DIFFERENT tail at the SAME length (prominence varies call to call);
+     the old guard only covered a shorter list, so a replaced card
+     vanished too. Backfill ANY card of the last good list that the new
+     build dropped - a disliked card stays by design, and a liked one too.
 
-     BUT a shorter list is not always a thin fetch: when this build
-     enforced area membership, or the person crossed a place out, the missing
-     cards were removed by a HARD FILTER and must stay removed. */
-  if (req.picks.length < good.length && !areaFilteredRequests.has(req.id)) {
+     BUT when this build enforced area membership by actually REMOVING
+     candidates, or the person crossed a place out, the missing cards were
+     removed by a HARD FILTER and must stay removed. */
+  if (!areaFilteredRequests.has(req.id)) {
     const seen = new Set(req.picks.map((p) => p.placeId ?? p.id));
     const hidden = new Set(db().hiddenPlaceIds);
     const nos = profile().absoluteNos;
