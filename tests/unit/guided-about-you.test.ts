@@ -246,3 +246,14 @@ test("every starter starts after a blank line - join() uses a double newline (PM
   assert.match(page, /const join = \(d: string\) => \(d\.trim\(\) \? `\$\{d\.replace\(\/\\s\+\$\/, ""\)\}\\n\\n` : ""\);/,
     "a new starter is appended after an empty line, so all questions are visually separated");
 });
+
+test("the caret rests after the THIRD dot of every starter (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  /* every starter line ends with exactly three dots */
+  assert.match(page, /guidedLine = useCallback\(\s*\(index: number, seed: string\) => `\$\{index \+ 1\}\. \$\{aboutYouSeed\(seed, answers\)\}\.\.\.`,/,
+    "guidedLine appends exactly '...' to the seed");
+  /* the resting caret goes to the very end of the box - after the third dot */
+  assert.match(page, /el\.setSelectionRange\(el\.value\.length, el\.value\.length\)/);
+  /* and a refused edit rests the caret at the end of the starter prefix, i.e. after its dots */
+  assert.match(page, /const floor = i < want\.length \? Math\.min\(at \+ want\[i\]!\.length, end\) : at;/);
+});
