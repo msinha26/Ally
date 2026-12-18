@@ -381,9 +381,7 @@ describe("a LIST question is never skipped, whatever the model says", () => {
 });
 
 test("v51: 'parents will join later' in Tell Me About Yourself answers moved_with and is never asked again (PM 2026-12-18)", () => {
-  const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v51\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v51.md"), "utf8");
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v52.md"), "utf8");
   assert.match(prompt, /JOINING LATER" IS AN ANSWER/, "the rule exists");
   assert.match(prompt, /"Family joining later"/, "the exact option is named");
   assert.match(prompt, /my parents\s+will join me later/i, "her phrasing is covered");
@@ -392,4 +390,17 @@ test("v51: 'parents will join later' in Tell Me About Yourself answers moved_wit
   /* the flow itself: a skip on moved_with removes the question */
   const flow = screenFlow({ moved_with: "Family joining later" } as never, { moved_with: true });
   assert.ok(!flow.some((q) => q.key === "moved_with"), "the who's-coming question is not asked again");
+});
+
+test("v52: saying 'I am single' in Tell Me About Yourself pins marital_status and is never asked again (PM 2026-12-18)", () => {
+  const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v52\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v52.md"), "utf8");
+  assert.match(prompt, /SAYING THE STATUS IN HER OWN WORDS IS AN ANSWER/);
+  assert.match(prompt, /"I am single"/, "her phrasing is covered");
+  assert.match(prompt, /marital_status: "Single"/, "pins Single");
+  assert.match(prompt, /skip_questions:\s*\["marital_status", "native_place", "moved_reason"\]/, "worked example skips it");
+  assert.match(prompt, /single but committed/);
+  const flow = screenFlow({ marital_status: "Single" } as never, { marital_status: true });
+  assert.ok(!flow.some((q) => q.key === "marital_status"), "Single or married? is not asked again");
 });
