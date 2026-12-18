@@ -528,7 +528,11 @@ export default function OnboardingPage() {
     const want = guidedPrefixes();
     const lines = next.split("\n");
     if (lines.length < want.length) return false;
-    return want.every((pre, i) => lines[i]!.startsWith(pre));
+    /* PM 2026-12-18: content-based, like boldStarters - a spoken transcript
+       line shifts line indices, and index-based matching refused every edit
+       of a previously answered (spoken or typed) line. A starter is kept
+       when SOME line still starts with it. */
+    return want.every((pre) => lines.some((l) => l.startsWith(pre)));
   }, [guidedPrefixes]);
 
   /* Where the caret may sit on a refused edit: never inside a starter,

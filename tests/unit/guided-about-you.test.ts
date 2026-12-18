@@ -226,3 +226,10 @@ test("the Tell Me About Yourself help text is crisp: 17 sentences, type or mic, 
   assert.match(text, /won't ask again/);
   assert.ok(!text.includes("Whatever you'd tell someone"), "old wording gone");
 });
+
+test("a previously answered line stays editable after voice input - keepsStarters is content-based (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.match(page, /return want\.every\(\(pre\) => lines\.some\(\(l\) => l\.startsWith\(pre\)\)\);/,
+    "a starter is kept when some line starts with it, wherever the spoken lines shifted it");
+  assert.ok(!/lines\[i\]!\.startsWith\(pre\)/.test(page), "no index-based starter check remains");
+});
