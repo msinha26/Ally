@@ -856,14 +856,16 @@ export const ABOUT_YOU_HELP =
   /* PM 2026-12-14: "there is no chip anymore". The chips were replaced by
      the guided sequence on 2026-12-13 and this line still pointed at
      them - telling a person to tap something that is not on the screen. */
-  "Whatever you'd tell someone you just met. Ally asks one line at a time - " +
-  "finish each one in your own words, by typing or by speaking. " +
-  "Anything you cover here, Ally won't ask again. " +
-  /* PM request 2026-12-04: say why detail is worth the person's time -
-     the richness of this one answer is what personalises everything
-     Ally recommends after it. */
-  "The more detailed and accurate the information you provide, the better " +
-  "Ally's recommendations will be, personalised for your needs.";
+  /* PM 2026-12-18, rewritten crisp: say how many lines there are, that each
+     can be answered by typing OR the mic, and the 10-second wait that brings
+     the next one - so the person never types into a moving sequence or
+     wonders whether anything is happening. */
+  "You will get 17 short sentences, one at a time. " +
+  "Answer each one in your own words - type it, or tap the mic and speak it. " +
+  "Then stop and wait about 10 seconds: Ally will type the next sentence for you. " +
+  "Answer, wait 10 seconds, next sentence - that is the whole flow. " +
+  "Give the correct answer - the more correct and detailed it is, the better Ally's recommendations for you will be. " +
+  "Anything you cover here, Ally won't ask again.";
 
 export const QUESTIONS: Question[] = [
   /* --- 1. who you are. Mandatory. --- */

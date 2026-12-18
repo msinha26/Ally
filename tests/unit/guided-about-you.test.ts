@@ -212,3 +212,17 @@ test("starters stay bold in voice mode: boldStarters matches by content, not lin
     "a line is matched against ANY revealed prefix, so a spoken transcript line cannot unbold the starters");
   assert.ok(!/const p = prefixes\[i\];/.test(page), "no line-index matching remains");
 });
+
+test("the Tell Me About Yourself help text is crisp: 17 sentences, type or mic, 10-second wait, correct answers (PM 2026-12-18)", () => {
+  const ob = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/onboarding.ts"), "utf8");
+  const m = ob.match(/export const ABOUT_YOU_HELP =([\s\S]*?);/);
+  assert.ok(m);
+  const text = eval(`(${m[1]})`) as string;
+  assert.match(text, /17 short sentences, one at a time/);
+  assert.match(text, /type it, or tap the mic and speak it/);
+  assert.match(text, /wait about 10 seconds/i);
+  assert.match(text, /Answer, wait 10 seconds, next sentence/);
+  assert.match(text, /more correct and detailed/);
+  assert.match(text, /won't ask again/);
+  assert.ok(!text.includes("Whatever you'd tell someone"), "old wording gone");
+});
