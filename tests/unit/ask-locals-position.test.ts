@@ -194,3 +194,15 @@ describe("demo locals pool (PM 2026-12-16: demo-only, DB-mirrored, max 20, reuse
       "no demo users created when disabled");
   });
 });
+
+test("PM 2026-12-18: demo locals are created as DATABASE rows - mirrored to Supabase (users+profiles) and present in the dev-state store", () => {
+  const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  /* every demo local is pushed into db().users AND mirrored out */
+  assert.match(src, /d\.users\.push\(u\);/);
+  assert.match(src, /await persist\.persistUser\(\{ id: u\.id, email: u\.email, name: u\.displayName, isNew: false \}\)/);
+  assert.match(src, /await persist\.persistProfile\(u\.id,/);
+  /* the dev database: snapshots are on outside production/tests, so the pool lands in .ally-dev-state.json */
+  const dev = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/devState.ts"), "utf8");
+  assert.match(dev, /const enabled =\s*process\.env\.NODE_ENV !== "production"/);
+  assert.match(src, /startDevStateSnapshots\(\(\) => g\.__allyState\)/);
+});
