@@ -792,7 +792,10 @@ export default function OnboardingPage() {
     typing.current = true;
     const atOnce = typeof window !== "undefined"
       && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    const join = (d: string) => (d.trim() ? `${d.replace(/\s+$/, "")}\n` : "");
+    /* PM 2026-12-18: a BLANK LINE between sentence blocks - each new starter
+       starts after an empty line, so every question is clearly separated
+       from the previous one and its answer. */
+    const join = (d: string) => (d.trim() ? `${d.replace(/\s+$/, "")}\n\n` : "");
     if (atOnce) {
       setDraft((d) => join(d) + text);
     } else {

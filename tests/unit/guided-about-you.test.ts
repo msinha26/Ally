@@ -240,3 +240,9 @@ test("guided starters have a readable gap between sentences - backdrop and texta
   assert.match(page, /lineHeight: guided \? 2\.1 : undefined/);
   assert.ok(!/lineHeight: (guided \? )?1\.7/.test(page), "the cramped 1.7 is gone");
 });
+
+test("every starter starts after a blank line - join() uses a double newline (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.match(page, /const join = \(d: string\) => \(d\.trim\(\) \? `\$\{d\.replace\(\/\\s\+\$\/, ""\)\}\\n\\n` : ""\);/,
+    "a new starter is appended after an empty line, so all questions are visually separated");
+});
