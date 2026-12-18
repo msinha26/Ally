@@ -192,12 +192,15 @@ describe("an ADD button after the last item of every category (PM 2026-12-17)", 
   });
 });
 
-test("the men/women dropdown sits LEFT of the 'Being company for' label (PM 2026-12-17)", () => {
+test("the 'Being company for' row is one left-aligned row: checkbox, label, then the who-dropdown - no floating label (PM 2026-12-18)", () => {
   const c = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/me/Controls.tsx"), "utf8");
   const body = c.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  const selAt = body.indexOf('name="companyFor"');
-  const labelAt = body.indexOf("<span>Being company for</span>");
-  assert.ok(selAt >= 0 && labelAt > selAt, "dropdown comes before the label in the row");
+  const row = body.slice(body.indexOf('name="company"'), body.indexOf("</select>"));
+  assert.ok(!/justifyContent: "space-between"/.test(row), "no space-between - the label no longer floats at the far right");
+  const cbAt = row.indexOf('name="company"');
+  const labelAt = row.indexOf("<span>Being company for</span>");
+  const selAt = row.indexOf('name="companyFor"');
+  assert.ok(cbAt >= 0 && labelAt > cbAt && selAt > labelAt, "checkbox, label, dropdown in reading order");
 });
 
 test("edit heading border is light; a DONE step's title and date are not editable (PM 2026-12-17)", () => {

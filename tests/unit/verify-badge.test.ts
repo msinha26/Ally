@@ -11,7 +11,7 @@
    2. The icon is DRAWN (an SVG path), never a typed character or an
       emoji, so it renders the same everywhere.
    3. The words still travel with the colour: aria-label and title carry
-      Verified / Not verified yet for hover and screen readers.
+      Unverified Profile for hover and screen readers.
    4. The badge sits NEXT TO THE USER'S NAME on every surface that shows
       a person: the profile header (it used to sit in the line under the
       name), the chat row (it used to appear only inside the expanded
@@ -51,9 +51,9 @@ describe("the two icons: blue check for verified, gray question mark for not (PM
 
   test("the words travel with the colour", () => {
     assert.match(BADGE, /aria-label="Verified"/);
-    assert.match(BADGE, /aria-label="Not verified yet"/);
+    assert.match(BADGE, /aria-label="Unverified Profile"/);
     assert.match(BADGE, /<title>Verified<\/title>/);
-    assert.match(BADGE, /<title>Not verified yet<\/title>/);
+    assert.match(BADGE, /<title>Unverified Profile<\/title>/);
   });
 });
 

@@ -281,3 +281,10 @@ test("sign-up works in production: /signup/sent shows the confirmation link from
   const confirm = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/signup/confirm/route.ts"), "utf8");
   assert.ok(!/notFound\(\)/.test(confirm), "the confirm route works in production");
 });
+
+test("hovering the gray ? badge says 'Unverified Profile' (PM 2026-12-18)", () => {
+  const badge = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/VerifyBadge.tsx"), "utf8");
+  assert.match(badge, /<title>Unverified Profile<\/title>/, "hover title");
+  assert.match(badge, /aria-label="Unverified Profile"/);
+  assert.ok(!badge.includes("Not verified yet"), "old wording gone");
+});

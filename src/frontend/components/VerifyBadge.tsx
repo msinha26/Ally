@@ -51,10 +51,10 @@ export function VerifyBadge({ verified }: { verified: boolean }) {
   return (
     <svg
       width={20} height={20} viewBox="0 0 20 20"
-      role="img" aria-label="Not verified yet"
+      role="img" aria-label="Unverified Profile"
       style={{ flex: "0 0 auto", display: "inline-block" }}
     >
-      <title>Not verified yet</title>
+      <title>Unverified Profile</title>
       <path d={SEAL} fill={SEAL_GRAY} />
       {/* The question mark is drawn, never typed, so it cannot drift with
           the font stack. */}
