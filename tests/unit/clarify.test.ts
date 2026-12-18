@@ -25,7 +25,7 @@ import { join } from "node:path";
    bottom): the frontend root, two levels above tests/unit. */
 const ROOT_FRONTEND = join(import.meta.dirname, "..", "..", "src", "frontend");
 
-import { joinedMulti, type Answers } from "../../src/frontend/lib/onboarding.ts";
+import { joinedMulti, screenFlow, type Answers } from "../../src/frontend/lib/onboarding.ts";
 import * as clarify from "../../src/frontend/lib/clarify.ts";
 import { LIST_QUESTIONS, notedLines, sanitizeExtracted, validSkips, verdictOf, type UpcomingQuestion } from "../../src/frontend/lib/clarify.ts";
 import { getAreas, setAreaFetcherForTests, setContinuityForTests, setActiveCity } from "../../src/frontend/lib/areas.ts";
@@ -378,4 +378,18 @@ describe("a LIST question is never skipped, whatever the model says", () => {
     assert.deepEqual([...LIST_QUESTIONS].sort(),
       ["absolute_nos", "food_veg", "languages", "looking_for", "meeting_people"]);
   });
+});
+
+test("v51: 'parents will join later' in Tell Me About Yourself answers moved_with and is never asked again (PM 2026-12-18)", () => {
+  const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v51\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/onboarding-clarifier.v51.md"), "utf8");
+  assert.match(prompt, /JOINING LATER" IS AN ANSWER/, "the rule exists");
+  assert.match(prompt, /"Family joining later"/, "the exact option is named");
+  assert.match(prompt, /my parents\s+will join me later/i, "her phrasing is covered");
+  assert.match(prompt, /skip_questions: \["moved_reason", "moved_with"\]/, "worked example skips moved_with");
+  assert.match(prompt, /moved_with: string - WHO is coming with her; when it matches one of\s+the four options, the EXACT option string/);
+  /* the flow itself: a skip on moved_with removes the question */
+  const flow = screenFlow({ moved_with: "Family joining later" } as never, { moved_with: true });
+  assert.ok(!flow.some((q) => q.key === "moved_with"), "the who's-coming question is not asked again");
 });
