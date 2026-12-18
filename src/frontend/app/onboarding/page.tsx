@@ -1749,11 +1749,13 @@ export default function OnboardingPage() {
                     two instructions that contradicted each other. The
                     count stays, because a guided flow otherwise hides how
                     much is left; the invitation goes. */}
-                {guided && revealed > 0 && (
+                {/* PM 2026-12-18: the "N of 17 answered" count is GONE from
+                    above the mic - the milestone already shows the number of
+                    questions answered, so this line was redundant. Only the
+                    completion sentence stays. */}
+                {guided && revealed >= starters.length && guidedComplete && (
                   <span className="muted" style={{ fontSize: 12 }} aria-live="polite">
-                    {revealed >= starters.length && guidedComplete
-                      ? "That's everything Ally wanted to ask. Edit anything above, then press Next."
-                      : `${guidedAnswered} of ${starters.length} answered.`}
+                    That's everything Ally wanted to ask. Edit anything above, then press Next.
                   </span>
                 )}
                 {/* PM 2026-12-09, verbatim: "Only in Tell Me About

@@ -257,3 +257,10 @@ test("the caret rests after the THIRD dot of every starter (PM 2026-12-18)", () 
   /* and a refused edit rests the caret at the end of the starter prefix, i.e. after its dots */
   assert.match(page, /const floor = i < want\.length \? Math\.min\(at \+ want\[i\]!\.length, end\) : at;/);
 });
+
+test("no 'N of 17 answered' line above the mic - the milestone already shows the count (PM 2026-12-18)", () => {
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
+  assert.ok(!page.includes("answered.`}"), "the count line is gone");
+  assert.ok(!/of \$\{starters\.length\} answered/.test(page), "no N-of-M text remains");
+  assert.match(page, /That's everything Ally wanted to ask/, "only the completion sentence stays");
+});
