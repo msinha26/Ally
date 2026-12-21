@@ -1,8 +1,8 @@
 /* The Create-chat companion flow and the locals' question email.
 
-   PM: from the chat list, Create opens a mic-first screen; the question plus
-   at least one preference (gender / interest hashtags / optional location)
-   is asked; the notified locals each get an email with Ally's AI summary of
+   PM: from the chat list, Create opens a mic-first screen; the question is
+   asked on its own, with optional preference filters (gender / interest
+   hashtags / optional location); the notified locals each get an email with Ally's AI summary of
    the question and can reply; the map pins show who was emailed; back from
    the map the question is locked read-only; the question lands on top of the
    chat list and surfaces again when anyone replies.
@@ -81,13 +81,15 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
     assert.match(FORM, /<select[\s\S]*?name="prefAreaId"/, "location preference is a dropdown, not chips");
     assert.ok(!/chip chip-on\? : "chip"\}\n              aria-pressed=\{prefAreaId/.test(FORM), "no location chips");
     assert.ok(FORM.indexOf("<MicButton") > FORM.indexOf('name="question"'), "mic is BELOW the textbox, not at its side");
-    assert.match(FORM, /prefCount === 0/, "at-least-one-preference hint");
-    assert.match(FORM, /disabled=\{!canAsk\}/, "Ask disabled until a preference is picked");
+    assert.match(FORM, /prefCount === 0/, "optional-preference hint");
+    assert.match(FORM, /disabled=\{!canAsk\}/, "Ask gates on the question alone");
+    assert.match(FORM, /const canAsk = question\.trim\(\)\.length > 0;/, "a typed or spoken question enables Ask; preferences are optional filters");
   });
 
-  test("the server refuses an ask with no preference at all", () => {
+  test("the server allows an ask with no preference at all (whole-city search)", () => {
     const body = ACTIONS.split("export async function createChatAction")[1] ?? "";
-    assert.match(body, /if \(gender === "any" && tags\.length === 0 && !prefAreaId\) return;/);
+    assert.ok(!/if \(gender === "any" && tags\.length === 0 && !prefAreaId\) return;/.test(body),
+      "no silent refusal of a no-preference ask any more");
     const storeSrc = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
     assert.match(storeSrc, /kindOverride: "company"/, "the agreed draft goes out as a company ask");
     assert.match(body, /redirect\(`\/chats\/new\?draft=\$\{draft\.id\}`\)/, "Ask stages a draft; the map waits for the agree");

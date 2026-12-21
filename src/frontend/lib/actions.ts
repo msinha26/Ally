@@ -858,10 +858,10 @@ export async function createChatAction(formData: FormData) {
   const tags = formData.getAll("tag").map((t) => String(t).trim()).filter(Boolean);
   const prefAreaId = String(formData.get("prefAreaId") ?? "") || null;
 
-  /* At least one preference, otherwise the search is the whole city. */
-  if (gender === "any" && tags.length === 0 && !prefAreaId) return;
-
-  /* The question is NOT sent yet: Ally's AI summarizes what the person is
+  /* Preferences are optional filters, not a gate: with none picked the ask
+     simply goes to the whole city (the Ask button enables on the question
+     alone). The question is NOT sent yet: Ally's AI summarizes what the
+     person is
      looking for (considering location and personality), and the map of
      notified locals is shown ONLY after the person agrees to the summary. */
   const draft = await store.stageChatDraft(questionText, {

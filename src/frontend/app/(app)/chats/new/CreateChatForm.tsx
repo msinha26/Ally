@@ -1,9 +1,9 @@
 "use client";
 
 /* The Create flow on the chat list: speak or type what you're looking for
-   (mic lands the transcript in the same box, editable), then pick at
-   least one preference - gender, interest hashtags, or a location - and
-   press Ask. The question locks once asked. */
+   (mic lands the transcript in the same box, editable) and press Ask -
+   preferences (gender, interest hashtags, location) are optional
+   filters, not a gate. The question locks once asked. */
 
 import { useState } from "react";
 import { createChatAction } from "@/lib/actions";
@@ -42,7 +42,10 @@ export function CreateChatForm({
 
   const tagChoices = [...new Set([...ownInterests, ...SUGGESTED_TAGS])];
   const prefCount = (gender !== "any" ? 1 : 0) + tags.length + (prefAreaId !== null ? 1 : 0);
-  const canAsk = question.trim().length > 0 && prefCount >= 1;
+  /* The Ask button gates on the QUESTION only: a typed or spoken question is
+     enough to ask. Preferences narrow the search but are optional - with
+     none picked, the ask goes to the whole city. */
+  const canAsk = question.trim().length > 0;
 
   const toggleTag = (t: string) =>
     setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
@@ -78,7 +81,7 @@ export function CreateChatForm({
 
       <div className="fc-group">
         <span className="fc-label">
-          Who should answer? <span className="fc-label-opt">(pick at least one)</span>
+          Who should answer? <span className="fc-label-opt">(optional)</span>
         </span>
         <div className="fc-chips">
           {GENDERS.map((g) => (
@@ -146,8 +149,8 @@ export function CreateChatForm({
 
       {prefCount === 0 && (
         <p className="fc-hint">
-          Pick at least one preference - who should answer, what they&apos;re into, or where -
-          otherwise the search is the whole city.
+          Optional: pick who should answer, what they&apos;re into, or where - with none picked,
+          the search is the whole city.
         </p>
       )}
 
