@@ -40,7 +40,15 @@ describe("advance never wraps to question 1", () => {
        two slots down the catalogue. The point of this test is unchanged -
        it is NOT the last question, so advancing from it cannot wrap. */
     const keys = QUESTIONS.map((q) => q.key);
-    assert.equal(keys.indexOf("looking_for"), 12);
+    /* 12 -> 13 on 2026-12-20: the native place moved up to sit beside
+       "Where did you move from?", so everything after it slides one. */
+    /* 13 -> 14 on 2026-12-20: anchor_goes_out ("do you go out to an
+       office or campus, or work from home?") joined the catalogue just
+       before the areas question, after a home-schooled student was asked
+       for a college address they do not have. It is NOT in this default
+       flow - with an empty answer set nothing says they have a campus or
+       an office - so only the catalogue index moves, not the count. */
+    assert.equal(keys.indexOf("looking_for"), 14);
     /* 32 -> 31 on 2026-12-14: anchor_nearer is no longer asked when
        Ally knows of NOTHING to be near. PM report: a UPSC aspirant who
        moved because their parents did was asked whether they wanted to
@@ -139,8 +147,13 @@ describe("the draft survives a remount", () => {
   );
 
   test("state is seeded FROM the draft, not from empty", () => {
-    assert.match(PAGE, /useState<Answers>\(\(\) => readDraft\(\)\.answers\)/);
-    assert.match(PAGE, /useState\(\(\) => readDraft\(\)\.i\)/);
+    /* One read since 2026-12-20, shared by everything restored from it -
+       the box in progress resumes from the same snapshot as the answers
+       around it, so the two cannot disagree. */
+    assert.match(PAGE, /const \[boot\] = useState\(readDraft\);/);
+    assert.match(PAGE, /useState<Answers>\(boot\.answers\)/);
+    assert.match(PAGE, /useState\(boot\.i\)/);
+    assert.match(PAGE, /useState\(boot\.text/, "the uncommitted box resumes too");
   });
 
   test("sessionStorage, not localStorage - the private attributes are in here", () => {

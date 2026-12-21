@@ -39,7 +39,9 @@ describe("every starter is a sentence a person could finish out loud", () => {
   });
 
   test("a bracketed hint says what is wanted, where the sentence alone would not", () => {
-    for (const key of ["languages", "marital_status", "occupation", "native_place",
+    /* native_place left this round on 2026-12-20 - it is a wired question
+       now, with its own two dropdowns and no sentence to hint at. */
+    for (const key of ["languages", "marital_status", "occupation",
                        "open_to_meet", "moved_with"])
       assert.match(ABOUT_YOU_CHIPS.find((c) => c.key === key)!.seed, /\(/,
         `${key} needs its hint - the sentence alone does not say what to answer`);
@@ -62,36 +64,58 @@ describe("the live values, and the order they are offered in", () => {
     assert.equal(aboutYouSeed("I live in {city} ", {} as never), "I live in the city ");
   });
 
-  test("the native-place follow-up sits right after it (PM 2026-12-13)", () => {
+  test("the native-place STARTER is gone; what they miss about home stays", () => {
+    /* PM 2026-12-20: "move What is your native place? ahead of Tell Me
+       About Yourself and remove its starter from that round." Asking it
+       in both places made a person answer it twice, and the free text
+       then had to be matched back to a state and a city the question's
+       own two dropdowns get right first time.
+
+       native_place_likes survives: it is about HOME, not about which
+       place home is, and nothing preselects from it. */
     const keys = aboutYouChipsInOrder().map((c) => c.key);
-    assert.equal(keys[keys.indexOf("native_place") + 1], "native_place_likes",
-      "4. What I like most about ... comes straight after 3. I'm originally from ...");
+    assert.ok(!keys.includes("native_place"), "it is a wired question now, asked earlier");
+    assert.ok(keys.includes("native_place_likes"), "what they miss about home is still asked here");
   });
 
-  test("it names the city they came FROM, which is known by then", () => {
+  test("it names their NATIVE city and the city they moved FROM (PM 2026-12-21)", () => {
+    /* The generic "my native place" went on 2026-12-20, when the native
+       place became a wired question asked BEFORE this round and so could
+       be named here at last.
+
+       The OTHER half went back and forth and settled on 2026-12-21:
+       "{native city} and {city I MOVED from or will MOVE from}". Naming
+       the settle-in city asked most people on this screen what they like
+       about somewhere they have not lived - the round before this one
+       asks whether they have even moved. The full case is in
+       tests/unit/native-place-likes-seed.test.ts. */
     const seed = ABOUT_YOU_CHIPS.find((c) => c.key === "native_place_likes")!.seed;
-    assert.equal(aboutYouSeed(seed, { moved_from: "Kavaratti, Lakshadweep" } as never),
-      "What I like most about my native place and Kavaratti is ");
-    /* Their NATIVE place is answered on the line above, inside the same
-       box, so it is not in `answers` yet and that half stays generic. */
-    assert.ok(seed.includes("my native place"), "the native half is not templated");
+    assert.equal(
+      aboutYouSeed(seed, {
+        native_place: "Kollam, Kerala", city: "Gurugram",
+        moved_from: "Kavaratti, Lakshadweep",
+      } as never),
+      "What I like most about Kollam and Kavaratti is ");
+    assert.ok(!seed.includes("my native place"), "the native half is templated now");
   });
 
-  test("and reads as English when the from-city is not known", () => {
+  test("and reads as English when neither is known", () => {
     const seed = ABOUT_YOU_CHIPS.find((c) => c.key === "native_place_likes")!.seed;
     assert.equal(aboutYouSeed(seed, {} as never),
       "What I like most about my native place and where I moved from is ");
   });
 
-  test("a newcomer who has not arrived gets eighteen sentences", () => {
+  test("a newcomer who has not arrived gets sixteen sentences", () => {
     const her = { city: "Mamit", moved_from: "Kavaratti, Lakshadweep",
       is_new: "Yes, I'm new here", arrived_on: "Not arrived yet" } as never;
     const mine = aboutYouChipsInOrder().filter((c) => !c.onlyWhen || c.onlyWhen(her));
     /* 18 -> 17 on 2026-12-13: the gender starter was removed (PM:
        "Remove gender question from 'tell me about yourself'") after the
-       native-place follow-up had taken it to eighteen. */
-    assert.equal(mine.length, 17, "eighteen, less the gender starter");
-    assert.equal(mine[3]!.key, "native_place_likes", "and it is the fourth");
+       native-place follow-up had taken it to eighteen.
+       17 -> 16 on 2026-12-20: the native-place starter went too, the
+       question being asked before this round now. */
+    assert.equal(mine.length, 16, "eighteen, less gender and the native place");
+    assert.equal(mine[2]!.key, "native_place_likes", "and what they miss is now the third");
   });
 
   test("the order tells the PM's story: the move, then them, then their days", () => {

@@ -18,9 +18,28 @@ import type { Answers } from "@/lib/onboarding";
 
 const DRAFT_KEY = "ally.onboarding.draft.v1";
 
-type Draft = { answers: Answers; skipped: Record<string, boolean>; i: number };
+export type Draft = {
+  answers: Answers;
+  skipped: Record<string, boolean>;
+  i: number;
+  /* The box as it stands right now, uncommitted - which for Tell Me About
+     Yourself is the seventeen guided sentences being typed. It lived only in
+     a useState until 2026-12-20, so a remount landed the person back on the
+     question with an empty box and their own words gone, while everything
+     around it (answers, skips, position) resumed correctly.
 
-const EMPTY_DRAFT: Draft = { answers: {}, skipped: {}, i: 0 };
+     `textFor` is the question it was typed into: a draft belongs to ONE
+     question and must never be restored onto another. `revealed` is how many
+     of Ally's starters had been typed into it, and has to travel with the
+     text - restore nine sentences without it and the screen concludes all
+     seventeen are present, makes every one of them a required prefix, and
+     refuses every edit the person tries to make. */
+  text?: string;
+  textFor?: string;
+  revealed?: number;
+};
+
+const EMPTY_DRAFT: Draft = { answers: {}, skipped: {}, i: 0, text: "", textFor: "", revealed: 0 };
 
 /** The draft as last saved in this tab, or an empty one. Never throws:
     a browser with storage blocked, a private window, or a draft written
@@ -36,6 +55,11 @@ export function readDraft(): Draft {
       answers: d.answers && typeof d.answers === "object" ? d.answers : {},
       skipped: d.skipped && typeof d.skipped === "object" ? d.skipped : {},
       i: typeof d.i === "number" && d.i >= 0 ? d.i : 0,
+      /* Absent in a draft written by an older build - defaulted, never
+         undefined, so a caller can read them without checking. */
+      text: typeof d.text === "string" ? d.text : "",
+      textFor: typeof d.textFor === "string" ? d.textFor : "",
+      revealed: typeof d.revealed === "number" && d.revealed >= 0 ? Math.floor(d.revealed) : 0,
     };
   } catch {
     return EMPTY_DRAFT;
@@ -62,3 +86,55 @@ export function clearOnboardingDraft(): void {
   } catch { /* nothing to do */ }
 }
 
+/* PM report 2026-12-20: nine guided sentences answered, typing the tenth,
+   and the screen jumped to a blank "What is your name?". The three
+   decisions below are what went wrong, pulled out of the page so a test can
+   run them rather than grep for them.
+
+   The page hydrates from the server copy so a closed browser resumes where
+   the person stopped. That copy was applied from inside an async `.then`
+   which re-checked nothing: not whether the person had answered anything
+   while the request was in flight, and not whether what arrived held
+   anything at all. And the save effect, which runs on mount like any other,
+   POSTed the page's empty initial state first - so the stored draft was
+   replaced by an empty one, and the late apply blanked the screen. */
+
+/** Nothing answered, nothing skipped, still on the first question - which is
+    precisely the state a freshly mounted page has before it reads anything,
+    and so is never worth sending anywhere. */
+export function isEmptyDraft(d: Draft): boolean {
+  return Object.keys(d.answers).length === 0
+    && Object.keys(d.skipped).length === 0
+    && d.i === 0
+    /* Someone nine sentences into the guided box has committed no answer
+       yet. Counting them as empty would both decline to save their words
+       and let a late server response overwrite them. */
+    && (d.text ?? "").trim() === "";
+}
+
+/** Whether a draft is worth recording over whatever is already stored. An
+    empty one never is: it carries no information, and writing it destroys
+    the copy that does. Clearing is a separate, deliberate act -
+    clearOnboardingDraft() on the client, and the review's own clear on the
+    server. */
+export function worthSaving(d: Draft): boolean {
+  return !isEmptyDraft(d);
+}
+
+/** Whether a server draft that has JUST ARRIVED may be applied over what is
+    on screen right now. `live` must be read at the moment the response
+    lands, never captured when the request went out - the whole failure was
+    a decision made with stale values.
+
+    Three ways the answer is no, and one yes:
+      - there is no stored draft;
+      - the stored draft is empty, so applying it only blanks the screen;
+      - the person has answered, skipped or advanced since the request left,
+        and they outrank anything the server remembers;
+      - otherwise this is the genuine resume the server copy exists for. */
+export function mayHydrate(server: Draft | null | undefined, live: Draft): boolean {
+  if (!server) return false;
+  if (isEmptyDraft(server)) return false;
+  if (!isEmptyDraft(live)) return false;
+  return true;
+}

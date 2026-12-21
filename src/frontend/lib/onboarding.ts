@@ -747,7 +747,10 @@ export const ABOUT_YOU_CHIPS: {
      AI review may pin the stored value and keep the question from being
      asked again; no deterministic read exists (PM rule 2026-12-04). */
   { key: "languages", label: "Languages I speak", seed: "I speak (languages) " },
-  { key: "marital_status", label: "Single or married", seed: "I'm (single or married) " },
+  /* The bracket names the vocabulary, so a person typing freely reaches
+     for a word the screen can actually store (PM 2026-12-21). */
+  { key: "marital_status", label: "Relationship status",
+    seed: "I'm (single, in a relationship, engaged or married) " },
   /* One chip, not two (PM request 2026-12-03): "What I do" and "My work"
      looked the same to the person answering, because they are the same
      question to them. The chip takes "What I do: I work as a product
@@ -778,7 +781,16 @@ export const ABOUT_YOU_CHIPS: {
      exactly the context an open-ended "I'd describe myself as ..." in a
      paragraph about your weekends could never give it. */
   { key: "open_to_meet", label: "Open to meeting", seed: "I'd be happy to meet (new people for company, like shopping or advice) " },
-  { key: "native_place", label: "Where I'm from", seed: "I'm originally from (my native place) " },
+  /* PM 2026-12-20: the "I'm originally from (my native place) ..." starter
+     is GONE from this round - the native place is a wired question now,
+     asked just after "Where did you move from?" and before this screen.
+     Asking it in both places made a person answer it twice, and the free
+     text had to be matched back to a state and a city that the question's
+     own two dropdowns get right first time.
+
+     The starter below SURVIVES it, and reads the same: what they like
+     about home is theirs to say in their own words, and nothing
+     preselects from it. */
   /* PM 2026-12-13: "Add another sentence starter after '3. I'm originally
      from (my native place) ...' --> 4. What do you like most about your
      native place and {city you moved from}".
@@ -787,8 +799,20 @@ export const ABOUT_YOU_CHIPS: {
      lands already in first person. It has no wired question of its own:
      nothing preselects from it, and the words simply enrich the Tell Me
      About Yourself text the profile writer reads. */
+  /* PM 2026-12-21: "What I like most about {native city} and {city I
+     MOVED from or will MOVE from}".
+
+     The second half has now been each of the three. It was generic ("my
+     native place") while the native place was still answered on the line
+     above and so unknown here; 2026-12-20 named it and swapped the other
+     half to the SETTLE-IN city. That was wrong for the commonest case on
+     this screen: most people filling it in have not arrived yet - the
+     round before it asks whether they have even moved - so it invited
+     them to say what they like about a city they have not lived in.
+     Home against the place they are leaving is a comparison they can
+     actually make. */
   { key: "native_place_likes", label: "What I miss about home",
-    seed: "What I like most about my native place and {movedFrom} is " },
+    seed: "What I like most about {nativePlace} and {movedFrom} is " },
   /* One chip, not two (PM request 2026-12-03): "My place" and "Where I'm
      staying" looked the same. One sentence answers both questions it
      feeds: "About my place: I live in a PG in Koramangala" says
@@ -838,11 +862,43 @@ export const ABOUT_YOU_SEEDS: string[] = [
     derived list can ever be complete. Themes cover the ground: setup,
     nearby places, what's happening, company. The specific ask always
     belongs to the person's own words (typed below) or the ask screen. */
+/* WHAT ALLY ACTUALLY DOES, one chip per thing.
+ *
+ * PM 2026-12-21, verbatim: "Ally does not help in getting job or singing
+ * a song etc. Ally can only help with tasks / actions needed to settle in
+ * the city", and then the whole of what that means:
+ *
+ *   - information about the city (the Home chatbot)
+ *   - publicly available housing links
+ *   - a platform to connect with locals for help
+ *   - information about places nearby, so your needs are met:
+ *       essentials (grocery, hospitals, schools), non-essentials (malls,
+ *       cafes), and events nearby
+ *   - help setting up a routine in the new city
+ *
+ * The report came from a live profile: the person's stored answer read
+ * "Help me set up - house, wifi, the basics | Help me find company for
+ * errands | Help me get a job | help me sing a song". Ally does not find
+ * anybody a job and does not teach anybody to sing, and the first chip
+ * promised to set up their wifi, which it also does not do. A chip is a
+ * PROMISE on the screen where Ally asks what someone needs, so every one
+ * of these now names something Ally can really do.
+ *
+ * The verbs are deliberate. Ally POINTS AT, SHOWS, TELLS and CONNECTS -
+ * it does not get, fix, arrange or secure. Everything it offers is
+ * information about a place, a person or the city, or a routine built
+ * out of those. */
+/* Each one fits a row on a phone (45 characters, pinned in
+   tests/unit/onboarding.test.ts); the examples ride in the help line
+   under the question rather than inside the chips. */
 export const LOOKING_FOR_THEMES: string[] = [
-  "Help me set up - house, wifi, the basics",
-  "Help me know the places nearby",
-  "Help me know what's happening around",
-  "Help me find company for errands",
+  "Answer my questions about this city",
+  "Point me to places to live",
+  "Show me the essentials nearby",
+  "Show me places to explore",
+  "Tell me what's happening nearby",
+  "Connect me with locals who can help",
+  "Help me build a routine here",
 ];
 
 /** Languages offered. Profile stores these, so the options match what the
@@ -860,14 +916,86 @@ export const ABOUT_YOU_HELP =
      can be answered by typing OR the mic, and the 10-second wait that brings
      the next one - so the person never types into a moving sequence or
      wonders whether anything is happening. */
-  "You will get 17 short sentences, one at a time. " +
+  "You will get 16 short sentences, one at a time. " +
   "Answer each one in your own words - type it, or tap the mic and speak it. " +
   "Then stop and wait about 10 seconds: Ally will type the next sentence for you. " +
   "Answer, wait 10 seconds, next sentence - that is the whole flow. " +
   "Give the correct answer - the more correct and detailed it is, the better Ally's recommendations for you will be. " +
   "Anything you cover here, Ally won't ask again.";
 
-export const QUESTIONS: Question[] = [
+/** The same round, told for somebody who tapped "Speak instead".
+ *
+ *  PM 2026-12-21: "Update the instruction when user click 'speak
+ *  instead'. Here we need to inform user that he needs to speak answer
+ *  to the question that is visible. then he had to press the button -
+ *  'stop listening'. after 10 seconds, another question will be posted
+ *  .. he needs to press 'speak instead' and speak his answer .. he needs
+ *  to do that for all the questions asked. speak answer to one question
+ *  visible on the screen at a time."
+ *
+ *  The typed instructions stayed on screen while somebody was speaking,
+ *  and they describe a different loop: typing has no button to press
+ *  when you have finished, and no second tap to start the next one.
+ *  Somebody who spoke their first answer and then waited was waiting for
+ *  something that only happens when the mic is stopped.
+ *
+ *  Every control is named as the screen names it, so the sentence can be
+ *  followed by reading the buttons. */
+export const ABOUT_YOU_HELP_SPOKEN =
+  "Speak your answer to the sentence on the screen - that one only, one at a time. " +
+  "When you have finished speaking, press \u201cStop listening\u201d. " +
+  "Wait about 10 seconds and Ally types the next sentence; " +
+  "press \u201cSpeak instead\u201d again and speak that answer. " +
+  "Repeat that for all 16 sentences. " +
+  "Your words appear in the box as you go, so you can read them back and edit anything before you press Next. " +
+  "The more correct and detailed each answer is, the better Ally's recommendations for you will be.";
+
+/** anchor_goes_out's neutral wording, for a person whose occupation chip
+ *  says neither student nor professional. optionsFor narrows it to a
+ *  campus or an office when the chip does say. */
+const AWAY_OR_HOME: string[] = [
+  "I go out to an office or campus",
+  "Some days out, some at home",
+  "I work or study from home",
+
+  /* PM 2026-12-20: "frelancer may r may not work from office". A
+     freelancer's day may happen at a co-working desk, at clients'
+     places, in cafes, or at home - and "no fixed place" is a fourth
+     answer, not a kind of working from home. There is still no single
+     address to name, so it gates the same way. */
+  "No fixed place I travel to",
+  /* PM 2026-12-21: the person had written "I am looking to find a job
+     here" and "Looking for full time work currently", and was asked
+     "Where does your work usually happen in Bengaluru?" - there is no
+     answer to that yet. Coming to a city to LOOK for work is the
+     commonest reason of all to move, and every option before this one
+     assumed the job already existed. Last, because it is the one that
+     says there is nothing to describe. */
+  "I don't have one here yet",
+];
+
+/** The answers that mean THERE IS NO SINGLE PLACE to name - working or
+ *  studying from home, or (a freelancer's case) no fixed base at all.
+ *  Held across every wording optionsFor offers, because whichever set
+ *  the screen showed, these are the answers after which no address is
+ *  asked for and no commute is measured. */
+const NO_FIXED_PLACE: ReadonlySet<string> = new Set([
+  "I work or study from home", "I study from home", "I work from home",
+  "No fixed place I travel to", "No fixed place - cafes, clients' places",
+  /* Nothing to travel to BECAUSE IT DOES NOT EXIST YET - someone who
+     moved to look for work, or has not joined anywhere (PM 2026-12-21).
+     It gates exactly as working from home does: there is no address to
+     ask for and no commute to measure. */
+  "I don't have one here yet", "I haven't joined one here yet",
+]);
+
+/** Did the person answer anchor_goes_out with an answer that names no
+ *  single place to travel to? */
+export function noFixedPlace(a: Answers): boolean {
+  return NO_FIXED_PLACE.has((a.anchor_goes_out ?? "").trim());
+}
+
+  export const QUESTIONS: Question[] = [
   /* --- 1. who you are. Mandatory. --- */
   {
     key: "name", group: "essential", mandatory: true,
@@ -954,6 +1082,28 @@ export const QUESTIONS: Question[] = [
     validate: (v) => (isRealPlace(v) ? null : MOVED_FROM_ERROR),
   },
 
+  {
+    /* The one Profile row onboarding never asked (the 2026-12-03 request):
+       home, before here. A Profile FIELD, so it is picked, not typed - a
+       state dropdown, then a city dropdown from the same validated list
+       "Where did you move from?" uses. What is stored is one shape:
+       "Lucknow, Uttar Pradesh".
+
+       PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the moved_from guard that hid this from a newcomer is gone.
+       The AI review may still name it as already answered; no rule
+       does. */
+    /* PM 2026-12-20: ASKED BEFORE Tell Me About Yourself, directly after
+       "Where did you move from?", and its sentence starter is gone from
+       that round. The two place questions now sit together - where they
+       moved FROM and where they are originally from - which is also the
+       pair most easily confused for one another when they are screens
+       apart. */
+    key: "native_place", group: "you",
+    prompt: "What is your native place?",
+    help: "Home, before here. Pick the state, then the city.",
+    type: "place",
+    validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
+  },
 
   /* --- 2. new or settled. Mandatory. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answer no longer
          decides which questions show - it still words some prompts and
@@ -1028,6 +1178,81 @@ export const QUESTIONS: Question[] = [
     mandatory: true,
     type: "choice",
     options: ["Yes", "Not yet", "Staying somewhere temporary"],
+  },
+
+  /* PM 2026-12-20, verbatim: "this question should not be prompted if
+     user is doing home school OR IF USER IS PROFESSIONAL / WORKING
+     PERSON BUT WORKS FROM HOME ONLY".
+
+     The report: "For work, I (professional, student, homemaker)
+     ...student. I am doing home schooling" - and the next screen was
+     "Since you are a student, what is your college/university name and
+     address in Mahe?", marked Mandatory. There is no college. The
+     question could not be answered, could not be skipped, and the help
+     line under it promised to keep "the areas near it" in mind.
+
+     The occupation chips cannot carry this: the six are exclusive and
+     none of them says WHERE the day happens. "I am doing home
+     schooling" said it, but a deterministic read of free text is
+     exactly what PM rule 2026-12-04 forbids, and the AI review's skip
+     list cannot reach anchor_address either - it is mandatory, and
+     validSkips refuses mandatory questions by design (clarify.ts).
+
+     So the fact becomes STRUCTURED: one closed-set question, asked only
+     of the people whose own campus or office was about to be asked for,
+     and the answer gates the address question and the 10 km question
+     after it. It is the same shape as has_place gating home_area.
+
+     The PM's own 2026-12-14 taxonomy already said "remote work for a
+     while -> nothing"; this is that rule, reaching the two occupation
+     chips that were overriding it. */
+  {
+    key: "anchor_goes_out", group: "situation",
+    prompt: "Do you go out to an office or campus, or work from home?",
+    /* MANDATORY, because the question it gates is mandatory.
+       PM 2026-12-21: he was asked for an office address he does not have,
+       a second time. An OPTIONAL gate in front of a MANDATORY question is
+       not a gate at all - walk past it without answering and
+       anchor_address reads the silence as "nothing said about working
+       from home" and demands an address there is no way to give. Ally
+       must know whether a place exists before it can require its
+       address. One tap, and it is the tap that can save the screen
+       after it. */
+    mandatory: true,
+    type: "choice",
+    options: AWAY_OR_HOME,
+    promptFor: (a) => {
+      const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+      const where = a.city ? ` in ${a.city}` : "";
+      /* Student wins, the same order anchor_address's own promptFor
+         uses: a student who moved for a spouse's job is still a student. */
+      if (does.includes("Student"))
+        return `Do you go to a college or university${where}, or do you study from home?`;
+      /* PM 2026-12-20: "frelancer may r may not work from office" - so the
+         question may not presume one. A freelancer is asked where their
+         work happens, with no office assumed in the asking. */
+      if (does.includes("Freelancer"))
+        return `Where does your work usually happen${where}?`;
+      return `Do you go to an office${where}, or do you work from home?`;
+    },
+    optionsFor: (a) => {
+      const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+      if (does.includes("Student"))
+        return ["I go to a campus", "Some days at the campus, some at home", "I study from home",
+                "I haven't joined one here yet"];
+      /* The freelancer's four. "No fixed place" is its own answer: a
+         person moving between clients and cafes is not working from
+         home, and saying so should not require pretending otherwise. */
+      if (does.includes("Freelancer"))
+        return ["I work from an office or co-working space",
+                "Some days out, some at home",
+                "I work from home",
+                "No fixed place - cafes, clients' places",
+                "I don't have one here yet"];
+      return ["I go to an office", "Some days at the office, some at home", "I work from home",
+              "I don't have one here yet"];
+    },
+    help: "If there is no one place you travel to - or you are still looking for work here - Ally builds the suggestions around home instead, and does not ask for an address.",
   },
 
   {
@@ -1148,10 +1373,32 @@ export const QUESTIONS: Question[] = [
          campus whatever else they also do. */
       const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
       if (does.includes("Student"))
-        return "Since you are a student, what is your college/university name and address?";
-      if (does.includes("Working professional") || does.includes("Freelancer"))
-        /* PM 2026-12-18: name the settle-in city in the question itself. */
-        return `Since you are a professional, what is your office name and address in ${a.city ?? "your new city"}?`;
+        /* PM 2026-12-20: name the settle-in city here too - the same shape
+           the professional branch took on 2026-12-18. Someone who has just
+           moved may well have studied somewhere else; saying the city makes
+           it plain which campus is being asked about. */
+        return `Since you are a student, what is your college/university name and address in ${a.city ?? "your new city"}?`;
+      /* AND THEN WHY THEY MOVED, WHENEVER THEY MOVED FOR SOMEONE ELSE.
+         PM report 2026-12-20: a working professional said his wife got a
+         job and he moved to Gurugram for it, and was asked "Since you are
+         a professional, what is your office name and address in
+         Gurugram?" The occupation check used to sit HERE, above every
+         moved_reason branch, so it answered first and the spouse branch
+         was never reached.
+
+         The old ordering's reasoning holds for a STUDENT and only for a
+         student - "a student who moved for a spouse's job is still a
+         student, and asking them for their husband's office when they
+         need to be near a campus would be the wrong question" - which is
+         why that branch stays above this one. It does not hold for a
+         professional who moved for somebody else: this question exists to
+         decide WHERE THEY SHOULD LIVE (see `help` below), and what
+         anchors that household is the wife's workplace. He may have no
+         office here at all; her job is why they came.
+
+         So the three "somebody else moved" branches - treatment, a named
+         person, a spouse - run first, and the person's own occupation
+         decides only when the move was their own. */
       /* PM 2026-12-09, verbatim: "Since the user mentioned in
          "tell me about yourself" that she moved because her husband had
          to move for work, ask in the question - What is your husband's
@@ -1192,15 +1439,21 @@ export const QUESTIONS: Question[] = [
       const who = forWho;
       if (who)
         return `Since you moved for ${possessiveOther(who)} work, what is `
-          + `${possessiveOther(who)} office name and address?`;
+          + `${possessiveOther(who)} office name and address in ${a.city ?? "your new city"}?`;
       if (r === "I moved because someone close to me moved for work" || r === "close_other")
-        return "Whose move brought you here, and what is their office name and address?";
+        return "Whose move brought you here, and what is their office name "
+          + `and address in ${a.city ?? "your new city"}?`;
       if (r === "I moved for my spouse's job" || r === "transfer")
-        return "Since your spouse is a professional, what is your spouse's office name and address?";
+        return "Since your spouse is a professional, what is your spouse's "
+          + `office name and address in ${a.city ?? "your new city"}?`;
+      /* THEIR OWN move, so their own occupation is the more direct fact
+         and decides the wording (PM 2026-12-18 for the city in it). */
+      if (does.includes("Working professional") || does.includes("Freelancer"))
+        return `Since you are a professional, what is your office name and address in ${a.city ?? "your new city"}?`;
       if (r === "I moved for my studies" || r === "study")
-        return "What is your college name and address?";
+        return `What is your college name and address in ${a.city ?? "your new city"}?`;
       if (r === "I moved for a job" || r === "job")
-        return "What is your office name and address?";
+        return `What is your office name and address in ${a.city ?? "your new city"}?`;
       /* moved_reason unanswered or not one of the three: the question is
          not applicable, so this wording is never shown. It exists only
          so promptFor is total, like every other promptFor. */
@@ -1266,10 +1519,17 @@ export const QUESTIONS: Question[] = [
   {
     key: "looking_for", group: "essential", mandatory: true,
     prompt: "What are you looking for from Ally?",
-    help: "Pick the themes that fit - you can always ask for anything specific, or type it below. This is what Ally shows you first, the moment you're done here.",
+    /* The help line carries the examples the chips are too short to hold,
+       and says plainly what each one means: essentials is grocery,
+       chemist, hospital, school; exploring is cafes, malls and parks.
+       "or type it below" went on 2026-12-21 with the text box - the way
+       to say something else is the Other chip now. */
+    help: "Pick what you want from Ally - the essentials are grocery, chemist, hospital and school; "
+      + "exploring is cafes, malls and parks. Nothing here? Tap Other and tell Ally in your own words. "
+      + "This is what Ally shows you first, the moment you're done here.",
     type: "multi", allowCustom: true,
-    // The four themes, one row each. The person's own words sit beside
-    // them, and the specific asks arrive on the ask screen.
+    /* One per thing Ally actually does, one row each (PM 2026-12-21).
+       The specific asks arrive on the ask screen. */
     optionsFor: () => LOOKING_FOR_THEMES,
   },
 
@@ -1315,7 +1575,20 @@ export const QUESTIONS: Question[] = [
        transfer within the same employer is the same question; the last
        two are new, and nothing before them could carry a person who
        moved for treatment or who is between jobs. */
-    options: ["I moved for a job, or my office moved me here", "I moved for my spouse's job", "I moved because someone close to me moved for work", "I moved for my studies", "I'm here on a staycation or travelling", "I'm freelancing or between jobs right now", "I moved for medical treatment, mine or someone else's", "I'm a homemaker, not working right now", "Something else"],
+    /* PM 2026-12-21: "User was again asked this question ---> Since you
+       are a professional, what is your office name and address in
+       Bengaluru? Mandatory ... though he said he is looking for a job."
+
+       He had written "I am looking to find a job here" and "Looking for
+       full time work currently", and the closest chip was "I moved for a
+       job, or my office moved me here" - which says the job already
+       exists. Stored as `job`, it put him on the branch that asks for an
+       office, and that question is mandatory. Moving to a city TO LOOK
+       for work is one of the commonest reasons there is to move in
+       India, and it had no chip at all: "freelancing or between jobs"
+       is a different thing, and is about now rather than about why. */
+    options: ["I moved for a job, or my office moved me here",
+              "I moved to look for work or start something of my own", "I moved for my spouse's job", "I moved because someone close to me moved for work", "I moved for my studies", "I'm here on a staycation or travelling", "I'm freelancing or between jobs right now", "I moved for medical treatment, mine or someone else's", "I'm a homemaker, not working right now", "Something else"],
     needsDetailWhen: "Something else",
     detailPrompt: "Tell us what describes you",
   },
@@ -1352,8 +1625,24 @@ export const QUESTIONS: Question[] = [
   /* --- private. Shown once, and never to anyone else. --- */
   {
     key: "marital_status", group: "you",
-    prompt: "Single or married?", type: "choice",
-    options: ["Single", "Married", "Prefer not to say"],
+    /* PM 2026-12-21: "User said 'I am engaged'. Yet, the question asked
+       to the user was -> Single or married? ... We can add more options
+       such as committed and engaged too."
+
+       Three chips, and his answer was none of them. The AI review had to
+       round "I am engaged" to the nearest one and stored Single, with
+       the word itself kept only in marital_note - so the screen came
+       back asking him something he had answered, and his profile said he
+       was single. It is the same report as 2026-12-14 ("User said she is
+       single but committed. BUT summary says you are single"), which was
+       answered with the free-text note; the note was a patch over a
+       vocabulary that was too small, and this is the vocabulary.
+
+       marital_note STAYS: a chip can be exact without being the whole
+       story ("married, long distance"). It is no longer the only place
+       a common status can live. */
+    prompt: "What's your relationship status?", type: "choice",
+    options: ["Single", "In a relationship", "Engaged", "Married", "Prefer not to say"],
     /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 6.03.45
        PM"), verbatim: "Whether I am single or married was already
        secified in a previous question" - the person had said she is
@@ -1387,22 +1676,6 @@ export const QUESTIONS: Question[] = [
      it), it is asked for by the "What I do" chip's `also` list, and it is
      filled by this screen's detail - it is no longer a question with a
      screen of its own. */
-  {
-    /* The one Profile row onboarding never asked (the 2026-12-03 request):
-       home, before here. A Profile FIELD, so it is picked, not typed - a
-       state dropdown, then a city dropdown from the same validated list
-       "Where did you move from?" uses. What is stored is one shape:
-       "Lucknow, Uttar Pradesh".
-
-       PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the moved_from guard that hid this from a newcomer is gone.
-       The AI review may still name it as already answered; no rule
-       does. */
-    key: "native_place", group: "you",
-    prompt: "What is your native place?",
-    help: "Home, before here. Pick the state, then the city.",
-    type: "place",
-    validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
-  },
 
   {
     key: "occupation", group: "you",
@@ -1625,6 +1898,7 @@ export const QUESTIONS: Question[] = [
  * and the screen shows their own words as their own chip instead. */
 const MOVED_REASON_CHIP: Record<string, string> = {
   job: "I moved for a job, or my office moved me here",
+  job_search: "I moved to look for work or start something of my own",
   freelance: "I'm freelancing or between jobs right now",
   medical: "I moved for medical treatment, mine or someone else's",
   transfer: "I moved for my spouse's job",
@@ -1673,6 +1947,57 @@ export function applicableFor(a: Answers): Question[] {
     "I moved because someone close to me moved for work", "close_other",
     "I moved for my studies", "study",
   ]);
+  /** Would the office-or-college question be asking about a place of
+   *  THEIR OWN - their campus, their office - rather than the workplace
+   *  of whoever else moved? It mirrors anchor_address's own promptFor,
+   *  branch for branch and in the same order, because it decides whether
+   *  "do you go out, or work from home?" is even a question about them.
+   *  (PM 2026-12-20: a home-schooled student has no campus; someone
+   *  whose wife's office anchors the household still needs her address,
+   *  whether or not HE leaves the house.) */
+  /** THEY CAME HERE TO LOOK FOR WORK, so there is no workplace at all -
+   *  no address to give, and no commute to measure.
+   *
+   *  PM 2026-12-21, the third report of this question: "I moved or will
+   *  move to Bengaluru because ...I am looking to find a job or start
+   *  something of my own" -> "Since you are a professional, what is your
+   *  office name and address in Bengaluru? Mandatory."
+   *
+   *  The fix earlier the same day made it WORSE. It taught asksOwnPlace
+   *  about job_search, which removed the gate question - and
+   *  anchor_address then fell through asksOwnPlace's early return to
+   *  `hasOwnAnchor`, which is true for anybody whose occupation chip
+   *  says Freelancer or Working professional. So the address was still
+   *  demanded, and the one answer that could have removed it ("I don't
+   *  have one here yet", on the gate) was no longer on the screen.
+   *
+   *  All three anchor questions read THIS, first, so they cannot drift
+   *  apart again. A student still has a campus, so Student wins here
+   *  exactly as it does everywhere else in this chain. */
+  /** The code, and both chip wordings it has had - the shorter one is
+   *  stored on answers given before it was widened to cover starting
+   *  something of their own (PM 2026-12-21). */
+  const LOOKING_FOR_WORK = new Set([
+    "job_search",
+    "I moved to look for work or start something of my own",
+    "I moved to look for work",
+  ]);
+  const cameToLookForWork = (ans: Answers) => {
+    if (!LOOKING_FOR_WORK.has(ans.moved_reason ?? "")) return false;
+    return !(ans.occupation ?? "").split(MULTI_SEP).map((x) => x.trim()).includes("Student");
+  };
+  const asksOwnPlace = (ans: Answers) => {
+    const does = (ans.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+    if (does.includes("Student")) return true;   /* student wins, as the prompt does */
+    const r = ans.moved_reason ?? "";
+    if (r === "medical" || r === "I moved for medical treatment, mine or someone else's") return false;
+    if (ans.moved_for_who?.trim()) return false;
+    if (r === "I moved because someone close to me moved for work" || r === "close_other") return false;
+    if (r === "I moved for my spouse's job" || r === "transfer") return false;
+    return does.includes("Working professional") || does.includes("Freelancer")
+      || r === "I moved for my studies" || r === "study"
+      || r === "I moved for a job" || r === "job";
+  };
   /** A place of their OWN that anchors the day: study, or work. */
   const hasOwnAnchor = (ans: Answers) => {
     const does = (ans.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
@@ -1686,8 +2011,19 @@ export function applicableFor(a: Answers): Question[] {
        closer to office or college (preferred within 10 km radius)?"
        The same branch as home_area: only a person still without a long
        term place is asked where they would rather live. */
+    /* PM 2026-12-20: asked only of the people whose OWN campus or office
+       was about to be asked for, and only while an address is still worth
+       having - someone who already has a long term place is asked none of
+       these three. */
+    if (q.key === "anchor_goes_out")
+      return a.has_place !== "Yes" && !cameToLookForWork(a) && asksOwnPlace(a);
     if (q.key === "anchor_nearer") {
       if (a.has_place === "Yes") return false;
+      if (cameToLookForWork(a)) return false;
+      /* NOTHING TO BE NEAR, because they do not go out to it (PM
+         2026-12-20). An address they typed anyway still counts - the
+         question is then about a real place. */
+      if (asksOwnPlace(a) && noFixedPlace(a) && !a.anchor_address?.trim()) return false;
       /* THERE HAS TO BE SOMETHING TO BE NEAR. PM 2026-12-14: a UPSC
          aspirant who moved because their parents did was asked whether
          they wanted to live within 10 km of "your office or college" -
@@ -1709,6 +2045,14 @@ export function applicableFor(a: Answers): Question[] {
        anchor_nearer already use. */
     if (q.key === "anchor_address") {
       if (a.has_place === "Yes") return false;
+      /* Read BEFORE hasOwnAnchor, which is the line that kept asking
+         (PM 2026-12-21, third report). An occupation chip says what
+         somebody does; it does not say they have a workplace here. */
+      if (cameToLookForWork(a)) return false;
+      /* THE HOME-SCHOOLED STUDENT AND THE REMOTE WORKER (PM 2026-12-20).
+         There is no college address and no office address to give, so a
+         MANDATORY question asking for one cannot be answered at all. */
+      if (asksOwnPlace(a) && noFixedPlace(a)) return false;
       /* ...or the move was somebody else's, and they named them (PM
          2026-12-14: parents, a father, a fiance, an uncle - none of
          which any chip covered). */
@@ -1731,7 +2075,7 @@ export function applicableFor(a: Answers): Question[] {
     answer pins but never skips: the screen returns with the chips
     showing so more can be added. */
 const LIST_QUESTION_KEYS: readonly string[] = [
-  "food_veg", "looking_for", "languages", "meeting_people", "absolute_nos",
+  "food_veg", "food_drink", "looking_for", "languages", "meeting_people", "absolute_nos",
 ];
 
 export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Question[] {
@@ -1901,7 +2245,37 @@ export function placeAnswer(said: string): string {
     const city = [...citiesInState(state)]
       .sort((a, b) => b.length - a.length)
       .find((c) => hay.includes(c.toLowerCase())) ?? "";
-    return city ? `${city}, ${state}` : state;
+    if (city) return `${city}, ${state}`;
+    /* A TOWN THE LIST DOES NOT CARRY IS STILL AN ANSWER.
+       PM report 2026-12-20: "What is your native place?" was asked of
+       somebody who had already given it in Tell Me About Yourself. They
+       had named the town AND the state - "Meghpar, Gujarat" - and only
+       "Gujarat" was kept, because Meghpar is not in the curated city
+       list. The sanitiser was stricter than its own screen: that screen
+       offers a type-your-own-city box exactly so an unlisted town passes
+       (PM 2026-12-03, "all the cities are not listed"), and isRealPlace
+       asks for a real state with the person's own words as the city.
+
+       ONLY FROM A COMMA. "Meghpar, Gujarat" names its town; "I grew up in
+       West Bengal" does not, and a looser rule read "up" as a town. The
+       comma is the one separator that means "this is the place, that is
+       its state" - anything else is prose, and guessing at prose is what
+       rule 1 forbids. No comma, no town, and the state alone stands.
+
+       This reads the MODEL's extracted native_place field, not her
+       sentence - the same discipline as the moved_reason codes. */
+    const before = text.slice(0, hay.indexOf(state.toLowerCase()));
+    const segment = before.includes(",") ? before.slice(0, before.lastIndexOf(",")) : "";
+    const word = segment
+      .replace(/[^\p{L}\p{M}\s'-]+/gu, " ")
+      .trim()
+      .split(/\s+/)
+      .pop() ?? "";
+    /* Not a town: the words a sentence ends on before naming a state. */
+    const NOT_A_TOWN = ["here", "there", "home", "place", "native", "village",
+                        "town", "city", "india", "from", "in", "near", "the", "a"];
+    const town = NOT_A_TOWN.includes(word.toLowerCase()) ? "" : word.slice(0, 60);
+    return town.length >= 3 ? `${town}, ${state}` : state;
   }
   /* No state named. A city can still identify one, when it belongs to
      exactly one state - two states with a town of the same name is a
@@ -1927,12 +2301,55 @@ export function placeAnswer(said: string): string {
  *  A key missing from this list still appears, at the end - a new chip
  *  must never vanish from the screen because nobody added it here. */
 export const ABOUT_YOU_ORDER = [
-  "moved_reason", "moved_with", "native_place", "native_place_likes",
+  /* native_place left this round on 2026-12-20 - it is asked before the
+     round now. native_place_likes stays: it is about HOME, not about
+     which place home is. */
+  "moved_reason", "moved_with", "native_place_likes",
   "occupation", "languages",
   "marital_status", "housing", "weekdays", "weekends", "free_time",
   "food_veg", "food_drink", "passion", "absolute_nos", "meeting_people",
   "open_to_meet", "hopes",
 ];
+
+/**
+ * HOW MANY OF THE GUIDED SENTENCES HAVE BEEN ANSWERED.
+ *
+ * PM report 2026-12-21, with the screenshot: the caption read "sentence
+ * 16 of 16", every sentence had an answer under it, and the milestone
+ * still said 1/16 with Next greyed out - when the answers had been
+ * SPOKEN.
+ *
+ * Two tests had drifted apart. The ten-second sequence asks "is there
+ * anything after the starter?" (`!written.endsWith(seed)`), which a
+ * spoken answer satisfies - so the sentences kept coming, all sixteen of
+ * them. The counter asked a narrower question: is there anything after
+ * the three dots ON THE STARTER'S OWN LINE. A typed answer is, because
+ * the caret sits there. A SPOKEN one is not: the transcript is appended
+ * as a row of its own, deliberately (PM 2026-12-10, "if the user adds or
+ * speaks anything new using the mic again, those texts will be added
+ * below"). So every spoken answer counted as nothing.
+ *
+ * One function now, used by both, and it reads the answer the way a
+ * person reads it: a sentence is answered when there are words after its
+ * dots OR on the rows beneath it, before the next numbered sentence
+ * begins.
+ */
+export function guidedAnsweredCount(text: string): number {
+  const lines = (text ?? "").split("\n");
+  /* A guided starter is typed as "N. <seed>..." on a line of its own. */
+  const isStarter = (l: string) => /^\s*\d+\.\s/.test(l);
+  let answered = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    if (!isStarter(line)) continue;
+    const dots = line.indexOf("...");
+    let said = dots >= 0 ? line.slice(dots + 3) : "";
+    /* Everything below it, up to the next sentence, belongs to it. */
+    for (let j = i + 1; j < lines.length && !isStarter(lines[j]!); j += 1) said += lines[j]!;
+    if (said.trim() !== "") answered += 1;
+  }
+  return answered;
+}
 
 /** The starters in the order they are offered. */
 export const aboutYouChipsInOrder = (): typeof ABOUT_YOU_CHIPS =>
@@ -1952,11 +2369,21 @@ export const aboutYouChipsInOrder = (): typeof ABOUT_YOU_CHIPS =>
  *  English rather than leaving a brace on screen. */
 export function aboutYouSeed(seed: string, answers: Answers): string {
   /* {movedFrom} is the city they came FROM, which is asked before this
-     screen, so it is known by the time the starter is typed. Their native
-     place is NOT - it is answered on the line above this one, inside the
-     same box - so that half stays generic. */
-  const from = (answers.moved_from ?? "").split(",")[0]?.trim();
+     screen, so it is known by the time the starter is typed.
+ 
+     {nativePlace} is THEIRS, and is known now too. It used not to be -
+     the native place was answered on the line above, inside this same
+     box, so that half of the sentence had to stay generic ("my native
+     place"). It became a wired question asked BEFORE this round on
+     2026-12-20, so the city can be named. Both are stored "City, State"
+     and both are read down to the city: a person says "Kollam", not
+     "Kollam, Kerala". A native place given as a state alone keeps the
+     state, which still reads. */
+  const cityOf = (v: string | undefined) => (v ?? "").split(",")[0]?.trim();
+  const from = cityOf(answers.moved_from);
+  const native = cityOf(answers.native_place);
   return seed
+    .replace(/\{nativePlace\}/g, native || "my native place")
     .replace(/\{city\}/g, answers.city?.trim() || "the city")
     .replace(/\{movedFrom\}/g, from || "where I moved from")
     .replace(/\{app\}/g, "Ally");

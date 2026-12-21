@@ -20,6 +20,11 @@ const HOME = readFileSync(
   "utf8",
 );
 
+/* PM 2026-12-20: the area rows moved into HousingAreas.tsx, where the
+   person's chosen areas are a group of their own and the rest paginate.
+   The rules below are unchanged; only the file they live in moved. */
+const AREA_ROWS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/HousingAreas.tsx"), "utf8");
+
 describe("the housing backup", () => {
   test("the PM's two sites, in the PM's order", () => {
     assert.deepEqual(HOUSING_SITES.map((s) => s.name), ["NoBroker", "Housing.com"]);
@@ -71,8 +76,8 @@ describe("the housing panel's approx distances", () => {
   test("every suggested area shows an approx distance, nearest first", () => {
     /* The approx mark: a straight-line estimate between area centroids is
        printed as an approx number, never a road distance. */
-    assert.match(HOME, /≈ \{approxKm\(r\.metres\)\}/);
-    assert.match(HOME, /under 1 km/,
+    assert.match(AREA_ROWS, /≈ \{approxKm\(row\.metres\)\}/);
+    assert.match(AREA_ROWS, /under 1 km/,
       "a walkable neighbour is honest about being under a kilometre");
   });
 

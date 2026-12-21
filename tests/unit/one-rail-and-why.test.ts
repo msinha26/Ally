@@ -26,10 +26,21 @@ test("essential is a basic human need, in the PM's own terms", () => {
     assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `${need} needs ${c}`);
 });
 
-test("a salon and a bus stop are not basic needs", () => {
-  for (const c of ["salon", "transport"])
-    assert.ok(!rules.ESSENTIAL_CATEGORIES.includes(c), `${c} is a want, not a need`);
-  assert.ok(rules.NON_ESSENTIAL_CATEGORIES.includes("salon"), "but a salon is still offered");
+test("grooming, getting about, cash, a shop and somewhere quiet are all needs", () => {
+  /* PM 2026-12-20, in three messages: "bus stand, metro station" among
+     the essentials; "stationary shops too, Bank ATM, park too"; and
+     "salon is essential (grooming related), meditation center too, any
+     doctor's clinic (if exists in the area) is essential too".
+
+     A salon and a bus stop had been taken OFF this list as wants rather
+     than needs. Both are back - and PM 2026-12-14's own list had said
+     "SALON" all along. Meditation no longer waits for somebody to say
+     they meditate; it sits under "physical/mental well being" beside the
+     gym and the park. */
+  for (const c of ["salon", "yoga or meditation", "transport", "bank", "store", "clinic"])
+    assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `${c} is a basic need since 2026-12-20`);
+  assert.ok(!rules.NON_ESSENTIAL_CATEGORIES.includes("salon"),
+    "and it cannot stay on the explore rail as well - no kind sits on two");
 });
 
 test("no kind is on two rails", () => {
@@ -47,9 +58,14 @@ test("a place shown on one rail is excluded from the next", () => {
   assert.match(bare, /const alreadyShown = new Set\(req\.excludePlaceIds \?\? \[\]\);/);
   assert.match(bare, /candidates = candidates\.filter\(\(c\) => !alreadyShown\.has\(c\.id\)\);/);
   assert.match(bare, /excludePlaceIds: taken,/);
-  /* Events are not exempt - they match on the venue's name, the only
-     thing an event shares with a pick. */
-  assert.match(bare, /events\.filter\(\(e\) => !shown\.has/);
+  /* Events are not exempt - they match on the venue's name, the only thing
+     an event shares with a pick. Since 2026-12-20 that match is made by the
+     shared withoutShownVenues, and against the picks the person can SEE:
+     Home renders the first four Essentials, and matching the whole list let
+     an invisible ninth one suppress its venue's event. */
+  assert.match(bare, /const fresh = withoutShownVenues\(events, shownNames\);/);
+  assert.match(bare, /\.slice\(0, ESSENTIALS_SHOWN\)/,
+    "the dedupe must be against what is displayed, not the whole list");
 });
 
 test("a rail READS what the one before it took - it never builds it", () => {

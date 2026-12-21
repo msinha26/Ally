@@ -78,10 +78,18 @@ export function PlanStepRow({ step }: { step: Step }) {
   return (
     <div
       ref={rowRef}
-      className={open ? "card" : "card flat"}
+      /* THE SAME SURFACE AS THE GETTING-AROUND CARD (PM 2026-12-21:
+         "Include colors the way it is in getting around card, in the to
+         do item card") - one warm off-white, one hairline, one soft
+         shadow, whether the card is something to do or something to
+         read. `data-done` is what the All / To do / Done filter reads;
+         it hides in CSS, so a row is never unmounted and a half-typed
+         date survives a change of filter. */
+      className="pl-card pl-item"
+      data-done={isDone ? "true" : "false"}
       style={{
         padding: 0,
-        borderColor: open ? "var(--accent)" : "var(--border)",
+        ...(open ? { borderColor: "var(--accent)" } : {}),
         ...(over ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : {}),
       }}
       onDragStart={(e) => {

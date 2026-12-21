@@ -53,7 +53,14 @@ export async function POST(request: NextRequest) {
      knows by name but not by position - which is every small city, and
      the reason Mamit never became a registry city at all. */
   if (typeof (answers as Record<string, string>).city === "string") {
-    await applyCity((answers as Record<string, string>).city);
+    /* WITH THE STATE THEY PICKED BESIDE IT (PM 2026-12-21). The cascade
+       asks for the state first and only then the city, and that answer
+       was being dropped here - so a city name that exists in two states
+       resolved to whichever the baseline listed first. */
+    await applyCity(
+      (answers as Record<string, string>).city,
+      (answers as Record<string, string>).city_state,
+    );
   }
   await areas.getAreas();
 

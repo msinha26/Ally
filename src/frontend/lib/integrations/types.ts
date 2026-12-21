@@ -101,11 +101,11 @@ export interface GeocodingClient {
    * no curation is fetched when user enters landmark." The landmark was a
    * caption and nothing else, so it moved nothing.
    *
-   * Returns an AREA, and the same shape reverseToArea does: the point
-   * Google answers with is used once, to find the area, and dropped. The
-   * return type has no coordinate in it, which is the control (PRD 10.3,
-   * R-08) - a typed landmark must not become a stored position any more
-   * than a shared one does.
+   * Returns the AREA to curate for, and - since PM 2026-12-20 - the
+   * landmark's own point, to search FROM. The area is what is stored; the
+   * point is transient and the `point` field below carries the rule that
+   * keeps it so. A typed landmark must not become a stored position any
+   * more than a shared one does (PRD 10.3, R-08).
    */
   forwardToArea(text: string, cityName: string): Promise<{
     areaId: string | null;
@@ -113,6 +113,21 @@ export interface GeocodingClient {
     /** Nothing on the map answered to that name. */
     notFound: boolean;
     outsideCity: boolean;
+    /** WHERE THE LANDMARK ACTUALLY IS - a TRANSIENT SEARCH ORIGIN, and
+     *  nothing else.
+     *
+     *  PM 2026-12-20: curation must be built from what the API returns for
+     *  the landmark the person typed. Resolving only to an area measured
+     *  everything from that area's centroid, so two landmarks at opposite
+     *  ends of one area gave identical curation.
+     *
+     *  The rule above is unchanged and binds every caller: this point must
+     *  never be stored, never written into the user record or a request,
+     *  never mirrored to the database, and never sent to the browser. It is
+     *  resolved inside the build that uses it and discarded with it
+     *  (PRD 10.3, R-05, R-08). null when nothing finer than the area is
+     *  known - the caller then measures from the centroid, as before. */
+    point?: { lat: number; lng: number } | null;
   }>;
 }
 

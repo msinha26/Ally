@@ -24,7 +24,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Inter:wght@400;500&display=swap"
+          /* DM Sans and Tinos join for the LANDING PAGE only (2026-12-21):
+             its editorial serif headlines and the geometric sans the PM's
+             reference uses. Every signed-in screen keeps Plus Jakarta
+             Sans and Inter - the .lp- classes in globals.css are the only
+             place the two new families are read. */
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Inter:wght@400;500&family=DM+Sans:wght@400;500;700&family=Arimo:wght@400;700&family=Tinos:wght@400&display=swap"
           rel="stylesheet"
         />
       </head>

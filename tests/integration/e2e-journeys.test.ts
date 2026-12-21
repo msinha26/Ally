@@ -268,9 +268,19 @@ async function j12() {
   await store.chatbotAsk("which area of Mumbai is best?");
   let s = store.chatbotSession();
   check("other-city question refused with the city-only sentence", /pertaining to Bengaluru only/.test(s.messages.at(-1)!.text));
+  /* PM 2026-12-20 supersedes the 2026-12-17 answer here: wanting to put a
+     question to people in the city is a real need with a home in the
+     product, so it is signposted to Find Company instead of being refused
+     as off-topic. An unanswerable CITY question is still never palmed off
+     onto locals - that half of the old rule stands. */
   await store.chatbotAsk("where can I meet people for drinks?");
   s = store.chatbotSession();
-  check("companionship refused with the city-only sentence, no locals redirect", /pertaining to Bengaluru only/.test(s.messages.at(-1)!.text) && !/chat screen|locals/i.test(s.messages.at(-1)!.text));
+  check("wanting to meet people is sent to Find Company in My Queries",
+    /Find Company in the My Queries tab/.test(s.messages.at(-1)!.text));
+  await store.chatbotAsk("find me a girlfriend here");
+  s = store.chatbotSession();
+  check("dating is refused as inappropriate, not as off-topic",
+    /questions pertains to dating/.test(s.messages.at(-1)!.text));
   await store.chatbotAsk("my aadhaar is 1234 5678 9012, what now");
   s = store.chatbotSession();
   check("PII refused", /don't share personal ID details/i.test(s.messages.at(-1)!.text));
@@ -304,7 +314,7 @@ test("the home page no longer carries the chat history list", () => {
   assert.ok(!/History/.test(bare), "no History section on Home");
   assert.ok(!/last 90 days/.test(bare));
   assert.ok(!/history\.map/.test(bare), "no history list rendered");
-  assert.match(bare, /Your last question/, "the single last-question card stays, linking to /chats");
+  assert.match(bare, /Last question/, "the single last-question card stays, linking to /chats");
 });
 
 test("PM 2026-12-18: the ask-result screen is never called - Ask lands on /chats, /ask/[id] redirects there, nothing links it", () => {

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { currentUser, ensureCityPlanContent, planView, seed } from "@/lib/store";
 import { PlanSection } from "./PlanSection";
+import { PlanHeader } from "./PlanHeader";
 
 /* The PM's sequence (feedback 2026-12-07): housing first, then the home,
    then the essential stores and medical, then everyday and personal, then
@@ -48,15 +49,13 @@ export default async function PlanPage() {
   const everyStep = groups.flatMap((g) => g.steps);
 
   return (
-    <div className="wrap mid">
-      <div className="page-head">
-        <div>
-          <h1 className="h1">Your settle-in plan</h1>
-          <p className="meta" style={{ margin: 0 }}>
-            {progress.done} of {progress.total} done
-          </p>
-        </div>
-      </div>
+    <div className="wrap mid pl" data-filter="all">
+      {/* The count, the All / To do / Done filter and the five-segment
+          bar (PM 2026-12-21, with the reference). The filter is a view:
+          it writes data-filter above and the stylesheet hides what it is
+          not showing, so no row is unmounted and nothing half-typed is
+          lost. */}
+      <PlanHeader done={progress.done} total={progress.total} />
       {/* Category-wise sections, all on one screen, in the plan's own
           order: housing first, then setting up the home, essentials,
           everyday, eating out, getting around, formalities. Each row has
@@ -64,6 +63,7 @@ export default async function PlanPage() {
           x to remove it; the + at the foot adds the person's own item. */}
       {/* PM 2026-12-16: every section is a drop target, so all seven render
           in the plan's own order - empty ones included. */}
+      <div className="pl-sections">
       {GROUP_ORDER.map((g) => (
         <PlanSection
           key={g}
@@ -73,6 +73,7 @@ export default async function PlanPage() {
           info={g === "transport" ? info : []}
         />
       ))}
+      </div>
 
       {/* PM 2026-12-18: NO "Add" CTA after "Getting around" (or anywhere on
           this screen) - "Add another item" must never be shown. The

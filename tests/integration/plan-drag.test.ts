@@ -173,8 +173,27 @@ describe("an ADD button after the last item of every category (PM 2026-12-17)", 
   test("each section renders + ADD posting title and its own group", () => {
     assert.match(SECTION, /<input type="hidden" name="group" value=\{group\} \/>/);
     assert.match(SECTION, /<form action=\{planAddCustomAction\}/);
-    assert.match(SECTION, /\+ ADD/);
+    /* The "+" is its own aria-hidden span since 2026-12-21, so the
+       label reads "ADD" to a screen reader and "+ ADD" on screen. */
+    assert.match(SECTION, /<span aria-hidden="true">\+<\/span> ADD/);
     assert.match(SECTION, /aria-label=\{`Add a task to \$\{label\}`\}/);
+  });
+
+  test("EXCEPT \"Getting around\" (PM 2026-12-21)", () => {
+    /* "There must be no ADD after 'Getting around' section in Plan
+       screen." That section carries Ally's own fetched city content -
+       something to read, with a source and a last-checked date - not a
+       list of your own tasks. */
+    assert.match(SECTION, /\{group !== "transport" && \(/,
+      "the add form is gated on the group");
+    const gate = SECTION.indexOf('{group !== "transport" && (');
+    assert.ok(gate > -1 && gate < SECTION.indexOf("</span> ADD"),
+      "the gate must wrap the button, not sit after it");
+  });
+
+  test("and 'Getting around' is the transport group, so the gate hits it", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/plan/page.tsx"), "utf8");
+    assert.match(PAGE, /transport: "Getting around",/);
   });
 
   test("the store lands a group-passed add at the end of THAT section", () => {
@@ -198,7 +217,10 @@ test("the 'Being company for' row is one left-aligned row: checkbox, label, then
   const row = body.slice(body.indexOf('name="company"'), body.indexOf("</select>"));
   assert.ok(!/justifyContent: "space-between"/.test(row), "no space-between - the label no longer floats at the far right");
   const cbAt = row.indexOf('name="company"');
-  const labelAt = row.indexOf("<span>Being company for</span>");
+  /* PM 2026-12-21: the settings screen moved to the .st- scope, so the
+     label carries .st-check-label. The ORDER being pinned - checkbox,
+     label, then the dropdown, with no space-between - is unchanged. */
+  const labelAt = row.indexOf('<span className="st-check-label">Being company for</span>');
   const selAt = row.indexOf('name="companyFor"');
   assert.ok(cbAt >= 0 && labelAt > cbAt && selAt > labelAt, "checkbox, label, dropdown in reading order");
 });

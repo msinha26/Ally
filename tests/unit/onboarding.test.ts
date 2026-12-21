@@ -53,7 +53,10 @@ describe("question order", () => {
      "Are you new to the {city name that user provided earlier}?". */
   test("the move-from card is THIRD, the new-or-settled question FOURTH (PM sequence 2026-12-04)", () => {
     assert.equal(QUESTIONS[4].key, "moved_from");
-    assert.equal(QUESTIONS[5].key, "is_new");
+    /* PM 2026-12-20: the native place is asked directly after it, so the
+       two place questions sit together, and is_new follows them. */
+    assert.equal(QUESTIONS[5].key, "native_place");
+    assert.equal(QUESTIONS[6].key, "is_new");
   });
 
   test("is_new says the city back, and only arrived_on still depends on it", () => {
@@ -72,10 +75,10 @@ describe("question order", () => {
     const order = keys(newcomer);
     const i = order.indexOf("about_you");
     assert.equal(order[i - 1], "arrived_on", "it follows the arrival question");
-    /* +2 since 2026-12-13: gender and age group are asked before Tell Me
-       About Yourself now. */
-    assert.equal(i, 7,
-      "name, gender, age group, city, moved_from, is_new, arrived_on, then about_you");
+    /* +2 since 2026-12-13 (gender and age group), +1 since 2026-12-20
+       (the native place, asked just after where they moved from). */
+    assert.equal(i, 8,
+      "name, gender, age group, city, moved_from, native_place, is_new, arrived_on, then about_you");
   });
 
   test("it is asked exactly once", () => {
@@ -182,7 +185,7 @@ describe("the destination state and city are ASKED, on their own screen (PM rule
 /* ------------------------------------------------------------ mandatory --- */
 
 describe("the mandatory questions", () => {
-  test("exactly ten, and they are the right ten", () => {
+  test("exactly eleven, and they are the right eleven", () => {
     /* GREW BY TWO on 2026-12-13, PM: "Mandatorily ask question to user
        -->>> Have you found a long term place to stay in
        {settle_in_city_name} yet?" and "... What areas in
@@ -197,10 +200,18 @@ describe("the mandatory questions", () => {
        for a spouse's move. Like home_area, it is only ever required of
        the people it is actually asked of - applicableFor keeps it out of
        the flow for anyone who already has a place. */
+    /* anchor_goes_out joined on 2026-12-21, for the reason anchor_address
+       is on this list at all. PM: "User was again asked this question
+       ---> Since you are a professional, what is your office name and
+       address in Bengaluru? Mandatory ... though he said he is looking
+       for a job." An OPTIONAL gate in front of a MANDATORY question is
+       not a gate - walked past in silence, anchor_address demanded an
+       address he had no way to give. Like the two above it, it is only
+       ever required of the people it is actually asked of. */
     assert.deepEqual(
       MANDATORY_KEYS,
       ["name", "city", "moved_from", "is_new", "arrived_on", "about_you",
-       "has_place", "home_area", "anchor_address", "looking_for"],
+       "has_place", "anchor_goes_out", "home_area", "anchor_address", "looking_for"],
     );
   });
 
@@ -239,16 +250,16 @@ describe("the mandatory questions", () => {
     }
   });
 
-  test("tell us about yourself is mandatory, and is the eighth", () => {
+  test("tell us about yourself is mandatory, and is the ninth", () => {
     assert.equal(questionByKey("about_you")!.mandatory, true);
-    /* +2 since 2026-12-13: gender and age group are asked before Tell Me
-       About Yourself now. */
-    assert.equal(keys(newcomer).indexOf("about_you"), 7);
+    /* +2 since 2026-12-13 (gender and age group), +1 since 2026-12-20
+       (the native place, asked just after where they moved from). */
+    assert.equal(keys(newcomer).indexOf("about_you"), 8);
   });
 
   test("it sits in the same place for everyone (no branch rules)", () => {
     /* PM rule 2026-12-04: "REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER" */
-    assert.equal(keys(settled).indexOf("about_you"), 7, "no branch rule shifts anyone's flow");
+    assert.equal(keys(settled).indexOf("about_you"), 8, "no branch rule shifts anyone's flow");
   });
 
   test("everything else is skippable", () => {
@@ -453,12 +464,12 @@ describe("the office-or-college question, back on the move branch (PM 2026-12-08
        name and address? ... she moved because of HER work, ask -"What is
        your office name and address?", ... she got admission in a college
        in the city, ask - "what is your college ame and adress"?" */
-    assert.equal(q.promptFor!({ moved_reason: "I moved for a job" }), "What is your office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "job" }), "What is your office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), "Since your spouse is a professional, what is your spouse's office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "Since your spouse is a professional, what is your spouse's office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "I moved for my studies" }), "What is your college name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "study" }), "What is your college name and address?");
+    assert.equal(q.promptFor!({ moved_reason: "I moved for a job" }), "What is your office name and address in your new city?");
+    assert.equal(q.promptFor!({ moved_reason: "job" }), "What is your office name and address in your new city?");
+    assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }), "Since your spouse is a professional, what is your spouse's office name and address in your new city?");
+    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "Since your spouse is a professional, what is your spouse's office name and address in your new city?");
+    assert.equal(q.promptFor!({ moved_reason: "I moved for my studies" }), "What is your college name and address in your new city?");
+    assert.equal(q.promptFor!({ moved_reason: "study" }), "What is your college name and address in your new city?");
   });
 
   test("the answer is the person's own words, not a chip list", () => {
@@ -628,9 +639,10 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
        replaced by the guided sequence on 2026-12-13 and this line still
        told the person to tap one. The promise it defends - that anything
        covered here is not asked again - is unchanged. */
-    /* CHANGED 2026-12-18: the help text was rewritten crisp - 17 sentences,
-       type or mic, the 10-second wait. */
-    assert.match(help, /17 short sentences, one at a time/i, "it says how many lines there are");
+    /* CHANGED 2026-12-18: the help text was rewritten crisp - type or mic,
+       the 10-second wait. 17 -> 16 on 2026-12-20, when the native-place
+       starter left this round for a wired question of its own. */
+    assert.match(help, /16 short sentences, one at a time/i, "it says how many lines there are");
     assert.match(help, /tap the mic and speak it/i, "either input mode is named");
     assert.match(help, /wait about 10 seconds/i, "the wait for the next sentence is named");
     assert.ok(!/chip/i.test(help), "and never points at a control that is gone");
@@ -641,8 +653,11 @@ describe("no deterministic coverage: the AI review is the only skipper", () => {
       "languages", "marital_status", "occupation", "passion", "moved_reason",
       /* gender left this list on 2026-12-13 (PM: "Remove gender question
          from 'tell me about yourself'"). It is still asked, on its own
-         screen, where the privacy notice can sit beside it. */
-      "absolute_nos", "open_to_meet", "native_place",
+         screen, where the privacy notice can sit beside it.
+         native_place left it the same way on 2026-12-20, and is asked
+         just after "Where did you move from?" - the two place questions
+         together, each with its own two dropdowns. */
+      "absolute_nos", "open_to_meet",
     ]) {
       assert.ok(
         ABOUT_YOU_CHIPS.some((c) => c.key === k || c.also?.includes(k)),
@@ -824,22 +839,54 @@ describe("what are you looking for is mandatory, and Ally suggests from what it 
 
   /* Themes, not a list of places (2026-12-03): the chips used to
       enumerate a tiny slice of the world and could never be complete.
-      The four themes are stable and cover the ground. */
-  test("the options are the four high-level themes", () => {
+
+      REWRITTEN 2026-12-21 to what Ally can actually do. PM, verbatim:
+      "Ally does not help in getting job or singing a song etc. Ally can
+      only help with tasks / actions needed to settle in the city" - and
+      then the list: information about the city, public housing links, a
+      platform to connect with locals, information about places nearby
+      (essentials, non-essentials, events), and help setting up a
+      routine. A live profile had answered "Help me get a job" and "help
+      me sing a song", and the old first chip promised to set up
+      somebody's wifi, which Ally does not do either. */
+  test("the options are what Ally can actually do, one chip each", () => {
     assert.deepEqual(LOOKING_FOR_THEMES, [
-      "Help me set up - house, wifi, the basics",
-      "Help me know the places nearby",
-      "Help me know what's happening around",
-      "Help me find company for errands",
+      "Answer my questions about this city",
+      "Point me to places to live",
+      "Show me the essentials nearby",
+      "Show me places to explore",
+      "Tell me what's happening nearby",
+      "Connect me with locals who can help",
+      "Help me build a routine here",
     ]);
     for (const o of LOOKING_FOR_THEMES) assert.ok(o.length <= 45, `"${o}" must be short enough for one row`);
+  });
+
+  test("every one of the PM's five capabilities has a chip", () => {
+    const has = (re: RegExp) => LOOKING_FOR_THEMES.some((o) => re.test(o));
+    assert.ok(has(/questions about this city/i), "information about the city");
+    assert.ok(has(/places to live/i), "public housing links");
+    assert.ok(has(/locals/i), "the platform for connecting with locals");
+    assert.ok(has(/essentials nearby/i), "essentials");
+    assert.ok(has(/places to explore/i), "non-essentials");
+    assert.ok(has(/happening nearby/i), "events");
+    assert.ok(has(/routine/i), "setting up a routine");
+  });
+
+  test("and NOTHING promises what Ally cannot do", () => {
+    /* The verbs are the test: Ally points at, shows, tells and connects.
+       It does not get, fix, arrange, set up or secure. */
+    for (const o of LOOKING_FOR_THEMES) {
+      assert.ok(!/\b(get me|find me a job|wifi|set up -)\b/i.test(o), `"${o}" promises a service`);
+      assert.ok(!/\bjob\b/i.test(o), `"${o}" - Ally does not find anybody a job`);
+    }
   });
 
   test("the same themes for everyone - no derived place list", () => {
     const a = questionByKey("looking_for")!.optionsFor!({ about_you: "I love a quiet café and I cycle" });
     const b = questionByKey("looking_for")!.optionsFor!({ about_you: "" });
     assert.deepEqual(a, b);
-    assert.equal(a.length, 4, "exactly the four themes, no more");
+    assert.equal(a.length, LOOKING_FOR_THEMES.length, "the themes, and nothing derived");
   });
 
   test("looking for is a multi-select of short options, not long sentences", () => {
@@ -859,9 +906,14 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
      from 'tell me about yourself'"): it is no longer a topic the rich
      answer is expected to cover, and it is still asked on its own
      screen, where the privacy notice sits beside it. */
+  /* native_place left this list on 2026-12-20 (PM: "move What is your
+     native place? ahead of Tell Me About Yourself and remove its starter
+     from that round"): the round no longer asks it, so the rich answer is
+     not expected to cover it, and it is asked on its own screen just
+     after "Where did you move from?". */
   const TOPICS = [
     "languages", "marital_status", "occupation", "profession", "passion", "moved_reason",
-    "absolute_nos", "open_to_meet", "native_place",
+    "absolute_nos", "open_to_meet",
   ];
 
   /* One thing a person could say, per topic, the way they'd say it in the
@@ -954,7 +1006,10 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
   });
 
   test("the questions themselves keep their own wording, for someone who does not write it", () => {
-    assert.equal(questionByKey("marital_status")!.prompt, "Single or married?");
+    /* "Single or married?" until 2026-12-21, when the chips grew to five
+       and a two-way question stopped matching them (PM: "We can add more
+       options such as committed and engaged too"). */
+    assert.equal(questionByKey("marital_status")!.prompt, "What's your relationship status?");
     assert.equal(questionByKey("languages")!.prompt, "Which languages do you speak? Pick all that fit.");
     assert.ok(questionByKey("occupation")!.options!.includes("Currently not working"));
     assert.ok(questionByKey("occupation")!.options!.includes("Homemaker"));
@@ -1013,7 +1068,7 @@ describe("multi questions: the chips are starting points, or a contract", () => 
 
 test("a user keystroke cancels the pending auto-caret so the caret advances with every character (PM 2026-12-17)", () => {
   const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
-  const at = page.indexOf("keepsStarters(next)");
+  const at = page.indexOf("starterKept(next)");
   const onChange = page.slice(at - 700, at + 100);
   assert.match(onChange, /caretToEnd\.current = false;/, "onChange cancels the pending auto-caret first");
 });

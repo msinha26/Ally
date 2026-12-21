@@ -81,6 +81,11 @@ const COLUMN_FOR: Record<string, { table: "users" | "profiles"; column: string }
      college (preferred within 10 km radius)?" - the intent answer, stored
      as the option sentence the person picked. */
   anchor_nearer:  { table: "profiles", column: "anchor_near" },
+  /* PM 2026-12-20: "this question should not be prompted if user is doing
+     home school OR IF USER IS PROFESSIONAL / WORKING PERSON BUT WORKS FROM
+     HOME ONLY" - the fact that gates anchor_address, stored as the option
+     sentence the person picked. */
+  anchor_goes_out: { table: "profiles", column: "anchor_goes_out" },
   absolute_nos:   { table: "profiles", column: "absolute_nos" },
   spend_max:      { table: "profiles", column: "spend_rupees" },
   open_to_meet:   { table: "profiles", column: "open_to_people" },
@@ -108,6 +113,25 @@ describe("every onboarding question has a structured home", () => {
       `these questions have no declared column. Add one to supabase/schema.sql ` +
       `and to COLUMN_FOR, or declare the answer private in rules.PRIVATE_ANSWER_KEYS: ${orphans.join(", ")}`,
     );
+  });
+
+  /* PM 2026-12-20: profiles.anchor_near had existed since the original
+     2026-12-06 audit and NOTHING ever wrote it. The answer reached
+     onboarding_answers as raw text and the column stayed null, so the one
+     housing preference the Home screen reads - near, further is fine, or
+     anywhere - was not queryable by anything.
+
+     The test above is only half a ratchet: it checks a question HAS a
+     column, never that anything fills it. This is the other half. */
+  test("and something actually WRITES it - a declared column is not a null one", () => {
+    const persist = readFileSync(
+      resolve(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"), "utf8");
+    const unwritten = Object.entries(COLUMN_FOR)
+      .filter(([, { column }]) => !new RegExp(`^\\s*${column}:`, "m").test(persist))
+      .map(([key, { column }]) => `${key} -> ${column}`);
+    assert.deepEqual(unwritten, [],
+      "these columns are declared and mapped but nothing in persist.ts sends a value "
+      + `to them, so they stay null however the person answers: ${unwritten.join(", ")}`);
   });
 
   test("every declared column actually exists in the schema", () => {

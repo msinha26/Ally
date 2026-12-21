@@ -6,11 +6,31 @@
    The defect: buildPicksAsync fetched everything within a 5 km radius of the
    area centroid and never checked that a place actually BELONGS to the
    attached area, so neighbouring localities' places were shown as picks of
-   this area. The fix: a candidate is kept only when the nearest area to the
-   place's own coordinates IS the attached area (areaNearest, the same
-   resolver the map pin uses); if the registry is too thin to verify anybody,
-   the radius-based list stands so a sparse registry never empties the rail.
-   These pins hold all three behaviours. */
+   this area. The fix was a HARD FILTER: a candidate was kept only when the
+   nearest area to its own coordinates WAS the attached area.
+
+   SUPERSEDED 2026-12-21, by the PM, asked directly. The hard filter had
+   two faults that could not be fixed while it stayed hard. It was
+   all-or-nothing - it stepped aside only when NOBODY matched, so one
+   match discarded everybody else - and "nearest centroid" is a Voronoi
+   cell whose size is an accident of registry density. Aizawl has a
+   handful of areas and the cell is most of the locality; Bengaluru's
+   live registry has 298 and the cell is a few hundred metres against a
+   five-kilometre search radius. Measured at KR Puram: two of 43
+   candidates were nearest to its centroid, forty-one were deleted -
+   every cafe and eatery among them - and the rail rendered a cinema and
+   a convention centre.
+
+   Asked whether a thin area should show only its own places or fill up
+   from the next locality, the PM chose: "fill up with nearby places
+   from the next locality."
+
+   So the 2026-12-14 rule survives as the RANKING rather than as a
+   filter. This area's own places come first, always; the neighbours
+   fill what is left rather than the rail going short. The screens say
+   "near {area}" instead of "in {area}" to match, and every card prints
+   its own measured distance. These pins hold the new behaviour, and the
+   old intent inside it. */
 
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
@@ -93,46 +113,54 @@ beforeEach(() => {
   asSomebody();
 });
 
-test("PM 2026-12-14 verbatim \"Verify whether these places belong to the attached area in Sairang >>>>>\": every For-you pick belongs to the attached area", async () => {
+test("this area's own places come FIRST (PM 2026-12-14, as a ranking since 2026-12-21)", async () => {
   const attached = store.searchAreaId();
   assert.equal(areas.areaById(attached)?.name, "Dawrpui Vengthar");
   const picks = await store.forYou();
   assert.ok(picks.length > 0, "the rail is not empty");
-  for (const p of picks) {
-    const loc = BY_ID.get(p.placeId ?? "")?.location;
-    assert.ok(loc, `pick ${p.name} must come from a place the client returned`);
-    assert.equal(
-      store.areaNearest(loc)?.id, attached,
-      `pick "${p.name}" is shown under ${areas.areaById(attached)?.name} but its nearest area is ${store.areaNearest(loc)?.name}`,
-    );
-  }
-  assert.ok(
-    picks.every((p) => p.placeId === "place-dawrpui"),
-    "the Sairang place must not appear among Dawrpui Vengthar's picks",
-  );
+  assert.equal(picks[0]!.placeId, "place-dawrpui",
+    "Dawrpui Vengthar's own place leads its own rail");
 });
 
-test("the same verification holds for the Essentials rail and follows the dropdown", async () => {
+test("and a neighbouring locality's place FILLS UP behind them, never ahead", async () => {
+  /* PM 2026-12-21: "fill up with nearby places from the next locality."
+     Sairang's cafe is 6.2 km away and belongs to Sairang - it may be
+     shown, because Dawrpui has only the one of its own, but it may
+     never outrank Dawrpui's. */
+  const picks = await store.forYou();
+  const own = picks.findIndex((p) => p.placeId === "place-dawrpui");
+  const next = picks.findIndex((p) => p.placeId === "place-sairang");
+  assert.ok(own > -1, "the attached area's own place is still there");
+  if (next > -1) assert.ok(own < next, "the neighbour must rank below");
+});
+
+test("NOTHING IS DISCARDED for being next door - the rail never goes short for it", async () => {
+  const picks = await store.forYou();
+  assert.ok(picks.length >= 2,
+    "both places survive: the old filter kept one and deleted the other");
+});
+
+test("the same holds for the Essentials rail, and follows the dropdown", async () => {
   const basics = await store.essentials();
-  assert.ok(basics.every((p) => p.placeId === "place-dawrpui"), "essentials are Dawrpui-only while Dawrpui is attached");
+  assert.ok(basics.length > 0);
+  assert.equal(basics[0]!.placeId, "place-dawrpui", "Dawrpui's own leads while Dawrpui is attached");
 
   const sa = areas.areaByName("Sairang");
   assert.ok(sa, "Sairang is in the registry");
   store.setSearchArea(sa.id);
   const picks = await store.forYou();
   assert.ok(picks.length > 0);
-  assert.ok(
-    picks.every((p) => p.placeId === "place-sairang"),
-    "after switching the attached area to Sairang, only Sairang's own places may be shown",
-  );
+  assert.equal(picks[0]!.placeId, "place-sairang",
+    "switch the attached area and the lead switches with it");
 });
 
-test("when no candidate can be verified as belonging to the attached area, the radius list stands (a sparse registry never empties the rail)", async () => {
-  const far = areas.areaByName("Far Corner");
-  assert.ok(far);
-  store.setSearchArea(far.id);
-  const picks = await store.forYou();
-  /* Neither stub place is inside Far Corner, so the membership filter
-     verifies nobody and the pre-fix radius behaviour is the fallback. */
-  assert.equal(picks.length, 2, "the fallback keeps the radius-based list instead of an empty rail");
+test("the screens say NEAR the area, not IN it, now that a neighbour may appear", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { join } = await import("node:path");
+  const home = readFileSync(
+    join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
+  assert.match(home, /what you need to function here, near \{areaName\}/);
+  assert.match(home, /<span className="muted" style=\{\{ fontSize: 12 \}\}>near \{areaName\}<\/span>/);
+  assert.ok(!/>in \{areaName\}</.test(home),
+    "\"in\" would be a claim Ally cannot make about a place a few streets over");
 });

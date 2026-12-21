@@ -38,7 +38,7 @@ export default async function ChatsPage() {
          other tabs, not a screen pushed on top of one. */}
       <div className="page-head">
         <div>
-          <h1 className="h1">Your questions</h1>
+          <h1 className="h1">My Queries</h1>
           <p className="meta" style={{ margin: 0 }}>
             {questions.length === 0
               ? "Questions you put to locals appear here, with their replies"
@@ -51,10 +51,15 @@ export default async function ChatsPage() {
       </div>
 
       {questions.length === 0 ? (
+        /* NO SECOND BUTTON FOR THE SAME ACTION (PM 2026-12-21). The empty
+           state carried "Find company for an errand" straight under the
+           "+ Find Company" in the header, both going to /chats/new - two
+           calls to action for one thing, and the longer one read like a
+           different feature. The header's button stays; it is on this
+           screen whether or not the list is empty. */
         <Empty
           title="You haven't asked anything yet"
           body="When you ask locals something, the question and every reply to it live here."
-          action={{ label: "Find company for an errand", href: "/chats/new" }}
         />
       ) : (
         <QuestionsList questions={questions} />

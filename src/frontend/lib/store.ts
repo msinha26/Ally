@@ -28,6 +28,11 @@ import * as cities from "./cities.ts";
 import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { rankPicks } from "./picksWriter.ts";
+import {
+  CURATION_SIZE, ESSENTIALS_POOL, ESSENTIALS_SHOWN, PER_GROUP_RESULTS, categoryGroups,
+  mergeKeepingOrder, rankEvents, stillUpcoming,
+  withoutShownVenues,
+} from "./home-rails.ts";
 import { ALLY_CATEGORIES, toGoogleTypes as placesTypes } from "./integrations/places.ts";
 import { preferredTravelMode, usefulFor } from "./format.ts";
 import * as persist from "./persist.ts";
@@ -158,7 +163,10 @@ interface State {
       closed browser so a login that lands back on /onboarding resumes
       where the person stopped instead of at question 1. Cleared when the
       review is approved. */
-  onboardingDrafts: Record<string, { answers: Record<string, string>; skipped: Record<string, boolean>; i: number }>;
+  onboardingDrafts: Record<string, {
+    answers: Record<string, string>; skipped: Record<string, boolean>; i: number;
+    text?: string; textFor?: string; revealed?: number;
+  }>;
   /* Cities registered live, because the registry never held them. They
      lived in process memory alone until 2026-12-13, so a dev-server
      restart lost them: the person's cityId still said
@@ -286,7 +294,25 @@ export function hydrateLoadedState(loaded: Partial<State>): State {
 /** A clean store. Used by every test, and by nothing in the app. */
 export function resetStore(): void {
   g.__allyState = build();
+  /* THE MODULE-LEVEL CACHES ARE PART OF THE STORE, and a reset that
+     leaves them behind is not a reset.
+     
+     They are keyed by homeListId, which carries the user id - and two
+     people with the same email in the same process get the same id, so
+     one person's last good rail was being merged into the next one's.
+     Found 2026-12-21 through a test whose two personalities started
+     returning identical rails: the second read the first's cache.
+     
+     Declared below this line, so they are cleared lazily by the
+     resetters registered with onResetStore. */
+  for (const clear of resetHooks) clear();
 }
+
+/** Module-level caches that resetStore must empty. Registered rather than
+ *  listed here because every one of them is declared further down the
+ *  file, beside the code that owns it. */
+const resetHooks: Array<() => void> = [];
+function onResetStore(clear: () => void): void { resetHooks.push(clear); }
 
 /* PM 2026-12-10: the dev-server /plan crash quoted above. Even with the
    boot merge, a state that lost this key any other way must not 500 the
@@ -339,14 +365,22 @@ export function hasCompletedOnboarding(): boolean {
 
 export function saveOnboardingDraft(
   userId: string,
-  draft: { answers: Record<string, string>; skipped: Record<string, boolean>; i: number },
+  draft: {
+    answers: Record<string, string>; skipped: Record<string, boolean>; i: number;
+    /* The uncommitted box, the question it belongs to, and how many guided
+       starters had been typed into it - so a new tab resumes mid-sentence. */
+    text?: string; textFor?: string; revealed?: number;
+  },
 ): void {
   db().onboardingDrafts[userId] = draft;
 }
 
 export function onboardingDraftOf(
   userId: string,
-): { answers: Record<string, string>; skipped: Record<string, boolean>; i: number } | null {
+): {
+  answers: Record<string, string>; skipped: Record<string, boolean>; i: number;
+  text?: string; textFor?: string; revealed?: number;
+} | null {
   return db().onboardingDrafts[userId] ?? null;
 }
 
@@ -458,7 +492,17 @@ export async function chatbotAsk(question: string): Promise<void> {
 
   /* Weather in the settled-in city is answerable from today's public
      reading, with the source linked for verification. */
-  if (/\b(weather|rain|raining|temperature|forecast|monsoon|sunny|cloudy|umbrella|hot|cold)\b/i.test(question)) {
+  /* A BARE "hot" OR "cold" IS NOT A WEATHER QUESTION. PM 2026-12-21:
+     "Where can I find hot chicks?" was answered with today's forecast,
+     because this test read the word "hot" and nothing else. The
+     moderation above refuses that question now, but the trigger was
+     wrong on its own account - "hot deals", "hot spots", "a cold
+     coffee", "the best hot chocolate" are all city questions, and none
+     of them wants a forecast. The two words only count when they are
+     asked ABOUT, which is what the second half matches. */
+  if (/\b(weather|rain|raining|temperature|forecast|monsoon|sunny|cloudy|umbrella|humid|climate)\b/i
+        .test(question)
+      || /\b(how|too|so|very|is it|gets?|getting)\s+(hot|cold)\b/i.test(question)) {
     const city = cities.cityById(currentUser().cityId ?? "");
     const w = city
       ? await weatherForCity(city.name, (city.bbox.south + city.bbox.north) / 2, (city.bbox.west + city.bbox.east) / 2)
@@ -475,15 +519,55 @@ export async function chatbotAsk(question: string): Promise<void> {
     return;
   }
 
+  /* THE SOURCES, ASKED DIRECTLY. Used wherever the request pipeline
+     cannot answer - it is the same call the fact branch makes, and a
+     question about a city needs nothing from the pipeline to be
+     answerable (PM's interim rule: until there are enough people on the
+     platform Ally may answer from credible web sources, citing them). */
+  const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
+    const sourced = await answerCityQuestion(question, cityName, seed.TODAY())
+      .catch(() => null);
+    if (!sourced || !sourced.text.trim()) return false;
+    push("ally", sourced.text, sourced.sources, requestId);
+    return true;
+  };
+
   let request;
   try {
     ({ request } = await createRequest({ questionText: question, arriveAtMinutes: nowMinutesIst(), sessionId: s.id }));
   } catch {
+    /* A CITY QUESTION NEEDS NO AREA. createRequest refuses outright when
+       no area has been chosen ("createRequest: no area chosen"), because
+       the places pipeline has nowhere to search - but "who is the
+       minister?" is not a search for somewhere to go, and the chatbot
+       turned that throw into "I don't have a reliable answer for that
+       right now" without ever asking the sources. */
+    if (await sourcedAnswer()) return;
     push("ally", chatbotFallback);
     return;
   }
   const answered = request.answer !== null && request.answer.length > 0 && request.status === "answered";
   if (!answered || request.needsLocalJudgement) {
+    /* A JUDGEMENT QUESTION IS STILL A CITY QUESTION, and the sources can
+       speak even when Ally may not.
+
+       PM 2026-12-21: "Which areas are safe in Bengaluru?" came back "I
+       don't have a reliable answer for that right now" - while the web
+       answered it readily. createRequest sends a judgement question
+       straight to awaiting_consent (PRD 8.6: Ally never rates an area
+       itself), which is right for the ask screen, where offering locals
+       is the whole point. The chatbot offers no locals, so for it that
+       branch is a dead end and the person simply gets nothing.
+
+       The PM's own interim rule settles it: "till the time we don't
+       have enough people on the platform - the AI can fetch information
+       from credible sources in the web about what people are saying ...
+       and mention the source of the information." So the city answerer
+       is asked directly, and what it returns REPORTS rather than rates
+       ("I don't rate areas myself, but here is what the sources say"),
+       with every citation attached. Ally's own judgement is still
+       withheld; it is the sources that are quoted. */
+    if (await sourcedAnswer(request.id)) return;
     push("ally", chatbotFallback, undefined, request.id);
     return;
   }
@@ -683,7 +767,17 @@ export function routeRequest(question: string): {
   if (judgement) {
     return { label: "ask_locals", needsLocalJudgement: true, reason: "needs local judgement" };
   }
-  if (/\b(where|how|what|which|when|cost|fare|procedure|register|document)\b/.test(q) &&
+  /* WHO IS A QUESTION WORD. PM report 2026-12-21: "Who is the
+     infrastructure minister of Bangalore?" and "Who is the richest
+     person in Bangalore?" both came back "I don't have a reliable
+     answer", while a plain Google search answered each of them in a
+     line. Neither ever reached the city answerer: this list held
+     where/how/what/which/when and not WHO, so a question about a PERSON
+     fell through to "asks for somewhere to go" and ran the places
+     pipeline, which has no cafe to return for a cabinet minister.
+     (Measured afterwards: lib/cityAnswer.ts answers both correctly,
+     with citations, the moment it is handed the question.) */
+  if (/\b(where|how|what|which|when|who|whom|whose|why|cost|fare|procedure|register|document)\b/.test(q) &&
       !/\b(cafe|café|coffee|gym|park|library|eat|dinner|lunch|breakfast|place to work|food|dosa|idli|restaurant|snack|meal|takeaway)\b/.test(q)) {
     return { label: "fact", needsLocalJudgement: false, reason: "a practical question" };
   }
@@ -747,6 +841,17 @@ function writeReason(place: { name: string; qualities: string[] }, wantsQuiet: b
     return extra ? `quiet, and ${extra}` : "quiet";
   }
   return picked.join(", ") || "close to you";
+}
+
+/** The Picks writer's own sentence for a card, or null when it must not
+ *  be shown. It is the only model-written text on a pick, so it is held to
+ *  the same rule as everything else there: no figure it could not have
+ *  been given, and nothing empty (PM 2026-12-20). */
+function modelWhy(said: string | undefined): string | null {
+  const text = (said ?? "").trim();
+  if (!text) return null;
+  try { rejectModelFacts(text); } catch { return null; }
+  return text;
 }
 
 /**
@@ -1058,11 +1163,28 @@ export function dropChatDraft(): void {
  *
  * Sources are fetched and recorded BEFORE any of it (PRD 13.2).
  */
-async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promise<void> {
+async function buildPicksAsync(
+  req: AllyRequest,
+  arriveAtMinutes: number,
+  /** How many picks the list may hold. CURATION_SIZE everywhere except the
+      essentials rail, which curates a deeper pool so "See all" has
+      something to show (PM 2026-12-21) - see ESSENTIALS_POOL. */
+  size: number = CURATION_SIZE,
+): Promise<void> {
   const p = profile();
   const learned = db().learnings.filter((l) => !l.removedByUser).map((l) => l.statement);
   const area = areas.areaById(req.areaId ?? "");
   if (!area) return; /* PM rule: no seeded fallback area - nothing to measure from */
+
+  /* WHERE THIS SEARCH IS RUN FROM. PM 2026-12-20: when the person typed a
+     landmark, the places call and the travel times are measured from THE
+     LANDMARK, not from the centroid of the area it sits in - two landmarks
+     at opposite ends of one area used to produce identical curation, and
+     the distances the Picks writer weighs were those to the area's middle.
+     The area still decides membership and the radius; only the origin moves.
+     A local, discarded with this build: the point is never stored anywhere
+     (PRD 10.3, R-05, R-08) - see searchOriginPoint. */
+  const origin = (isHomeListRequest(req.id) ? await searchOriginPoint() : null) ?? area.centroid;
 
   /* Who this person is, from their own profile and their own feedback. It is
      needed BEFORE the fetch, because it decides which kinds of place are
@@ -1119,14 +1241,44 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     }
   }
 
-  const nearby = await placesClient().searchNearby({
-    centre: area.centroid,
-    radiusM: req.radiusKm * 1000,
-    includedTypes: wantedCats,
-    maxResultCount: 20,
-  });
+  /* ONE CALL CANNOT REPRESENT SIXTEEN KINDS.
+     PM report 2026-12-21: "Troubleshoot why recommendation for HSR layout
+     is less". Measured against the live Places API for HSR Layout, the
+     Essentials rail asked for 29 Google types in one call capped at 20
+     results and got back twenty SHOPS - a DMart, a Zudio, a Decathlon, a
+     Skoda showroom - plus one hospital and one bank. No pharmacy, no
+     school, no park, no bus stand, no clinic, no salon. Google returns
+     the most PROMINENT places across the types asked for, and in a
+     retail-dense locality prominence is retail; the quieter essentials
+     never reached the ranker to be judged at all.
 
-  let candidates = nearby.places;
+     This is the same defect the household call already documents a few
+     lines below - "Asking for nineteen kinds in ONE call returns the
+     twenty most prominent places across all of them" - and it was fixed
+     there and nowhere else. A rail with many kinds now asks for them a
+     few at a time, so each kind is judged on its own merits rather than
+     against a supermarket. A short list is still one call. */
+  const groups = categoryGroups(wantedCats);
+  /* IN PARALLEL. Sixteen kinds one after another is sixteen round trips on
+     a screen that must not wait on the network (PM 2026-12-16: "User Login
+     takes > 30 seconds"); together they cost one. */
+  const fetched = await Promise.all(groups.map((group) => placesClient().searchNearby({
+    centre: origin,
+    radiusM: req.radiusKm * 1000,
+    includedTypes: group,
+    maxResultCount: groups.length === 1 ? 20 : PER_GROUP_RESULTS,
+  })));
+  /* Merged in the order the kinds were asked for, first sighting wins, so a
+     place that answers two kinds is one candidate and not two. */
+  const seenIds = new Set<string>();
+  let candidates: (typeof fetched)[number]["places"] = [];
+  for (const got of fetched) {
+    for (const place of got.places) {
+      if (seenIds.has(place.id)) continue;
+      seenIds.add(place.id);
+      candidates.push(place);
+    }
+  }
 
   /* A HOUSEHOLD NEED GETS ITS OWN LOOK.
      PM 2026-12-14: "IF USER MOVED IN WITH PET ... THE CURATION
@@ -1150,7 +1302,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   const householdCats = req.nicheCategories ?? [];
   if (householdCats.length > 0) {
     const theirs = await placesClient().searchNearby({
-      centre: area.centroid,
+      centre: origin,
       radiusM: req.radiusKm * 1000,
       includedTypes: householdCats,
       maxResultCount: 10,
@@ -1161,7 +1313,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
 
   if (candidates.length === 0) {
     candidates = (await placesClient().searchNearby({
-      centre: area.centroid, radiusM: req.radiusKm * 1000, includedTypes: ["cafe"], maxResultCount: 20,
+      centre: origin, radiusM: req.radiusKm * 1000, includedTypes: ["cafe"], maxResultCount: 20,
     })).places;
   }
 
@@ -1208,7 +1360,23 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
   db().candidateIds[req.id] = candidates.map((c) => c.id);
 
   const weekday = new Date().getDay();
-  const kept: Array<{ result: (typeof candidates)[number]; note?: string; distanceM: number; qualities: string[] }> = [];
+  /* IS THIS A QUESTION ABOUT NOW, OR ABOUT THE NEIGHBOURHOOD?
+     PM 2026-12-21: "where can I get a coffee now?" should mind the clock;
+     "where can I find coffee?" and "where can I find the best burgers?"
+     should not. The ASKING decides, not the screen it arrived on - Home's
+     three rails ask nothing, so they are never about now, and a typed
+     question is about now only when its own words say so
+     (rules.asksAboutNow, a fixed rule in code - constitution 6). */
+  const browsing = isHomeListRequest(req.id) || !rules.asksAboutNow(req.questionText);
+  const kept: Array<{
+    result: (typeof candidates)[number]; note?: string; distanceM: number;
+    qualities: string[]; shutNow: boolean;
+    /* Set once the area registry has been consulted: nearer to another
+       area's centroid than to this one's, and more than
+       rules.AREA_BELONGS_KM from it. Ranked below this area's own, and
+       never dropped for it (PM decision 2026-12-21). */
+    outsideArea?: boolean;
+  }> = [];
   for (const c of candidates) {
     const fit = rules.practicalFit({
       hours: c.openingHours[weekday] ?? null,
@@ -1219,12 +1387,32 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
       distanceM: c.distanceM,
       radiusKm: req.radiusKm,
     });
-    if (!fit.ok) continue;
+    /* CLOSED RIGHT NOW IS NOT A REASON TO HIDE A PLACE, UNLESS THEY ASKED
+       ABOUT NOW.
+       PM report 2026-12-21, with the screenshot: one card in Essentials,
+       one in You might like to explore these. Measured against the live
+       Places payload for HSR Layout, the whole of the difference was
+       this line - of the twenty essentials fetched, nineteen were dropped
+       as "closed_that_day" and the single survivor was the 24-hour
+       hospital. At 10am it keeps ten of twenty; after midnight, one.
+
+       The rails are not an outing. A grocery that opens at nine is still
+       the grocery of the neighbourhood at two in the morning, and the
+       standing rule is that curation must NEVER vanish (PM 2026-12-17).
+       R-13's hard filters are what the person DECIDED - their absolute
+       nos, what they crossed out, one rail each - and the clock is not
+       one of them. So on a browsing rail a shut place is carried and
+       ranked below the open ones; distance and budget stay hard, because
+       those do not change while they read. */
+    const shutNow = !fit.ok
+      && (fit.reason === "closed_that_day" || fit.reason === "closes_too_soon");
+    if (!fit.ok && !(browsing && shutNow)) continue;
     /* Facts from the API payload; qualities from Ally's own records, kept
        separate so each is cited to the right source. */
     kept.push({
-      result: c, note: fit.note, distanceM: c.distanceM,
+      result: c, note: fit.ok ? fit.note : undefined, distanceM: c.distanceM,
       qualities: c.qualities.length > 0 ? c.qualities : allyQualitiesFor(c.id),
+      shutNow,
     });
   }
 
@@ -1238,21 +1426,79 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
      every candidate and the radius-based list stands, so a sparse
      registry never empties the rail. */
   const attachedAreaId = req.areaId ?? "";
-  const members = kept.filter((k) => areaNearest(k.result.location)?.id === attachedAreaId);
-  const verified = members.length > 0 ? members : kept;
-  /* Remember when the area-membership filter actually REMOVED candidates:
-     only when some kept place fell outside the attached area. When every
-     kept place is a member (the normal home build), the filter bit on
-     nothing, and marking the request would wrongly suppress the
+  /* NEAREST, OR NEAR ENOUGH. The nearest-area test alone is a Voronoi
+     cell whose size is an accident of how many areas the registry holds
+     - see rules.AREA_BELONGS_KM for the measurement that forced this. */
+  /* NEAREST, or NEAR ENOUGH. The nearest-area test alone is a Voronoi
+     cell whose size is an accident of how many areas the registry holds
+     - see rules.AREA_BELONGS_KM for the measurement that forced this. */
+  const nearestIsThis = (k: (typeof kept)[number]) =>
+    areaNearest(k.result.location)?.id === attachedAreaId;
+  for (const k of kept) {
+    k.outsideArea = !(
+      nearestIsThis(k)
+      || rules.metresBetween(k.result.location, area.centroid)
+           <= rules.AREA_BELONGS_KM * 1000
+    );
+  }
+  const members = kept.filter((k) => !k.outsideArea);
+  /* ALL-OR-NOTHING WAS THE DEFECT (PM 2026-12-21: "Troubleshoot why no
+     places such as cafes, eateries etc are displayed in non essentials").
+     The rule above only ever stepped aside when NOBODY was a member; one
+     member was enough to discard everybody else.
+
+     Measured against the live Places API for KR Puram, Bengaluru: of 43
+     candidates, exactly TWO were nearest to KR Puram's own centroid - a
+     park and a gym - so forty-one were thrown away, every cafe and
+     eatery among them. The rail rendered two cards: a cinema and a
+     convention centre.
+
+     "Nearest centroid" is a Voronoi cell, and Bengaluru's live registry
+     has 298 areas, so that cell is a few hundred metres across while the
+     search radius is five kilometres. Almost everything a person can
+     walk to from KR Puram is nearer to some OTHER area's centroid. The
+     rule was written for Sairang, where the registry is sparse and the
+     cell is most of the locality.
+
+     So membership stays, as a PREFERENCE: when the area has enough of
+     its own to fill the rail they are the rail, exactly as the PM asked.
+     When it has not, the rest follow behind them rather than being
+     deleted - ranked below, never above, so a neighbouring locality's
+     cafe can never outrank one of this area's own. */
+  /* NOTHING IS DISCARDED FOR BEING NEXT DOOR.
+     
+     PM decision 2026-12-21, asked directly - when an area has only one
+     or two places of its own, should the rail show just those, or fill
+     up with nearby places from the next locality? - "fill up with
+     nearby places from the next locality".
+     
+     This SUPERSEDES the 2026-12-14 rule ("Verify whether these places
+     belong to the attached area in Sairang") as a hard filter. It
+     survives as the ranking: this area's own come first, always, and
+     the neighbours fill what is left rather than the rail going short.
+     
+     What forced the question: the filter was all-or-nothing, and
+     "everything when nobody matches, only the matches otherwise" is
+     both non-monotonic (widen what counts as a match and the rail can
+     SHRINK) and unstable across two builds of the same rail - it reads
+     the candidate set, which differs a little each time, so a card
+     present before a like was missing after it. Measured at KR Puram:
+     two of 43 candidates were nearest to its centroid and forty-one
+     were deleted, every cafe among them. With nothing discarded there
+     is no gate left to flip. */
+  const verified = kept;
+  /* Remember when the filter actually REMOVED candidates. Marking a
+     request whose filter bit on nothing wrongly suppresses the
      vanish-backfill below for every later, merely thinner rebuild
      (PM 2026-12-18: liking/disliking several cards made the rails lose
      them). */
-  if (members.length > 0 && members.length < kept.length) areaFilteredRequests.add(req.id);
-  else areaFilteredRequests.delete(req.id);
+  /* Nothing is removed any more, so this never marks. The set stays
+     (and stays cleared) because the vanish-backfill below reads it. */
+  areaFilteredRequests.delete(req.id);
 
   /* 3. Travel time from the area being searched, one batched call. */
   const travel = await routesClient().travelTimes({
-    origin: area.centroid,
+    origin: origin,
     destinations: verified.map((k) => ({
       id: k.result.id,
       lat: k.result.location.lat,
@@ -1283,7 +1529,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     const whyAsked = rules.whyRecommended({
       matched, interestTags: interestTags(), householdTags: householdTags(),
     });
-    return { ...k, fit: fit.score, because: fit.because, against: fit.against, whyAsked };
+    return { ...k, fit: fit.score, because: fit.because, against: fit.against, whyAsked, matched };
   });
 
   /* Ranked by fit, then by how long it actually takes to get there.
@@ -1359,8 +1605,27 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
     },
   );
   const byId = new Map(scored.map((k) => [k.result.id, k]));
-  const inModelOrder = ranked.order.map((id) => byId.get(id)!).filter(Boolean);
-  let top = inModelOrder.slice(0, 5);
+  const ordered = ranked.order.map((id) => byId.get(id)!).filter(Boolean);
+  /* THIS AREA'S OWN FIRST, then open before shut, and nothing dropped
+     for either. Array.prototype.sort is stable, so the model's ranking
+     survives WITHIN each group; this only decides which group leads.
+     So a neighbouring locality's cafe can never outrank one that is
+     actually in the area asked for, and a rail that used to empty after
+     midnight shows what it shows at noon, in the same order. */
+  const groupOf = (k: (typeof ordered)[number]) =>
+    (k.outsideArea ? 2 : 0) + (k.shutNow ? 1 : 0);
+  const inModelOrder = [...ordered].sort((x, y) => groupOf(x) - groupOf(y));
+  /* The model returns the ones it judged worth showing. When a deeper pool
+     is asked for than the model named - the essentials rail - the verified
+     candidates it left out follow, in Ally's own order (this area first,
+     open before shut). They are never in the first five: those are the
+     model's own top five, exactly as before. */
+  const pool = size > inModelOrder.length
+    ? [...inModelOrder, ...[...scored]
+        .filter((k) => !inModelOrder.some((m) => m.result.id === k.result.id))
+        .sort((x, y) => groupOf(x) - groupOf(y) || x.distanceM - y.distanceM)]
+    : inModelOrder;
+  let top = pool.slice(0, size);
 
   /* A HOUSEHOLD NEED IS KEPT, not left to the ranking.
      PM 2026-12-14: "THE CURATION RECOMMENDATION SHOULD INCLUDE PET
@@ -1372,7 +1637,7 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
      asked for a kind and one of that kind survived every filter, the
      best of them takes the last slot. Still only what EXISTS: nothing
      is added when the search found none. */
-  if (householdCats.length > 0) {
+  if (householdCats.length > 0 && top.length >= CURATION_SIZE) {
     const wanted = new Set(householdCats.flatMap((c) => placesTypes([c])));
     const isTheirs = (k: typeof scored[number]) =>
       (k.result.categories ?? []).some((c: string) => wanted.has(c));
@@ -1382,7 +1647,9 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
          inModelOrder entirely - which is exactly what happened to the
          vet. Every verified candidate is eligible for the kept slot. */
       const best = inModelOrder.find(isTheirs) ?? scored.find(isTheirs);
-      if (best) top = [...top.slice(0, 4), best];
+      /* The kept slot is the FIFTH - the last one on screen before "See
+         all" - whatever the pool's depth; the rest of the pool follows. */
+      if (best) top = [...top.slice(0, CURATION_SIZE - 1), best, ...top.slice(CURATION_SIZE)];
     }
   }
 
@@ -1417,7 +1684,26 @@ async function buildPicksAsync(req: AllyRequest, arriveAtMinutes: number): Promi
          It chose the order, so its sentence is the one shown; the fixed
          line in rules.ts answers when there is no key, or when what it
          wrote carried a figure and was dropped. */
-      whyAsked: ranked.why.get(k.result.id) ?? k.whyAsked,
+      /* The model's sentence is DISPLAYED, so it is fact-checked like the
+         reason beside it. rejectModelFacts guarded `reason` - which is
+         code-written and safe anyway - and never this, the one line on
+         the card the model actually writes (PM 2026-12-20). A figure in
+         it is a fact Ally cannot trace (constitution 1), and the fixed
+         line from rules.whyRecommended answers instead.
+
+         AN ESSENTIAL TAKES THE FIXED LINE FIRST. PM 2026-12-20: "for
+         essentials such as hospitals, pharmacy, schools, grocery store
+         ... we can provide generic reasons as they satisfy basic human
+         need. User does not need to explicitly state that he likes
+         hospitals." There is no judgement to make about a hospital - the
+         need IS the reason - so the model has nothing to add and every
+         chance to invent a preference nobody stated, which is how a
+         fairground came to be recommended "because you moved with a
+         pet". A property of the CATEGORY, so it lives in code, like the
+         list-question rule it resembles. */
+      whyAsked: k.matched.some((c) => rules.ESSENTIAL_CATEGORIES.includes(c))
+        ? (k.whyAsked ?? modelWhy(ranked.why.get(k.result.id)))
+        : (modelWhy(ranked.why.get(k.result.id)) ?? k.whyAsked),
     });
 
     /* PM 2026-12-16: a reason that fails the fact check must not kill the
@@ -1578,6 +1864,47 @@ function firstAreaId(): string {
   return areas.areasSnapshot()[0]?.id ?? "";
 }
 
+/** A stored area id, healed against the name stored beside it, and
+ *  REPAIRED on the record so it only ever has to heal once.
+ *
+ *  PM 2026-12-20: an area's id depends on which source answered that
+ *  fetch (Overpass -> area-osm-<id>, Google -> area-g-<name>), and the
+ *  mirrors fail routinely, so a stored id can stop resolving between one
+ *  render and the next. areas.ts heals an id it has SEEN this process;
+ *  this heals one it has not, which is the case after a restart.
+ *
+ *  Writing the repaired id back matters: the id is the cache key for the
+ *  home rails and the key half of every stored reference, so leaving a
+ *  dead one in place would make it heal again on every read. */
+function healArea(
+  holder: { id: string | null; name: string | null },
+  write: (id: string | null, name: string | null) => void,
+): string | null {
+  if (!holder.id) return null;
+  const found = areas.areaByIdOrName(holder.id, holder.name);
+  if (!found) return holder.id;
+  if (found.id !== holder.id || found.name !== holder.name) write(found.id, found.name);
+  return found.id;
+}
+
+/** The area the housing corner anchors on, healed. */
+export function anchorAreaId(): string | null {
+  const me = currentUser();
+  return healArea(
+    { id: me.anchorAreaId, name: me.anchorAreaName },
+    (id, name) => { me.anchorAreaId = id; me.anchorAreaName = name; },
+  );
+}
+
+/** The person's home area, healed. */
+export function homeAreaId(): string | null {
+  const me = currentUser();
+  return healArea(
+    { id: me.homeAreaId, name: me.homeAreaName },
+    (id, name) => { me.homeAreaId = id; me.homeAreaName = name; },
+  );
+}
+
 export function searchAreaId(): string {
   /* PM rule 2026-12-03 ("no test data"): no SEEDED default area. The
      fallback chain is the person's own home area first, then - only when
@@ -1593,7 +1920,13 @@ export function searchAreaId(): string {
      (PM 2026-12-14). The screen says it could not place it instead. */
   if ((me.searchOrigin === "landmark" || me.searchOrigin === "position") && !me.searchAreaId)
     return "";
-  return me.searchAreaId ?? (me.homeAreaId || firstAreaId() || "");
+  /* Healed, and repaired in place - a dead id here is the difference
+     between curation and an empty rail (PM 2026-12-20). */
+  const healed = healArea(
+    { id: me.searchAreaId, name: me.searchAreaName },
+    (id, name) => { me.searchAreaId = id; me.searchAreaName = name; },
+  );
+  return healed ?? (homeAreaId() || firstAreaId() || "");
 }
 
 /** The longest a landmark label may be. Long enough for "Yelahanka New Town
@@ -1651,9 +1984,13 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
     return;
   }
   if (!applySearchSeq(me, seq)) return;
+  forgetHeldOriginPoints();
   me.searchLandmark = t.length > 0 ? t : null;
   me.searchOrigin = t.length > 0 ? "landmark" : null;
   me.searchAreaId = areaId;
+  /* The NAME beside the id, so a dead id heals after a restart
+     (PM 2026-12-20) - see types.ts. */
+  me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   /* Constitutional audit 2026-12-16: the "where" gesture is stored in the
      database with its date-time. */
   persist.mirror(() => persist.persistSearchEvent(
@@ -1663,15 +2000,27 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
 
 /** The browser's position, resolved to an area. Clears the landmark box
  *  and leaves the dropdown unset. */
-export function setSearchFromPosition(areaId: string | null, seq?: number): void {
+/** True when the gesture was applied. A STALE one - a slow geolocation
+ *  resolving after the person already picked an area, the case the seq
+ *  guard exists for (PM report 2026-12-16) - answers false, and the caller
+ *  must then not file its coordinate as the search origin either. Without
+ *  that the guard stopped the stale gesture from stealing the ORIGIN while
+ *  letting it steal the POINT, so the next rebuild searched from a place
+ *  the person had already left. */
+export function setSearchFromPosition(areaId: string | null, seq?: number): boolean {
   const me = currentUser();
-  if (!applySearchSeq(me, seq)) return;
+  if (!applySearchSeq(me, seq)) return false;
+  forgetHeldOriginPoints();
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "position" : null;
   me.searchAreaId = areaId;
+  /* The NAME beside the id, so a dead id heals after a restart
+     (PM 2026-12-20) - see types.ts. */
+  me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   persist.mirror(() => persist.persistSearchEvent(
     me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso()));
   refreshForYou();
+  return true;
 }
 
 /** What the AREA DROPDOWN shows. Empty unless the person actually picked
@@ -1772,9 +2121,13 @@ export function setSearchArea(areaId: string | null, seq?: number): void {
      area id happens to differ. */
   const me = currentUser();
   if (!applySearchSeq(me, seq)) return;
+  forgetHeldOriginPoints();
   me.searchLandmark = null;
   me.searchOrigin = areaId ? "area" : null;
   me.searchAreaId = areaId;
+  /* The NAME beside the id, so a dead id heals after a restart
+     (PM 2026-12-20) - see types.ts. */
+  me.searchAreaName = areaId ? areas.areaById(areaId)?.name ?? null : null;
   persist.mirror(() => persist.persistSearchEvent(
     me.id, me.searchOrigin ?? "cleared", areaId, null, nowIso()));
   /* The two home lists are area-scoped, so they are rebuilt rather than
@@ -1919,7 +2272,35 @@ const HOME_LIST_IDS = ["r-foryou", "r-essentials"] as const;
     anyone can type: a caller that wrote "r-foryou" by hand would look up
     a row that cannot exist (the integration test did exactly that). */
 export function homeListId(kind: (typeof HOME_LIST_IDS)[number]): string {
-  return `${kind}:${actingUserId()}:${searchAreaId()}`;
+  return `${kind}:${searchScopeKey()}`;
+}
+
+/** WHERE this person is being curated for, as one key.
+ *
+ *  The area alone used to be enough, because a landmark only chose an area
+ *  and everything was then measured from that area's centroid. Since the
+ *  landmark's own point became the search origin (PM 2026-12-20) two
+ *  landmarks in the SAME area produce different curation, so the landmark
+ *  has to be part of the key - otherwise one landmark's cached list is
+ *  served for the other, and the last-good merge then restores those picks
+ *  over the new ones.
+ *
+ *  The landmark's WORDS, never its coordinates: this key is held in memory
+ *  and compared, and the point is never part of it. */
+export function searchScopeKey(): string {
+  const me = currentUser();
+  /* A landmark is identified by its WORDS, so re-typing the same one reuses
+     the same curation. A shared position has no words - and no two taps are
+     the same place - so it is identified by the gesture's own sequence
+     number, which every "where" already carries. The COORDINATE is never
+     part of this key: the key is held and compared, and a point may not be
+     (PRD 10.3, R-08). */
+  const where = me.searchOrigin === "landmark" && me.searchLandmark
+    ? `@${me.searchLandmark.trim().toLowerCase()}`
+    : me.searchOrigin === "position"
+      ? `#${me.searchSeq ?? 0}`
+      : "";
+  return `${actingUserId()}:${searchAreaId()}${where}`;
 }
 
 /** True for Home's own cached lists, which nobody asked for and which must
@@ -1935,6 +2316,7 @@ export function isHomeListRequest(id: string): boolean {
    the rails - "all the recommendations vanish" after a like/dislike
    (PM 2026-12-16). The old row is still dropped; this is the fallback. */
 const lastGoodHomeLists = new Map<string, Pick[]>();
+onResetStore(() => lastGoodHomeLists.clear());
 
 /** The last non-empty list a rail showed, for the page's safeRail fallback:
  *  PM 2026-12-17, constitutional - "curation must NEVER vanish on
@@ -1945,6 +2327,23 @@ export function lastGoodHomeList(kind: (typeof HOME_LIST_IDS)[number]): Pick[] {
 }
 /* Request ids whose latest build enforced area membership (members non-empty). */
 const areaFilteredRequests = new Set<string>();
+onResetStore(() => areaFilteredRequests.clear());
+
+/* The last non-empty events list per person and area - the third rail's
+   equivalent of lastGoodHomeLists. Events are time-bound, so this is a
+   fallback for an empty or failed SEARCH, never a merge: a stale event is
+   worse than a thin rail, and stillUpcoming drops anything already over. */
+const lastGoodEvents = new Map<string,
+  Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>>();
+onResetStore(() => lastGoodEvents.clear());
+
+/** What the events rail last showed this person in this area, for the page's
+ *  safeRail fallback - so a throw mid-render cannot blank it either. */
+export function lastGoodHomeEvents(): Array<
+  { title: string; startsAt: string; placeName: string; bookingUrl: string }
+> {
+  return stillUpcoming(lastGoodEvents.get(searchScopeKey()) ?? []);
+}
 
 export function refreshForYou(): void {
   for (const r of db().requests) {
@@ -1985,18 +2384,75 @@ function reviveIfEmpty(req: AllyRequest): void {
      BUT when this build enforced area membership by actually REMOVING
      candidates, or the person crossed a place out, the missing cards were
      removed by a HARD FILTER and must stay removed. */
-  if (!areaFilteredRequests.has(req.id)) {
-    const seen = new Set(req.picks.map((p) => p.placeId ?? p.id));
-    const hidden = new Set(db().hiddenPlaceIds);
-    const nos = profile().absoluteNos;
-    for (const g of good) {
-      const key = g.placeId ?? g.id;
-      if (seen.has(key)) continue;
-      if (g.placeId && hidden.has(g.placeId)) continue;
-      if (rules.stripAbsoluteNos([{ categories: g.categories, name: g.name }], nos).length === 0) continue;
-      req.picks.push(g);
-    }
-  }
+  /* PM report 2026-12-20: "the recommendation vanishes after a few rounds of
+     like/dislike/bookmark". Restoring a dropped card by PUSHING IT ONTO THE
+     END saved it from the list and lost it from the screen - Home renders
+     `basics.slice(0, 4)`, so a card that sat third came back sixth. And a
+     card the rebuild merely REORDERED below fourth was never noticed as
+     missing at all, because nothing had left the list.
+
+     So the order the person already saw is what is kept: cards they have
+     been shown hold their places, and anything new follows. A rail that
+     reshuffles every time a thumb is pressed is the bug, not the ranking. */
+  const hidden = new Set(db().hiddenPlaceIds);
+  const nos = profile().absoluteNos;
+  /* A build that actually enforced area membership, a crossed-out place and
+     an absolute no are HARD filters: hold the order, but revive nothing. */
+  const mayRevive = !areaFilteredRequests.has(req.id);
+  req.picks = mergeKeepingOrder(
+    req.picks,
+    good,
+    (p) => p.placeId ?? p.id,
+    (g) => mayRevive
+      && !(g.placeId != null && hidden.has(g.placeId))
+      && rules.stripAbsoluteNos([{ categories: g.categories, name: g.name }], nos).length > 0,
+  /* Capped at the curation's own size: a card the person was already shown
+     comes back IN PLACE OF a new one, never in addition to it. Without this
+     the rail grew with every feedback round, carrying back the very places
+     the Picks writer had judged least relevant for this person. A build that
+     legitimately returned more than the cut keeps its own length. */
+  ).slice(0, Math.max(CURATION_SIZE, req.picks.length));
+}
+
+/* A HOME RAIL BEING BUILT RIGHT NOW, by list id.
+ *
+ * PM report 2026-12-20, constitutional ("curation must NEVER vanish"): the
+ * rails went empty after a few likes, and came back the moment anything
+ * else re-rendered the page - expanding the chatbot was enough. That is
+ * the shape of a half-built cache being read, not of curation deciding
+ * there is nothing to show.
+ *
+ * Both builders pushed their request into db().requests with `picks: []`
+ * BEFORE awaiting the fetch, and both began by returning `cached.picks` if
+ * a request with that id was already there. So a second reader arriving
+ * during a build - a queued revalidation, a second tab, the chatbot toggle
+ * revalidating /home - found the half-built row and returned an EMPTY
+ * array immediately. It bypassed buildPicksAsync, reviveIfEmpty, the
+ * last-good list and the widen-and-retry: every piece of the anti-vanish
+ * machinery sits after that early return.
+ *
+ * A like makes it far more likely, because refreshForYou() drops both
+ * lists and the next render rebuilds them from live Places, Routes and
+ * Mistral calls - seconds, not milliseconds, with the window wide open
+ * the whole time.
+ *
+ * So a build is shared, not raced: whoever asks second awaits the SAME
+ * promise and gets the same finished list. */
+const buildsInFlight = new Map<string, Promise<Pick[]>>();
+onResetStore(() => buildsInFlight.clear());
+
+async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[]> {
+  /* In flight FIRST: while a build runs, a half-built request with this id
+     IS in db().requests, and reading its picks is the bug. */
+  const running = buildsInFlight.get(id);
+  if (running) return running;
+  const cached = db().requests.find((r) => r.id === id);
+  if (cached) return cached.picks;
+  const started = (async () => {
+    try { return await build(); } finally { buildsInFlight.delete(id); }
+  })();
+  buildsInFlight.set(id, started);
+  return started;
 }
 
 export async function forYou(): Promise<Pick[]> {
@@ -2009,12 +2465,15 @@ export async function forYou(): Promise<Pick[]> {
      essentials pipeline too - so this reads the list if it is there and
      shrugs if it is not. Home builds Essentials first, which is what
      makes it there. */
+  /* Only what Essentials actually SHOWS. Home renders its first four, and
+     excluding the whole list took cards off this rail to avoid duplicating
+     places the person could not see - a place sitting ninth in Essentials
+     silently thinned For You (PM report 2026-12-20). */
   const taken = (db().requests.find((r) => r.id === homeListId("r-essentials"))?.picks ?? [])
+    .slice(0, ESSENTIALS_SHOWN)
     .map((p) => p.placeId).filter(Boolean) as string[];
   const id = homeListId("r-foryou");
-  const cached = db().requests.find((r) => r.id === id);
-  if (cached) return cached.picks;
-
+  return homeRail(id, async () => {
   const req: AllyRequest = {
     id, userId: actingUserId(), kind: "places",
     /* NEUTRAL ON PURPOSE. This used to read "quiet places near me to read,
@@ -2087,13 +2546,12 @@ export async function forYou(): Promise<Pick[]> {
   }
   reviveIfEmpty(req);
   return req.picks;
+  });
 }
 
 export async function essentials(): Promise<Pick[]> {
   const id = homeListId("r-essentials");
-  const cached = db().requests.find((r) => r.id === id);
-  if (cached) return cached.picks;
-
+  return homeRail(id, async () => {
   const req: AllyRequest = {
     id, userId: actingUserId(), kind: "places",
     questionText: "the essentials near me",
@@ -2116,7 +2574,7 @@ export async function essentials(): Promise<Pick[]> {
      down - a THROW here used to 500 the whole /home render ("all the
      recommendations vanish"). Any failure falls back to the last good list. */
   try {
-    await buildPicksAsync(req, 11 * 60);
+    await buildPicksAsync(req, 11 * 60, ESSENTIALS_POOL);
     /* Constitutional audit 2026-12-16: the curation that was DISPLAYED is
        stored in the database (request + pick rows), so the trace reads
        "this was the curation shown" before any like/dislike on it. */
@@ -2135,7 +2593,7 @@ export async function essentials(): Promise<Pick[]> {
   if (req.picks.length === 0) {
     req.radiusKm = rules.PLACE_RADIUS_KM;
     try {
-      await buildPicksAsync(req, 11 * 60);
+      await buildPicksAsync(req, 11 * 60, ESSENTIALS_POOL);
     } catch (e) {
       console.warn(`home list ${req.id} widened rebuild failed -`,
         e instanceof Error ? e.message : String(e));
@@ -2144,6 +2602,7 @@ export async function essentials(): Promise<Pick[]> {
     reviveIfEmpty(req);
   }
   return req.picks;
+  });
 }
 
 export function dayCount(): number {
@@ -2214,6 +2673,64 @@ function dropItemStatusLearning(placeId: string | null): void {
     !(l.userId === uid && l.source === "feedback" && l.itemStatus && l.placeId === placeId));
 }
 
+/** One row in the feedback ledger, mirrored.
+ *
+ *  PM 2026-12-16: EVERY like, dislike and bookmark is stored in the
+ *  DATABASE, even when the pick row is already gone (a like rebuilds the
+ *  lists and renumbers the positional ids). The mirror falls back to the
+ *  pick row of the same PLACE, and if there is none, to a place-keyed
+ *  synthetic row on the person's latest request - the feedback row is never
+ *  dropped on the floor.
+ *
+ *  PM 2026-12-20: and that includes TAKING ONE BACK. `unlike`, `undislike`
+ *  and `unsave` are rows of their own, with the time of the press, so the
+ *  ledger reads as what actually happened. It is append-only: the person's
+ *  current answer on a pick is the LATEST row for it, never "the row that
+ *  is still there". Shared by all three callers so an un-press can never
+ *  again be recorded differently from a press. */
+function mirrorFeedbackRow(
+  pickId: string,
+  pk: Pick | undefined,
+  placeId: string | null,
+  action: string,
+  reason: string | null,
+  at: string,
+): void {
+  const uid = actingUserId();
+  const byPlace = placeId
+    ? db().requests.flatMap((r) => r.picks).find((p) => p.placeId === placeId)
+    : undefined;
+  const effPick = pk ?? byPlace ?? null;
+  const effId = effPick?.id ?? (placeId ? `place:${placeId}` : pickId);
+  const owning = db().requests.find((r) => r.picks.some((x) => x.id === effId))
+    ?? (effPick ? db().requests.find((r) => r.picks.some((x) => x.id === effPick.id)) : undefined)
+    ?? db().requests.find((r) => r.userId === uid);
+  if (!owning) return;
+  const pickRow = {
+    id: effId,
+    requestId: owning.id,
+    rank: effPick?.rank ?? 0,
+    name: effPick?.name ?? placeId ?? pickId,
+    reason: effPick?.reason ?? "",
+  };
+  /* requests.user_id references users(id), so the person's row goes first
+     or the whole chain (requests -> picks -> pick_feedback) 400s and the
+     like is never recorded. */
+  persist.mirror(async () => {
+    await mirrorUserRow(uid);
+    await persist.persistPickFeedback(uid, pickRow, action, reason, owning, at);
+    /* The bookmark also has a table of CURRENT state, one row per (user,
+       pick): saved_picks answers "what is bookmarked now", while the
+       ledger above keeps the history of both presses. */
+    if (action === "save") await persist.persistSavedPick(uid, pickRow, owning, at);
+    if (action === "unsave") await persist.persistUnsavedPick(uid, effId);
+    /* The note has its own column on saved_picks. It is NOT a
+       pick_feedback action - the enum has no "note" - which is why it
+       never reached the database before (PM 2026-12-20 review). */
+    if (action === "note") await persist.persistSavedPickNote(uid, effId, reason);
+  });
+}
+
 export function recordFeedback(pickId: string, action: string, reason: string | null): void {
   const pk = db().requests.flatMap((r) => r.picks).find((p) => p.id === pickId);
   /* TOGGLE-OFF (PM 2026-12-16): pressing an already-pressed thumb clears
@@ -2233,9 +2750,14 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
       db().likedSnapshots = db().likedSnapshots.filter((s) => s.placeId !== placeId);
     }
     dropItemStatusLearning(placeId);
-    /* PM 2026-12-16: every feedback is saved in the database - the toggle-
-       off deletes exactly that row there too. */
-    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "like", placeId));
+    /* PM 2026-12-16: every feedback is saved in the database - and
+       PM 2026-12-20, taking one back is a feedback of its own. This used to
+       DELETE the like row, which left no record that the person had ever
+       liked it or ever changed their mind, and after a like -> dislike ->
+       clear it left the stale `like` as the only row so the database said
+       "liked" about an item they had cleared. An `unlike` row, stamped at
+       the press, says what actually happened. */
+    mirrorFeedbackRow(pickId, pk, placeId, "unlike", null, nowIso());
     return;
   }
   if (action === "not_for_me" && isDisliked(pickId)) {
@@ -2245,7 +2767,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     db().feedback = db().feedback.filter((f) =>
       !(f.action === "not_for_me" && (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
     dropItemStatusLearning(placeId);
-    persist.mirror(() => persist.persistPickFeedbackRemoval(actingUserId(), pickId, "not_for_me", placeId));
+    mirrorFeedbackRow(pickId, pk, placeId, "undislike", null, nowIso());
     return;
   }
   /* The moment they pressed it, carried all the way to the database row
@@ -2256,54 +2778,7 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     ?? db().likedSnapshots.find((s2) => s2.pickId === pickId)?.placeId
     ?? null;
   db().feedback.unshift({ pickId, placeId: rowPlaceId, action, reason, at });
-  /* For this question, this was suggested, and this is what the person did
-     with it - the PM's ledger.
-
-     PM 2026-12-16: EVERY like, dislike and bookmark is stored in the
-     DATABASE, even when the pick row is already gone (a like rebuilds the
-     lists and renumbers the positional ids). The mirror then falls back to
-     the pick row of the same PLACE, and if there is none, to a place-keyed
-     synthetic row on the person's latest request - the feedback row is
-     never dropped on the floor. */
-  {
-    const uid = actingUserId();
-    const fbRow = db().feedback[0];
-    const byPlace = fbRow.placeId
-      ? db().requests.flatMap((r) => r.picks).find((p) => p.placeId === fbRow.placeId)
-      : undefined;
-    const effPick = pk ?? byPlace ?? null;
-    const effId = effPick?.id ?? (fbRow.placeId ? `place:${fbRow.placeId}` : pickId);
-    const owning = db().requests.find((r) => r.picks.some((x) => x.id === effId))
-      ?? (effPick ? db().requests.find((r) => r.picks.some((x) => x.id === effPick.id)) : undefined)
-      ?? db().requests.find((r) => r.userId === uid);
-    if (owning) {
-      const pickRow = {
-        id: effId,
-        requestId: owning.id,
-        rank: effPick?.rank ?? 0,
-        name: effPick?.name ?? fbRow.placeId ?? pickId,
-        reason: effPick?.reason ?? "",
-      };
-      /* requests.user_id references users(id), so the person's row goes
-         first or the whole chain (requests -> picks -> pick_feedback)
-         400s and the like is never recorded. */
-      persist.mirror(async () => {
-        await mirrorUserRow(uid);
-        await persist.persistPickFeedback(uid, pickRow, action, reason, owning, at);
-        /* The bookmark rides to its own table too, one row per (user,
-           pick): bookmarking another item never removes this one, and
-           un-saving deletes only this row (2026-12-15). The request row
-           carries the area, so the row reads "for this user, for this
-           area, this curation, bookmarked at this time". */
-        if (action === "save") {
-          await persist.persistSavedPick(uid, pickRow, owning, at);
-        }
-        if (action === "unsave") {
-          await persist.persistUnsavedPick(uid, effId);
-        }
-      });
-    }
-  }
+  mirrorFeedbackRow(pickId, pk, rowPlaceId, action, reason, at);
 
   if (action === "save") {
     if (!db().savedPickIds.includes(pickId)) db().savedPickIds.push(pickId);
@@ -2385,6 +2860,13 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
     db().feedback = db().feedback.filter((f) =>
       !(f.action === other &&
         (f.pickId === pickId || (placeId != null && f.placeId === placeId))));
+    /* IN THE DATABASE the opposite answer is NOT deleted. PM 2026-12-20:
+       "the latest action must be persisted" AND "un-like or un-dislike must
+       be persisted too" - both are true of an append-only ledger, where the
+       row just written has the later created_at and is therefore the
+       current answer. Deleting the one it replaces would throw away exactly
+       the history the ledger is for; a switch is one event, not an undo
+       followed by a press. */
     if (action === "not_for_me") {
       db().likedPickIds = db().likedPickIds.filter((x) => x !== pickId);
       if (placeId != null) {
@@ -2432,8 +2914,10 @@ export function savedPicks(): Pick[] {
 }
 
 /* The bookmark's own note ("why I saved this") and the moment it was
-   bookmarked, read from the feedback ledger - persisted to pick_feedback
-   with the request (area) and the time, like every other feedback row. */
+   bookmarked, read from the feedback ledger. The note is mirrored to
+   saved_picks.note - its own column - because "note" is not a member of
+   pick_feedback_action and never could ride the ledger (PM 2026-12-20
+   review: this comment used to claim it did). */
 export function savedPickNote(placeId: string): string | null {
   const row = db().feedback.find((f) => f.action === "note" && f.placeId === placeId);
   return row?.reason ?? null;
@@ -2483,8 +2967,42 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
       at: fb?.at ?? "", note: null,
     });
   }
+  /** HAS THIS PERSON JUST UN-BOOKMARKED IT?
+   *
+   *  PM 2026-12-21: "when user un-bookmarks an item from home screen, the
+   *  item must be removed from bookmark screen."
+   *
+   *  The database rows below were merged in UNCONDITIONALLY, and the
+   *  mirror is asynchronous and swallows its failures by design - so an
+   *  un-bookmark on Home could be overwritten by the row it had just
+   *  asked the database to delete. Reproduced: with the mirror given six
+   *  seconds the row goes; read immediately, as the screen does, it comes
+   *  back. If the delete ever fails outright it comes back for good.
+   *
+   *  The press the person made is the authority. The ledger keeps BOTH
+   *  presses with their timestamps, so the newest one decides - and a
+   *  pick this process has never seen pressed (a bookmark made on another
+   *  device, or before a restart) has no press here and keeps the
+   *  database's answer, which is what the ledger is merged with in the
+   *  first place. */
+  const unBookmarkedHere = (pickId: string): boolean => {
+    const place = pickRow(pickId)?.placeId ?? null;
+    const presses = db().feedback.filter((f) =>
+      (f.action === "save" || f.action === "unsave")
+      && (f.pickId === pickId || (place !== null && f.placeId === place)));
+    if (presses.length === 0) return false;
+    const newest = presses.reduce((a, b) => (a.at >= b.at ? a : b));
+    return newest.action === "unsave";
+  };
+
   const dbRows = await persist.fetchSavedPicksFromDb(currentUser().id);
   for (const d of dbRows) {
+    if (unBookmarkedHere(d.pickId)) {
+      /* Delete, not skip: an earlier loop may have added it from a stale
+         pick row whose `saved` flag had not been cleared. */
+      merged.delete(d.pickId);
+      continue;
+    }
     const existing = merged.get(d.pickId);
     merged.set(d.pickId, {
       pickId: d.pickId,
@@ -2517,9 +3035,97 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
 /** A typed landmark, resolved to one of the city's areas. The point the
  *  map answers with is used once, inside the client, and dropped - this
  *  returns an area, never a coordinate (PRD 10.3, R-08). */
+/* A LANDMARK'S POINT, HELD ONLY LONG ENOUGH TO SEARCH FROM.
+ *
+ *  PM 2026-12-20: curation must be built from what the API returns for the
+ *  landmark the person typed, so the fetch and the travel times are measured
+ *  from the landmark itself rather than from the centroid of whatever area
+ *  it happens to sit in.
+ *
+ *  The constitutional rule is unchanged (PRD 10.3, R-05, R-08): a typed
+ *  landmark must not become a stored position. So the point lives HERE and
+ *  nowhere else - it is never written into the user record, never onto an
+ *  AllyRequest (db().requests is serialised into the dev-state file, which
+ *  would put it on disk), never mirrored to Supabase, and never sent to the
+ *  browser. This map is module-local, bounded, and expires; nothing
+ *  serialises it. It exists only so that one /home render, which builds two
+ *  rails, does not geocode the same landmark twice on a path the PM has
+ *  already called too slow. */
+const ORIGIN_POINT_TTL_MS = 5 * 60_000;
+const ORIGIN_POINT_MAX = 200;
+const originPoints = new Map<string, { point: { lat: number; lng: number } | null; at: number }>();
+
+/** The coordinate the browser gave on a tap, held for the build that is
+ *  about to search from it - and held NOWHERE ELSE.
+ *
+ *  PM 2026-12-20: "where am I" must curate from the coordinates fetched.
+ *  Unlike a landmark, whose words are stored and whose point can therefore
+ *  be re-derived whenever a rail rebuilds, a position's coordinate is the
+ *  only input and is never written down (R-08). So it is filed here at the
+ *  moment of the tap, under the scope key that tap just created, and if it
+ *  expires before the next rebuild the origin falls back to the area's
+ *  centroid - exactly what every build did before this existed. */
+export function holdSearchOriginPoint(point: { lat: number; lng: number }): void {
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
+  evictOldestOriginPoint();
+  originPoints.set(searchScopeKey(), { point, at: Date.now() });
+}
+
+/** Every "where" gesture invalidates the last one's origin.
+ *
+ *  A held point belongs to the gesture that produced it. When the person
+ *  picks a different area, types a different landmark or taps again
+ *  somewhere else, the previous point is not just unused - it must be gone.
+ *  That matters most for a shared position, which is the person's own
+ *  location: it lives for one gesture, not for the five-minute window the
+ *  TTL would otherwise allow (PRD 10.3, R-08). The current gesture's point
+ *  is filed AFTER this runs, so clearing is always safe. */
+function forgetHeldOriginPoints(): void {
+  originPoints.clear();
+}
+
+/** How many origin points are held. Tests only - the map is private, and
+ *  "it was forgotten" is not observable any other way. */
+export function heldOriginPointCountForTests(): number {
+  return originPoints.size;
+}
+
+function evictOldestOriginPoint(): void {
+  if (originPoints.size < ORIGIN_POINT_MAX) return;
+  const oldest = [...originPoints.entries()].sort((a, b) => a[1].at - b[1].at)[0];
+  if (oldest) originPoints.delete(oldest[0]);
+}
+
+export async function searchOriginPoint(): Promise<{ lat: number; lng: number } | null> {
+  const me = currentUser();
+  /* An area pick curates the area, and has no finer origin to offer. */
+  if (me.searchOrigin !== "landmark" && me.searchOrigin !== "position") return null;
+  const key = searchScopeKey();
+  const hit = originPoints.get(key);
+  if (hit && Date.now() - hit.at < ORIGIN_POINT_TTL_MS) return hit.point;
+  /* A POSITION cannot be re-derived - the coordinate was never stored, and
+     the browser is not here to ask again. An expired hold is the centroid. */
+  if (me.searchOrigin === "position" || !me.searchLandmark) return null;
+  let point: { lat: number; lng: number } | null = null;
+  try {
+    point = (await resolveLandmark(me.searchLandmark)).point ?? null;
+  } catch {
+    /* The geocoder is not a gate: no point means the area's centroid, which
+       is exactly what every build did before this existed. */
+    point = null;
+  }
+  evictOldestOriginPoint();
+  originPoints.set(key, { point, at: Date.now() });
+  return point;
+}
+
 export async function resolveLandmark(
   text: string,
-): Promise<{ areaId: string | null; areaName: string | null; notFound: boolean; outsideCity: boolean }> {
+): Promise<{
+  areaId: string | null; areaName: string | null; notFound: boolean; outsideCity: boolean;
+  /** Transient search origin only - see searchOriginPoint above. */
+  point?: { lat: number; lng: number } | null;
+}> {
   const city = cities.cityById(areas.activeCity())?.name ?? "";
   return geocodingClient().forwardToArea(text, city);
 }
@@ -2699,17 +3305,40 @@ export async function eventsForHome(): Promise<
     ? (area ? `${me.searchLandmark}, ${area.name}` : me.searchLandmark)
     : area?.name ?? "";
   if (!where) return [];
-  const { events } = await eventsClient().search({ areaName: where, lookaheadDays: 7 });
-  /* THE THIRD RAIL IS NOT EXEMPT. PM 2026-12-14: a recommendation "can
-     be part of only 1 of these 3". An event has no place id - it is a
-     title, a date and a booking link - so the only thing it shares with
-     a pick is the VENUE's name, and that is what is matched. */
+  let events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }> = [];
+  try {
+    ({ events } = await eventsClient().search({ areaName: where, lookaheadDays: 7 }));
+  } catch (e) {
+    console.warn("events search failed, serving the last good list -",
+      e instanceof Error ? e.message : String(e));
+    events = [];
+  }
+  /* THE THIRD RAIL IS NOT EXEMPT, in either direction.
+     PM 2026-12-14: a recommendation "can be part of only 1 of these 3". An
+     event has no place id - it is a title, a date and a booking link - so
+     the only thing it shares with a pick is the VENUE's name.
+     But only a venue the person can SEE is a duplicate: Home renders the
+     first four Essentials, and matching the whole list meant an invisible
+     ninth Essential suppressed its venue's event (PM report 2026-12-20). */
   /* Read, never build - the same rule as the rail above. */
-  const shownPicks = (["r-essentials", "r-foryou"] as const).flatMap(
-    (k) => db().requests.find((r) => r.id === homeListId(k))?.picks ?? [],
-  );
-  const shown = new Set(shownPicks.map((p) => p.name.trim().toLowerCase()).filter(Boolean));
-  return events.filter((e) => !shown.has((e.placeName ?? "").trim().toLowerCase()));
+  const shownNames = [
+    ...(db().requests.find((r) => r.id === homeListId("r-essentials"))?.picks ?? [])
+      .slice(0, ESSENTIALS_SHOWN),
+    ...(db().requests.find((r) => r.id === homeListId("r-foryou"))?.picks ?? []),
+  ].map((p) => p.name);
+  const fresh = withoutShownVenues(events, shownNames);
+  /* PM 2026-12-17, constitutional: "curation must NEVER vanish". Essentials
+     and For You each keep a last good list; this rail kept nothing, so one
+     throw or one empty search - a rate-limited key, an outage - read
+     "Nothing on just yet" while something was in fact on. The fallback is
+     filtered to events that have not already happened, because a rail that
+     never empties must still never show something that is over. */
+  const key = searchScopeKey();
+  if (fresh.length === 0) return stillUpcoming(lastGoodEvents.get(key) ?? []);
+  lastGoodEvents.set(key, fresh);
+  /* Soonest first, and whatever answers what they told Ally they like ahead
+     of what does not. Relevance orders the rail; it never empties it. */
+  return rankEvents(fresh, interestTags());
 }
 
 /* -------------------------------------------------------------- matching --- */
@@ -2800,6 +3429,7 @@ function demoLocalsEnabled(): boolean {
 function setDemoLocalArea(u: User, areaId: string): void {
   const area = areas.areaById(areaId);
   u.homeAreaId = areaId;
+  u.homeAreaName = area?.name ?? null;
   if (area) u.cityId = area.cityId;
   const hs = db().helperSettings.find((h) => h.userId === u.id);
   if (hs) hs.areas = [areaId];
@@ -2840,6 +3470,7 @@ export function ensureDemoLocals(areaId: string, want = 10): void {
       email: `demo-local-${n}@demo.ally.local`,
       displayName: `${name} (demo)`,
       initials: rules.initialsFor(name),
+      homeAreaName: null, anchorAreaName: null, searchAreaName: null,
       cityId: areas.areaById(areaId)?.cityId ?? null,
       homeAreaId: null,
       anchorAreaId: null,
@@ -4725,8 +5356,10 @@ function recordProfileVersion(
 export function setHomeAreaIfUnset(areaId: string): void {
   const u = currentUser();
   if (u.homeAreaId) return;
-  if (!areas.areaById(areaId)) return;
+  const area = areas.areaById(areaId);
+  if (!area) return;
   u.homeAreaId = areaId;
+  u.homeAreaName = area.name;
 }
 
 /** Same for the office/college/hospital pin. applyOnboardingAnswers can
@@ -4738,8 +5371,10 @@ export function setHomeAreaIfUnset(areaId: string): void {
 export function setAnchorAreaIfUnset(areaId: string): void {
   const u = currentUser();
   if (u.anchorAreaId) return;
-  if (!areas.areaById(areaId)) return;
+  const area = areas.areaById(areaId);
+  if (!area) return;
   u.anchorAreaId = areaId;
+  u.anchorAreaName = area.name;
 }
 
 /** Settles WHICH CITY this person is in, before anything is measured.
@@ -4763,21 +5398,46 @@ export function setAnchorAreaIfUnset(areaId: string): void {
  *  Returns the city, or undefined when the name is one nothing can place -
  *  and then no city is set at all, rather than someone else's.
  */
-export async function establishCity(cityName: string): Promise<cities.CityInfo | undefined> {
+/** @param inState the state the person picked beside the city, when it
+ *  is known. A city NAME is not a city: there is a Basar in Arunachal
+ *  Pradesh and a Basar in Telangana, and until 2026-12-21 the first of
+ *  them won - see stateCities.baselineCoordsFor for the report. */
+export async function establishCity(
+  cityName: string, inState?: string,
+): Promise<cities.CityInfo | undefined> {
   const name = (cityName ?? "").trim();
+  const state = (inState ?? "").trim();
   if (!name) return undefined;
   let c = cities.cityByName(name);
+  /* A registry city in ANOTHER state is not this person's city. */
+  if (c && state && c.state && stateCities.stateNameKey(c.state) !== stateCities.stateNameKey(state)) c = undefined;
   if (!c) {
     /* Warm live cache first, then the bundled baseline by name (Along is in it). */
-    let live = stateCities.liveCoordsFor(name) ?? stateCities.baselineCoordsFor(name);
+    let live = stateCities.liveCoordsFor(name) ?? stateCities.baselineCoordsFor(name, state);
+    /* THEIR STATE OUTRANKS THE BASELINE'S GUESS, and outranks the
+       baseline having no row at all.
+    
+       The LGD list has Basar under Arunachal Pradesh and nothing named
+       Basar under Telangana - so preferring their state inside the
+       baseline cannot help somebody in the Telangana one, and the
+       Arunachal row won by default. Geocoding the name WITH the state
+       they picked puts it where they actually are: "Basar, Telangana"
+       resolves to 18.88, 77.95, which is where Sri Gnana Saraswathi
+       Devasthanam is (PM report 2026-12-21). A geocode that finds
+       nothing leaves the baseline's answer alone, so a typo is no worse
+       off than before. */
+    if (state && (!live || stateCities.stateNameKey(live.state) !== stateCities.stateNameKey(state))) {
+      const at = await stateCities.geocodeCity(name, state);
+      if (at) live = { name, state, lat: at.lat, lng: at.lng };
+    }
     if (live && (live.lat === null || live.lng === null)) {
       /* Google with a key, Nominatim (keyless) otherwise. */
-      const at = await stateCities.geocodeCity(live.name, live.state);
+      const at = await stateCities.geocodeCity(live.name, state || live.state);
       if (at) live = { ...live, lat: at.lat, lng: at.lng };
     }
     if (live && live.lat !== null && live.lng !== null) {
       c = cities.registerLiveCity({
-        name: live.name, state: live.state, lat: live.lat, lng: live.lng,
+        name: live.name, state: state || live.state, lat: live.lat, lng: live.lng,
       });
     }
   }
@@ -4999,7 +5659,7 @@ export function applyOnboardingAnswers(
   if (answers.home_area) {
     const name = answers.home_area.split(" | ")[0].trim();
     const area = areas.areaByName(name);
-    if (area) u.homeAreaId = area.id;
+    if (area) { u.homeAreaId = area.id; u.homeAreaName = area.name; }
   }
   /* Anchor - the office or college the move is for (PM 2026-12-08: the
      onboarding question now captures its name or address). It used to be
@@ -5014,7 +5674,7 @@ export function applyOnboardingAnswers(
     const text = answers.anchor_address.trim();
     const area = areas.areaByName(text)
       ?? areas.areasSnapshot().find((a) => text.toLowerCase().includes(a.name.toLowerCase()));
-    if (area) u.anchorAreaId = area.id;
+    if (area) { u.anchorAreaId = area.id; u.anchorAreaName = area.name; }
   }
   /* The arrival date. The question's own help line says "Ally counts your
      first 90 days from here" - but the answer was dropped on the floor, so
@@ -5148,6 +5808,8 @@ export function applyOnboardingAnswers(
     movedWith: answers.moved_with ?? null,
     stayLength: answers.stay_length ?? null,
     hasPlace: answers.has_place ? /^yes/i.test(answers.has_place) : null,
+    anchorGoesOut: answers.anchor_goes_out ?? null,
+    anchorNear: answers.anchor_nearer ?? null,
     housing: answers.housing ?? null,
     openToPeople: answers.open_to_meet ? /^yes/i.test(answers.open_to_meet) : null,
     checkinOk: answers.checkin_ok ? /^yes/i.test(answers.checkin_ok) : null,
@@ -5214,12 +5876,14 @@ export function updateProfileDetails(input: ProfileDetailsInput): void {
   if (input.homeAreaName !== undefined) {
     const area = areas.areaByName(input.homeAreaName);
     me.homeAreaId = area ? area.id : me.homeAreaId;
+    if (area) me.homeAreaName = area.name;
   }
   if (input.anchorAreaName !== undefined) {
     const area = input.anchorAreaName
       ? areas.areaByName(input.anchorAreaName)
       : undefined;
     me.anchorAreaId = area ? area.id : null;
+    me.anchorAreaName = area ? area.name : null;
   }
 
   /* The PM's rule: an update overrides the live row, and the version

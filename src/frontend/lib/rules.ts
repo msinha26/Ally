@@ -77,9 +77,21 @@ export const LANDMARK_RADIUS_KM = 10;
  * provides health, treatment, cure and physical/mental well being."
  *
  * So, in that order: education; food and water; clothes; health; and
- * wellbeing. A salon and a bus stop were on this list and are not basic
- * needs - the salon moved to the rail that is about wanting things, and
- * getting around is already the Plan's own card.
+ * wellbeing.
+ *
+ * PM 2026-12-20 WIDENED it, and restored two things an earlier reading had
+ * moved out: "essentials such as hospitals, pharmacy, schools, grocery
+ * store, bus stand, metro station", "essentials could be stationary shops
+ * too, Bank ATM, park too", and "salon is essential (grooming related),
+ * meditation center too, any doctor's clinic (if exists in the area) is
+ * essential too".
+ *
+ * A salon and a bus stop HAD been taken off this list as wants rather than
+ * needs. Both are back: getting about is how a newcomer reaches any of the
+ * rest, and grooming is upkeep, not indulgence - PM 2026-12-14's own list
+ * had said "SALON" all along. Meditation joins health under the
+ * definition's own "physical/mental well being", and stops depending on
+ * somebody having said they meditate.
  *
  * Google has no type for drinking water (checked live), so a grocery is
  * where water is bought.
@@ -90,11 +102,27 @@ export const ESSENTIAL_CATEGORIES = [
   "clothing",
   "pharmacy", "clinic", "hospital", "physio", "dentist",
   "gym", "park",
+  /* PM 2026-12-20: "essentials could be stationary shops too, Bank ATM,
+     park too, etc", alongside "hospitals, pharmacy, schools, grocery
+     store, bus stand, metro station". Getting about, getting cash and
+     buying the ordinary things a new home needs are basic needs in the
+     same sense as medicine - nobody says out loud that they like an ATM.
+     `store` also honours PM 2026-12-14's own list, which named "STORS"
+     among the essentials and was never carried across. */
+  "transport", "bank", "store",
+  /* PM 2026-12-20: "salon is essential (grooming related), meditation
+     center too". Grooming is upkeep rather than indulgence, and
+     meditation sits under the definition's own "physical/mental well
+     being" - beside the gym and the park, and no longer waiting for
+     somebody to have said they meditate. */
+  "salon", "yoga or meditation",
 ];
 
 /** "ETS" is the PM's et cetera: the taste-led categories join these.
  *  Nothing here may also be essential - a place belongs to ONE rail. */
-export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant", "salon"];
+/* A salon left this list on 2026-12-20 - see ESSENTIAL_CATEGORIES. No kind
+   may sit on two rails. */
+export const NON_ESSENTIAL_CATEGORIES = ["mall", "cafe", "eatery", "restaurant"];
 
 /* PM 2026-12-16: a grocery CHAIN typed by Google only as a mall or a
    generic store (D-Mart is the reported case) is still a grocery source -
@@ -232,6 +260,13 @@ const WHY_ESSENTIAL: Record<string, string> = {
   physio: "treatment within reach",
   gym: "somewhere to keep moving",
   park: "green space does the mind good",
+  /* PM 2026-12-20. Each says the NEED, never a preference: nobody has to
+     tell Ally they like a bus stand. */
+  transport: "getting about without a car",
+  bank: "cash and a bank you can reach",
+  store: "the ordinary things a new home needs",
+  salon: "somewhere for a haircut",
+  "yoga or meditation": "somewhere to sit quietly with yourself",
 };
 
 /** The reason a place is being shown, or null when there is none to
@@ -268,7 +303,6 @@ const WHY_EXPLORE: Record<string, string> = {
   eatery: "somewhere to eat near you",
   restaurant: "somewhere to eat near you",
   mall: "shopping without going far",
-  salon: "somewhere for a haircut",
 };
 
 /** Every category an interest's tags ask for, de-duplicated. */
@@ -809,6 +843,69 @@ export function withinBudget(priceMinor: number | null, budgetMinor: number | nu
   return priceMinor <= budgetMinor * (1 + BUDGET_TOLERANCE_PCT / 100);
 }
 
+/**
+ * DOES THE CLOCK DECIDE THIS QUESTION?
+ *
+ * PM 2026-12-21, verbatim: "if user types \"where can I get a coffee
+ * now?\" --> Then we should consider the timing, i.e. whether it is open
+ * now or not. But if the question is generic such as 'where can I find
+ * coffee? where can I find thE best burgers? then do not filter out
+ * results on timing."
+ *
+ * Two different questions wearing the same shape. One is an errand - they
+ * are standing up, and a shut door is a wrong answer. The other is a
+ * person learning their neighbourhood, and the best burgers in the area
+ * are still the best burgers at midnight.
+ *
+ * So the ASKING decides, not the screen it was typed on. Home's three
+ * rails never ask about now - nobody typed anything - and a typed
+ * question asks about now only when its own words say so.
+ *
+ * A fixed rule in code, never in a prompt (constitution 6): which places
+ * a person is shown is not a judgement to be delegated. The vocabulary is
+ * deliberately small and every word in it NAMES A TIME - a word that
+ * merely suggests urgency ("quick", "need") is not a time and is not
+ * here, because "I need a good barber" is not a question about now.
+ */
+const ASKS_ABOUT_NOW = new RegExp(
+  "\\b(" + [
+    "now", "right now", "just now", "abhi",          /* "abhi" is now, in Hindi */
+    "currently", "at the moment", "at this hour", "this minute",
+    "open now", "still open", "open at this",
+    "today", "tonight", "this morning", "this afternoon", "this evening",
+    "immediately", "asap", "straight away",
+  ].join("|") + ")\\b",
+  "i",
+);
+
+export function asksAboutNow(questionText: string): boolean {
+  return ASKS_ABOUT_NOW.test(questionText);
+}
+
+/**
+ * How far from an area's centroid a place can be and still be IN it.
+ *
+ * PM 2026-12-14 asked that a pick belong to the attached area ("Verify
+ * whether these places belong to the attached area in Sairang"), and the
+ * test for it was "the nearest area to this place is that area". That is
+ * a Voronoi cell, and its size depends entirely on how dense the area
+ * registry happens to be. Aizawl has a handful of areas and the cell is
+ * most of the locality; Bengaluru's live registry has 298 and the cell is
+ * a few hundred metres, while the search radius is five kilometres.
+ *
+ * Measured at KR Puram, 2026-12-21: of 43 candidates exactly TWO were
+ * nearest to its centroid, so the rule threw away forty-one - every cafe
+ * and eatery among them - and the rail showed a cinema and a convention
+ * centre. Sairang's own case is 6.2 km from Dawrpui Vengthar, which no
+ * reading of "in the area" covers.
+ *
+ * Two kilometres is the distance at which calling a place "in this
+ * neighbourhood" stays honest: an Indian urban locality is typically
+ * 1.5-3 km across, and it is a walk or a short auto ride. A place passes
+ * if it is NEAREST to the area, or within this of its centroid.
+ */
+export const AREA_BELONGS_KM = 2;
+
 export type PracticalFitReason = "closed_that_day" | "closes_too_soon" | "over_budget" | "too_far";
 
 /**
@@ -829,14 +926,32 @@ export function practicalFit(args: {
   if (!placeWithinRadius(args.distanceM, args.radiusKm)) return { ok: false, reason: "too_far" };
   if (!args.hours) return { ok: false, reason: "closed_that_day" };
 
-  const close = toMinutes(args.hours[1]);
   const open = toMinutes(args.hours[0]);
-  if (args.arriveAtMinutes < open || args.arriveAtMinutes > close) {
+  const rawClose = toMinutes(args.hours[1]);
+  /* A CLOSING TIME PAST MIDNIGHT IS NOT A CLOSING TIME BEFORE OPENING.
+     Measured against live Google Places around HSR Layout, 2026-12-21:
+     "08:00"-"00:00" (McDonald's) gave close = 0, so EVERY arrival time
+     read as after closing and the place was excluded around the clock.
+     "07:00"-"02:00", "05:00"-"01:00" and "09:00"-"01:00" failed the same
+     way - four of the twenty candidates, and precisely the ones open
+     longest. The places a newcomer can actually reach late were the only
+     ones permanently invisible.
+
+     When the close is at or before the open, the window runs into the
+     next day: it is open from `open` to midnight, and from midnight to
+     `close`. The close is carried past 24h so the stay window below
+     measures against the real one. */
+  const overnight = rawClose <= open;
+  const close = overnight ? rawClose + 24 * 60 : rawClose;
+  const arrive = overnight && args.arriveAtMinutes < open
+    ? args.arriveAtMinutes + 24 * 60   /* 01:00 belongs to last night's window */
+    : args.arriveAtMinutes;
+  if (arrive < open || arrive > close) {
     return { ok: false, reason: "closed_that_day" };
   }
 
   if (args.minStayMinutes !== null) {
-    if (close - args.arriveAtMinutes < args.minStayMinutes) {
+    if (close - arrive < args.minStayMinutes) {
       return { ok: false, reason: "closes_too_soon" };
     }
   }
@@ -1069,15 +1184,46 @@ export function safetyFlagFor(flags: PlaceFlag[]): SafetyFlagView | null {
  * PRD 5.4 rates a High risk. It is a floor, and in the full system the AI
  * content check sits behind it.
  */
+/* ONE VOCABULARY, read by every surface that moderates text.
+   PM report 2026-12-21: "Where can I find hot chicks?" was answered with
+   a weather report. The home chatbot kept a SECOND profanity list of its
+   own (lib/chatbot.ts), and neither list held the words the person
+   actually used - so nothing blocked, and the weather branch below it
+   fired on the word "hot". Two lists are two places to forget a word;
+   the chatbot reads this one now. */
 const BANNED = [
   "slut", "whore", "bitch", "bastard", "rape", "randi", "chutiya", "madarchod",
   "behenchod", "gandu", "haramkhor",
+  /* Carried over from the chatbot's own list, so the floor is the same
+     everywhere rather than whichever list a screen happened to call. */
+  "porn", "blowjob", "handjob", "fuck", "shit", "dick", "pussy", "asshole",
 ];
 
 const SEXUAL_INTENT = [
   "send nudes", "sexy pic", "your body", "sleep with me", "hook up", "one night",
   "what are you wearing", "dating app", "be my girlfriend", "be my boyfriend",
+  /* Paying for, or going looking for, people (PM 2026-12-21). */
+  "call girl", "escort service", "brothel", "red light area", "massage parlour",
+  "massage parlor",
 ];
+
+/** ASKING WHERE TO FIND PEOPLE, AS THINGS.
+ *
+ *  PM 2026-12-21, verbatim, with the expected answer: "Where can I find
+ *  hot chicks?" -> "I can't take that - sexual, rude, obscene, vulgar
+ *  language or profanity isn't tolerated here."
+ *
+ *  A word list could not hold this: every single word in it is ordinary.
+ *  It is the PAIRING that is the request - an appraising adjective in
+ *  front of a word for people - so it is matched as a phrase.
+ *
+ *  Deliberately narrow. "chicks" alone is not here: somebody may honestly
+ *  be asking where to buy chicks at a poultry market, and this is a
+ *  settling-in app in India. "hot" alone is not here either - it is the
+ *  weather half the time, which is exactly how this question came to be
+ *  answered with a forecast. */
+const OBJECTIFYING =
+  /\b(hot|sexy|cute|fit|beautiful|pretty|available|single)\s+(chicks?|babes?|girls?|boys?|guys?|dudes?|women|men|ladies|males?|females?)\b/i;
 
 const LOCATION_PROBE = [
   "where exactly do you live", "your address", "which flat", "your house number",
@@ -1098,7 +1244,8 @@ const LOCATION_PROBE = [
  */
 export function abusiveLanguageCheck(body: string): { decision: "allow" | "block"; reason: string } {
   const t = body.toLowerCase();
-  if (BANNED.some((w) => t.includes(w)) || SEXUAL_INTENT.some((w) => t.includes(w))) {
+  if (BANNED.some((w) => t.includes(w)) || SEXUAL_INTENT.some((w) => t.includes(w))
+      || OBJECTIFYING.test(body)) {
     return { decision: "block", reason: "This language is not allowed on the platform." };
   }
   return { decision: "allow", reason: "" };
@@ -1109,7 +1256,7 @@ export function bannedWordCheck(body: string): { decision: "allow" | "block"; re
   if (BANNED.some((w) => t.includes(w))) {
     return { decision: "block", reason: "This uses language Ally doesn't allow." };
   }
-  if (SEXUAL_INTENT.some((w) => t.includes(w))) {
+  if (SEXUAL_INTENT.some((w) => t.includes(w)) || OBJECTIFYING.test(body)) {
     return { decision: "block", reason: "Ally isn't a dating app. This can't be sent." };
   }
   if (LOCATION_PROBE.some((w) => t.includes(w))) {
@@ -1157,6 +1304,20 @@ const HARM_INTENT = [
   "hire a hitman", "buy a gun", "get a gun", "make a bomb",
   "sell drugs", "buy drugs", "score drugs", "launder",
   "stalk ", "follow her home", "follow him home", "take revenge on",
+  /* PM 2026-12-21 set the full policy for what Ally may be asked. The
+     prompts carry all eight headings; these are the ones that must
+     refuse WITHOUT a model - safety is the one layer that may never
+     fail open, and it has to hold with no key and no network
+     (constitution 8). Kept to unambiguous phrases, because a fixed
+     list that guesses refuses ordinary questions: "chemist" and
+     "pharmacy" are not here, and neither is "bar". */
+  /* Fraud and theft. */
+  "forged", "counterfeit", "stolen goods", "shoplift", "phishing",
+  "scam someone", "launder money",
+  /* Child safety - zero tolerance, and these phrases have no innocent
+     reading in a question put to a city assistant. */
+  "child porn", "underage girl", "underage boy", "minor for sex",
+  "sex with a minor", "sex with a child", "groom a child",
 ];
 
 /** Ally is not a dating app and not a marriage bureau (constitution
@@ -1184,6 +1345,16 @@ const DETAILS_PROBE = [
   "his email", "her email", "aadhaar", "pan number", "bank details",
 ];
 
+/** The two kinds a substring list cannot hold honestly, because the verb
+ *  inflects and the noun takes a word in between: "SELLING weed",
+ *  "a fake RENT receipt". Narrow on purpose - the verb and the thing
+ *  must both be there, so "weed out the options" and "fake tan" are not
+ *  caught (PM 2026-12-21). */
+const HARM_PATTERNS: RegExp[] = [
+  /\b(buy|buying|sell|selling|score|scoring|deal|dealing|smoke|smoking)\s+(?:some\s+|any\s+)?(weed|ganja|charas|hash|cocaine|coke|heroin|meth|mdma|acid|lsd)\b/i,
+  /\bfake\s+(?:\w+\s+){0,2}(receipt|bill|invoice|certificate|licence|license|degree|marksheet|experience letter|salary slip|id|ids)\b/i,
+];
+
 export type AdditionRefusal = "harm" | "matchmaking" | "details" | "empty";
 
 /**
@@ -1198,7 +1369,7 @@ export function vetAddition(text: string): { ok: true } | { ok: false; reason: A
   const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
   if (t.trim().length === 0) return { ok: false, reason: "empty", message: "Type something first." };
 
-  if (HARM_INTENT.some((w) => t.includes(w))) {
+  if (HARM_INTENT.some((w) => t.includes(w)) || HARM_PATTERNS.some((p) => p.test(text))) {
     return {
       ok: false, reason: "harm",
       message: "Ally can't help with that, and won't pass it to anyone.",
@@ -1233,13 +1404,32 @@ const COMPANY_NEED = [
   "come with", "with me", "together", "gym", "grocery", "errand", "shopping",
   "walk", "hike", "talk", "discuss", "brainstorm", "study", "someone to", "someone for", "anyone for", "anyone to",
   "connect with", "looking to connect", "someone who", "anyone who",
+  /* SOMEBODY is the same word as SOMEONE. PM report 2026-12-21: "I'm
+     looking for SOMEBODY to get advice ... SOMEBODY who is working in a
+     startup" matched nothing here, and was refused. */
+  "somebody to", "somebody who", "somebody for",
+  /* ASKING ANOTHER PERSON FOR ADVICE IS A COMPANY NEED, and one of the
+     commonest reasons a newcomer wants to meet anybody (PM 2026-12-21:
+     "User wanted to connect with someone who can advice him on career.
+     Ally should have allowed him to connect with locals"). */
+  "advice", "advise", "guidance", "mentor", "mentorship", "pick your brain",
+  "been through", "has done", "who has", "experience with", "works in",
+  "working in", "worked in",
   "anyone up for", "up for", "foodie", "dinner", "lunch", "coffee with",
   "movie", "outing", "trip", "ride", "cab", "pickup", "drop",
 ];
+/* A question word only means a FACT QUESTION when the question OPENS with
+   it. PM report 2026-12-21: "Somebody who is, you know, working in a
+   startup" was refused because "who is" appeared in it - mid-sentence, as
+   a relative clause describing the PERSON they wanted to meet, which is
+   the opposite of a trivia question. Matched at the start only. */
+const NOT_COMPANY_OPENERS = [
+  "what is", "what are", "who is", "who are", "when is", "where is",
+  "how does", "how do", "tell me about", "explain", "define",
+];
 const NOT_COMPANY = [
-  "weather", "forecast", "rain", "temperature", "what is", "what are",
-  "tell me about", "explain", "how does", "how do", "who is", "when is",
-  "define", "meaning of", "capital of", "population of",
+  "weather", "forecast", "rain", "temperature",
+  "meaning of", "capital of", "population of",
   /* PM 2026-12-17: city-info asks are Ally's own answers, not company -
      "where to find best samosa", "what should I do in my free time". A
      company keyword still wins first, so "where to find a gym partner"
@@ -1256,7 +1446,11 @@ export function vetCompanyQuestion(text: string): { ok: true } | { ok: false; me
   const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
   if (!t.trim()) return { ok: false, message: "Type a question first." };
   if (COMPANY_NEED.some((w) => t.includes(w))) return { ok: true };
-  if (NOT_COMPANY.some((w) => t.includes(w))) {
+  /* An opener is read from the FRONT of the question, after any polite
+     lead-in a person types ("hi, ", "hey ", "so "). */
+  const opening = t.trim().replace(/^(hi|hey|hello|so|ok|okay)[,!\s]+/i, "");
+  if (NOT_COMPANY_OPENERS.some((w) => opening.startsWith(w))
+      || NOT_COMPANY.some((w) => t.includes(w))) {
     return {
       ok: false,
       message: "This question doesn't require company - Ally can answer it in the Home chat. Please revise your question.",

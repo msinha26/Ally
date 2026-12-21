@@ -70,7 +70,11 @@ describe("the guided screen's own text", () => {
   });
 
   test("completeness is read from the stored answer, not the cleared draft", () => {
-    assert.ok(PAGE.includes('(draft || answers[q.key] || "").split("\\n")'),
+    /* The splitting moved into onboarding.guidedAnsweredCount on
+       2026-12-21 - it has to count a SPOKEN answer, which lands on a row
+       of its own - but what it is READ FROM is the point of this pin and
+       is unchanged: the draft while editing, the stored answer after. */
+    assert.ok(PAGE.includes('guidedAnsweredCount(draft || answers[q.key] || "")'),
       "coming back to a finished answer must not disable Next");
   });
 

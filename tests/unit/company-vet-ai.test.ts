@@ -10,9 +10,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { vetCompanyWithAI, setCompanyVetFetcherForTests } from "../../src/frontend/lib/companyVet.ts";
+import { COMPANY_NEED_PROMPT } from "../../src/frontend/lib/prompts/compose.ts";
 
 const SRC = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/companyVet.ts"), "utf8");
-const PROMPT = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/company-need.v1.md"), "utf8");
+/* The LIVE prompt, followed through the pointer rather than named here, so
+   a version bump is one edit (2026-12-20: the file was hard-coded in two
+   places and v1.md's own header already read "company-need.v2"). */
+const PROMPT = readFileSync(
+  join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", COMPANY_NEED_PROMPT), "utf8");
 const ACTIONS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/actions.ts"), "utf8");
 
 function aiSaying(payload: unknown) {
@@ -40,15 +45,38 @@ describe("the AI company-need layer", () => {
        prompt must load cwd-relative like prompts/compose.ts does. */
     const codeOnly = SRC.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!codeOnly.includes("import.meta.dirname"), "no import.meta.dirname in code (crashes the Next bundle)");
-    assert.match(SRC, /composeSystemPrompt\("company-need\.v1\.md"\)/);
+    assert.match(SRC, /composeSystemPrompt\(COMPANY_NEED_PROMPT\)/);
     assert.match(PROMPT, /\{\{_guardrails\.md\}\}/, "the raw prompt composes the shared guardrails");
   });
 
-  test("the action runs the AI vet after the keyword vet", () => {
-    assert.match(ACTIONS, /rules\.vetCompanyQuestion\(questionText\)/);
+  test("THE AI READS IT FIRST; the keyword rule answers only when it cannot", () => {
+    /* INVERTED 2026-12-21. PM: "Ensure that AI reads what the user has
+       written in the 'Find Company' textbox to evaluate whether the user
+       needs company to talk about something relevant or he needs company
+       to go out for valid errands etc."
+
+       The keyword rule used to refuse before the model was ever asked,
+       and a substring cannot tell those two apart from a trivia
+       question - which is how "Somebody who is, you know, working in a
+       startup" was refused for containing "who is". */
     assert.match(ACTIONS, /companyVetAI\.vetCompanyWithAI\(questionText\)/);
-    assert.ok(ACTIONS.indexOf("vetCompanyQuestion(questionText)") < ACTIONS.indexOf("vetCompanyWithAI(questionText)"),
-      "keyword layer first, AI layer second");
+    assert.match(ACTIONS, /rules\.vetCompanyQuestion\(questionText\)/);
+    assert.ok(ACTIONS.indexOf("vetCompanyWithAI(questionText)") < ACTIONS.indexOf("vetCompanyQuestion(questionText)"),
+      "the reader reads first; the keyword rule is the offline fallback");
+    assert.match(ACTIONS, /if \(!aiVet\.read\) \{\s*\n\s*const companyVet = rules\.vetCompanyQuestion\(questionText\);/,
+      "the keyword verdict is consulted ONLY when the model could not be asked");
+  });
+
+  test("but SAFETY is still decided in code, above both of them", () => {
+    /* It may never fail open: no key, no network, still refused
+       (constitution 8 - safety first). */
+    assert.ok(ACTIONS.indexOf("rules.vetAddition(questionText)") < ACTIONS.indexOf("vetCompanyWithAI(questionText)"));
+  });
+
+  test("a model that cannot be asked says so, rather than silently allowing", () => {
+    assert.match(SRC, /if \(!apiKey \|\| !text\.trim\(\)\) return \{ ok: true, read: false \};/);
+    assert.match(SRC, /\} catch \{\s*\n\s*return \{ ok: true, read: false \};/);
+    assert.match(SRC, /return \{ ok: true, read: true, kind \};/);
   });
 
   test("AI refusal (not-company) is honoured with the revise message", async () => {

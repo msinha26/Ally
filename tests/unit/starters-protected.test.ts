@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { check, parse } from "../../src/frontend/scripts/jsx-check.ts";
+import { keepsStarters } from "../../src/frontend/lib/guided-caret.ts";
 
 /* PM 2026-12-14, verbatim: "ENSURE THAT USER CANT DELETE / EDIT ANY OF
    THE SENTENCE STARTERS GIVEN MY SYSTEM. HE CAN ONLY DELETE OR EDIT TEXT
@@ -18,12 +19,11 @@ const PAGE = readFileSync(
   join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8",
 );
 
-/** The screen's rule: every revealed line still starts with its starter. */
-const keepsStarters = (next: string, want: string[]) => {
-  const lines = next.split("\n");
-  if (lines.length < want.length) return false;
-  return want.every((pre, i) => lines[i]!.startsWith(pre));
-};
+/* The screen's own rule, imported rather than reimplemented. The local copy
+   here had drifted: it still matched starters by LINE INDEX, which the screen
+   stopped doing on 2026-12-18 when a spoken transcript and the blank line
+   between sentence blocks began shifting those indices. A test that pins a
+   rule must run the code that enforces it. */
 
 const WANT = [
   "1. I moved or will move to Mamit because ...",
@@ -59,9 +59,17 @@ test("the screen refuses the edit AND puts the textarea back", () => {
   /* A controlled textarea that simply does not call setDraft keeps the
      rejected edit in the DOM - React re-renders nothing when state does
      not change - so the node has to be restored by hand. */
-  assert.match(PAGE, /if \(guided && !typing\.current && !keepsStarters\(next\)\) \{/);
+  assert.match(PAGE, /if \(guided && !typing\.current && !starterKept\(next\)\) \{/);
   assert.match(PAGE, /el\.value = current;/);
-  assert.match(PAGE, /el\.setSelectionRange\(want, want\)/);
+  /* And the PERSON is put back too. A refused edit changed nothing, so the
+     caret - and any selection they had - returns to where it was, clamped
+     only if it sat inside a starter. Until 2026-12-20 the caret was
+     recomputed from el.selectionStart, an offset into the string being
+     thrown away, and every refusal collapsed the selection. */
+  assert.match(PAGE, /el\.setSelectionRange\(backStart, backEnd\)/);
+  assert.match(PAGE, /const was = caretBefore\.current/);
+  assert.ok(PAGE.includes('el.addEventListener("beforeinput", snap)'),
+    "the pre-edit caret must be captured before the DOM changes under it");
   /* A refused keystroke is not a typed character, so it must not restart
      the idle timer that reveals the next sentence. */
   const handler = /onChange=\{\(e\) => \{[\s\S]*?\n                  \}\}/.exec(PAGE)![0];

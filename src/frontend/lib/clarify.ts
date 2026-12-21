@@ -286,6 +286,20 @@ const EATING_ALLOWED = [
 /** The whole-person labels a model may name, exactly as the questions
     store them. Anything else is dropped, never "corrected" into a near
     match. */
+/** The anchor_goes_out chips that mean there is no single place to travel
+ *  to. onboarding.noFixedPlace is the reader; this is the pin-side guard,
+ *  and it holds only the NEUTRAL wordings, which are the ones the schema
+ *  offers. "No fixed place I travel to" is the freelancer's case (PM
+ *  2026-12-20: "frelancer may r may not work from office") and removes the
+ *  address question just as working from home does, so it is grounded the
+ *  same way. */
+const NO_PLACE_PINS: ReadonlySet<string> = new Set([
+  "I work or study from home", "No fixed place I travel to",
+  /* "I am looking to find a job here" (PM 2026-12-21). It removes the
+     address question like the others, so it is grounded like the others. */
+  "I don't have one here yet",
+]);
+
 const MARITAL_ALLOWED = chipsOf("marital_status");
 /* Every chip the gender screen offers. It held three of the four until
    2026-12-10, so "Other" was dropped on arrival and never preselected. */
@@ -516,6 +530,22 @@ export function sanitizeExtracted(
     const addr = clean(r.anchor_address, 200);
     if (addr) out.anchor_address = addr;
   }
+  /* WHETHER THEY GO OUT TO IT AT ALL (PM 2026-12-20). "I am doing home
+     schooling" said it in Tell Me About Yourself and the next screen
+     still demanded a college address in Mahe.
+
+     GROUNDED, the same discipline occupation uses and for the same
+     reason: a from-home pin REMOVES a mandatory question, so the model
+     must cite the words and the quote must appear in the answer. An
+     inferred "works from home" would quietly drop the office address
+     off a commuter's profile. A goes-out pin needs no quote - it leaves
+     the flow exactly as it was. */
+  if (!answers.anchor_goes_out) {
+    const chip = asChip(r.anchor_goes_out, chipsOf("anchor_goes_out"));
+    const fromHome = chip !== null && NO_PLACE_PINS.has(chip);
+    if (chip && (!fromHome || answerText.trim() === "" || quoted(r.anchor_goes_out_grounds, answerText)))
+      out.anchor_goes_out = chip;
+  }
   if (!answers.spend_max) {
     const digits = (typeof r.spend_max === "string" ? r.spend_max : "").replace(/[^0-9]/g, "");
     if (digits) out.spend_max = digits;
@@ -662,8 +692,16 @@ export function sanitizeExtracted(
  *  here. It is a property of the QUESTION, exactly like the mandatory check
  *  on the line above it, and it belongs in the same place. */
 export const LIST_QUESTIONS: readonly string[] = [
-  "food_veg", "looking_for", "languages", "meeting_people", "absolute_nos",
+  "food_veg", "food_drink", "looking_for", "languages", "meeting_people", "absolute_nos",
 ];
+/* PM 2026-12-20 adds food_drink, and names drinks in the rule itself:
+   "FOOD, DRINKS, OR LANGUAGE ETC WHERE USER CAN HAVE MULTIPLE ANSWERS AND
+   HE MAY HAVE JUST ANSWERED IN FEW WORDS IN TELL ME ABOUT YOURSELF."
+   "To drink, I'm more of a chai person" is ONE drink, offered in one
+   sentence of a seventeen-sentence round - the same shape as the biryani
+   rule it sits beside. food_veg and languages were protected and this was
+   not, so a brief mention skipped the drinks screen outright and there was
+   nothing left for the pre-selection to show. */
 
 /* The one documented case where the FIELD and the QUESTION have different
    names: the occupation question stores its detail in `profession`. The
@@ -749,9 +787,13 @@ const INTEREST_TAGS = [
 const MOVED_REASON_CODE: Record<string, string> = {
   job: "job", transfer: "transfer", study: "study",
   staycation: "staycation", homemaker: "homemaker", other: "other",
-  freelance: "freelance", medical: "medical",
+  freelance: "freelance", medical: "medical", job_search: "job_search",
   "I moved for a job": "job",
   "I moved for a job, or my office moved me here": "job",
+  /* PM 2026-12-21: moving TO LOOK for work is not moving for a job.
+     There is no office to ask about, which is the whole difference. */
+  "I moved to look for work": "job_search",
+  "I moved to look for work or start something of my own": "job_search",
   "I'm freelancing or between jobs right now": "freelance",
   "I moved for medical treatment, mine or someone else's": "medical",
   "I moved for my spouse's job": "transfer",

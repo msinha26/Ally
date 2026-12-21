@@ -130,9 +130,13 @@ function pointOf(body: unknown): { lat: number; lng: number } | null {
 
 function forwardWithoutKey(text: string) {
   const hit = byName(text);
+  /* Matched by NAME, so the only point here is the area's own centroid -
+     which is what the caller already falls back to. Saying `point: null` is
+     the honest answer; passing the centroid off as a landmark's position
+     would be a finer claim than this path can make. */
   return hit
-    ? { areaId: hit.areaId, areaName: hit.areaName, notFound: false, outsideCity: false }
-    : { areaId: null, areaName: null, notFound: true, outsideCity: false };
+    ? { areaId: hit.areaId, areaName: hit.areaName, notFound: false, outsideCity: false, point: null }
+    : { areaId: null, areaName: null, notFound: true, outsideCity: false, point: null };
 }
 
 /* Keyless geocoding of a landmark via Nominatim, tried with the city and
@@ -150,7 +154,12 @@ async function forwardViaNominatim(text: string, cityName?: string) {
     const point = await nominatimSearchFirst(q);
     if (point) {
       const r = resolve(point);
-      return { areaId: r.areaId, areaName: r.areaName, notFound: !r.areaId, outsideCity: r.outsideCity };
+      return {
+        areaId: r.areaId, areaName: r.areaName,
+        notFound: !r.areaId, outsideCity: r.outsideCity,
+        /* The landmark's own position, for the search origin only. */
+        point,
+      };
     }
   }
   return { areaId: null, areaName: null, notFound: true, outsideCity: false };
@@ -214,14 +223,25 @@ function live(key: string): GeocodingClient {
       /* Google's own named area first, when Ally covers it. */
       const name = matchAreaName(body);
       const a = name ? areas.areaByName(name) : undefined;
-      if (a) return { areaId: a.id, areaName: a.name, notFound: false, outsideCity: false };
+      /* Even when Google named an area Ally covers, the response still
+         carries where the LANDMARK is - and that is the search origin. */
+      if (a) {
+        return {
+          areaId: a.id, areaName: a.name, notFound: false, outsideCity: false,
+          point: pointOf(body),
+        };
+      }
 
       /* Otherwise the point, used once to find the nearest area Ally
          covers, and then dropped - it is never returned or stored. */
       const point = pointOf(body);
       if (!point) return forwardViaNominatim(text, cityName);
       const r = resolve(point);
-      return { areaId: r.areaId, areaName: r.areaName, notFound: false, outsideCity: r.outsideCity };
+      return {
+        areaId: r.areaId, areaName: r.areaName,
+        notFound: false, outsideCity: r.outsideCity,
+        point,
+      };
     },
   };
 }

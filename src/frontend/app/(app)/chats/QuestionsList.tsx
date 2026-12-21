@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { VerifyBadge } from "@/components/VerifyBadge";
 import { stamp, relative } from "@/lib/when";
@@ -24,7 +24,11 @@ function ResponseVote({
   threadId: string;
   initial: "like" | "dislike" | null;
 }) {
+  /* Optimistic, then corrected by the server's own verdict - the pair the
+     card thumbs use (Trust.tsx, PM 2026-12-16). This component had only the
+     first half, so a vote that did not land stayed lit (PM 2026-12-20). */
   const [vote, setVote] = useState<"like" | "dislike" | null>(initial);
+  useEffect(() => { setVote(initial); }, [initial]);
   const baseBtn = {
     font: "inherit" as const, minHeight: 24, minWidth: 28, padding: "2px 0",
     display: "inline-flex" as const, alignItems: "center", justifyContent: "center",

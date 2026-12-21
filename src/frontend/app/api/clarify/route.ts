@@ -27,7 +27,7 @@
 
 import { requireUser } from "@/lib/session";
 import {
-  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, chipsOf,
+  EATING_PREFERENCES, LANGUAGES, PERSONALITY_TYPES, QUESTIONS, aboutYouChipsInOrder, chipsOf,
   type Answers,
 } from "@/lib/onboarding";
 import { composeSystemPrompt } from "@/lib/prompts/compose";
@@ -174,12 +174,24 @@ function extractionSchema(areaNames: string[]) {
             + "anything in the answer - what they are passionate about, their weekends, "
             + "a free evening, what they drink. 'art' painting, sketching, drawing; "
             + "'crafts' stitching, knitting, pottery; 'dance'; 'music' singing or playing; "
-            + "'films'; 'reading' books; 'yoga_meditation' yoga, meditation, 'spiritual'; "
+            + "'films'; 'reading' books; 'yoga_meditation' they PRACTISE yoga or meditate; "
             + "'faith' they say they are religious or name their religion; 'fitness' gym or "
             + "working out; 'swimming'; 'outdoors' walking, trekking, nature; 'sports' any "
             + "sport they play or follow; 'coffee_tea' coffee, chai, green tea, matcha; "
             + "'cooking'. Several are fine. Empty when the answer says none - never a "
-            + "guess, and never from a question that only ASKED about a topic.",
+            + "guess, and never from a question that only ASKED about a topic. "
+            /* PM report 2026-12-21: "tell why art places and yoga and
+               meditation spots were added in profile". The person had
+               answered the PERSONALITY question "an easy going person who
+               is spiritual and God fearing" - and this description used to
+               list 'spiritual' as a trigger for yoga_meditation outright,
+               so the tag was pinned, the profile told them they liked
+               yoga or meditation spots, and the curation went looking for
+               studios. They had never mentioned either. */
+            + "WHO SOMEONE IS IS NOT SOMEWHERE THEY GO. A word describing their "
+            + "character, mood or beliefs - spiritual, God fearing, easy going, "
+            + "simple, disciplined, creative - is not an activity and earns NO tag. "
+            + "Tag what they say they DO or GO TO.",
         },
         household_needs: {
           type: "array",
@@ -298,6 +310,31 @@ function extractionSchema(areaNames: string[]) {
           type: ["string", "null"],
           description: "The office or college NAME and address, in their own words, only if the answer gives one. Null otherwise.",
         },
+        /* PM 2026-12-20: a home-schooled student was asked for a college
+           address. Whether they GO OUT to a campus or office is the fact
+           that decides whether an address exists to ask for. */
+        anchor_goes_out: {
+          type: ["string", "null"], enum: [...chipsOf("anchor_goes_out"), null],
+          description:
+            "Where their day happens: whether they travel to a campus or office, work from "
+            + "home, have no fixed place at all, or DO NOT HAVE ONE HERE YET - ONLY when the "
+            + "answer says so. Somebody who moved to LOOK for work (\"I am looking to find a "
+            + "job here\", \"looking for full time work currently\") has no workplace to name, "
+            + "and that is \"I don't have one here yet\". Home "
+            + "schooling, online classes and fully remote work are from home; a freelancer "
+            + "working out of cafes or clients' places has no fixed place. Never inferred "
+            + "from a job title: freelancing says nothing either way, and an answer that "
+            + "simply does not mention an office is not an answer that there is none. "
+            + "Null otherwise.",
+        },
+        anchor_goes_out_grounds: {
+          type: ["array", "null"], items: { type: "string" },
+          description:
+            "When anchor_goes_out says they work or study FROM HOME, or that they have NO "
+            + "FIXED PLACE, the words from their "
+            + "answer that say it, copied exactly. Null otherwise. Without it the from-home "
+            + "reading is dropped, because it removes a question they would otherwise be asked.",
+        },
         occupation: {
           type: "array", items: { type: "string", enum: chipsOf("occupation") },
           description:
@@ -409,7 +446,7 @@ function extractionSchema(areaNames: string[]) {
            reason was lost every time it was recognised. */
         moved_reason: {
           type: ["string", "null"],
-          enum: ["job", "transfer", "close_other", "study", "staycation",
+          enum: ["job", "job_search", "transfer", "close_other", "study", "staycation",
                  "freelance", "medical", "homemaker", "other", null],
           /* One code per chip on the screen (PM report 2026-12-10). It used
              to offer four codes for six chips, and to describe 'other' as
@@ -422,6 +459,16 @@ function extractionSchema(areaNames: string[]) {
             "WHY they are moving, as a code, only if the answer says: " +
             "'job' their own job - a new one, or a transfer or posting that moved them " +
             "while they stayed with the same employer, " +
+            /* PM 2026-12-21: "though he said he is looking for a job".
+               He had written "I am looking to find a job here"; the
+               nearest code was 'job', which says the job exists, so Ally
+               went on to demand his office address - a mandatory
+               question with no possible answer. */
+            "'job_search' they came here TO LOOK for work, or to START SOMETHING OF " +
+            "THEIR OWN, and have no workplace here yet (\"looking to find a job here\", " +
+            "\"looking for full time work currently\", \"looking to find a job or start " +
+            "something of my own\", \"to set up my own business\") - NOT 'job', which " +
+            "means the job already exists and has an address, " +
             "'transfer' a SPOUSE's job moved them, " +
             /* PM 2026-12-14: "User had specified that she moved because
                her boyfriend found a job. That user input MUST BE SAVED."
@@ -561,7 +608,8 @@ function extractionSchema(areaNames: string[]) {
         "moved_for_who", "occupation_grounds", "household_needs", "interest_places",
         "open_to_meet_note", "marital_note",
         "native_place_likes", "moved_from", "is_new", "has_place", "stay_length",
-        "anchor_nearer", "anchor_address", "occupation", "spend_max",
+        "anchor_nearer", "anchor_address", "anchor_goes_out", "anchor_goes_out_grounds",
+        "occupation", "spend_max",
         "open_to_meet", "checkin_ok", "helper_role",
         "distress", "verdict", "learned", "follow_up", "follow_up_grounds", "skip_questions",
       ],
@@ -670,6 +718,37 @@ async function callMistral(
                  extracted, never skipped, and their questions resurface
                  right after the screen that answered them (2026-12-15).
                  The cap stays, but high enough for a full guided answer. */
+              /* WHICH SENTENCE FILLS WHICH FIELD, from the app's own table.
+              
+                 PM report 2026-12-21: "What are you passionate about?"
+                 was asked again, on its own screen, by somebody who had
+                 answered it in Tell Me About Yourself. Measured against
+                 the live model: `passion` came back null, and
+                 skip_questions named `free_time` instead.
+              
+                 The two starters collide in English. free_time's is "A
+                 free evening for me is "; passion's is "In MY FREE TIME
+                 I'm into ". Reading only the words, the passion answer
+                 belongs to free_time - which is a fair reading of the
+                 sentence and the wrong field, so the passion question
+                 came back and the free-time one did not.
+              
+                 Generated from ABOUT_YOU_CHIPS, so the screen's wording
+                 and this list can never drift. Handing the model the
+                 app's own mapping is not a deterministic read of the
+                 person's words (PM rule 2026-12-04) - it is telling the
+                 reader what the form it is reading actually is. */
+              (questionKey === "about_you"
+                ? "Each numbered line is a SENTENCE STARTER Ally typed, and the "
+                  + "person's answer follows it - on the same line after the three "
+                  + "dots when they TYPED it, or on the line (or lines) underneath "
+                  + "when they SPOKE it. Attribute every answer to the field of the "
+                  + "starter above it, from this list, never from how the sentence "
+                  + "sounds:\n"
+                  + aboutYouChipsInOrder()
+                      .map((c) => `  "${c.seed.trim()}..." -> ${c.key}`).join("\n")
+                  + "\n\n"
+                : "") +
               `The person's answer:\n"""${answer.slice(0, 8000)}"""`,
           },
         ],

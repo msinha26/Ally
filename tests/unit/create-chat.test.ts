@@ -59,7 +59,17 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
   test("the chat list has a Create CTA to /chats/new", () => {
     assert.match(CHATS_PAGE, /href="\/chats\/new"[^>]*>\+ Find Company/,
       "the CTA reads Find Company (PM 2026-12-17)");
-    assert.match(CHATS_PAGE, /action=\{\{ label: "Find company for an errand", href: "\/chats\/new" \}\}/);
+    /* ONE CTA, not two (PM 2026-12-21: "2 CTA for the same action is not
+       required. Remove the long 'find company for errand' button"). The
+       empty state carried a second button to the same /chats/new,
+       directly under the header's - and the longer wording read like a
+       different feature. States.Empty already documents the rule from
+       2026-12-07: an empty state whose next step is already ON the
+       screen should not send the person away from it. */
+    assert.ok(!/action=\{\{ label: "Find company for an errand"/.test(CHATS_PAGE),
+      "the empty state must not repeat the header's button");
+    assert.equal((CHATS_PAGE.match(/href="\/chats\/new"/g) ?? []).length, 1,
+      "exactly one way to start one, on this screen");
   });
 
   test("the new screen has a mic that fills the question box, and preference chips", () => {

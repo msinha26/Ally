@@ -164,7 +164,7 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
        stores the text. */
     /* The GUIDED box specifically - the page has more than one textarea,
        and only this one carries the starter guard. */
-    const handler = /onChange=\{\(e\) => \{(?:(?!onChange)[\s\S])*?keepsStarters[\s\S]*?\n                  \}\}/.exec(PAGE)?.[0] ?? "";
+    const handler = /onChange=\{\(e\) => \{(?:(?!onChange)[\s\S])*?starterKept[\s\S]*?\n                  \}\}/.exec(PAGE)?.[0] ?? "";
     assert.ok(handler, "the guided box's change handler must be findable");
     assert.ok(handler.includes("lastInputAt.current = Date.now()"),
       "typing must reset the wait before the next sentence appears");
@@ -174,7 +174,13 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
   test("the box grows and keeps the newest line in view", () => {
     assert.ok(PAGE.includes("el.style.height = `${Math.min(el.scrollHeight, 420)}px`"),
       "its height increases with what is in it, up to a cap");
-    assert.ok(PAGE.includes("el.scrollTop = el.scrollHeight"), "and it scrolls to the live line");
+    /* It follows the live line only when the caret is ALREADY at the end.
+       Scrolling unconditionally (the form until 2026-12-20) snapped anyone
+       who had clicked back into an earlier sentence down to the last one on
+       every keystroke, so an earlier line could not be edited in view. */
+    assert.ok(PAGE.includes("el.scrollTop = atEnd ? el.scrollHeight : keepScroll"),
+      "it must follow the live line only when the caret is at the end");
+    assert.ok(/const atEnd = !hasFocus/.test(PAGE), "and something must decide that");
   });
 
   test("a conditional starter is never typed when it does not apply", () => {
@@ -213,12 +219,14 @@ test("starters stay bold in voice mode: boldStarters matches by content, not lin
   assert.ok(!/const p = prefixes\[i\];/.test(page), "no line-index matching remains");
 });
 
-test("the Tell Me About Yourself help text is crisp: 17 sentences, type or mic, 10-second wait, correct answers (PM 2026-12-18)", () => {
+test("the Tell Me About Yourself help text is crisp: the sentence count, type or mic, 10-second wait, correct answers (PM 2026-12-18)", () => {
   const ob = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/onboarding.ts"), "utf8");
   const m = ob.match(/export const ABOUT_YOU_HELP =([\s\S]*?);/);
   assert.ok(m);
   const text = eval(`(${m[1]})`) as string;
-  assert.match(text, /17 short sentences, one at a time/);
+  /* 17 -> 16 on 2026-12-20: the native-place starter left this round for a
+     wired question of its own, asked just after "Where did you move from?". */
+  assert.match(text, /16 short sentences, one at a time/);
   assert.match(text, /type it, or tap the mic and speak it/);
   assert.match(text, /wait about 10 seconds/i);
   assert.match(text, /Answer, wait 10 seconds, next sentence/);
@@ -228,16 +236,22 @@ test("the Tell Me About Yourself help text is crisp: 17 sentences, type or mic, 
 });
 
 test("a previously answered line stays editable after voice input - keepsStarters is content-based (PM 2026-12-18)", () => {
-  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
-  assert.match(page, /return want\.every\(\(pre\) => lines\.some\(\(l\) => l\.startsWith\(pre\)\)\);/,
+  /* Moved to lib/guided-caret.ts on 2026-12-20, where the arithmetic is run
+     by a test rather than grepped. The rule is unchanged. */
+  const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/guided-caret.ts"), "utf8");
+  assert.match(page, /return starters\.every\(\(pre\) => lines\.some\(\(l\) => l\.startsWith\(pre\)\)\);/,
     "a starter is kept when some line starts with it, wherever the spoken lines shifted it");
-  assert.ok(!/lines\[i\]!\.startsWith\(pre\)/.test(page), "no index-based starter check remains");
+  assert.ok(!/lines\[i\]!?\.startsWith\(pre\)/.test(page), "no index-based starter check remains");
 });
 
 test("guided starters have a readable gap between sentences - backdrop and textarea share lineHeight 2.1 (PM 2026-12-18)", () => {
   const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
-  assert.match(page, /fontSize: 15\.5, lineHeight: 2\.1/);
-  assert.match(page, /lineHeight: guided \? 2\.1 : undefined/);
+  /* "Share" is now structural, not a coincidence of two matching literals:
+     since 2026-12-20 both layers spread one GUIDED_TEXT object, so the gap
+     cannot be changed for one of them alone. See guided-backdrop-align. */
+  assert.match(page, /const GUIDED_TEXT = \{[\s\S]*?lineHeight: 2\.1/);
+  assert.equal((page.match(/\.\.\.GUIDED_TEXT/g) ?? []).length, 2,
+    "the backdrop and the guided textarea both take the shared metrics");
   assert.ok(!/lineHeight: (guided \? )?1\.7/.test(page), "the cramped 1.7 is gone");
 });
 
@@ -254,8 +268,14 @@ test("the caret rests after the THIRD dot of every starter (PM 2026-12-18)", () 
     "guidedLine appends exactly '...' to the seed");
   /* the resting caret goes to the very end of the box - after the third dot */
   assert.match(page, /el\.setSelectionRange\(el\.value\.length, el\.value\.length\)/);
-  /* and a refused edit rests the caret at the end of the starter prefix, i.e. after its dots */
-  assert.match(page, /const floor = i < want\.length \? Math\.min\(at \+ want\[i\]!\.length, end\) : at;/);
+  /* and a refused edit rests the caret at the end of the starter prefix, i.e.
+     after its dots - taken from the starter on THAT line, not from want[i].
+     Indexing by line number read sentence 3's starter for sentence 2's line
+     once blank separators and spoken transcripts started shifting the
+     indices, and threw the caret past the person's own first character. */
+  const caretLib = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/guided-caret.ts"), "utf8");
+  assert.match(caretLib, /const floor = pre \? Math\.min\(at \+ pre\.length, end\) : at;/);
+  assert.ok(!/want\[i\]/.test(caretLib), "no starter is looked up by line index");
 });
 
 test("no 'N of 17 answered' line above the mic - the milestone already shows the count (PM 2026-12-18)", () => {

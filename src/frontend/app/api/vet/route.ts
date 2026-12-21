@@ -71,7 +71,7 @@ export async function POST(request: Request) {
         temperature: 0,
         max_tokens: 120,
         messages: [
-          { role: "system", content: await composeSystemPrompt("addition-vetter.v1.md") },
+          { role: "system", content: await composeSystemPrompt("addition-vetter.v2.md") },
                     {
             role: "user",
             /* WHICH question matters. "XYZ" is a fine thing to type into

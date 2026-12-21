@@ -13,7 +13,8 @@
    is stored as written and nothing else happens. */
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { readDraft, writeDraft } from "@/lib/onboardingDraft";
+import { mayHydrate, readDraft, worthSaving, writeDraft, type Draft } from "@/lib/onboardingDraft";
+import { clampCaret, keepsStarters } from "@/lib/guided-caret";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Logo } from "@/components/Logo";
@@ -23,6 +24,7 @@ import { Logo } from "@/components/Logo";
    STT backend did. */
 import { MicButton } from "@/components/MicButton";
 import {
+  ABOUT_YOU_HELP_SPOKEN, guidedAnsweredCount,
   GROUP_LABEL, MOVE_FROM_STATES, MOVE_FROM_STATES_ONLY, MOVE_FROM_UNION_TERRITORIES,
   MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
   applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
@@ -154,6 +156,54 @@ function StateCityPicker({ value, onValue, state, onState }: {
   );
 }
 
+/* The guided answer box is TWO layers: a textarea holding the real text with
+   `color: transparent`, and a backdrop behind it painting the same string
+   with Ally's sentence starters emphasised. The caret comes from the
+   textarea, the glyphs from the backdrop, so the two are the same box ONLY
+   while they measure identically - same font, same size, same weight, same
+   wrapping, same reserved scrollbar gutter.
+
+   They did not, until 2026-12-20. The backdrop drew starters in <strong>,
+   and Inter's bold glyphs are wider than its regular ones while the textarea
+   underneath held those characters at weight 400. The caret drifted left of
+   the words on every starter line, and a line long enough to wrap broke at a
+   different word in each layer - which throws every following line a whole
+   line out of register, the ordinary case on a phone with seventeen long
+   sentences. Emphasis is now drawn by .starter-ink, which thickens the glyph
+   with a text stroke and takes no advance width.
+
+   Anything here that affects layout must stay in THIS object, spread into
+   both layers, so neither can be changed alone. */
+/* How long the box must sit still before its text is sent to the server.
+   The tab's own copy is written on every keystroke; this one is a network
+   request, and only matters for resuming in a different tab. */
+const SERVER_TEXT_SAVE_MS = 1500;
+
+/* The server copy is a resume aid, never a gate: a failed write costs
+   nothing, because the tab's own draft still holds. */
+function postDraft(d: Draft): void {
+  fetch("/api/onboarding/draft", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(d),
+  }).catch(() => { /* the tab's draft still holds */ });
+}
+
+const GUIDED_TEXT = {
+  fontFamily: "inherit",
+  fontSize: 15.5,
+  fontWeight: 400,
+  lineHeight: 2.1,          /* PM 2026-12-18: a visible gap between sentences */
+  letterSpacing: "normal",
+  whiteSpace: "pre-wrap",
+  overflowWrap: "break-word",
+  wordBreak: "normal",
+  /* The textarea scrolls past its 420px cap and the backdrop never does. With
+     no gutter reserved in both, the scrollbar appearing would narrow one
+     layer and re-wrap it against the other. */
+  scrollbarGutter: "stable",
+} as const;
+
 export default function OnboardingPage() {
   const router = useRouter();
   /* PM 2026-12-07: the person answered question 9 and landed back on
@@ -173,9 +223,18 @@ export default function OnboardingPage() {
      browser session on a shared or family computer - onboarding answers
      include the private attributes (PRD rule 3). Cleared the moment the
      profile is saved. */
-  const [answers, setAnswers] = useState<Answers>(() => readDraft().answers);
-  const [skipped, setSkipped] = useState<Record<string, boolean>>(() => readDraft().skipped);
-  const [i, setI] = useState(() => readDraft().i);
+  /* ONE read of the stored draft, shared by everything restored from it -
+     three separate readDraft() calls could in principle disagree, and the
+     box now resumes from the same snapshot as the answers around it. */
+  const [boot] = useState(readDraft);
+  const [answers, setAnswers] = useState<Answers>(boot.answers);
+  const [skipped, setSkipped] = useState<Record<string, boolean>>(boot.skipped);
+  const [i, setI] = useState(boot.i);
+  /* The question whose restored box must survive the reset effect below.
+     Null once it has been honoured, or when nothing was restored. */
+  const resumedFor = useRef<string | null>(
+    (boot.text ?? "") !== "" ? (boot.textFor ?? "") : null,
+  );
   /* PM design 2026-12-08 (canvas "voice-onboarding-design"): the voice
      conversation happens ON this Tell Me About Yourself screen. The
      five answered-before questions are recapped, never asked; Ally
@@ -186,7 +245,9 @@ export default function OnboardingPage() {
      at the render): the conversational interview state is gone from
      this screen; VoiceRound.tsx and /api/onboarding/voice stay in the
      codebase, unrendered. */
-  const [draft, setDraft] = useState("");
+  /* The uncommitted box, resumed. Cleared again a moment later by the reset
+     effect if the stored text belongs to a different question. */
+  const [draft, setDraft] = useState(boot.text ?? "");
   const [detail, setDetail] = useState("");
   /* What extraction pulled out of a free-text answer, as one-line notices
      ("You're staying in Koramangala"), shown on the next screen. */
@@ -223,7 +284,11 @@ export default function OnboardingPage() {
   const [retryTitle, setRetryTitle] = useState<string | null>(null);
   /* The guided Tell Me About Yourself sequence (PM 2026-12-13). `revealed`
      counts the starters already in the box; the rest is timing. */
-  const [revealed, setRevealed] = useState(0);
+  /* How many of Ally's starters have been typed. Resumed WITH the text: nine
+     sentences restored under a count of zero would let the screen decide all
+     seventeen starters were present, which makes every one a required prefix
+     and the box read-only. */
+  const [revealed, setRevealed] = useState(boot.revealed ?? 0);
   const lastInputAt = useRef<number>(Date.now());
   const typing = useRef(false);
   /* Whether the mic is live. THE BUG (PM report 2026-12-13, screenshot:
@@ -236,6 +301,16 @@ export default function OnboardingPage() {
      MicButton has always reported its phase; no screen had ever asked
      for it. The sequence now holds still while the mic is live. */
   const micPhase = useRef<"idle" | "recording" | "transcribing" | "error">("idle");
+  /* WHICH INSTRUCTIONS THIS PERSON IS FOLLOWING. State, not a ref: the
+     help line above the box has to re-render when they choose.
+     PM 2026-12-21 - the typed instructions stayed on screen while
+     somebody was speaking, and they describe a different loop. Typing
+     has no button to press when you have finished and no second tap to
+     start the next one, so somebody who spoke their first answer and
+     then waited was waiting for something that only happens once the
+     mic is stopped. Sticky once chosen: the round is sixteen sentences
+     of the same loop, and the instructions are about the loop. */
+  const [spoken, setSpoken] = useState(false);
   /* Which screen the in-flight typing belongs to. `draft` is ONE piece of
      state shared by every question, so a starter still being typed when
      the person presses Next would go on appending itself into the NEXT
@@ -243,9 +318,10 @@ export default function OnboardingPage() {
   const guidedRun = useRef(0);
   const boxRef = useRef<HTMLTextAreaElement | null>(null);
   /* The div behind the guided box that paints the sentence starters bold:
-     a textarea cannot bold part of its own text, so its text is drawn
+     a textarea cannot emphasise part of its own text, so its text is drawn
      transparent over this backdrop, which renders the same string with each
-     starter wrapped in <strong>. */
+     starter wrapped in .starter-ink - emphasis that adds no advance width,
+     so both layers wrap at exactly the same character. */
   const backdropRef = useRef<HTMLDivElement | null>(null);
   /* Set when a starter has just finished typing, so the caret is put
      after its three dots and the box takes focus. PM 2026-12-13: "Cursor
@@ -259,6 +335,15 @@ export default function OnboardingPage() {
      every keystroke, or it would yank the caret back from anyone who
      clicked into the middle of an earlier line to fix something. */
   const caretToEnd = useRef(false);
+  /* Where the caret and selection were IMMEDIATELY BEFORE the edit now
+     landing. A refused edit has to put the person back exactly where they
+     were, and `onChange` is too late to ask: by then the DOM holds the new
+     string, so selectionStart is an offset into text that is about to be
+     thrown away. Measuring the old string with a new offset put the floor on
+     the wrong line. `beforeinput` fires before every mutation - keystroke,
+     paste, cut, drop, dictation and an IME commit alike - so it is the one
+     place the pre-edit position is still true. */
+  const caretBefore = useRef<{ start: number; end: number } | null>(null);
   /* The first starter must be typed ONCE. React StrictMode invokes an
      effect twice in development, and `revealed` has not flushed by the
      second call - so both ran, two typewriters interleaved, and the box
@@ -351,6 +436,13 @@ export default function OnboardingPage() {
      refuse half of India. */
   const [addRefusal, setAddRefusal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /* The Other chip's panel (PM 2026-12-21: "Remove text box and add
+     button. Instead give option to the user to select 'Other' chip and
+     when the user enters value in it and saves, system runs validation
+     in backend"). A box standing open beside the chips invited an answer
+     before the person had read the chips; behind a chip it is one of the
+     options, opened only by somebody who found none of them fit. */
+  const [otherOpen, setOtherOpen] = useState(false);
   /* The max-5 line under the home_area multiselect (PM rule 2026-12-09):
      shown when a sixth pick was trimmed, cleared on the next coherent
      pick. A cap a person cannot see is a silent refusal. */
@@ -409,6 +501,8 @@ export default function OnboardingPage() {
     setAdding(false);
     setMulti([...new Set([...multiNow, v])]);
     setCustom("");
+    /* Saved: it is a chip of its own now, so the panel closes behind it. */
+    setOtherOpen(false);
     setDraft(" ");
   };
 
@@ -433,14 +527,13 @@ export default function OnboardingPage() {
      person was instead of at question 1 (PM 2026-12-07). The tab's own
      sessionStorage draft AND the server copy, so a closed browser still
      resumes here on the next login instead of at question 1. */
-  useEffect(() => {
-    writeDraft({ answers, skipped, i });
-    fetch("/api/onboarding/draft", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answers, skipped, i }),
-    }).catch(() => { /* the tab's draft still holds; the server copy is a resume aid, not a gate */ });
-  }, [answers, skipped, i]);
+
+  /* What is on screen RIGHT NOW, readable from inside a promise that was
+     created several questions ago. The hydrate below decided from the values
+     its closure captured at mount - which are empty by definition - so it
+     could never see that the person had moved on. */
+  const liveDraft = useRef({ answers, skipped, i, text: draft });
+  liveDraft.current = { answers, skipped, i, text: draft };
 
   /* On mount with an empty tab draft (fresh tab, restored session, closed
      browser): hydrate from the server copy tied to this account, so the
@@ -452,11 +545,24 @@ export default function OnboardingPage() {
     let alive = true;
     fetch("/api/onboarding/draft")
       .then((r) => (r.ok ? r.json() : { draft: null }))
-      .then((d: { draft: { answers: Record<string, string>; skipped: Record<string, boolean>; i: number } | null }) => {
-        if (!alive || !d.draft) return;
-        setAnswers(d.draft.answers ?? {});
-        setSkipped(d.draft.skipped ?? {});
-        setI(typeof d.draft.i === "number" ? d.draft.i : 0);
+      .then((d: { draft: (Draft & { text?: string; textFor?: string; revealed?: number }) | null }) => {
+        if (!alive) return;
+        /* Asked again HERE, against the live state, because the answer can
+           have changed since the request went out: a slow response that
+           lands while someone is nine sentences into Tell Me About Yourself
+           must not put them back on question 1 with an empty box
+           (PM report 2026-12-20). An empty stored draft is never applied
+           either - there is nothing in it to restore. */
+        if (!mayHydrate(d.draft, liveDraft.current)) return;
+        /* The box resumes with the rest of it, and the reset effect is told
+           to leave it alone when it fires on the question change below. */
+        const text = typeof d.draft!.text === "string" ? d.draft!.text : "";
+        resumedFor.current = text !== "" ? (d.draft!.textFor ?? "") : null;
+        setAnswers(d.draft!.answers ?? {});
+        setSkipped(d.draft!.skipped ?? {});
+        setI(typeof d.draft!.i === "number" ? d.draft!.i : 0);
+        setDraft(text);
+        setRevealed(typeof d.draft!.revealed === "number" ? d.draft!.revealed : 0);
       })
       .catch(() => { /* start at question 1 */ });
     return () => { alive = false; };
@@ -466,6 +572,43 @@ export default function OnboardingPage() {
   const applicable = useMemo(() => flow(answers, skipped), [answers, skipped]);
   const index = Math.min(i, applicable.length - 1);
   const q = applicable[index];
+
+  /* The tab's own copy, on every change including each keystroke in the box:
+     sessionStorage is synchronous and local, so this costs nothing and is
+     what makes a remount resume mid-sentence. */
+  useEffect(() => {
+    const now = { answers, skipped, i, text: draft, textFor: q.key, revealed };
+    /* NOT on mount, when there is nothing to say. This effect runs like any
+       other on first render, and it used to POST the page's empty initial
+       state straight over the stored draft - which is what turned the
+       hydrate below from "stale" into "blank" (PM report 2026-12-20).
+       Clearing the draft is a deliberate act of its own, never a side
+       effect of a page opening. */
+    if (!worthSaving(now)) return;
+    writeDraft(now);
+  }, [answers, skipped, i, draft, revealed, q.key]);
+
+  /* The server copy of a COMMITTED change, at once: a person who answers and
+     then closes the tab must find that answer waiting at the next login. */
+  useEffect(() => {
+    const now = { answers, skipped, i, text: draft, textFor: q.key, revealed };
+    if (!worthSaving(now)) return;
+    postDraft(now);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answers, skipped, i]);
+
+  /* The server copy of the box still being typed, debounced. The same
+     payload, but `draft` changes on every keystroke and this one crosses the
+     network - seventeen sentences would otherwise be some thousands of
+     requests. The tab's copy above already has it immediately; this is only
+     for resuming in a NEW tab. */
+  useEffect(() => {
+    const now = { answers, skipped, i, text: draft, textFor: q.key, revealed };
+    if (!worthSaving(now)) return;
+    const t = setTimeout(() => postDraft(now), SERVER_TEXT_SAVE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, revealed, q.key]);
 
   /* PM rule 2026-12-08, verbatim: "This message must not be shown by
      default." The Add-refusal lived in ONE useState for the whole flow
@@ -524,34 +667,24 @@ export default function OnboardingPage() {
     [starters, revealed, guidedLine],
   );
 
-  const keepsStarters = useCallback((next: string) => {
-    const want = guidedPrefixes();
-    const lines = next.split("\n");
-    if (lines.length < want.length) return false;
-    /* PM 2026-12-18: content-based, like boldStarters - a spoken transcript
-       line shifts line indices, and index-based matching refused every edit
-       of a previously answered (spoken or typed) line. A starter is kept
-       when SOME line still starts with it. */
-    return want.every((pre) => lines.some((l) => l.startsWith(pre)));
-  }, [guidedPrefixes]);
-
+  /* Both guards live in lib/guided-caret.ts, where a test can run their
+     arithmetic. They match starters by CONTENT, never by line index: the
+     blank separator line (PM 2026-12-18) and a spoken transcript each take a
+     line of their own, so the Nth line of the box is not the Nth starter.
+     The clamp used to index want[i] by line number and so computed sentence
+     2's floor from sentence 3's starter, throwing the caret past the first
+     character the person owns on every refused keystroke. */
+  const starterKept = useCallback(
+    (next: string) => keepsStarters(next, guidedPrefixes()),
+    [guidedPrefixes],
+  );
   /* Where the caret may sit on a refused edit: never inside a starter,
      so a held-down backspace rests at the first character the person
      owns instead of fighting the guard. */
-  const clampCaret = useCallback((text: string, pos: number) => {
-    const want = guidedPrefixes();
-    const lines = text.split("\n");
-    let at = 0;
-    for (let i = 0; i < lines.length; i += 1) {
-      const end = at + lines[i]!.length;
-      if (pos <= end) {
-        const floor = i < want.length ? Math.min(at + want[i]!.length, end) : at;
-        return Math.max(pos, floor);
-      }
-      at = end + 1;
-    }
-    return text.length;
-  }, [guidedPrefixes]);
+  const clampToOwn = useCallback(
+    (text: string, pos: number) => clampCaret(text, pos, guidedPrefixes()),
+    [guidedPrefixes],
+  );
 
   /* The answer box's text with Ally's sentence starters in bold. A line
      that begins with a full starter gets the starter bolded and the
@@ -563,7 +696,7 @@ export default function OnboardingPage() {
     const prefixes = guided ? guidedPrefixes() : [];
     if (prefixes.length === 0) return text;
     const lines = text.split("\n");
-    return lines.map((line, i) => {
+    const painted = lines.map((line, i) => {
       const nl = i < lines.length - 1 ? "\n" : "";
       /* PM 2026-12-18: match by CONTENT, not by line index. When the person
          speaks instead of typing, the transcript lands as its own line and
@@ -572,14 +705,20 @@ export default function OnboardingPage() {
          its line wherever it sits. */
       const p = prefixes.find((pre) => line.startsWith(pre))
         ?? prefixes.find((pre) => line.length > 0 && pre.startsWith(line));
+      /* .starter-ink, never a bold tag: emphasis that adds no advance width,
+         so this layer wraps exactly where the textarea under it wraps. */
       if (p && line.startsWith(p)) {
-        return <Fragment key={i}><strong>{p}</strong>{line.slice(p.length)}{nl}</Fragment>;
+        return <Fragment key={i}><span className="starter-ink">{p}</span>{line.slice(p.length)}{nl}</Fragment>;
       }
       if (p && line.length > 0) {
-        return <Fragment key={i}><strong>{line}</strong>{nl}</Fragment>;
+        return <Fragment key={i}><span className="starter-ink">{line}</span>{nl}</Fragment>;
       }
       return <Fragment key={i}>{line}{nl}</Fragment>;
     });
+    /* A textarea renders the empty line after a trailing newline; `pre-wrap`
+       in a div can collapse it, which would put the layers one line apart. A
+       zero-width space forces that last line box and can shift nothing. */
+    return <>{painted}{"\u200b"}</>;
   };
 
   /* The guided screen's own progress. A line counts as answered when
@@ -595,10 +734,7 @@ export default function OnboardingPage() {
      were all still there. The stored answer is the thing to count; the
      draft only wins while they are editing. */
   const guidedAnswered = guided
-    ? (draft || answers[q.key] || "").split("\n").filter((l) => {
-        const at = l.indexOf("...");
-        return at >= 0 && l.slice(at + 3).trim() !== "";
-      }).length
+    ? guidedAnsweredCount(draft || answers[q.key] || "")
     : 0;
   /* PM 2026-12-13: "Next button must be enabled ONLY after user has
      answered all the sentences either by typing or by speaking." */
@@ -817,6 +953,18 @@ export default function OnboardingPage() {
   useEffect(() => {
     guidedRun.current += 1;
     firstTyped.current = false;
+    /* A resumed box belongs to ONE question, and this effect runs on mount
+       like any other. If this IS that question, its text and its starter
+       count both stand - dropping the count here would make the screen
+       treat all seventeen starters as present and refuse every edit. If it
+       is not, the text is not ours and goes, exactly as it would on any
+       other move between questions. */
+    if (resumedFor.current !== null) {
+      const forThisQuestion = resumedFor.current === q.key;
+      resumedFor.current = null;
+      if (forThisQuestion) return;
+      setDraft("");
+    }
     setRevealed(0);
   }, [q.key]);
 
@@ -864,14 +1012,41 @@ export default function OnboardingPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guided, revealed, starters.length, draft]);
 
+  /* The pre-edit caret, captured before the DOM changes under it. A native
+     listener rather than React's synthetic onBeforeInput, so it is certain to
+     run ahead of the value change for every path into the box. */
+  useEffect(() => {
+    const el = boxRef.current;
+    if (!el || !guided) return;
+    const snap = () => { caretBefore.current = { start: el.selectionStart, end: el.selectionEnd }; };
+    el.addEventListener("beforeinput", snap);
+    return () => el.removeEventListener("beforeinput", snap);
+  }, [guided, q.key]);
+
   /* The box grows with what is in it, and stays scrolled to the line
      being written - the "gently scroll up" of the PM's description. */
   useEffect(() => {
     const el = boxRef.current;
     if (!el || !guided) return;
+    /* ONLY when the caret is already at the end. PM 2026-12-13 asked for the
+       screen to "gently scroll up so that newer questions can appear", which
+       is about Ally's next sentence arriving - not about someone who clicked
+       back into sentence 4 to fix a word. Scrolling unconditionally snapped
+       them to sentence 17 on every keystroke, which made editing an earlier
+       line impossible to watch even though the caret was in the right place.
+       Ally writing (typing.current), a starter that has just landed, and an
+       unfocused box are all Ally's turn; otherwise the caret decides. */
+    const hasFocus = typeof document !== "undefined" && document.activeElement === el;
+    const atEnd = !hasFocus
+      || typing.current
+      || caretToEnd.current
+      || el.selectionStart >= el.value.length;
+    /* Setting height to "auto" to measure can drop scrollTop to zero, so the
+       position is held across the measurement for anyone mid-edit. */
+    const keepScroll = el.scrollTop;
     el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 420)}px`;
-    el.scrollTop = el.scrollHeight;
+    el.scrollTop = atEnd ? el.scrollHeight : keepScroll;
     /* The bold-starter backdrop scrolls with the box. */
     const bd = backdropRef.current;
     if (bd) bd.scrollTop = el.scrollTop;
@@ -882,7 +1057,7 @@ export default function OnboardingPage() {
       el.focus({ preventScroll: true });
       el.setSelectionRange(el.value.length, el.value.length);
     }
-  }, [draft, guided]);
+  }, [draft, guided, q.key]);
 
   /* A skip is only honoured when the answer is actually there - see the
      call site in commit() for why. Shared, because the follow-up reply
@@ -958,9 +1133,24 @@ export default function OnboardingPage() {
     /* PM 2026-12-03 ("NO. KEY IS SET." - the AI was never called for most
        answers, by design): the reading used to run ONLY on long answers.
        A typed answer (type "text") is just as much the person's own words,
-       so it is read the same way now. Chips, choice and dropdown answers
-       are picks, not prose: the rules read them at once and the model has
-       nothing to interpret. The NAME never goes: it is identity, not
+       so it is read the same way now.
+
+       PM 2026-12-20 ("ENSURE THAT AI REVIEWS EVERY QUESTION AND USER
+       ANSWER") extends it to CHIPS AND CHOICES. The 2026-12-03 reasoning -
+       "picks, not prose: the model has nothing to interpret" - was true of
+       EXTRACTING a value, because the pick is already structured. It was
+       not true of everything else the review does with an answer: a pick
+       contributed nothing to pinning other fields and nothing to deciding
+       which later questions are already answered, so choosing three
+       languages from chips told the flow nothing at all.
+
+       A pick is read for what it implies, and for nothing else - see
+       `picks` below. It is never called a non-answer (they chose from the
+       options Ally offered), and it never takes a follow-up (the reply is
+       appended to the same field, which would break a MULTI_SEP value).
+
+       Still out: PLACE and MONEY answers, which are a map lookup and a
+       number; TAGS; and the NAME, which never goes at all - identity, not
        preference, and the privacy rule keeps it out of every model call. */
     /* INAPPROPRIATE LANGUAGE IS REFUSED, NOT RE-ASKED (PM rule 2026-12-10,
        verbatim): "in case he uses any sexual, derogatory, harmful, then in
@@ -1003,7 +1193,11 @@ export default function OnboardingPage() {
       advance(nextAnswers, nextSkipped, q.key);
       return;
     }
-    if (stored !== null && (q.type === "long" || (q.type === "text" && q.key !== "name"))) {
+    /* A pick, as opposed to the person's own prose. Read for what it
+       implies; never judged as an answer, never followed up. */
+    const picks = q.type === "multi" || q.type === "choice";
+    if (stored !== null && q.key !== "name"
+        && (q.type === "long" || q.type === "text" || picks)) {
       setThinking(true);
       /* The wired questions that would come next, for the review's
          already-answered/irrelevance screen (prompt v8). Their base
@@ -1080,7 +1274,7 @@ export default function OnboardingPage() {
             "Add the nearest landmark or the pin code, and Ally will try again.");
           return;
         }
-      } else if ((r.verdict === "vague" || r.verdict === "silent") && !heldOnce[q.key]) {
+      } else if (!picks && (r.verdict === "vague" || r.verdict === "silent") && !heldOnce[q.key]) {
         setHeldOnce((h) => ({ ...h, [q.key]: true }));
         setRetry(
           r.followUp?.prompt
@@ -1095,7 +1289,7 @@ export default function OnboardingPage() {
          button itself, PM rule 2026-12-09), and the follow-up is only
          ever written by the review - no deterministic stand-in (PM
          rule 2026-12-04). */
-      if (r.followUp) {
+      if (!picks && r.followUp) {
         const fu: FollowUp = r.followUp;
         setAnswers(nextAnswers);
         setSkipped(nextSkipped);
@@ -1466,18 +1660,25 @@ export default function OnboardingPage() {
                 From what you told Ally earlier - change it, or add more.
               </p>
             )}
-            {q.help && (
+            {/* The spoken round's own instructions, for somebody who
+                tapped "Speak instead" (PM 2026-12-21). Every other
+                question, and this one until they do, keeps q.help. */}
+            {(() => {
+              const help = q.key === "about_you" && spoken ? ABOUT_YOU_HELP_SPOKEN : q.help;
+              return help && (
               q.privateNote ? (
                 <span
                   className="pill pill-neutral"
                   style={{ fontSize: 12, padding: "8px 12px", lineHeight: 1.45, whiteSpace: "normal", display: "block" }}
                 >
-                  {q.help}
+                  {help}
                 </span>
               ) : (
-                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}>{q.help}</p>
+                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, fontWeight: 500, color: "var(--ink-soft)" }}
+                   aria-live="polite">{help}</p>
               )
-            )}
+            );
+            })()}
 
             {/* ---- the control for this question type ---- */}
 
@@ -1679,11 +1880,9 @@ export default function OnboardingPage() {
                       ref={backdropRef}
                       aria-hidden="true"
                       style={{
+                        ...GUIDED_TEXT,
                         position: "absolute", inset: 0,
                         padding: "11px 14px", border: "1px solid transparent",
-                        fontFamily: "inherit", fontWeight: 400,
-                        fontSize: 15.5, lineHeight: 2.1,  /* PM 2026-12-18: a visible gap between sentences */
-                        whiteSpace: "pre-wrap", wordBreak: "break-word",
                         overflow: "hidden", pointerEvents: "none",
                         color: "var(--ink)",
                       }}
@@ -1694,14 +1893,21 @@ export default function OnboardingPage() {
                 <textarea
                   ref={boxRef}
                   className="textarea"
-                  style={{
-                    minHeight: guided ? 180 : 96,
-                    fontSize: guided ? 15.5 : undefined,
-                    lineHeight: guided ? 2.1 : undefined,
-                    /* Guided: the backdrop paints the text (starters bold),
-                       this layer keeps only the caret. */
-                    ...(guided ? { color: "transparent", caretColor: "var(--ink)", background: "transparent" } : {}),
-                  }}
+                  style={guided
+                    ? {
+                        /* The backdrop paints the text; this layer keeps only
+                           the caret - and the metrics that place it. */
+                        ...GUIDED_TEXT,
+                        minHeight: 180,
+                        color: "transparent",
+                        caretColor: "var(--ink)",
+                        background: "transparent",
+                        /* .textarea offers a drag handle, but this height is
+                           JS-managed and the backdrop does not follow a drag:
+                           resizing would only pull the layers apart. */
+                        resize: "none",
+                      }
+                    : { minHeight: 96 }}
                   value={current}
                   onScroll={(e) => {
                     const bd = backdropRef.current;
@@ -1718,19 +1924,32 @@ export default function OnboardingPage() {
                        refused outright (PM 2026-12-14). The animation is
                        exempt: typing.current is true only while Ally is
                        writing the next starter itself. */
-                    if (guided && !typing.current && !keepsStarters(next)) {
+                    if (guided && !typing.current && !starterKept(next)) {
                       /* The textarea is controlled, so refusing by simply
                          not calling setDraft would leave the DOM holding
                          the edit - React re-renders nothing when state
-                         does not change. The node is put back by hand,
-                         and the caret lands on the first character the
-                         person actually owns. */
+                         does not change. The node is put back by hand, and
+                         so is the person: a refused edit changed nothing,
+                         so their caret - and any selection they had - goes
+                         back exactly where it was, clamped only if it sat
+                         inside one of Ally's starters.
+
+                         The position comes from the beforeinput snapshot,
+                         which is an offset into `current`. Reading
+                         el.selectionStart here would be an offset into the
+                         string being discarded, off by the length of
+                         whatever was just typed or deleted. */
                       const el = e.currentTarget;
-                      const want = clampCaret(current, el.selectionStart);
+                      const was = caretBefore.current
+                        ?? { start: el.selectionStart, end: el.selectionEnd };
+                      const backStart = clampToOwn(current, was.start);
+                      const backEnd = Math.max(backStart, clampToOwn(current, was.end));
                       el.value = current;
-                      el.setSelectionRange(want, want);
+                      el.setSelectionRange(backStart, backEnd);
+                      caretBefore.current = null;
                       return;
                     }
+                    caretBefore.current = null;
                     lastInputAt.current = Date.now();
                     setDraft(next);
                   }}
@@ -1772,6 +1991,9 @@ export default function OnboardingPage() {
                   <MicButton
                     onPhaseChange={(phase) => {
                       micPhase.current = phase;
+                      /* They chose to speak: the help line above the box
+                         switches to the spoken loop (PM 2026-12-21). */
+                      if (phase === "recording") setSpoken(true);
                       /* Tapping the mic is itself a sign of life: restart
                          the clock then, not only when the words land. */
                       lastInputAt.current = Date.now();
@@ -1805,9 +2027,16 @@ export default function OnboardingPage() {
             {q.type === "state-city" && (
               <StateCityPicker
                 value={current}
-                onValue={(c) => setDraft(c)}
+                /* THE STATE IS STORED WITH THE CITY (PM 2026-12-21). A
+                   name alone is not a city - there is a Basar in
+                   Arunachal Pradesh and a Basar in Telangana - and the
+                   person has just told Ally which one by picking the
+                   state above it. Dropping that answer sent somebody in
+                   Telangana a thousand kilometres north, and their own
+                   landmark could not be placed on the map. */
+                onValue={(c) => { setDraft(c); if (cityState) setAnswers((a) => ({ ...a, city_state: cityState })); }}
                 state={cityState}
-                onState={setCityState}
+                onState={(st) => { setCityState(st); if (st) setAnswers((a) => ({ ...a, city_state: st })); }}
               />
             )}
 
@@ -2070,11 +2299,43 @@ export default function OnboardingPage() {
                     than a contract (looking for, eating preferences,
                     languages), the person's own words go beside the chips -
                     typed in, added to the same selection, kept verbatim. */}
+                {/* OTHER IS A CHIP, like every other option.
+                    PM 2026-12-21: "Remove text box and add button.
+                    Instead give option to the user to select 'Other'
+                    chip and when the user enters value in it and saves,
+                    system runs validation in backend to check whether
+                    this is a valid request or not and whether Ally can
+                    accommodate the request or not."
+
+                    The box used to stand open under the chips, which
+                    invited an answer before the person had read the
+                    options - the live profile that prompted this had
+                    "Help me get a job" and "help me sing a song" typed
+                    into it, neither of which Ally does. Behind a chip it
+                    is one of the choices, opened by somebody who looked
+                    and found none that fit. The validation is unchanged
+                    and runs on SAVE: rules.vetAddition in the browser and
+                    again server-side, then POST /api/vet for the
+                    judgement a word list cannot make. */}
                 {q.allowCustom && (
+                  <button
+                    type="button"
+                    className={otherOpen ? "chip chip-on" : "chip"}
+                    aria-expanded={otherOpen}
+                    onClick={() => {
+                      setOtherOpen((v) => !v);
+                      setAddRefusal(null);
+                    }}
+                  >
+                    Other
+                  </button>
+                )}
+                {q.allowCustom && otherOpen && (
                   <div style={{ display: "flex", gap: 8, width: "100%", marginTop: 4 }}>
                     <input
                       className="input"
-                      placeholder="Or type your own…"
+                      placeholder="Tell Ally in your own words…"
+                      autoFocus
                       value={custom}
                       onChange={(e) => { setCustom(e.target.value); setAddRefusal(null); }}
                       onKeyDown={(e) => {
@@ -2083,10 +2344,10 @@ export default function OnboardingPage() {
                           addCustom();
                         }
                       }}
-                      aria-label="Type your own, if the list doesn't have it"
+                      aria-label="Tell Ally in your own words, if none of the options fit"
                     />
                     <button type="button" className="btn2" onClick={addCustom} disabled={adding}>
-                      {adding ? "Checking…" : "Add"}
+                      {adding ? "Checking…" : "Save"}
                     </button>
                   </div>
                 )}

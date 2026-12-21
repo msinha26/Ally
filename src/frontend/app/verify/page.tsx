@@ -72,7 +72,10 @@ export default async function VerifyPage({
                 profile is shown as unverified. After day 14 the account is removed.
               </div>
 
-              <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {/* PM 2026-12-21: the Settings KYC card now carries a "Why KYC?"
+                  button beside "Start KYC", so the explanation it points at
+                  needs an anchor to land on. */}
+              <div id="why" className="card" style={{ display: "flex", flexDirection: "column", gap: 12, scrollMarginTop: 80 }}>
                 <strong className="h2">Why Ally asks</strong>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
                   Ally connects you with strangers nearby. Everyone verifying is what makes that

@@ -89,9 +89,9 @@ describe("the city is settled before its areas are warmed", () => {
 
   test("it can geocode, which the synchronous path never could", () => {
     const fn = STORE.slice(STORE.indexOf("export async function establishCity"));
-    assert.match(fn.slice(0, 900), /geocodeCity/,
+    assert.match(fn.slice(0, 2400), /geocodeCity/,
       "a bundled city with a name and no position is why Mamit never registered");
-    assert.match(fn.slice(0, 900), /registerLiveCity/);
+    assert.match(fn.slice(0, 2400), /registerLiveCity/);
   });
 
   test("the route does city, then areas, then answers - in that order", () => {

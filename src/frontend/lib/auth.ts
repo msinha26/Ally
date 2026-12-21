@@ -117,6 +117,11 @@ function newcomerFor(email: string): User {
     homeAreaId: null,
     anchorAreaId: null,
     searchAreaId: null,
+    /* The name beside each id, so a dead id heals from cold - see
+       types.ts. Nothing is picked yet, so all three are null. */
+    homeAreaName: null,
+    anchorAreaName: null,
+    searchAreaName: null,
     searchLandmark: null,
     searchOrigin: null,
     searchSeq: 0,

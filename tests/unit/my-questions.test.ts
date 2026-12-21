@@ -85,7 +85,8 @@ describe("getting there", () => {
     assert.ok(!/history\.map/.test(bare), "no history rows rendered");
     assert.ok(!/\/chats#q-\$\{r\.id\}/.test(bare), "no per-question history links");
     /* the single last-question card stays, linking into /chats */
-    assert.match(bare, /Your last question/);
+    /* Renamed "Last question" on 2026-12-21, with the PM screenshot. */
+    assert.match(bare, /Last question/);
     assert.match(bare, /destinationFor\(latest, chatByRequest\)/);
   });
 
@@ -111,8 +112,12 @@ describe("the Home list cache", () => {
        their picks - which is why the AREAS were right (live list) and only
        the PLACES were someone else's. */
     assert.match(STORE2, /function homeListId\(/);
-    assert.match(STORE2, /\$\{kind\}:\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
+    /* Built from searchScopeKey since 2026-12-20, which carries the person,
+       the area AND the landmark - two landmarks in one area now search from
+       different origins, so they are different curations. */
+    assert.match(STORE2, /\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
       "the person AND the area must be in the key");
+    assert.match(STORE2, /return `\$\{kind\}:\$\{searchScopeKey\(\)\}`;/);
     assert.ok(!/id: "r-foryou", userId/.test(STORE2), "the constant id is gone");
     assert.ok(!/id: "r-essentials", userId/.test(STORE2));
   });
@@ -120,7 +125,7 @@ describe("the Home list cache", () => {
   test("the list follows the area, because the area is in the key", () => {
     /* The same constant also meant changing the neighbourhood re-read a
        cache keyed on nothing, so the picks never moved. */
-    assert.match(STORE2, /searchAreaId\(\)\}`;/);
+    assert.match(STORE2, /\$\{searchAreaId\(\)\}\$\{where\}`;/);
   });
 
   test("one definition of 'this is Home's own list', used everywhere", () => {

@@ -319,7 +319,19 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number, 
      dropdown must default to not selected, and landmark value entered
      must be removed from the textbox." setSearchFromPosition does both,
      and curates from the resolved area. */
-  store.setSearchFromPosition(areaId, seq);
+  /* A STALE gesture applies nothing. A slow geolocation resolving after the
+     person has already picked an area or typed a landmark is ignored by the
+     seq guard (PM report 2026-12-16) - and its coordinate must be ignored
+     with it, or the guard stops the stale tap stealing the ORIGIN while
+     letting it steal the POINT, and the next rebuild searches from a place
+     the person has already left. */
+  if (!store.setSearchFromPosition(areaId, seq)) return;
+  /* PM 2026-12-20: curation is built from the coordinates the browser gave,
+     not from the centroid of the area they fall in. The point goes into the
+     transient origin store - AFTER setSearchFromPosition, so it is filed
+     under the scope key this tap just created - and nowhere else: never on
+     the user record, never on a request, never mirrored (PRD 10.3, R-08). */
+  store.holdSearchOriginPoint({ lat, lng });
   revalidatePath("/home");
 }
 
@@ -614,8 +626,14 @@ export async function planAddCustomAction(formData: FormData) {
 /** PM 2026-12-17, constitutional: "Delete my account" really deletes - the
  *  account and every reference are removed from the store and the database,
  *  and the deletion date-time is captured. The session is ended. */
-export async function deleteAccountAction() {
+export async function deleteAccountAction(formData: FormData) {
   const { account } = await requireUser();
+  /* PM 2026-12-20 review: this was a bare submit button. One tap erased
+     the account and everything in it - the most destructive action in the
+     app, and the only one with no second step. The checkbox is `required`
+     so the browser blocks it too, but THIS is the guard: a form can be
+     posted without ever rendering. */
+  if (String(formData.get("confirm") ?? "") !== "yes") return;
   const at = store.deleteAccount(account.userId);
   persist.mirror(() => persist.persistAccountDeletion(account.userId, at));
   await clearSessionCookie();
@@ -767,20 +785,62 @@ export async function createChatAction(formData: FormData) {
      requests bar the person. */
   /* PM 2026-12-17: Find Company only takes questions that NEED company -
      "tell me about whether" is a weather ask and is sent back for revision. */
-  const companyVet = rules.vetCompanyQuestion(questionText);
-  if (!companyVet.ok) {
-    /* PM 2026-12-17: the typed question rides back in ?q= so it stays in the
-       textbox - the person sees which question was refused. */
-    redirect(`/chats/new?error=notcompany&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+  /* SAFETY FIRST, and offline. PM 2026-12-20: an inappropriate question is
+     told it is inappropriate - never that it "doesn't require company", a
+     message that sends somebody asking about violence to the Home chatbot
+     to ask again.
+
+     This ran before too, a dozen lines further down, where the result was
+     computed and only `matchmaking` was read off it: the `harm` verdict
+     (kill, hurt, hitman, bomb, drugs, stalk) was discarded. The AI gate
+     below fails open by design - a wrong refuse tells somebody their real
+     need is not real - so with no key, or during any outage, NOTHING
+     refused a harmful question and it went on to be sent to locals. A
+     safety check is the one layer that may never fail open, and it is
+     decided before the company question, not after it (constitution 8:
+     safety, then privacy and consent, then honesty, then preferences). */
+  const safety = rules.vetAddition(questionText);
+  if (safety.ok === false && (safety.reason === "harm" || safety.reason === "details")) {
+    redirect(`/chats/new?error=inappropriate&why=${encodeURIComponent(safety.message)}`);
   }
-  /* PM 2026-12-17: keywords alone are not enough - the AI layer judges the
-     rest ("connect with someone who..." is valid; "netflix series to
-     watch" is not). Fails open on outage, per the vet rule. */
+  /* THE AI READS THE WHOLE SENTENCE, and it reads it FIRST.
+  
+     PM 2026-12-21: "Ensure that AI reads what the user has written in the
+     'Find Company' textbox to evaluate whether the user needs company to
+     talk about something relevant or he needs company to go out for valid
+     errands etc."
+  
+     The keyword rule used to refuse before the model was ever asked, and
+     a substring cannot tell those two apart from a trivia question.
+     Reported the same day: "I'm looking for somebody to get advice on how
+     to move forward in my career. Somebody who is, you know, working in a
+     startup" was refused because "who is" appeared in it - mid-sentence,
+     describing the PERSON he wanted to meet.
+  
+     So the order is inverted. Safety above still decides first and in
+     code, because it may never fail open. The company judgement - is this
+     somebody to talk a thing through with, somebody to go out with, or
+     something nobody else is needed for - is a reading, and goes to the
+     reader. The keyword rule is what answers when the model cannot be
+     asked at all (no key, a timeout, bad JSON), which is the offline
+     case it was always right for. */
   const aiVet = await companyVetAI.vetCompanyWithAI(questionText);
   if (!aiVet.ok) {
-    redirect(`/chats/new?error=${aiVet.reason === "dating" ? "dating" : "notcompany"}`);
+    if (aiVet.reason === "inappropriate") {
+      redirect(`/chats/new?error=inappropriate&why=${encodeURIComponent(aiVet.message)}`);
+    }
+    /* PM 2026-12-17: the typed question rides back in ?q= so it stays in
+       the textbox - the person sees which question was refused. */
+    redirect(`/chats/new?error=${aiVet.reason === "dating" ? "dating" : "notcompany"}`
+      + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
   }
-  const additionVet = rules.vetAddition(questionText);
+  if (!aiVet.read) {
+    const companyVet = rules.vetCompanyQuestion(questionText);
+    if (!companyVet.ok) {
+      redirect(`/chats/new?error=notcompany&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+    }
+  }
+  const additionVet = safety;
   if (rules.misuseCheck(questionText) === "dating" ||
       (additionVet.ok === false && additionVet.reason === "matchmaking")) {
     store.recordMisuseStrike("warning");
