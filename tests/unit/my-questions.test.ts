@@ -67,6 +67,19 @@ describe("the chat screen", () => {
     assert.match(STORE, /single\s*\?\s*single\.displayName/);
   });
 
+  test("a chatbot question never shows 'Posted to locals ... Not updated yet'", () => {
+    /* It was asked to the home chatbot, not posted to locals - the caption
+       is "Answered by Ally" and the thread is the session's Q&A. */
+    assert.match(LIST, /\{q\.isChatbot \? \(/);
+    assert.match(LIST, /Answered by Ally in the home chat/);
+    const capAt = LIST.indexOf("Posted to {q.postedTo}");
+    assert.ok(capAt > LIST.indexOf("{q.isChatbot ? ("),
+      "the 'Posted to ...' caption sits inside the non-chatbot branch only");
+    assert.match(LIST, /q\.chatbotMessages\.map\(\(m\) => \(/, "the expanded thread renders the session's Q&A");
+    assert.match(STORE, /isChatbot: r\.sessionId != null/);
+    assert.match(STORE, /chatbotMessages: cbSession/);
+  });
+
   test("each local's replies are visibly separated", () => {
     assert.match(LIST, /borderLeft: "3px solid var\(--accent-mid\)"/);
     assert.match(LIST, /g\.person!\.displayName/);

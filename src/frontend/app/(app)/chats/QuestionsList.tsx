@@ -180,14 +180,71 @@ function QuestionCard({
               Posted {stamp(q.postedAt)}
             </span>
           </div>
+          {/* A question put to the HOME CHATBOT was never posted to any local,
+              so "Posted to locals of ... · Not updated yet" must not show for
+              it - the caption is "Answered by Ally" instead, and the thread
+              below is the chatbot's own Q&A. */}
+          {q.isChatbot ? (
+            <span className="muted" style={{ fontSize: 12 }}>
+              Answered by Ally in the home chat · {stamp(q.postedAt)}
+            </span>
+          ) : (
           <span className="muted" style={{ fontSize: 12 }}>
             Posted to {q.postedTo}
             {q.updatedAt
               ? <> · Updated {stamp(q.updatedAt)} <span>({relative(q.updatedAt)})</span></>
               : <> · Not updated yet</>}
           </span>
+          )}
 
-          {q.responses.length === 0 ? (
+          {q.isChatbot ? (
+            <>
+              {/* The thread: the last question + answer in the chatbot is the
+                  entry's question; the pill expands to show every previous
+                  question and answer from the session, before the dismiss. */}
+              <button
+                type="button"
+                className="pill pill-neutral"
+                onClick={() => onToggle(q.request.id)}
+                aria-expanded={open}
+                aria-label={open ? "Hide the chat" : `Show ${q.chatbotMessages.filter((m) => m.role === "user").length} exchanges`}
+                title={open ? "Hide the chat" : "Show the chat"}
+                style={{
+                  display: "inline-flex", gap: 6, alignItems: "center", alignSelf: "flex-start",
+                  border: "1px solid var(--border)", borderRadius: 999, padding: "4px 12px",
+                  background: "transparent", color: "var(--ink-muted)", cursor: "pointer",
+                  font: "inherit", fontSize: 12.5,
+                }}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                </svg>
+                {q.chatbotMessages.filter((m) => m.role === "user").length} exchanges
+              </button>
+              {open && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  {q.chatbotMessages.map((m) => (
+                    <div
+                      key={m.id}
+                      style={{
+                        borderLeft: m.role === "ally" ? "3px solid var(--accent-mid)" : "3px solid var(--border)",
+                        paddingLeft: 12,
+                        display: "flex", flexDirection: "column", gap: 2,
+                      }}
+                    >
+                      <span style={{ fontSize: 13.5, lineHeight: 1.55, fontWeight: m.role === "user" ? 600 : 400 }}>
+                        {m.text}
+                      </span>
+                      <span className="muted" style={{ fontSize: 11.5 }}>
+                        {m.role === "user" ? "You" : "Ally"} · {stamp(m.at)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          ) : q.responses.length === 0 ? (
             <span className="muted" style={{ fontSize: 13 }}>
               No replies yet. Ally will tell you the moment someone answers.
             </span>

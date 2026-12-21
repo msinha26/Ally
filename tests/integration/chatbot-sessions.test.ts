@@ -69,3 +69,28 @@ describe("one chat-list entry per home-chat session", () => {
     assert.equal(sessionEntries().length, 1, "still one entry for the same session");
   });
 });
+
+describe("a chatbot session's entry in My Queries carries the thread, even after dismiss", () => {
+  test("the entry is marked as a chatbot one and exposes the session's Q&A", async () => {
+    await store.chatbotAsk("which area of Bengaluru is good for a young professional?");
+    await store.chatbotAsk("any good biryani there?");
+    const entry = sessionEntries()[0]!;
+    assert.equal(entry.isChatbot, true, "marked: this was a chatbot question, not posted to locals");
+    assert.ok(entry.chatbotMessages.length >= 4, "the thread carries question + answer pairs");
+    assert.equal(entry.chatbotMessages[entry.chatbotMessages.length - 2].role, "user",
+      "the last Q&A is the user's last question");
+    assert.equal(entry.chatbotMessages[entry.chatbotMessages.length - 2].text, "any good biryani there?");
+    assert.equal(entry.chatbotMessages[entry.chatbotMessages.length - 1].role, "ally",
+      "followed by Ally's answer");
+  });
+
+  test("after the dismiss the whole Q&A is still readable for the thread", async () => {
+    await store.chatbotAsk("best parks in HSR?");
+    const before = sessionEntries()[0]!.chatbotMessages.length;
+    assert.ok(before >= 2);
+    store.setChatbotOpen(false); // the dismiss
+    const after = sessionEntries().find((q) => q.isChatbot)!;
+    assert.equal(after.chatbotMessages.length, before,
+      "dismiss clears the home view but the My Queries thread keeps the full session");
+  });
+});

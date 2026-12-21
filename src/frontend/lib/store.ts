@@ -65,6 +65,9 @@ interface State {
   outbox: OutboxMessage[];
   /** The home-page chatbot session, per user. Closed (crossed out) ends it. */
   chatbot: Record<string, ChatbotSession>;
+  /** Every ENDED chatbot session, per user, messages intact - so a session
+      dismissed on Home still has its full Q&A for the My Queries thread. */
+  chatbotHistory: Record<string, ChatbotSession[]>;
   /** The pending create-chat draft per user, awaiting the summary agree. */
   chatDrafts: Record<string, ChatDraft>;
   /** The Google Calendar grant, per person. Empty in the stub build: the
@@ -200,6 +203,7 @@ function build(): State {
     confirmTokens: [],
     outbox: [],
     chatbot: {},
+    chatbotHistory: {},
     chatDrafts: {},
     calendarGrants: [],
     busyBlocks: [],
@@ -416,6 +420,19 @@ export function chatbotSession(): ChatbotSession {
   return { ...s, messages: s.messages.map((m) => ({ ...m, vote: chatbotVoteOf(m.id) })) };
 }
 
+/** Any of the acting person's chatbot sessions - the live one or an ended
+ *  one from the history - by id, so a My Queries entry can show the whole
+ *  session's Q&A even after the person dismissed the chat on Home. */
+export function chatbotSessionById(sessionId: string): ChatbotSession | undefined {
+  const uid = actingUserId();
+  /* The history entry wins: after a dismiss the live record keeps the id but
+     has its messages cleared, while the history copy still has them all. */
+  const hist = ((db().chatbotHistory ??= {})[uid] ?? []).find((s) => s.id === sessionId);
+  if (hist) return hist;
+  const live = db().chatbot[uid];
+  return live?.id === sessionId ? live : undefined;
+}
+
 /** The acting person's locked vote on one chatbot response, if any. */
 export function chatbotVoteOf(messageId: string): "like" | "dislike" | null {
   const f = db().chatbotFeedback.find((x) => x.messageId === messageId && x.userId === actingUserId());
@@ -443,12 +460,16 @@ export function setChatbotOpen(open: boolean): void {
   const s = db().chatbot[uid] ?? { id: `cs-${uid}-${Date.now()}`, open: false, messages: [] };
   if (!open) {
     /* PM 2026-12-17: crossing the chat out TERMINATES the session - the
-       messages are cleared from the home view (they are already saved in
-       the database and the chat list keeps its one entry per session), and
-       reopening starts a fresh session. */
+       messages are cleared from the home view, and reopening starts a
+       fresh session. The ended session, messages intact, moves to the
+       history so the My Queries thread can still show the whole Q&A
+       after the dismiss (it was already saved in the database). */
     s.ended = true;
     s.open = false;
-    s.messages = [];
+    const history = (db().chatbotHistory ??= {});
+    (history[uid] ??= []).push(s);
+    db().chatbot[uid] = { ...s, messages: [] };
+    return;
   } else {
     /* Reopening after a cross-out is a NEW session, not the old one. */
     if (s.ended) {
@@ -3845,6 +3866,11 @@ export function myQuestions() {
           ? `locals of ${area.name}`
           : "locals in your city";
 
+      /* A question asked to the HOME CHATBOT carries its session id: it was
+         never posted to any local, so the screen must not say "Posted to
+         locals of ...". The thread's Q&A comes from the session itself -
+         the last question and answer in it being the entry's question. */
+      const cbSession = r.sessionId ? chatbotSessionById(r.sessionId) : undefined;
       return {
         request: r,
         questionText: r.questionText,
@@ -3852,6 +3878,13 @@ export function myQuestions() {
         updatedAt,
         postedTo,
         postedToKind: (single ? "person" : "area") as "person" | "area",
+        isChatbot: r.sessionId != null,
+        chatbotMessages: cbSession
+          ? cbSession.messages.map((m) => ({
+              id: m.id, role: m.role, text: m.text, at: m.at,
+              sources: m.sources ?? [], vote: chatbotVoteOf(m.id),
+            }))
+          : [],
         responses,
         replyCount: responses.reduce((n, g) => n + g.messages.length, 0),
         localCount: responses.length,
