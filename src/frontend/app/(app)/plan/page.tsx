@@ -24,7 +24,8 @@ const GROUP_LABEL: Record<string, string> = {
 };
 /* Every section renders, even when empty, so any item can be dragged onto
    ANY of them (PM 2026-12-16) - an empty section is a drop target that says
-   so. */
+   so. The one exception is an empty "Formalities": it is not rendered below
+   the Getting-around card at all (see PlanSection). */
 const GROUP_ORDER = Object.keys(GROUP_LABEL);
 
 export default async function PlanPage() {
@@ -62,7 +63,9 @@ export default async function PlanPage() {
           a slide for done / not done, a rename, its own dates, and a small
           x to remove it; the + at the foot adds the person's own item. */}
       {/* PM 2026-12-16: every section is a drop target, so all seven render
-          in the plan's own order - empty ones included. */}
+          in the plan's own order - empty ones included, except an empty
+          "Formalities", which must not show below the Getting-around card
+          (PlanSection returns null for it). */}
       <div className="pl-sections">
       {GROUP_ORDER.map((g) => (
         <PlanSection

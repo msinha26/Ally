@@ -17,7 +17,10 @@ interface InfoCard {
    added, ensure that it can be dragged up to any of the sections and
    placed." Every section renders - even an empty one, which says so - so
    there is always a section to drop onto; the drop lands the item at the
-   end of the section it was dropped on (store.movePlanStepToGroup). */
+   end of the section it was dropped on (store.movePlanStepToGroup).
+   EXCEPT an empty "Formalities": it sits directly under the Getting-around
+   card and must not show there - no heading, no ADD, no "Nothing here
+   yet" - until it has a task of its own. */
 export function PlanSection({
   label, group, steps, info,
 }: {
@@ -27,6 +30,11 @@ export function PlanSection({
   info: InfoCard[];
 }) {
   const [over, setOver] = useState(false);
+
+  /* An empty Formalities section is not rendered at all: it would sit
+     straight below the Getting-around card as a heading, an ADD and a
+     "Nothing here yet" line. */
+  if (group === "formalities" && steps.length === 0 && info.length === 0) return null;
 
   async function drop(e: DragEvent) {
     e.preventDefault();
@@ -56,31 +64,9 @@ export function PlanSection({
       onDragLeave={(e) => { if (e.currentTarget === e.target) setOver(false); }}
       onDrop={drop}
     >
-      {/* The section's own head: the label in small caps above the ADD
-          pill, as the reference has it (PM 2026-12-21). */}
+      {/* The section's own head: the label in small caps (PM 2026-12-21). */}
       <div className="pl-section-head">
         <h2 className="pl-section-label">{label}</h2>
-      {/* PM 2026-12-17: an ADD button after the LAST to-do item of every
-          category - one click and a new task appears within this section
-          (its name is then edited inline in the row).
-
-          EXCEPT "GETTING AROUND" (PM 2026-12-21: "There must be no ADD
-          after 'Getting around' section in Plan screen"). That section is
-          the one that carries Ally's own fetched city content - how the
-          metro, the buses and the autos work here, with the source and
-          the date it was last checked. It is something to READ, not a
-          to-do list of your own, and an ADD under it invited a task into
-          a section that holds none. Everything a person wants to add
-          about getting around has a category that takes it. */}
-      {group !== "transport" && (
-        <form action={planAddCustomAction} style={{ display: "flex" }}>
-          <input type="hidden" name="title" value="New task" />
-          <input type="hidden" name="group" value={group} />
-          <button type="submit" className="pl-add" aria-label={`Add a task to ${label}`}>
-            <span aria-hidden="true">+</span> ADD
-          </button>
-        </form>
-      )}
       </div>
 
       <div className="pl-stack">
@@ -107,6 +93,30 @@ export function PlanSection({
         <p className="pl-helper" style={{ marginTop: 12 }}>
           Nothing here yet - drag an item here to file it under this section.
         </p>
+      )}
+
+      {/* PM 2026-12-17: an ADD button after the LAST to-do item of every
+          category - one click and a new task appears within this section,
+          ABOVE the ADD button (its name is then edited inline in the
+          row): the store appends the task at the end of the group, and
+          the button sits below the stack, so the new row lands on it.
+
+          EXCEPT "GETTING AROUND" (PM 2026-12-21: "There must be no ADD
+          after 'Getting around' section in Plan screen"). That section is
+          the one that carries Ally's own fetched city content - how the
+          metro, the buses and the autos work here, with the source and
+          the date it was last checked. It is something to READ, not a
+          to-do list of your own, and an ADD under it invited a task into
+          a section that holds none. Everything a person wants to add
+          about getting around has a category that takes it. */}
+      {group !== "transport" && (
+        <form action={planAddCustomAction} style={{ display: "flex", marginTop: 12 }}>
+          <input type="hidden" name="title" value="New task" />
+          <input type="hidden" name="group" value={group} />
+          <button type="submit" className="pl-add" aria-label={`Add a task to ${label}`}>
+            <span aria-hidden="true">+</span> ADD
+          </button>
+        </form>
       )}
     </div>
   );
