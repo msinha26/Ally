@@ -27,7 +27,7 @@ import {
   ABOUT_YOU_HELP_SPOKEN, guidedAnsweredCount,
   GROUP_LABEL, MOVE_FROM_STATES, MOVE_FROM_STATES_ONLY, MOVE_FROM_UNION_TERRITORIES,
   MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
-  applicableFor, citiesInState, questionByKey, screenFlow, storedAsOption,
+  applicableFor, citiesInState, pinnedMandatory, questionByKey, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
 import { LIST_QUESTIONS, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
@@ -252,6 +252,15 @@ export default function OnboardingPage() {
   /* What extraction pulled out of a free-text answer, as one-line notices
      ("You're staying in Koramangala"), shown on the next screen. */
   const [justNoted, setJustNoted] = useState<string[]>([]);
+  /* MANDATORY QUESTIONS THE REVIEW ANSWERED FOR THE PERSON (PM 2026-12-21).
+     The flow steps over any question that has an answer, so a mandatory
+     question the review filled from Tell Me About Yourself disappeared
+     without ever being put to the person - that is how one run was asked
+     "Have you found a long term place to stay in Bomdila yet?" and another
+     went straight to the areas question. These keys are asked anyway, with
+     the pinned value already selected; a key leaves the list the moment
+     the person answers it themselves. */
+  const [mustAsk, setMustAsk] = useState<string[]>([]);
   /* The answer signalled real distress (PRD 8.6): show the helplines, ask
      no follow-up, suggest nothing. Cleared like the other notices. */
   const [distress, setDistress] = useState(false);
@@ -1079,6 +1088,10 @@ export default function OnboardingPage() {
   }
 
   async function commit(value: string | null) {
+    /* Mandatory keys THIS reading pinned, filled below when the review
+       runs. The question being answered right now leaves the list: the
+       person has just seen it (PM 2026-12-21). */
+    let pinned: string[] = [];
     /* Stop any starter still typing, synchronously. The effect below also
        bumps this token when the question changes, but that runs a frame
        later - long enough for a character or two to land in the next
@@ -1190,7 +1203,7 @@ export default function OnboardingPage() {
       setDetail("");
       setSideDraft("");
       setCityState("");
-      advance(nextAnswers, nextSkipped, q.key);
+      advance(nextAnswers, nextSkipped, q.key, carryMustAsk(pinned, q.key));
       return;
     }
     /* A pick, as opposed to the person's own prose. Read for what it
@@ -1210,6 +1223,9 @@ export default function OnboardingPage() {
 
       if (r.distress) setDistress(true);
       const noted = notedLines(r.extracted);
+      /* Read BEFORE the merge: pinnedMandatory compares what the review
+         filled against what was there before it ran. */
+      pinned = pinnedMandatory(r.extracted, nextAnswers);
       Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
 
@@ -1316,14 +1332,32 @@ export default function OnboardingPage() {
     setSideDraft("");
     setCityState("");
 
-    advance(nextAnswers, nextSkipped, q.key);
+    advance(nextAnswers, nextSkipped, q.key, carryMustAsk(pinned, q.key));
+  }
+
+  /* The must-ask list after one screen: whatever the review has just
+     pinned, plus anything still owed from before, minus the question the
+     person has this moment answered. Stored for the next screen and
+     returned for the advance in this tick. */
+  function carryMustAsk(pinned: string[], answeredKey: string): string[] {
+    const next = [...new Set([...mustAsk, ...pinned])].filter((k) => k !== answeredKey);
+    setMustAsk(next);
+    return next;
   }
 
   /* Move to the next applicable question, or to the review when the flow
      is done. Recomputed against the NEW answers: answering question 3 can
      remove several later questions, so the old list is the wrong thing to
      count. */
-  function advance(nextAnswers: Answers, nextSkipped: Record<string, boolean>, fromKey: string) {
+  function advance(
+    nextAnswers: Answers,
+    nextSkipped: Record<string, boolean>,
+    fromKey: string,
+    /** Mandatory keys the review answered and the person has not yet
+        seen. Passed in rather than read from state, for the same reason
+        the skips are: a setMustAsk in this tick has not landed yet. */
+    nextMustAsk: string[] = mustAsk,
+  ) {
     /* Same two rules as the rendered flow - the branch rules AND the
        skips - so "next question" always means the next question the
        person will actually see. The skips are PASSED IN, not read from
@@ -1333,6 +1367,10 @@ export default function OnboardingPage() {
     const nextApplicable = flow(nextAnswers, nextSkipped);
     const answered = (x: Question) =>
       nextAnswers[x.key] !== undefined || nextSkipped[x.key];
+    /* ANSWERED, AND THE PERSON KNOWS IT. A mandatory question the review
+       filled is answered but not settled: it is still put to them, with
+       what the review read already selected. */
+    const settled = (x: Question) => answered(x) && !nextMustAsk.includes(x.key);
     const toReview = () => {
       router.push(`/onboarding/review?a=${encodeURIComponent(JSON.stringify(nextAnswers))}`);
     };
@@ -1346,7 +1384,7 @@ export default function OnboardingPage() {
        below would have said. It used to be inferred from one index
        comparison (next >= length), which is only correct while fromKey
        is still in the flow. */
-    if (nextApplicable.every(answered)) { toReview(); return; }
+    if (nextApplicable.every(settled)) { toReview(); return; }
 
     const here = nextApplicable.findIndex((x) => x.key === fromKey);
 
@@ -1356,7 +1394,7 @@ export default function OnboardingPage() {
        at a different question entirely. Falling forward to the first
        thing still unanswered is the honest move: it can never land on a
        question the person already did, and it can never wrap. */
-    let next = here === -1 ? nextApplicable.findIndex((x) => !answered(x)) : here + 1;
+    let next = here === -1 ? nextApplicable.findIndex((x) => !settled(x)) : here + 1;
     /* AN ANSWER ALREADY GIVEN IS NOT A QUESTION.
        PM 2026-12-14, three reports of one shape: "User had specified
        that she moved because her boyfriend found a job. That user input
@@ -1379,13 +1417,13 @@ export default function OnboardingPage() {
     const listQuestion = (x: Question) => LIST_QUESTIONS.includes(x.key);
     while (
       next >= 0 && next < nextApplicable.length
-      && answered(nextApplicable[next]!) && !listQuestion(nextApplicable[next]!)
+      && settled(nextApplicable[next]!) && !listQuestion(nextApplicable[next]!)
     ) next += 1;
     if (next >= nextApplicable.length) {
       /* Off the end with something still unanswered behind - a question
          the person reached by going Back. Return to it rather than to
          the review, which would drop it. */
-      next = nextApplicable.findIndex((x) => !answered(x));
+      next = nextApplicable.findIndex((x) => !settled(x));
     }
     if (next < 0) { toReview(); return; }
     setI(next);
@@ -1399,6 +1437,7 @@ export default function OnboardingPage() {
     reply is still stored as written; nothing else is pinned. Skipping
     goes straight on: a gap costs one optional field, never a wall. */
   async function saveFollowUp(reply: string | null) {
+    let pinned: string[] = [];
     const entry = followUp!;
     setRetry(null); setRetryTitle(null); setRetryTone("warn");
     const nextAnswers: Answers = { ...answers };
@@ -1426,6 +1465,7 @@ export default function OnboardingPage() {
       }
       if (r.distress) setDistress(true);
       const noted = notedLines(r.extracted);
+      pinned = pinnedMandatory(r.extracted, nextAnswers);
       Object.assign(nextAnswers, r.extracted);
       if (noted.length > 0) setJustNoted(noted);
       applySkips(r.skip, nextSkipped, nextAnswers);
@@ -1433,7 +1473,7 @@ export default function OnboardingPage() {
     }
     setFollowUp(null);
     setFollowReply("");
-    advance(nextAnswers, nextSkipped, entry.key);
+    advance(nextAnswers, nextSkipped, entry.key, carryMustAsk(pinned, entry.key));
   }
 
   function goBack() {

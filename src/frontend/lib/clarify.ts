@@ -858,6 +858,15 @@ const NOTICE_ANCHOR: Record<string, string> = {
   home_area: "housing",
   profession: "occupation",
   gender: "marital_status",
+  /* The six chip answers the review may fill. They have no slot of their
+     own in ABOUT_YOU_ORDER, so each is anchored beside the thing it is
+     about: the housing ones with housing, the rest at the end. */
+  has_place: "housing",
+  is_new: "housing",
+  stay_length: "housing",
+  anchor_nearer: "housing",
+  checkin_ok: "hopes",
+  helper_role: "open_to_meet",
 };
 
 export function notedLines(extracted: Partial<Answers>): string[] {
@@ -1023,6 +1032,31 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     const nos = extracted.absolute_nos.split(MULTI_SEP).filter(Boolean).map(inTheirWords);
     if (nos.length > 0) add("absolute_nos", `Ally will keep away from ${proseList(nos)}.`);
   }
+  /* EVERY FIELD THE REVIEW CAN FILL IS READ BACK (PM 2026-12-21).
+
+     Found by comparing two onboarding runs: one was asked "Have you found
+     a long term place to stay in Bomdila yet?" and the other went straight
+     to the areas question. The review had ANSWERED has_place from the free
+     text in the second run - which it is allowed to do - and notedLines
+     had no line for it, so the only mandatory question in the housing half
+     disappeared with nothing on screen saying why.
+
+     The six chip answers below could all be pinned silently. They are read
+     back now like every other pinned field, so a wrong one can be seen and
+     corrected on the question itself. */
+  if (extracted.has_place)
+    add("has_place", `On a long term place to stay, you said ${inTheirWords(extracted.has_place)}.`);
+  if (extracted.is_new)
+    add("is_new", `On being new to the city, you said ${inTheirWords(extracted.is_new)}.`);
+  if (extracted.stay_length)
+    add("stay_length", `On how long you're staying, you said ${inTheirWords(extracted.stay_length)}.`);
+  if (extracted.anchor_nearer)
+    add("anchor_nearer", `On staying near your office or college, you said ${inTheirWords(extracted.anchor_nearer)}.`);
+  if (extracted.checkin_ok)
+    add("checkin_ok", `On Ally checking in on you, you said ${inTheirWords(extracted.checkin_ok)}.`);
+  if (extracted.helper_role)
+    add("helper_role", `On helping other newcomers, you said ${inTheirWords(extracted.helper_role)}.`);
+
   /* Stable: two lines sharing an anchor keep the order they were added. */
   return out.map((o, i) => ({ ...o, i }))
     .sort((a, b) => a.at - b.at || a.i - b.i)

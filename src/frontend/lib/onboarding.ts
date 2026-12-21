@@ -2078,6 +2078,45 @@ const LIST_QUESTION_KEYS: readonly string[] = [
   "food_veg", "food_drink", "looking_for", "languages", "meeting_people", "absolute_nos",
 ];
 
+/**
+ * The mandatory questions the AI review just ANSWERED on the person's
+ * behalf - so the flow can ask them anyway.
+ *
+ * PM 2026-12-21, from two onboarding runs side by side: one was asked
+ * "Have you found a long term place to stay in Bomdila yet?" and the
+ * other went straight past it to the areas question. The review had
+ * filled has_place from the free text in the second run.
+ *
+ * There are two ways the review can remove a question, and only one was
+ * guarded. Naming it in skip_questions is refused for a mandatory
+ * question (validSkips, clarify.ts). ANSWERING it was not refused at
+ * all - and the flow steps over any question that has an answer, so a
+ * mandatory question vanished through the second door.
+ *
+ * The pinned value is NOT thrown away: it pre-fills the chips, so the
+ * person confirms with one tap, or corrects it. "Mandatorily ask" (PM
+ * 2026-12-13) means the question is put to the person; it does not mean
+ * Ally forgets what they already said.
+ */
+export function pinnedMandatory(
+  extracted: Partial<Answers>,
+  before: Answers,
+): string[] {
+  return Object.keys(extracted)
+    .filter((k) => {
+      const q = QUESTIONS.find((x) => x.key === k);
+      if (!q?.mandatory) return false;
+      /* Only what the REVIEW filled: a value the person typed themselves
+         is already their answer. */
+      const was = (before as Record<string, string | undefined>)[k];
+      return was === undefined || was.trim() === "";
+    })
+    .filter((k) => {
+      const v = (extracted as Record<string, string | undefined>)[k];
+      return typeof v === "string" && v.trim() !== "";
+    });
+}
+
 export function screenFlow(a: Answers, skip: Record<string, boolean> = {}): Question[] {
   const inFlow = applicableFor(a).filter((x) => !skip[x.key]);
   const pairedAway = new Set(
