@@ -96,7 +96,7 @@ export function AddSlot({
     <form action={addSlotAction} style={{ display: "flex", flexDirection: "column", gap: 10, borderTop: "1px solid var(--border)", paddingTop: 10 }}>
       <input type="hidden" name="placeId" value={placeId} />
       <input type="hidden" name="title" value={title} />
-      <strong style={{ fontSize: 14, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>{title}</strong>
+      <strong style={{ fontSize: 14, fontFamily: "var(--font-head)" }}>{title}</strong>
 
       <SlotFields existing={existing} busy={busy} />
 

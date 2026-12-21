@@ -97,7 +97,7 @@ export default async function ChatPage({
               </Link>
               <Avatar initials={person.initials} size={38} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 16 }}>
+                <strong style={{ fontFamily: "var(--font-head)", fontSize: 16 }}>
                   {person.displayName}
                 </strong>{" "}
                 <VerifyBadge verified={person.verified} />

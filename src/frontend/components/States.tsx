@@ -106,7 +106,7 @@ export function NoLocals({
 
       {housing && (
         <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 14 }}>
-          <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+          <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
             Credible places to search
           </strong>
           <a href="https://www.nobroker.in" target="_blank" rel="noreferrer">NoBroker</a>

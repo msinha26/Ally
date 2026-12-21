@@ -191,7 +191,7 @@ export function PlanStepRow({ step }: { step: Step }) {
                   e.stopPropagation();
                 }}
                 style={{
-                  display: "block", width: "100%", fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  display: "block", width: "100%", fontFamily: "var(--font-head)",
                   fontSize: 14, fontWeight: 700, color: isDone ? "var(--ink-muted)" : "var(--ink)",
                   padding: "2px 4px", borderRadius: 6, border: "1px solid var(--border)",
                   background: "var(--bg, #fff)",
@@ -200,7 +200,7 @@ export function PlanStepRow({ step }: { step: Step }) {
             ) : (
               <strong
                 style={{
-                  display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  display: "block", fontFamily: "var(--font-head)",
                   color: isDone ? "var(--ink-muted)" : "var(--ink)",
                 }}
               >

@@ -54,7 +54,7 @@ export default async function SignupSentPage({
               directly instead. */}
           {confirmLink ? (
             <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                 No mail server on this deployment
               </strong>
               <span className="muted">
@@ -66,7 +66,7 @@ export default async function SignupSentPage({
             </div>
           ) : (
             <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                 In this build, email is stubbed
               </strong>
               <span className="muted">

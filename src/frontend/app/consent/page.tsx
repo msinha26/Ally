@@ -51,7 +51,7 @@ export default async function ConsentPage() {
 
           {SECTIONS.map((s) => (
             <div key={s.title} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 15 }}>{s.title}</strong>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 15 }}>{s.title}</strong>
               <span style={{ fontSize: 14, lineHeight: 1.55 }} className="muted">{s.body}</span>
             </div>
           ))}

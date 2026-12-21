@@ -81,7 +81,7 @@ export default async function ReportsPage({
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div>
             <span className="label" style={{ margin: 0 }}>People you&apos;ve helped</span>
-            <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 36, lineHeight: 1.1 }}>
+            <strong style={{ display: "block", fontFamily: "var(--font-head)", fontSize: 36, lineHeight: 1.1 }}>
               {impact.peopleHelped}
             </strong>
           </div>
@@ -89,7 +89,7 @@ export default async function ReportsPage({
             <span className="label" style={{ margin: 0 }}>Lanterns</span>
             <span style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
               <LanternIcon size={22} />
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 36, lineHeight: 1.1, color: "var(--lantern)" }}>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 36, lineHeight: 1.1, color: "var(--lantern)" }}>
                 {impact.lanterns}
               </strong>
             </span>
@@ -134,7 +134,7 @@ export default async function ReportsPage({
         <div className="row">
           <strong className="h2" style={{ fontSize: 15 }}>Your satisfaction score</strong>
           {satisfaction.score !== null && (
-            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 30, lineHeight: 1.1, color: "var(--accent-deep)" }}>
+            <strong style={{ fontFamily: "var(--font-head)", fontSize: 30, lineHeight: 1.1, color: "var(--accent-deep)" }}>
               {satisfaction.score}<span className="muted" style={{ fontSize: 15 }}>/5</span>
             </strong>
           )}

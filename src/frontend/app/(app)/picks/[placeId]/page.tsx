@@ -114,7 +114,7 @@ export default async function PickDetailsPage({
 
         <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <span style={{ fontSize: 14 }}>Why it fits you</span>
-          <strong style={{ fontSize: 15, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+          <strong style={{ fontSize: 15, fontFamily: "var(--font-head)" }}>
             {pick?.reason ?? qualities.slice(0, 2).join(", ")}
           </strong>
           <span className="muted" style={{ fontSize: 12 }}>

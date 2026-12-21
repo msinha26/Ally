@@ -86,8 +86,18 @@
 
 html, body { padding: 0; margin: 0; }
 
+/* ONE PAIR FOR EVERY SCREEN (PM 2026-12-21: "ensure that the font style is
+   consistent across all the screens", answered: the Home look). Arimo for
+   everything that is read, Tinos for every heading. Declared here, named
+   everywhere else - a screen that wants to look different changes colour,
+   weight or size, never the family. */
+:root {
+  --font-body: "Arimo", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-head: "Tinos", Georgia, serif;
+}
+
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body);
   color: var(--ink);
   background: var(--bg-to);
   -webkit-font-smoothing: antialiased;
@@ -236,7 +246,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .h1 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-family: var(--font-head);
   font-weight: 700;
   font-size: 32px;
   line-height: 1.15;
@@ -245,7 +255,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .h2 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-family: var(--font-head);
   font-weight: 700;
   font-size: 17px;
   line-height: 1.3;
@@ -769,8 +779,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   --lp-hair-strong: #dddddd;
   --lp-signup: #faf9fc;
   --lp-signup-border: #f3f1f5;
-  --lp-serif: "Tinos", Georgia, serif;
-  --lp-sans: "DM Sans", "Inter", -apple-system, sans-serif;
+  /* The landing page reads the shared pair now - DM Sans is gone. */
+  --lp-serif: var(--font-head);
+  --lp-sans: var(--font-body);
   background: #ffffff;
   color: var(--lp-ink);
   font-family: var(--lp-sans);
@@ -1070,9 +1081,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    same server action it posted before.
    =========================================================================== */
 
-.hm { font-family: "Arimo", "Inter", -apple-system, sans-serif; }
+.hm { font-family: var(--font-body); }
 .hm .h1, .hm .h2, .hm-serif {
-  font-family: "Tinos", Georgia, serif;
+  font-family: var(--font-head);
   font-weight: 400;
   letter-spacing: -0.5px;
 }
@@ -1169,7 +1180,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   width: 28px; height: 28px; border-radius: 50%; background: #111;
   display: grid; place-items: center; color: #fff;
 }
-.hm-cap-name { font-family: "Tinos", Georgia, serif; font-size: 14px; }
+.hm-cap-name { font-family: var(--font-head); font-size: 14px; }
 .hm-cap-input {
   flex: 1; min-width: 0; border: none; background: transparent;
   font: inherit; font-size: 14px; color: var(--ink); outline: none;
@@ -1203,7 +1214,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    panel, housing and the last question on white cards. */
 .hm-panel { background: #f2f1ef; border: none; border-radius: 18px; padding: 22px 24px; }
 .hm-panel .h2, .hm-card-title {
-  font-family: "Tinos", Georgia, serif; font-weight: 400;
+  font-family: var(--font-head); font-weight: 400;
   font-size: 22px; letter-spacing: -0.5px;
 }
 .hm-violet {
@@ -1472,7 +1483,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: flex;
   flex-direction: column;
   gap: 20px;
-  font-family: Inter, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body);
   color: var(--st-ink);
 }
 

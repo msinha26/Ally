@@ -84,7 +84,7 @@ export function ConnectPrompt({ missing }: { missing: ConnectionKey[] }) {
       }}
     >
       <span style={{ fontSize: 14 }}>
-        <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+        <strong style={{ display: "block", fontFamily: "var(--font-head)" }}>
           {headline}
         </strong>
         <span className="muted" style={{ fontSize: 13 }}>{body}</span>

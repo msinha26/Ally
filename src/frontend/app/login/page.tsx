@@ -138,7 +138,7 @@ export default async function LoginPage({
               is the real flow; without it, the stub asks for the address. */}
           {googleOAuthConfigured() ? (
             <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                 Signed up with Google?
               </strong>
               <a
@@ -151,7 +151,7 @@ export default async function LoginPage({
             </div>
           ) : (
           <form action={loginGoogleAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+            <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
               Signed up with Google?
             </strong>
             <label className="field">

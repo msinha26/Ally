@@ -81,7 +81,7 @@ export function SourceLink({ source }: { source: Source }) {
           }}
         >
           <span style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-            <strong style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+            <strong style={{ flex: 1, fontFamily: "var(--font-head)", fontSize: 14 }}>
               {source.name}
             </strong>
             <button

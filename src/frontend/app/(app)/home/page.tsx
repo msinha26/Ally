@@ -655,7 +655,7 @@ export default async function HomePage({
                 className="card flat"
                 style={{ textDecoration: "none", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 4 }}
               >
-                <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+                <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                   {latest.questionText}
                 </strong>
                 <span className="meta">{outcomeOf(latest)}</span>
