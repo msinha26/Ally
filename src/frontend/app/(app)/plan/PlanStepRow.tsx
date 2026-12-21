@@ -41,6 +41,20 @@ function dayMonth(iso: string): string {
   return d.split(",")[0] ?? iso;
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** A Date as a local yyyy-mm-dd, the shape a date input's min/max speak. */
+function localIso(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+/** The "done by" window: today at the earliest, six months out at the
+    latest. The store enforces the same range on the posted form. */
+function dateWindow(): { min: string; max: string } {
+  const today = new Date();
+  const max = new Date(today);
+  max.setMonth(max.getMonth() + 6);
+  return { min: localIso(today), max: localIso(max) };
+}
+
 export function PlanStepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
   /* True while the editor is just opening: the caret is forced to the end
@@ -54,6 +68,7 @@ export function PlanStepRow({ step }: { step: Step }) {
      disarm it, so clicking the handle without dragging changes nothing. */
   const rowRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  const { min: minDate, max: maxDate } = dateWindow();
   const armDrag = () => { if (rowRef.current) rowRef.current.draggable = true; };
   const disarmDrag = () => { if (rowRef.current) rowRef.current.draggable = false; };
 
@@ -152,6 +167,7 @@ export function PlanStepRow({ step }: { step: Step }) {
             {open && !isDone ? (
               <input
                 form={`rename-${step.id}`}
+                id={`title-${step.id}`}
                 name="title"
                 defaultValue={step.title}
                 required
@@ -339,12 +355,24 @@ export function PlanStepRow({ step }: { step: Step }) {
               Done by {step.targetDate ? dayMonth(step.targetDate) : "-"}
             </span>
           ) : (
-          <form action={planTargetDateAction} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <form
+            action={planTargetDateAction}
+            style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}
+            onSubmit={(e) => {
+              /* One Save saves the whole card: the edited title rides along
+                 with the date (the action renames when it is non-empty). */
+              const t = document.getElementById(`title-${step.id}`) as HTMLInputElement | null;
+              const h = e.currentTarget.elements.namedItem("title") as HTMLInputElement | null;
+              if (t && h) h.value = t.value;
+            }}
+          >
             <input type="hidden" name="stepId" value={step.id} />
+            <input type="hidden" name="title" defaultValue="" />
             <label style={{ fontSize: 12, color: "var(--ink-muted)", flex: 1, minWidth: 150 }}>
               Done by (optional)
               <input
                 name="targetDate" type="date" defaultValue={step.targetDate ?? ""}
+                min={minDate} max={maxDate}
                 style={{ display: "block", width: "100%", marginTop: 4, fontSize: 13, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
               />
             </label>

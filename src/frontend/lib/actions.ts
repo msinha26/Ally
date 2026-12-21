@@ -572,6 +572,10 @@ export async function planTargetDateAction(formData: FormData) {
   await requireUser();
   const stepId = String(formData.get("stepId") ?? "");
   if (!stepId) return;
+  /* The card's Save sends the edited title along too, so one tap saves the
+     whole card - name and date - not just the date. */
+  const title = String(formData.get("title") ?? "").trim();
+  if (title) store.renamePlanStep(stepId, title);
   store.setPlanTargetDate(stepId, String(formData.get("targetDate") ?? "") || null);
   revalidatePath("/plan");
   revalidatePath("/reports");

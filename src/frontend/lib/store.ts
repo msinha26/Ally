@@ -4341,6 +4341,13 @@ export function decideCase(cid: string, action: string, rationale: string): void
  *
  *  Validated rather than trusted: a YYYY-MM-DD that is a real date, or
  *  null. Ally never sets one itself (PM 2026-12-07). */
+/** today + N calendar months, as an ISO date (month overflow rolls the year). */
+function addMonthsIso(iso: string, months: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
+}
+
 export function setPlanTargetDate(stepId: string, date: string | null): void {
   const step = db().planSteps.find((s) => s.id === stepId && s.userId === actingUserId());
   if (!step) return;
@@ -4348,6 +4355,11 @@ export function setPlanTargetDate(stepId: string, date: string | null): void {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
   const d = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date) return;
+  /* A "done by" date is the person's own target: never in the past, never
+     more than six months out. The input carries the same min/max, so this
+     only guards a posted form. */
+  const today = seed.TODAY();
+  if (date < today || date > addMonthsIso(today, 6)) return;
   step.targetDate = date;
 }
 
