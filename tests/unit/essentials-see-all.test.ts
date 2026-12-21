@@ -53,15 +53,18 @@ describe("where See all sits", () => {
     assert.match(PAGE, /<ShowMore initial=\{ESSENTIALS_SHOWN\} label="essentials" heading=\{essentialsHeading\}>/);
   });
 
-  test("it reads 'See all' - two words, as in the attachment", () => {
-    assert.match(SHOWMORE, />\s*See all\s*<\/button>/);
+  test("it reads 'See all' collapsed and 'See less' expanded - two words, as in the attachment", () => {
+    assert.match(SHOWMORE, /\{all \? "See less" : "See all"\}/, "the CTA flips label with the state");
     assert.ok(!/See all \{label\} \(\{left\} more\)/.test(SHOWMORE), "no count in the label any more");
-    assert.match(SHOWMORE, /aria-label=\{`See all \$\{label\}`\}/, "the screen reader still hears which list");
+    assert.match(SHOWMORE, /aria-label=\{all \? `See less \$\{label\}` : `See all \$\{label\}`\}/,
+      "the screen reader hears which list and which direction");
   });
 
-  test("it is right-aligned and disappears once everything is shown", () => {
+  test("it is right-aligned and TOGGLES at the same spot - See less folds back to the default five", () => {
     assert.match(read("app/globals.css"), /\.hm-seeall \{\s*\n?\s*margin-left: auto/);
-    assert.match(SHOWMORE, /const button = left > 0 \?/);
+    assert.match(SHOWMORE, /const button = items\.length > initial \?/, "the CTA exists whenever there is more than the default");
+    assert.match(SHOWMORE, /onClick=\{\(\) => setAll\(\(v\) => !v\)\}/, "one tap toggles, See all -> See less -> See all");
+    assert.match(SHOWMORE, /const visible = all \? items : items\.slice\(0, initial\);/, "expanded shows all, collapsed shows the default initial again");
   });
 
   test("the empty state still renders the heading on its own", () => {

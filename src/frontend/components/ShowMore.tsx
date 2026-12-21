@@ -8,9 +8,11 @@ import { useState } from "react";
  * PM 2026-12-21, corrected the same day: "see all shows all essentials.
  * by default show 5 essentials."
  *
- * So two states, not three: the first `initial`, then everything. The
- * button says how many more are waiting and disappears once they are all
- * on screen - a control that does nothing is worse than no control.
+ * So two states, not three: the first `initial`, then everything. The CTA
+ * sits at the SAME spot in both states - "See all" opens the full list,
+ * "See less" folds it back to the default `initial`. It disappears only
+ * when the list fits inside `initial` anyway - a control that does nothing
+ * is worse than no control.
  *
  * The children are RENDERED ON THE SERVER and passed in. Nothing about a
  * pick - its feedback buttons, its source popover - becomes a client
@@ -33,19 +35,20 @@ export function ShowMore({
   const items = Array.isArray(children) ? children : [children];
   const [all, setAll] = useState(false);
   const visible = all ? items : items.slice(0, initial);
-  const left = items.length - visible.length;
 
-  /* Two words, at the end of the heading row - not "See all essentials
-     (12 more)" under the list. It disappears once everything is on
-     screen: a control that does nothing is worse than no control. */
-  const button = left > 0 ? (
+  /* Two words, at the end of the heading row, in BOTH states: "See all"
+     opens the full list, "See less" folds it back to the default `initial`
+     (the same collapsed list the screen landed on). It disappears only when
+     there is nothing beyond `initial` to show at all. */
+  const button = items.length > initial ? (
     <button
       type="button"
       className="hm-seeall"
-      onClick={() => setAll(true)}
-      aria-label={`See all ${label}`}
+      onClick={() => setAll((v) => !v)}
+      aria-label={all ? `See less ${label}` : `See all ${label}`}
+      aria-expanded={all}
     >
-      See all
+      {all ? "See less" : "See all"}
     </button>
   ) : null;
 
