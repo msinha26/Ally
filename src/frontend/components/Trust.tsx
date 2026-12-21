@@ -33,6 +33,15 @@ function formatEventDate(iso: string): string {
 
 export function SourceLink({ source }: { source: Source }) {
   const [open, setOpen] = useState(false);
+  /* The popup opens ABOVE the Source link when there is room in the
+     viewport and BELOW it when there is not. It used to open upward only,
+     so a card near the top of the screen - the first Essentials card,
+     the usual case - had the popup's top cut off by the screen edge and
+     only the tail (Reason, Google rating) stayed visible, which read as
+     a different, thinner popup than the one a lower card showed. One
+     component serves every rail (essentials, For You, bookmarks, the
+     pick page), so flipping here makes them all behave the same. */
+  const [dir, setDir] = useState<"up" | "down">("up");
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   /* Three ways out of the popup: the cross, Escape, and a tap outside it
@@ -40,6 +49,13 @@ export function SourceLink({ source }: { source: Source }) {
      which nobody finds. */
   useEffect(() => {
     if (!open) return;
+    const wrap = wrapRef.current;
+    if (wrap) {
+      const r = wrap.getBoundingClientRect();
+      const spaceAbove = r.top;
+      const spaceBelow = window.innerHeight - r.bottom;
+      setDir(spaceAbove >= 220 || spaceAbove >= spaceBelow ? "up" : "down");
+    }
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     const onDown = (e: MouseEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
@@ -72,12 +88,16 @@ export function SourceLink({ source }: { source: Source }) {
           role="dialog"
           aria-label="Where this came from"
           style={{
-            position: "absolute", zIndex: 5, bottom: "100%", left: 0, marginBottom: 8,
+            position: "absolute", zIndex: 5, left: 0,
+            ...(dir === "up" ? { bottom: "100%", marginBottom: 8 } : { top: "100%", marginTop: 8 }),
             width: "min(320px, 78vw)", background: "var(--surface)",
             border: "1px solid var(--border)", borderRadius: 16,
             boxShadow: "var(--shadow-pop)", padding: 14,
             display: "flex", flexDirection: "column", gap: 8, fontSize: 13, lineHeight: 1.5,
             textAlign: "left", color: "var(--ink)",
+            /* Never taller than the screen: if even the flipped side
+               cannot fit, the popup scrolls instead of being cut off. */
+            maxHeight: "70vh", overflowY: "auto",
           }}
         >
           <span style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
