@@ -11,9 +11,11 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
 import { feedbackAction } from "@/lib/actions";
-import { bookmarkRows, currentUser } from "@/lib/store";
+import { bookmarkRows, currentUser, myRequests, pickWhyItFits } from "@/lib/store";
 import { cityById } from "@/lib/cities";
 import { stamp } from "@/lib/when";
+import { SourceLink } from "@/components/Trust";
+import { formatDistance, formatTravel } from "@/lib/format";
 
 export default async function BookmarksPage() {
   await requireUser();
@@ -52,10 +54,24 @@ export default async function BookmarksPage() {
             const placeId = pk.placeId ?? "";
             const note = pk.note;
             const at = pk.at ? pk.at : null;
+            /* The same information the curation card shows: look the pick
+               up by place so a rebuilt rail (renumbered pick ids) still
+               finds it; when even the pick is gone, the snapshot name and
+               the bookmarked date remain. */
+            const pick = placeId
+              ? myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId)
+              : undefined;
+            const whyItFits = pick ? pickWhyItFits(pick) : [];
             return (
               <div key={pk.pickId} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
-                  <strong className="h2" style={{ fontSize: 15 }}>{pk.name}</strong>
+                  {placeId ? (
+                    <Link href={`/picks/${placeId}?from=bookmarks`} style={{ textDecoration: "none", color: "var(--ink)" }}>
+                      <strong className="h2" style={{ fontSize: 15 }}>{pk.name}</strong>
+                    </Link>
+                  ) : (
+                    <strong className="h2" style={{ fontSize: 15 }}>{pk.name}</strong>
+                  )}
                   {/* Delete = the bookmark icon again, filled; the same toggle
                       resets the icon on the curation card too. Hover says so. */}
                   <form action={feedbackAction} style={{ marginLeft: "auto", display: "inline-flex" }}>
@@ -78,6 +94,24 @@ export default async function BookmarksPage() {
                     </button>
                   </form>
                 </div>
+                {pick && (
+                  <>
+                    <span className="meta" style={{ display: "block", fontSize: 12 }}>
+                      {formatDistance(pick.distanceM)}
+                      {pick.travelTimeS ? ` · ${formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated)}` : ""}
+                      {" · "}
+                      {pick.reason}
+                    </span>
+                    {whyItFits.length > 0 && (
+                      <span className="meta" style={{ fontSize: 12, color: "var(--accent-deep)" }}>
+                        {whyItFits.slice(0, 2).join(" · ")}
+                      </span>
+                    )}
+                    <span className="row" style={{ gap: 16 }}>
+                      <SourceLink source={pick.source} />
+                    </span>
+                  </>
+                )}
                 <span className="muted" style={{ fontSize: 12 }}>
                   Bookmarked on {at ? stamp(at) : "-"}
                 </span>

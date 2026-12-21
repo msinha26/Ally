@@ -316,7 +316,8 @@ export function BookmarkButton(
   return (
     <form action={feedbackAction} style={{ display: "inline-flex" }}>
       <input type="hidden" name="pickId" value={pickId} />
-      <input type="hidden" name="action" value={on ? "unsave" : "save"} />
+      {/* action = opposite of the PRE-CLICK server state (`saved`), never the optimistic `on` this click flips first. */}
+      <input type="hidden" name="action" value={saved ? "unsave" : "save"} />
       {back && <input type="hidden" name="back" value={back} />}
       <button
         type="submit"
