@@ -5,7 +5,6 @@
    count, because it depends on how busy the person is (Journey 6). */
 
 import { requireUser } from "@/lib/session";
-import Link from "next/link";
 import { currentUser, ensureCityPlanContent, planView, seed } from "@/lib/store";
 import { PlanSection } from "./PlanSection";
 import { PlanHeader } from "./PlanHeader";
@@ -44,9 +43,6 @@ export default async function PlanPage() {
   const cityName = seed.cities.find((c) => c.id === currentUser().cityId)?.name ?? "your city";
 
   const { groups, info, hasPlace, progress } = planView();
-  const allBasicsDone = groups
-    .filter((g) => ["area", "home", "essentials"].includes(g.group))
-    .every((g) => g.steps.every((s) => s.status !== "todo"));
   const everyStep = groups.flatMap((g) => g.steps);
 
   return (
@@ -82,19 +78,10 @@ export default async function PlanPage() {
           this screen) - "Add another item" must never be shown. The
           AddPlanItem control is gone from the plan page entirely. */}
 
-      {allBasicsDone && (
-        <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <strong className="h2">The basics are done</strong>
-          <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
-            This is where Ally shifts from setting up to settling in: a routine you keep, and people
-            to spend time with.
-          </p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link href="/rhythm" className="btn2" style={{ flex: 1, minWidth: 150 }}>Build a rhythm</Link>
-            <Link href="/ask?mode=company" className="btn" style={{ flex: 1, minWidth: 150 }}>Find company</Link>
-          </div>
-        </div>
-      )}
+      {/* PM: "The basics are done" card (with its Build a rhythm / Find
+          company buttons) is REMOVED - it must never be shown on the plan
+          (settle-in) screen or anywhere else. Rhythm and Find company stay
+          reachable from their own tabs. */}
 
       {/* PM 2026-12-07: "remove ask locals from settle in plan screem".
           It had already been cut from five copies to one (item 17); this
