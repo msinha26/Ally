@@ -416,8 +416,8 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
       join(import.meta.dirname, "..", "..", "src/frontend/app/globals.css"), "utf8");
     assert.match(css, /@keyframes ally-dot/);
     assert.match(css, /\.working-dots i \{ font-style: normal; animation: ally-dot/);
-    assert.match(css, /\.working-overlay \{[\s\S]*?backdrop-filter: blur\(2px\)/,
-      "the screen gets only a light blur while Ally works - readable, not heavy");
+    assert.match(css, /\.working-overlay \{[\s\S]*?backdrop-filter: blur\(1px\)/,
+      "the screen gets only a barely-there blur while Ally works - the background stays visible");
     assert.match(css, /\.working-overlay \{[\s\S]*?pointer-events: none;/,
       "the controls underneath stay usable");
   });
