@@ -43,6 +43,16 @@ describe("the question is on screen before the answer is", () => {
   test("an empty submit echoes nothing", () => {
     assert.match(CHAT, /if \(!asked\) return;/);
   });
+
+  test("a question sent from the COLLAPSED capsule opens the panel at once", () => {
+    /* The early return used to be `!open || messages.length === 0`, so a
+       collapsed chatbot rendered only the capsule and the echoed question
+       stayed invisible until the whole round trip came back - question and
+       answer then landed together after 2-3 s. Now the panel renders
+       whenever an echo is in flight, even while shut. */
+    assert.match(CHAT, /if \(!open && shown\.length === 0\) return capsule;/,
+      "collapsed + nothing in flight = capsule only; an in-flight echo opens the panel");
+  });
 });
 
 describe("Ally shows it is working", () => {

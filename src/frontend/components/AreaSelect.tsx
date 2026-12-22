@@ -237,6 +237,14 @@ export function AreaSelect({
             name="areaId"
             className="select"
             value={chosen}
+            /* The area list is fetched live, so the <option> set can be
+               replaced under a mounted select - and when it is, the browser
+               drops the selection to the first option while React sees no
+               value change and does not write the DOM again, which is how
+               the dropdown came to show "Choose an area" after the curation
+               for the picked area had loaded. An inline ref runs on every
+               render, so the control re-asserts the pick each time. */
+            ref={(el) => { if (el && chosen) el.value = chosen; }}
             /* A city's areas are fetched live from OpenStreetMap; when that
                fetch fails the honest answer is a named, disabled control,
                never a dropdown that opens to nothing. (PM, 2026-12-03.) */

@@ -104,9 +104,9 @@ describe("the live code is clean, and stays clean", () => {
        the bar the PM's screenshot docks at the foot of Home. Still an
        early return, and still below every hook. */
     const text = read("components", "HomeChatbot.tsx");
-    assert.match(text, /if \(!open \|\| messages\.length === 0\) return capsule;/,
-      "a shut chatbot is a single bar, not the whole card");
-    assert.ok(text.indexOf("useOptimistic(") < text.indexOf("if (!open || messages.length === 0)"),
+    assert.match(text, /if \(!open && shown\.length === 0\) return capsule;/,
+      "a shut chatbot with nothing in flight is a single bar, not the whole card");
+    assert.ok(text.indexOf("useOptimistic(") < text.indexOf("if (!open && shown.length === 0)"),
       "every hook above the return");
     assert.match(text, /EVERY HOOK ABOVE THIS LINE/, "and the reason, where the next edit happens");
   });

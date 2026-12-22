@@ -132,3 +132,16 @@ describe("the control holds the pick through an empty server value", () => {
     assert.match(SELECT, /chosen !== "" && !areas\.some\(\(a\) => a\.id === chosen\)/);
   });
 });
+
+describe("the pick survives the live option-list replacement", () => {
+  test("an inline ref re-asserts the controlled value on every render", () => {
+    /* The areas are fetched live, so the <option> set can be replaced
+       under a mounted select; the browser then drops the selection to the
+       first option and React (seeing no value change) does not rewrite the
+       DOM - the dropdown read "Choose an area" after the curation loaded.
+       The inline ref runs each render and re-asserts the pick. */
+    assert.match(SELECT, /value=\{chosen\}/);
+    assert.match(SELECT, /ref=\{\(el\) => \{ if \(el && chosen\) el\.value = chosen; \}\}/,
+      "the select re-applies the chosen value on every render, so a replaced option list cannot blank it");
+  });
+});

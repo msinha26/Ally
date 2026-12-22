@@ -210,8 +210,12 @@ export function HomeChatbot({
     </form>
   );
 
-  /* Shut, or nothing said yet: the capsule alone. */
-  if (!open || messages.length === 0) return capsule;
+  /* Shut and nothing in flight: the capsule alone. But the moment a
+     question is sent from the collapsed capsule, the panel must open AT
+     ONCE with the echoed question and the thinking dots - otherwise the
+     person stares at the collapsed bar for the whole 2-3 s round trip and
+     only then sees question and answer land together. */
+  if (!open && shown.length === 0) return capsule;
 
   return (
     <>
