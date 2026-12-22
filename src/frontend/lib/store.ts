@@ -5879,6 +5879,8 @@ export interface ProfileDetailsInput {
   passion?: string;
   goals?: string;
   eatingPreferences?: string;
+  /** The "Likes" row of the Likes and dislikes card - kept on the user. */
+  likes?: string[];
   neverSuggest?: string[];
   spendRupees?: number;
   homeAreaName?: string;
@@ -5908,6 +5910,7 @@ export function updateProfileDetails(input: ProfileDetailsInput): void {
   if (input.goals !== undefined) p.goals = input.goals.trim() || undefined;
   if (input.eatingPreferences !== undefined)
     p.eatingPreferences = input.eatingPreferences.trim() || undefined;
+  if (input.likes !== undefined) me.interests = input.likes;
   if (input.neverSuggest !== undefined) p.absoluteNos = input.neverSuggest;
 
   /* A spend of ₹0 is a real answer ("free things only"); only a value the

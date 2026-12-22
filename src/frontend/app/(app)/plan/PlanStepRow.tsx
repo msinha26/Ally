@@ -360,10 +360,13 @@ export function PlanStepRow({ step }: { step: Step }) {
             style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}
             onSubmit={(e) => {
               /* One Save saves the whole card: the edited title rides along
-                 with the date (the action renames when it is non-empty). */
+                 with the date (the action renames when it is non-empty).
+                 The card COLLAPSES on save - the row's own input only, so
+                 saving this card can never read or write another card's. */
               const t = document.getElementById(`title-${step.id}`) as HTMLInputElement | null;
               const h = e.currentTarget.elements.namedItem("title") as HTMLInputElement | null;
               if (t && h) h.value = t.value;
+              setOpen(false);
             }}
           >
             <input type="hidden" name="stepId" value={step.id} />

@@ -91,7 +91,7 @@ export function PlanSection({
 
       {steps.length === 0 && info.length === 0 && (
         <p className="pl-helper" style={{ marginTop: 12 }}>
-          Nothing here yet - drag an item here to file it under this section.
+          Nothing here yet - add an item here to file it under this section.
         </p>
       )}
 

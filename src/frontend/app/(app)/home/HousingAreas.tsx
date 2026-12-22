@@ -12,7 +12,7 @@
  *   2. Everything else follows under "Also explore", so the two kinds are
  *      never confused for one another. Both groups are nearest-first from
  *      the office / college / hospital, which is unchanged (PM 2026-12-08).
- *   3. The long tail PAGINATES at ten. Forty-odd rows of identical shape
+ *   3. The long tail PAGINATES at five. Forty-odd rows of identical shape
  *      is a wall, and the thing the person wants is in the first few.
  *
  * The pager sits on "Also explore" alone, never on the chosen areas: those
@@ -23,7 +23,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-export const AREAS_PAGE = 10;
+export const AREAS_PAGE = 5;
 
 export interface AreaRow {
   /** "" when the name did not resolve to an area record - a thin city

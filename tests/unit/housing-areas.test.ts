@@ -57,10 +57,11 @@ describe("the areas the person chose come first, as a group", () => {
 });
 
 describe("the long tail paginates", () => {
-  test("ten to a page", () => {
+  test("five to a page", () => {
     /* Read from the source: node's type stripping does not take JSX, so a
-       .tsx module cannot be imported here. */
-    assert.match(LIST, /export const AREAS_PAGE = 10;/);
+       .tsx module cannot be imported here. PM: the "Also explore" tail
+       paginates after 5 rows; the chosen areas never paginate. */
+    assert.match(LIST, /export const AREAS_PAGE = 5;/);
   });
 
   test("the pager is the same control the other lists use", () => {

@@ -1114,6 +1114,28 @@ export async function saveProfileDetailsAction(formData: FormData) {
   redirect("/profile?saved=1");
 }
 
+/** The "Likes and dislikes" card's own edit screen - ONLY that card's two
+ *  fields (Likes, Never suggest), never the whole profile form. Saving
+ *  here touches nothing else on the profile. */
+export async function saveLikesAction(formData: FormData) {
+  await requireUser();
+
+  const list = (key: string): string[] =>
+    String(formData.get(key) ?? "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+  store.updateProfileDetails({
+    likes: list("likes"),
+    neverSuggest: list("neverSuggest"),
+  });
+
+  revalidatePath("/profile");
+  revalidatePath("/home");
+  redirect("/profile?saved=1");
+}
+
 /** The Profile tab's "How Ally sees you", edited in place - the same way
  * the review screen works: type over the words that aren't you. */
 export async function savePrivateSummaryAction(formData: FormData) {

@@ -29,11 +29,20 @@ function PlaceSelect({ name, label, value }: { name: string; label: string; valu
     list.push(`${c.city}, ${c.state}`);
     byState.set(c.state, list);
   }
+  /* The onboarding place picker offers the merged registry + baseline
+     city list and even a typed town, so a stored "City, State" may name
+     a city this registry does not hold. With no matching <option> the
+     select falls back to "Not set yet" and the onboarding answer looks
+     lost; the value gets an option of its own so it stays selected -
+     and is saved back unchanged when the person does not touch it. */
+  const known = new Set([...byState.values()].flat());
+  const hasOwnOption = value === "" || known.has(value);
   return (
     <label className="field">
       {label}
       <select name={name} className="input" defaultValue={value}>
         <option value="">Not set yet</option>
+        {!hasOwnOption && <option value={value}>{value}</option>}
         {[...byState.entries()].map(([state, cities]) => (
           <optgroup key={state} label={state}>
             {cities.map((o) => <option key={o} value={o}>{o}</option>)}

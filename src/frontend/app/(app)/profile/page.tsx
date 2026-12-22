@@ -181,7 +181,13 @@ export default async function ProfilePage({
 
       {/* ---------- likes and dislikes ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-        <strong className="h2">Likes and dislikes</strong>
+        {/* Same Edit as the summary card above, on the header row - but
+            to this section's OWN edit screen, which holds only the two
+            rows below (Likes, Never suggest), not the whole profile. */}
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
+          <strong className="h2">Likes and dislikes</strong>
+          <Link href="/profile/edit/likes" className="btn2" style={{ minWidth: 100 }}>Edit</Link>
+        </div>
         <Row label="Likes" value={m.interests.join(", ") || "not set yet"} />
         {/* A hard filter on suggestions, never a ranking penalty (R-13). */}
         <Row label="Never suggest" value={m.absoluteNos.join(", ") || "nothing set"} />
