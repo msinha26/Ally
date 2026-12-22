@@ -12,6 +12,7 @@
 
 import Link from "next/link";
 import { LandingShell } from "@/components/LandingShell";
+import { GoogleIcon } from "@/components/GoogleIcon";
 import { loginAction, loginGoogleAction, resendAction } from "@/lib/actions";
 import { googleOAuthConfigured } from "@/lib/google-oauth";
 
@@ -77,6 +78,7 @@ function LoginCard({
           is the real flow; without it, the stub asks for the address. */}
       {googleOAuthConfigured() ? (
         <a href="/api/auth/google/start" className="lp-btn-ghost">
+          <GoogleIcon />
           <span>Continue with Google</span>
         </a>
       ) : (
@@ -89,7 +91,7 @@ function LoginCard({
               placeholder="name@gmail.com" autoComplete="email" required
             />
           </label>
-          <button type="submit" className="lp-btn-ghost">Continue with Google</button>
+          <button type="submit" className="lp-btn-ghost"><GoogleIcon /><span>Continue with Google</span></button>
         </form>
       )}
 

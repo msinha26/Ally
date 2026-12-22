@@ -74,3 +74,18 @@ describe("the login screen is login-only, with the one sign-up link", () => {
     assert.match(LOGIN, />Log in</);
   });
 });
+
+describe("the Continue with Google button carries the Google G icon", () => {
+  test("sign-up screen: both Google buttons (real flow and stub) have the icon left of the text", () => {
+    const G = readFileSync(join(F, "components", "GoogleIcon.tsx"), "utf8");
+    assert.match(G, /viewBox="0 0 48 48"/);
+    for (const c of ["#FFC107", "#FF3D00", "#4CAF50", "#1976D2"]) assert.ok(G.includes(c), `G icon uses ${c}`);
+    assert.equal((LANDING.match(/<GoogleIcon \/>/g) ?? []).length, 2, "hero + foot sign-up cards");
+    assert.match(LANDING, /className="lp-btn-ghost">\s*<GoogleIcon \/>\s*<span>Continue with Google<\/span>/);
+  });
+
+  test("login screen: its Google buttons match", () => {
+    assert.equal((LOGIN.match(/<GoogleIcon \/>/g) ?? []).length, 2, "hero + foot login cards");
+    assert.match(LOGIN, /className="lp-btn-ghost">\s*<GoogleIcon \/>\s*<span>Continue with Google<\/span>/);
+  });
+});
