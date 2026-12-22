@@ -535,9 +535,11 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .working-overlay {
   position: fixed; inset: 0; z-index: 60;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(255, 255, 255, 0.45);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* A LIGHT veil only: the screen must stay readable while Ally works -
+     the earlier blur(6px) + 45% white made the whole screen illegible. */
+  background: rgba(255, 255, 255, 0.25);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   pointer-events: none; /* the controls underneath stay usable */
 }
 .working-card {
