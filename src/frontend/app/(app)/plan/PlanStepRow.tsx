@@ -145,11 +145,26 @@ export function PlanStepRow({ step }: { step: Step }) {
           ⠿
         </button>
 
-        <button
-          type="button"
+        {/* PM 2026-12-22: this toggle is a DIV, not a <button> - the open
+            editor's title input is nested inside it, and a real button
+            natively "clicks" on a spacebar press, collapsing the card
+            while the person types a space in the task name. As a div,
+            Enter/Space toggle only when the div ITSELF is focused; keys
+            from the nested input are ignored. */}
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => {
             caretAtEnd.current = true;
             setOpen((v) => !v);
+          }}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              caretAtEnd.current = true;
+              setOpen((v) => !v);
+            }
           }}
           aria-expanded={open}
           style={{
@@ -199,10 +214,9 @@ export function PlanStepRow({ step }: { step: Step }) {
                   }
                 }}
                 onKeyDown={(e) => {
-                  /* The input sits inside the row's toggle button (invalid
-                     nesting, but it renders): a spacebar press must not
-                     bubble to that button and "click" it, collapsing the
-                     card while the person is typing a multi-word name. */
+                  /* The input sits inside the row's toggle (a div): a
+                     spacebar press must not bubble up and toggle the card
+                     closed while the person types a multi-word name. */
                   e.stopPropagation();
                   caretAtEnd.current = false;
                   if (e.key === "Enter") {
@@ -246,7 +260,7 @@ export function PlanStepRow({ step }: { step: Step }) {
               <span style={{ display: "block", fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
             )}
           </span>
-        </button>
+        </div>
 
         {/* PM 2026-12-16: the done / not-done toggle sits at the RIGHT side of
             the row, and the status text ("Done" / "To do") sits just BELOW

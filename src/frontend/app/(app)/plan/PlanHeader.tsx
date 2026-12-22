@@ -22,11 +22,12 @@ const FILTERS = [
   ["done", "Done"],
 ] as const;
 
-const SEGMENTS = 5;
-
 export function PlanHeader({ done, total }: { done: number; total: number }) {
   const [filter, setFilter] = useState<"all" | "todo" | "done">("all");
-  const pct = total > 0 ? done / total : 0;
+  /* Milestone bar: ONE segment per to-do, the first `done` segments filled
+     dark (PM 2026-12-22 reference: "1 of 14 done" shows 14 segments, the
+     leftmost solid dark). Not a fixed five-segment proportional bar. */
+  const filled = Math.min(done, total);
 
   /* A section's ADD switches the view back to All (a fresh task is a to-do
      and would be hidden under the Done filter); keep the pill in step. */
@@ -69,16 +70,13 @@ export function PlanHeader({ done, total }: { done: number; total: number }) {
       </div>
 
       <div className="pl-bar" role="img" aria-label={`${done} of ${total} done`}>
-        {Array.from({ length: SEGMENTS }, (_, i) => {
-          /* Each segment carries its own fifth of the whole. */
-          const from = i / SEGMENTS;
-          const within = Math.min(Math.max((pct - from) * SEGMENTS, 0), 1);
-          return (
-            <span className="pl-seg" key={i}>
-              <span style={{ width: `${within * 100}%` }} />
-            </span>
-          );
-        })}
+        {Array.from({ length: Math.max(total, 1) }, (_, i) => (
+          <span
+            className="pl-seg"
+            key={i}
+            style={i < filled ? { background: "var(--pl-fill)" } : undefined}
+          />
+        ))}
       </div>
     </header>
   );

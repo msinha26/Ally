@@ -19,6 +19,7 @@ const PLAN_DIR = join(import.meta.dirname, "..", "..", "src", "frontend", "app",
 const PAGE = readFileSync(join(PLAN_DIR, "page.tsx"), "utf8");
 const ROW = readFileSync(join(PLAN_DIR, "PlanStepRow.tsx"), "utf8");
 const SECTION = readFileSync(join(PLAN_DIR, "PlanSection.tsx"), "utf8");
+const HEADER = readFileSync(join(PLAN_DIR, "PlanHeader.tsx"), "utf8");
 const ACTIONS = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "actions.ts"), "utf8");
 
 function asNewcomer(): void {
@@ -241,6 +242,15 @@ test("the open edit input carries the dark focus border of the reference card; a
   assert.ok(!doneBranch.includes("<form"), "no date form in the done branch");
 });
 
+test("the milestone bar is ONE segment per to-do, the first `done` filled dark (PM 2026-12-22)", () => {
+  const body = HEADER.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/SEGMENTS/.test(body), "the fixed five-segment proportional bar is gone");
+  assert.match(body, /const filled = Math\.min\(done, total\);/);
+  assert.match(body, /Array\.from\(\{ length: Math\.max\(total, 1\) \}, \(_, i\) => \(/, "one segment per task");
+  assert.match(body, /i < filled \? \{ background: "var\(--pl-fill\)" \} : undefined/, "each done task fills its own segment dark");
+  assert.match(body, /aria-label=\{`\$\{done\} of \$\{total\} done`\}/, "the bar's label matches the count");
+});
+
 test("the cursor is ALWAYS after the last character when the editor opens (PM 2026-12-17)", () => {
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(body, /const caretAtEnd = useRef\(true\);/);
@@ -248,12 +258,15 @@ test("the cursor is ALWAYS after the last character when the editor opens (PM 20
   assert.match(body, /onFocus=\{\(e\) => \{[\s\S]*?if \(caretAtEnd\.current\)[\s\S]*?el\.setSelectionRange\(el\.value\.length, el\.value\.length\);/,
     "a focus arriving while the editor just opened still lands at the end");
   assert.match(body, /onKeyDown=\{\(e\) => \{[\s\S]*?caretAtEnd\.current = false;/, "the first keystroke hands the caret to the person");
-  /* PM 2026-12-22: the title input sits inside the row's toggle button, so
-     a SPACEBAR must not bubble to that button and collapse the card while
-     typing a multi-word name - keydown and keyup are both stopped. */
+  /* PM 2026-12-22: a SPACEBAR in the task name must not collapse the card.
+     The toggle is a DIV[role=button], not a <button> - a real button
+     natively clicks on space - and the input stops keydown/keyup. */
+  assert.match(body, /<div\s+role="button"\s+tabIndex=\{0\}/, "the row toggle is a div, so no native space-click");
+  assert.match(body, /if \(e\.target !== e\.currentTarget\) return;/,
+    "keys from the nested title input never toggle the card");
   assert.match(body, /onKeyDown=\{\(e\) => \{\s*e\.stopPropagation\(\);\s*caretAtEnd\.current = false;/,
-    "keydown is stopped at the input so spacebar cannot activate the wrapping toggle button");
+    "keydown is stopped at the input");
   assert.match(body, /onKeyUp=\{\(e\) => \{ e\.stopPropagation\(\); \}\}/,
-    "keyup is stopped too - the button's space activation fires on keyup");
+    "keyup is stopped too");
   assert.match(body, /caretAtEnd\.current = true;\s*setOpen\(\(v\) => !v\)/, "reopening the row re-arms the end caret");
 });
