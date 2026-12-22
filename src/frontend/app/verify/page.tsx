@@ -30,7 +30,11 @@ export default async function VerifyPage({
   return (
     <div className="app">
       <main className="main">
-        <div className="wrap narrow" style={{ gap: 16 }}>
+        {/* KYC screen typography is the app's own, pinned here so a scoped
+            stylesheet can never drift it: body text is --font-body, the
+            h1/h2 headings ride --font-head through their classes. The
+            reference design's display font is deliberately NOT adopted. */}
+        <div className="wrap narrow" style={{ gap: 16, fontFamily: "var(--font-body)" }}>
           <Link href="/home" className="back">← Home</Link>
           <h1 className="h1" style={{ fontSize: 26 }}>Verify your ID</h1>
 
