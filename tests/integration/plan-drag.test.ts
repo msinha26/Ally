@@ -148,7 +148,7 @@ test("the toggle's message says done cannot be reset to undone (PM 2026-12-17)",
 
 test("the task name is edited inline in the row - cursor at the end, Enter saves, no separate rename box (PM 2026-12-17)", () => {
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(body, /\{open && !isDone \? \(\s*<input\s*form=\{`rename-\$\{step\.id\}`\}/,
+  assert.match(body, /\{open && !isDone \? \([\s\S]*?<input\s*form=\{`rename-\$\{step\.id\}`\}/,
     "the title becomes an input when the row is open and NOT done");
   assert.match(body, /ref=\{\(el\) => \{[\s\S]*?el\.focus\(\);[\s\S]*?el\.setSelectionRange\(el\.value\.length, el\.value\.length\);/,
     "focus + cursor AFTER the last character set in the ref callback");
@@ -156,6 +156,8 @@ test("the task name is edited inline in the row - cursor at the end, Enter saves
   assert.match(body, /if \(e\.key === "Enter"\)[\s\S]*?requestSubmit\(\)/, "Enter saves");
   assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
   assert.ok(!/Rename this item/.test(body), "the separate rename textbox is gone");
+  assert.match(body, /<span aria-hidden="true" style=\{\{ color: "var\(--ink-muted\)", fontSize: 14 \}}>→<\/span>/,
+    "the open title input leads with the reference card's arrow glyph");
 });
 
 test("the to-do action panel has a single CTA - Save (PM 2026-12-17)", () => {
@@ -225,10 +227,10 @@ test("the 'Being company for' row is one left-aligned row: checkbox, label, then
   assert.ok(cbAt >= 0 && labelAt > cbAt && selAt > labelAt, "checkbox, label, dropdown in reading order");
 });
 
-test("edit heading border is light; a DONE step's title and date are not editable (PM 2026-12-17)", () => {
+test("the open edit input carries the dark focus border of the reference card; a DONE step's title and date are not editable (PM 2026-12-17)", () => {
   const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(body, /border: "1px solid var\(--border\)"/, "the inline edit input's border is the light border color");
-  assert.match(body, /\{open && !isDone \? \(\s*<input/, "the title input only renders when the step is NOT done");
+  assert.match(body, /borderRadius: 12, border: "1px solid var\(--ink\)"/, "the open title input: dark border, 12px radius, white fill - the reference card's focused field");
+  assert.match(body, /\{open && !isDone \? \([\s\S]*?<input/, "the title input only renders when the step is NOT done");
   assert.match(body, /\{isDone \? \(\s*<span className="muted"[\s\S]*?Done by/, "a done step shows the date as plain text, no form");
   const doneBranch = body.slice(body.indexOf("{isDone ? ("), body.indexOf(") : (", body.indexOf("{isDone ? (")));
   assert.ok(!doneBranch.includes("<form"), "no date form in the done branch");

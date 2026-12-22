@@ -9,9 +9,11 @@ import type * as store from "@/lib/store";
 
 type Q = ReturnType<typeof store.myQuestions>[number];
 
-/* PM 2026-12-16: Your Questions paginates - at most 6 questions/chats are
-   shown before pagination; a ‹ 1 2 3 › pager navigates the pages. */
-export const QUESTIONS_PAGE = 6;
+/* Pagination after 10 questions per category tab (All / Answered by Ally /
+   Community); a ‹ 1 2 3 › pager navigates the pages. */
+export const QUESTIONS_PAGE = 10;
+
+type Tab = "all" | "ally" | "community";
 
 /** Thumbs up/down on ONE reply, the way it is in the curation list.
  *  PM 2026-12-16: no share on responses - only like / dislike, stored as
@@ -89,15 +91,30 @@ function ResponseVote({
 }
 
 export function QuestionsList({ questions }: { questions: Q[] }) {
-  /* PM 2026-12-16: pagination is a pager - ‹ 1 2 3 › - so the person can
-     navigate left and right across pages of 6, not just forward. */
+  /* Category tabs: All, Answered by Ally (home-chatbot questions),
+     Community (posted to locals). Pagination is a pager - ‹ 1 2 3 › -
+     after QUESTIONS_PAGE per tab, not just forward. */
+  const [tab, setTab] = useState<Tab>("all");
   const [page, setPage] = useState(1);
+  const allyCount = questions.filter((q) => q.isChatbot).length;
+  const communityCount = questions.length - allyCount;
+  const filtered =
+    tab === "all" ? questions
+    : tab === "ally" ? questions.filter((q) => q.isChatbot)
+    : questions.filter((q) => !q.isChatbot);
+  const tabs: Array<{ key: Tab; label: string; count: number }> = [
+    { key: "all", label: "All", count: questions.length },
+    { key: "ally", label: "Answered by Ally", count: allyCount },
+    { key: "community", label: "Community", count: communityCount },
+  ];
   /* PM 2026-12-16: the replies start COLLAPSED; clicking the reply-count
      pill expands them (name, date-time, text, thumbs). */
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
-  const totalPages = Math.max(1, Math.ceil(questions.length / QUESTIONS_PAGE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / QUESTIONS_PAGE));
   const current = Math.min(page, totalPages);
-  const visible = questions.slice((current - 1) * QUESTIONS_PAGE, current * QUESTIONS_PAGE);
+  const visible = filtered.slice((current - 1) * QUESTIONS_PAGE, current * QUESTIONS_PAGE);
+  /* Switching category starts at that category's first page. */
+  useEffect(() => { setPage(1); }, [tab]);
   const toggle = (id: string) =>
     setOpenIds((prev) => {
       const next = new Set(prev);
@@ -107,9 +124,37 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {visible.map((q) => (
-        <QuestionCard key={q.request.id} q={q} open={openIds.has(q.request.id)} onToggle={toggle} />
-      ))}
+      {/* Category tabs with their counts; the active tab is the filled
+          pill. No search box - per the standing instruction. */}
+      <div role="tablist" aria-label="Query categories" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.key}
+            className={tab === t.key ? "pill" : "pill pill-neutral"}
+            onClick={() => setTab(t.key)}
+            style={{ cursor: "pointer", font: "inherit", fontSize: 12.5, display: "inline-flex", gap: 6, alignItems: "center" }}
+          >
+            {t.label}
+            <span className="muted" style={{ fontSize: 11 }}>{t.count}</span>
+          </button>
+        ))}
+      </div>
+      {visible.length === 0 ? (
+        <span className="muted" style={{ fontSize: 13 }}>
+          {tab === "ally"
+            ? "Nothing answered by Ally yet - ask the home chatbot and it lands here."
+            : tab === "community"
+              ? "Nothing posted to the community yet."
+              : "No queries yet."}
+        </span>
+      ) : (
+        visible.map((q) => (
+          <QuestionCard key={q.request.id} q={q} open={openIds.has(q.request.id)} onToggle={toggle} />
+        ))
+      )}
       {totalPages > 1 && (
         <div className="pager" role="navigation" aria-label="Questions pages" style={{ display: "flex", gap: 6, alignItems: "center", alignSelf: "flex-start" }}>
           <button

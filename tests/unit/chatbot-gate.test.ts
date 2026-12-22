@@ -137,6 +137,6 @@ describe("the tab's new name is used everywhere it is named", () => {
     const nav = readFileSync(join(root, "components", "Nav.tsx"), "utf8");
     const page = readFileSync(join(root, "app", "(app)", "chats", "page.tsx"), "utf8");
     assert.match(nav, /label: "My Queries"/);
-    assert.match(page, /<h1 className="h1">My Queries<\/h1>/);
+    assert.match(page, /My Queries/);
   });
 });

@@ -104,7 +104,9 @@ export function PlanStepRow({ step }: { step: Step }) {
       data-done={isDone ? "true" : "false"}
       style={{
         padding: 0,
-        ...(open ? { borderColor: "var(--accent)" } : {}),
+        /* The open card keeps the same quiet hairline as every other card -
+           the dark focus border lives on the title input, as in the
+           reference. */
         ...(over ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : {}),
       }}
       onDragStart={(e) => {
@@ -165,6 +167,8 @@ export function PlanStepRow({ step }: { step: Step }) {
                 character when the editor opens - set in the ref callback
                 (autoFocus alone leaves it at the start in some browsers). */}
             {open && !isDone ? (
+              <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
+                <span aria-hidden="true" style={{ color: "var(--ink-muted)", fontSize: 14 }}>→</span>
               <input
                 form={`rename-${step.id}`}
                 id={`title-${step.id}`}
@@ -208,11 +212,12 @@ export function PlanStepRow({ step }: { step: Step }) {
                 }}
                 style={{
                   display: "block", width: "100%", fontFamily: "var(--font-head)",
-                  fontSize: 14, fontWeight: 700, color: isDone ? "var(--ink-muted)" : "var(--ink)",
-                  padding: "2px 4px", borderRadius: 6, border: "1px solid var(--border)",
-                  background: "var(--bg, #fff)",
+                  fontSize: 14, fontWeight: 700, color: "var(--ink)",
+                  padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ink)",
+                  background: "#fff",
                 }}
               />
+              </span>
             ) : (
               <strong
                 style={{

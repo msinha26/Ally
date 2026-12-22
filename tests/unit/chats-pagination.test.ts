@@ -1,5 +1,6 @@
-/* PM 2026-12-16: "Your Questions MUST ALSO HAVE PAGINATION. AT MAX 6
-   QUESTIONS/CHATS CAN BE SHOWN BEFORE PAGINATION."
+/* PM 2026-12-16: "Your Questions MUST ALSO HAVE PAGINATION." Updated
+   2026-12-22: pagination after 10 per CATEGORY TAB (All / Answered by
+   Ally / Community), per the My Queries redesign.
 
    Run: node --test tests/unit/chats-pagination.test.ts */
 
@@ -12,10 +13,11 @@ const CHATS_DIR = join(import.meta.dirname, "..", "..", "src", "frontend", "app"
 const PAGE = readFileSync(join(CHATS_DIR, "page.tsx"), "utf8");
 const LIST = readFileSync(join(CHATS_DIR, "QuestionsList.tsx"), "utf8");
 
-describe("Your Questions paginates at max 6 per page", () => {
-  test("the page size is 6 and the list slices by pages", () => {
-    assert.match(LIST, /export const QUESTIONS_PAGE = 6;/);
-    assert.match(LIST, /questions\.slice\(\(current - 1\) \* QUESTIONS_PAGE, current \* QUESTIONS_PAGE\)/);
+describe("My Queries paginates at 10 per category tab", () => {
+  test("the page size is 10 and the FILTERED list slices by pages", () => {
+    assert.match(LIST, /export const QUESTIONS_PAGE = 10;/);
+    assert.match(LIST, /filtered\.slice\(\(current - 1\) \* QUESTIONS_PAGE, current \* QUESTIONS_PAGE\)/);
+    assert.match(LIST, /const totalPages = Math\.max\(1, Math\.ceil\(filtered\.length \/ QUESTIONS_PAGE\)\)/);
     /* PM 2026-12-16: a real pager - previous, numbered pages, next - so the
        person navigates left and right across pages. */
     assert.match(LIST, /aria-label="Previous page"/);
@@ -23,6 +25,16 @@ describe("Your Questions paginates at max 6 per page", () => {
     assert.match(LIST, /aria-label=\{`Page \$\{n\}`\}/);
     assert.match(LIST, /aria-current=\{n === current \? "page" : undefined\}/);
     assert.ok(!/Show more/.test(LIST), "the forward-only Show more is gone");
+  });
+
+  test("category tabs: All / Answered by Ally / Community with counts, no search box", () => {
+    assert.match(LIST, /role="tablist"/);
+    assert.match(LIST, /\{ key: "all", label: "All", count: questions\.length \}/);
+    assert.match(LIST, /\{ key: "ally", label: "Answered by Ally", count: allyCount \}/);
+    assert.match(LIST, /\{ key: "community", label: "Community", count: communityCount \}/);
+    assert.match(LIST, /aria-selected=\{tab === t\.key\}/);
+    assert.ok(!/Search queries/.test(LIST), "no search feature, per the standing instruction");
+    assert.match(LIST, /useEffect\(\(\) => \{ setPage\(1\); \}, \[tab\]\)/, "switching tab restarts at page 1");
   });
 
   test("the page renders the paginated list, not the raw map", () => {
@@ -40,5 +52,18 @@ describe("the dates sit in the title row, right-aligned (PM 2026-12-16)", () => 
       "the posted date follows the title in the same row");
     assert.match(LIST, /Posted to \{q\.postedTo\}\s*\{q\.updatedAt/,
       "Posted-to and the updated status share the row below the title");
+  });
+});
+
+describe("the header matches the reference: count badge + arrow CTA", () => {
+  test("the title carries a count badge and the CTA has an arrow", () => {
+    assert.match(PAGE, /My Queries/);
+    assert.match(PAGE, /aria-label=\{\`\$\{questions\.length\} queries\`\}/);
+    assert.match(PAGE, /\+ Find Company →/);
+  });
+
+  test("the empty state shows when NO query exists in any category", () => {
+    assert.match(PAGE, /questions\.length === 0 \? \(/);
+    assert.match(PAGE, /You haven&#x27;t asked anything yet|You haven't asked anything yet/);
   });
 });

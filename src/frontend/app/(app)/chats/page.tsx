@@ -38,7 +38,14 @@ export default async function ChatsPage() {
          other tabs, not a screen pushed on top of one. */}
       <div className="page-head">
         <div>
-          <h1 className="h1">My Queries</h1>
+          <h1 className="h1" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            My Queries
+            {questions.length > 0 && (
+              <span className="pill pill-neutral" aria-label={`${questions.length} queries`}>
+                {questions.length}
+              </span>
+            )}
+          </h1>
           <p className="meta" style={{ margin: 0 }}>
             {questions.length === 0
               ? "Questions you put to locals appear here, with their replies"
@@ -47,7 +54,7 @@ export default async function ChatsPage() {
         </div>
         {/* PM 2026-12-17: renamed to "Find Company" - this flow is only for
             finding company for local errands. */}
-        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company</Link>
+        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company →</Link>
       </div>
 
       {questions.length === 0 ? (
