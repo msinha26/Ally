@@ -174,7 +174,12 @@ describe("an ADD button after the last item of every category (PM 2026-12-17)", 
 
   test("each section renders + ADD posting title and its own group", () => {
     assert.match(SECTION, /<input type="hidden" name="group" value=\{group\} \/>/);
-    assert.match(SECTION, /<form action=\{planAddCustomAction\}/);
+    assert.match(SECTION, /<form\s+action=\{planAddCustomAction\}/);
+    /* ADD resets the All / To do / Done filter to All on submit, so a fresh
+       to-do is never hidden under the Done filter (PM 2026-12-22). */
+    assert.match(SECTION, /onSubmit=\{\(\) => \{/);
+    assert.match(SECTION, /setAttribute\("data-filter", "all"\)/);
+    assert.match(SECTION, /CustomEvent\("ally:plan-filter", \{ detail: "all" \}\)/);
     /* The "+" is its own aria-hidden span since 2026-12-21, so the
        label reads "ADD" to a screen reader and "+ ADD" on screen. */
     assert.match(SECTION, /<span aria-hidden="true">\+<\/span> ADD/);
@@ -242,6 +247,13 @@ test("the cursor is ALWAYS after the last character when the editor opens (PM 20
   assert.match(body, /requestAnimationFrame\(toEnd\)/, "caret re-set after the next paint, some browsers reset it after the ref callback");
   assert.match(body, /onFocus=\{\(e\) => \{[\s\S]*?if \(caretAtEnd\.current\)[\s\S]*?el\.setSelectionRange\(el\.value\.length, el\.value\.length\);/,
     "a focus arriving while the editor just opened still lands at the end");
-  assert.match(body, /onKeyDown=\{\(e\) => \{\s*caretAtEnd\.current = false;/, "the first keystroke hands the caret to the person");
+  assert.match(body, /onKeyDown=\{\(e\) => \{[\s\S]*?caretAtEnd\.current = false;/, "the first keystroke hands the caret to the person");
+  /* PM 2026-12-22: the title input sits inside the row's toggle button, so
+     a SPACEBAR must not bubble to that button and collapse the card while
+     typing a multi-word name - keydown and keyup are both stopped. */
+  assert.match(body, /onKeyDown=\{\(e\) => \{\s*e\.stopPropagation\(\);\s*caretAtEnd\.current = false;/,
+    "keydown is stopped at the input so spacebar cannot activate the wrapping toggle button");
+  assert.match(body, /onKeyUp=\{\(e\) => \{ e\.stopPropagation\(\); \}\}/,
+    "keyup is stopped too - the button's space activation fires on keyup");
   assert.match(body, /caretAtEnd\.current = true;\s*setOpen\(\(v\) => !v\)/, "reopening the row re-arms the end caret");
 });

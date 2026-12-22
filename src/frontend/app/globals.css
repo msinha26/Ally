@@ -1268,6 +1268,22 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .pl-pill.is-active { background: #fff; color: var(--pl-ink); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 
+/* My Queries category tabs (PM 2026-12-22, the reference): a full-width row
+   with a hairline divider under it, generous spacing between labels; the
+   selected tab is a light-gray pill with dark semibold text, unselected tabs
+   are plain gray text with no fill, and no counts sit on the tabs. */
+.qtabs {
+  display: flex; align-items: center; gap: 26px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border); padding-bottom: 10px;
+}
+.qtab {
+  border: none; background: transparent; font: inherit; cursor: pointer;
+  font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ink-muted);
+  padding: 6px 14px; border-radius: 999px; white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.qtab.is-active { background: var(--neutral-bg); color: var(--ink); font-weight: 600; }
+
 .pl-bar { margin: 18px auto 0; max-width: 594px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
 .pl-seg { height: 4px; background: var(--pl-track); border-radius: 2px; overflow: hidden; }
 .pl-seg > span {

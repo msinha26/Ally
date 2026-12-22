@@ -110,7 +110,19 @@ export function PlanSection({
           a section that holds none. Everything a person wants to add
           about getting around has a category that takes it. */}
       {group !== "transport" && (
-        <form action={planAddCustomAction} style={{ display: "flex", marginTop: 12 }}>
+        <form
+          action={planAddCustomAction}
+          style={{ display: "flex", marginTop: 12 }}
+          onSubmit={() => {
+            /* A new task is a TO DO: if the All / To do / Done filter is
+               on "Done" the fresh row would be hidden by CSS and the tap
+               would look like it did nothing. Switch the view back to All
+               so the new row is visible above this button; the header's
+               pill follows via the event it listens for. */
+            document.querySelector(".pl")?.setAttribute("data-filter", "all");
+            window.dispatchEvent(new CustomEvent("ally:plan-filter", { detail: "all" }));
+          }}
+        >
           <input type="hidden" name="title" value="New task" />
           <input type="hidden" name="group" value={group} />
           <button type="submit" className="pl-add" aria-label={`Add a task to ${label}`}>

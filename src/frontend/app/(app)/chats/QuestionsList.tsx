@@ -139,21 +139,23 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {/* Category tabs with their counts; the active tab is the filled
-          pill. No search box - per the standing instruction. */}
-      <div role="tablist" aria-label="Query categories" style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
+      {/* Category tabs, reference look (PM 2026-12-22): full-width row with a
+          hairline divider below, generous gaps; the active tab is a
+          light-gray pill with dark semibold text, the others plain gray text
+          with no fill, and NO counts on the tabs - the posted / responses
+          line below carries the numbers. No search box - per the standing
+          instruction. */}
+      <div role="tablist" aria-label="Query categories" className="qtabs">
         {tabs.map((t) => (
           <button
             key={t.key}
             type="button"
             role="tab"
             aria-selected={tab === t.key}
-            className={tab === t.key ? "pill" : "pill pill-neutral"}
+            className={tab === t.key ? "qtab is-active" : "qtab"}
             onClick={() => setTab(t.key)}
-            style={{ cursor: "pointer", font: "inherit", fontSize: 12.5, display: "inline-flex", gap: 6, alignItems: "center" }}
           >
             {t.label}
-            <span className="muted" style={{ fontSize: 11 }}>{t.count}</span>
           </button>
         ))}
       </div>

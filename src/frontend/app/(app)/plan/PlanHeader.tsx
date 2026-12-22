@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * The plan's header: the count, the All / To do / Done filter, and the
@@ -27,6 +27,17 @@ const SEGMENTS = 5;
 export function PlanHeader({ done, total }: { done: number; total: number }) {
   const [filter, setFilter] = useState<"all" | "todo" | "done">("all");
   const pct = total > 0 ? done / total : 0;
+
+  /* A section's ADD switches the view back to All (a fresh task is a to-do
+     and would be hidden under the Done filter); keep the pill in step. */
+  useEffect(() => {
+    const onFilter = (e: Event) => {
+      const v = (e as CustomEvent<string>).detail;
+      if (v === "all" || v === "todo" || v === "done") setFilter(v);
+    };
+    window.addEventListener("ally:plan-filter", onFilter);
+    return () => window.removeEventListener("ally:plan-filter", onFilter);
+  }, []);
 
   return (
     <header className="pl-head">

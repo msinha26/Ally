@@ -199,13 +199,18 @@ export function PlanStepRow({ step }: { step: Step }) {
                   }
                 }}
                 onKeyDown={(e) => {
+                  /* The input sits inside the row's toggle button (invalid
+                     nesting, but it renders): a spacebar press must not
+                     bubble to that button and "click" it, collapsing the
+                     card while the person is typing a multi-word name. */
+                  e.stopPropagation();
                   caretAtEnd.current = false;
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    e.stopPropagation();
                     e.currentTarget.form?.requestSubmit();
                   }
                 }}
+                onKeyUp={(e) => { e.stopPropagation(); }}
                 onClick={(e) => {
                   caretAtEnd.current = false;
                   e.stopPropagation();
