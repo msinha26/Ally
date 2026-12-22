@@ -102,6 +102,21 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
     tab === "all" ? questions
     : tab === "ally" ? questions.filter((q) => q.isChatbot)
     : questions.filter((q) => !q.isChatbot);
+  /* The counts follow the SELECTED tab and count ACTUAL responses received:
+     Ally tab = queries put to the chatbot + Ally's answers in them;
+     Community tab = queries posted to locals + reply messages from locals;
+     All = both totals. */
+  const allyResponses = questions
+    .filter((q) => q.isChatbot)
+    .reduce((n, q) => n + q.chatbotMessages.filter((m) => m.role === "ally").length, 0);
+  const communityResponses = questions
+    .filter((q) => !q.isChatbot)
+    .reduce((n, q) => n + q.replyCount, 0);
+  const postedCount = filtered.length;
+  const responsesCount =
+    tab === "ally" ? allyResponses
+    : tab === "community" ? communityResponses
+    : allyResponses + communityResponses;
   const tabs: Array<{ key: Tab; label: string; count: number }> = [
     { key: "all", label: "All", count: questions.length },
     { key: "ally", label: "Answered by Ally", count: allyCount },
@@ -142,6 +157,9 @@ export function QuestionsList({ questions }: { questions: Q[] }) {
           </button>
         ))}
       </div>
+      <span className="muted" style={{ fontSize: 12 }}>
+        {postedCount} posted · {responsesCount} {responsesCount === 1 ? "response" : "responses"} received
+      </span>
       {visible.length === 0 ? (
         <span className="muted" style={{ fontSize: 13 }}>
           {tab === "ally"

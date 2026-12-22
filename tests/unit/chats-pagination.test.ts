@@ -67,3 +67,19 @@ describe("the header matches the reference: count badge + arrow CTA", () => {
     assert.match(PAGE, /You haven&#x27;t asked anything yet|You haven't asked anything yet/);
   });
 });
+
+describe("the posted/response counts follow the selected tab and count actual responses", () => {
+  test("ally tab counts chatbot queries + Ally answers; community counts local queries + local replies; all sums both", () => {
+    assert.match(LIST, /q\.chatbotMessages\.filter\(\(m\) => m\.role === "ally"\)\.length/,
+      "Ally responses = Ally's actual answers in the chatbot sessions");
+    assert.match(LIST, /q\.replyCount/, "local responses = actual reply messages from locals");
+    assert.match(LIST, /tab === "ally" \? allyResponses/);
+    assert.match(LIST, /tab === "community" \? communityResponses/);
+    assert.match(LIST, /: allyResponses \+ communityResponses/);
+    assert.match(LIST, /\{postedCount\} posted · \{responsesCount\}/);
+  });
+
+  test("the header no longer shows a global posted/replies line", () => {
+    assert.ok(!/with replies/.test(PAGE), "the server-side answered count is gone from the header");
+  });
+});

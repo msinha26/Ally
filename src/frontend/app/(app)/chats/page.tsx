@@ -30,7 +30,6 @@ import { QuestionsList } from "./QuestionsList";
 export default async function ChatsPage() {
   await requireUser();
   const questions = myQuestions();
-  const answered = questions.filter((q) => q.updatedAt !== null).length;
 
   return (
     <div className="wrap mid">
@@ -46,11 +45,13 @@ export default async function ChatsPage() {
               </span>
             )}
           </h1>
-          <p className="meta" style={{ margin: 0 }}>
-            {questions.length === 0
-              ? "Questions you put to locals appear here, with their replies"
-              : `${questions.length} posted · ${answered} with replies`}
-          </p>
+          {/* The posted/response counts live on the tab row, computed per
+              selected tab from the actual responses received - not here. */}
+          {questions.length === 0 && (
+            <p className="meta" style={{ margin: 0 }}>
+              Questions you put to locals appear here, with their replies
+            </p>
+          )}
         </div>
         {/* PM 2026-12-17: renamed to "Find Company" - this flow is only for
             finding company for local errands. */}
