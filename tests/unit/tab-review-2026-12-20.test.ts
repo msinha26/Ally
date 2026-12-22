@@ -112,7 +112,7 @@ describe("what was already right", () => {
 describe("Plan, Rhythm and Bookmarks: the things that usually break", () => {
   const PLAN_SECTION = read("app/(app)/plan/PlanSection.tsx");
   const RHYTHM = read("app/(app)/rhythm/page.tsx");
-  const BOOKMARKS = read("app/(app)/bookmarks/page.tsx");
+  const BOOKMARKS = read("app/(app)/bookmarks/BookmarksList.tsx");
   const PROGRESS = read("components/RhythmProgress.tsx");
 
   test("every list row is keyed by its own id, never by its position", () => {
@@ -123,7 +123,7 @@ describe("Plan, Rhythm and Bookmarks: the things that usually break", () => {
     /* An <article> since 2026-12-21 - still keyed by the item's own id. */
     assert.match(PLAN_SECTION, /<article key=\{i\.id\}/);
     assert.match(RHYTHM, /<SlotCard key=\{s\.id\}/);
-    assert.match(BOOKMARKS, /<div key=\{pk\.pickId\}/);
+    assert.match(BOOKMARKS, /<BookmarkCard key=\{item\.pickId\} item=\{item\} \/>/);
     assert.match(PROGRESS, /key=\{d\.date\}/);
   });
 

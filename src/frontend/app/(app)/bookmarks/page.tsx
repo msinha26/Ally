@@ -10,12 +10,9 @@
 
 import Link from "next/link";
 import { requireUser } from "@/lib/session";
-import { feedbackAction } from "@/lib/actions";
 import { bookmarkRows, currentUser, myRequests, pickWhyItFits } from "@/lib/store";
 import { cityById } from "@/lib/cities";
-import { stamp } from "@/lib/when";
-import { SourceLink } from "@/components/Trust";
-import { formatDistance, formatTravel } from "@/lib/format";
+import { BookmarksList, type BookmarkItem } from "./BookmarksList";
 
 export default async function BookmarksPage() {
   await requireUser();
@@ -49,99 +46,34 @@ export default async function BookmarksPage() {
           </span>
         </div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          {saved.map((pk) => {
-            const placeId = pk.placeId ?? "";
-            const note = pk.note;
-            const at = pk.at ? pk.at : null;
-            /* The same information the curation card shows: look the pick
-               up by place so a rebuilt rail (renumbered pick ids) still
-               finds it; when even the pick is gone, the snapshot name and
-               the bookmarked date remain. */
-            const pick = placeId
-              ? myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId)
-              : undefined;
-            const whyItFits = pick ? pickWhyItFits(pick) : [];
-            return (
-              <div key={pk.pickId} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
-                  {placeId ? (
-                    <Link href={`/picks/${placeId}?from=bookmarks`} style={{ textDecoration: "none", color: "var(--ink)" }}>
-                      <strong className="h2" style={{ fontSize: 15 }}>{pk.name}</strong>
-                    </Link>
-                  ) : (
-                    <strong className="h2" style={{ fontSize: 15 }}>{pk.name}</strong>
-                  )}
-                  {/* Delete = the bookmark icon again, filled; the same toggle
-                      resets the icon on the curation card too. Hover says so. */}
-                  <form action={feedbackAction} style={{ marginLeft: "auto", display: "inline-flex" }}>
-                    <input type="hidden" name="pickId" value={pk.pickId} />
-                    <input type="hidden" name="action" value="unsave" />
-                    <input type="hidden" name="back" value="/bookmarks" />
-                    <button
-                      type="submit"
-                      title="Save"
-                      aria-label={`Save ${pk.name}`}
-                      style={{
-                        font: "inherit", border: "none", background: "none", cursor: "pointer",
-                        color: "var(--lantern-ink)", padding: "4px 2px", lineHeight: 1,
-                      }}
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"
-                        fill="currentColor" stroke="currentColor" strokeWidth="2">
-                        <path d="M6 3h12v18l-6-4-6 4z" />
-                      </svg>
-                    </button>
-                  </form>
-                </div>
-                {pick && (
-                  <>
-                    <span className="meta" style={{ display: "block", fontSize: 12 }}>
-                      {formatDistance(pick.distanceM)}
-                      {pick.travelTimeS ? ` · ${formatTravel(pick.travelTimeS, pick.travelMode, pick.travelTimeEstimated)}` : ""}
-                      {" · "}
-                      {pick.reason}
-                    </span>
-                    {whyItFits.length > 0 && (
-                      <span className="meta" style={{ fontSize: 12, color: "var(--accent-deep)" }}>
-                        {whyItFits.slice(0, 2).join(" · ")}
-                      </span>
-                    )}
-                    <span className="row" style={{ gap: 16 }}>
-                      <SourceLink source={pick.source} />
-                    </span>
-                  </>
-                )}
-                <span className="muted" style={{ fontSize: 12 }}>
-                  Bookmarked on {at ? stamp(at) : "-"}
-                </span>
-                {/* The note: why this was bookmarked, editable in place. */}
-                <form action={feedbackAction} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <input type="hidden" name="pickId" value={pk.pickId} />
-                  <input type="hidden" name="action" value="note" />
-                  <input type="hidden" name="back" value="/bookmarks" />
-                  <label className="field" style={{ fontSize: 13 }}>
-                    Your note
-                    <textarea
-                      name="reason"
-                      className="input"
-                      rows={2}
-                      maxLength={280}
-                      defaultValue={note ?? ""}
-                      placeholder="Why did you save this?"
-                      style={{ resize: "vertical", width: "100%" }}
-                    />
-                  </label>
-                  <div>
-                    <button type="submit" className="btn2" style={{ fontSize: 12, minHeight: 30, padding: "0 12px" }}>
-                      Save note
-                    </button>
-                  </div>
-                </form>
-              </div>
-            );
-          })}
-        </div>
+        /* Rows arrive newest-bookmark-first (savedPicks sorts by the
+           ledger's save timestamp, latest first); the list paginates
+           after five. The same information the curation card shows is
+           looked up by place, so a rebuilt rail (renumbered pick ids)
+           still finds it. */
+        <BookmarksList items={saved.map((pk) => {
+          const placeId = pk.placeId ?? "";
+          const pick = placeId
+            ? myRequests().flatMap((r) => r.picks).find((p) => p.placeId === placeId)
+            : undefined;
+          const item: BookmarkItem = {
+            pickId: pk.pickId,
+            name: pk.name,
+            placeId: pk.placeId,
+            at: pk.at,
+            note: pk.note,
+            pick: pick ? {
+              reason: pick.reason,
+              distanceM: pick.distanceM,
+              travelTimeS: pick.travelTimeS,
+              travelMode: pick.travelMode,
+              travelTimeEstimated: pick.travelTimeEstimated,
+              source: pick.source,
+              whyItFits: pickWhyItFits(pick),
+            } : null,
+          };
+          return item;
+        })} />
       )}
     </div>
   );

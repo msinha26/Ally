@@ -80,6 +80,20 @@ describe("the chat screen", () => {
     assert.match(STORE, /chatbotMessages: cbSession/);
   });
 
+  test("a like / dislike given in the home chat is shown on the Ally answer in My Queries", () => {
+    /* the vote rides on the message data from the store */
+    assert.match(STORE, /vote: chatbotVoteOf\(m\.id\)/);
+    /* and the thread renders it next to the Ally answer, display only */
+    assert.match(LIST, /m\.role === "ally" && m\.vote && \(/);
+    assert.match(LIST, /aria-label=\{m\.vote === "like" \? "Liked in the home chat" : "Disliked in the home chat"\}/);
+    assert.match(LIST, /color: m\.vote === "like" \? "var\(--lantern-ink\)" : "var\(--danger\)"/);
+  });
+
+  test("a local's reply keeps its interactive vote with its state in My Queries", () => {
+    assert.match(LIST, /<ResponseVote messageId=\{m\.id\} threadId=\{g\.threadId\} initial=\{m\.vote \?\? null\} \/>/);
+    assert.match(STORE, /messages: msgs\.map\(\(m\) => \(\{ \.\.\.m, vote: responseVoteOf\(m\.id\) \}\)\)/);
+  });
+
   test("each local's replies are visibly separated", () => {
     assert.match(LIST, /borderLeft: "3px solid var\(--accent-mid\)"/);
     assert.match(LIST, /g\.person!\.displayName/);

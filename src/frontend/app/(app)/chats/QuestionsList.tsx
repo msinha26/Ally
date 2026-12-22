@@ -238,6 +238,36 @@ function QuestionCard({
                       </span>
                       <span className="muted" style={{ fontSize: 11.5 }}>
                         {m.role === "user" ? "You" : "Ally"} · {stamp(m.at)}
+                        {/* The like / dislike the person gave this answer in
+                            the home chat is shown here too, next to the
+                            question and the response (display only - the
+                            vote itself was cast in the chat). */}
+                        {m.role === "ally" && m.vote && (
+                          <span
+                            role="img"
+                            aria-label={m.vote === "like" ? "Liked in the home chat" : "Disliked in the home chat"}
+                            title={m.vote === "like" ? "Liked" : "Disliked"}
+                            style={{
+                              display: "inline-flex", marginLeft: 6, verticalAlign: "-2px",
+                              color: m.vote === "like" ? "var(--lantern-ink)" : "var(--danger)",
+                            }}
+                          >
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor"
+                              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              {m.vote === "like" ? (
+                                <>
+                                  <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z" />
+                                  <path d="M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+                                </>
+                              ) : (
+                                <>
+                                  <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3z" />
+                                  <path d="M17 2h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3" />
+                                </>
+                              )}
+                            </svg>
+                          </span>
+                        )}
                       </span>
                     </div>
                   ))}

@@ -97,8 +97,8 @@ test("bookmarks never show a raw pick id as the name; the unsave control reads S
   assert.match(storeSrc, /const snap = db\(\)\.savedSnapshots\.find\(\(s2\) => s2\.pickId === id\);/,
     "snapshot name resolves the display name");
   assert.match(storeSrc, /const name = snap\?\.name && snap\.name !== id \? snap\.name : id;/);
-  const page = readFileSync(join(ROOT, "src/frontend/app/(app)/bookmarks/page.tsx"), "utf8");
+  const page = readFileSync(join(ROOT, "src/frontend/app/(app)/bookmarks/BookmarksList.tsx"), "utf8");
   assert.ok(!page.includes("Remove the bookmark"), "no remove wording");
   assert.match(page, /title="Save"/);
-  assert.match(page, /aria-label=\{`Save \$\{pk\.name\}`\}/);
+  assert.match(page, /aria-label=\{`Save \$\{item\.name\}`\}/);
 });
