@@ -114,3 +114,18 @@ describe("the bookmark list paginates after five, newest first", () => {
     assert.ok(rows.every((r) => r.at !== ""), "every row carries its bookmark timestamp");
   });
 });
+
+describe("PM 2026-12-23: a bookmark shows the place's own name, never a raw id", () => {
+  test("the bookmarks page resolves the name from the place record when the stored name is an id", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "bookmarks", "page.tsx"), "utf8");
+    assert.match(PAGE, /looksLikeId/);
+    assert.match(PAGE, /\/\^\(pk-|ChIJ\)\/i\.test\(pk\.name\)/);
+    assert.match(PAGE, /placeDetail\(placeId\)/);
+    assert.match(PAGE, /detail\?\.name \?\? pk\.name/);
+    assert.match(LIST, /categories: string\[\]/, "the card carries the place's categories");
+  });
+
+  test("the card renders the category line with the reason, like the curation card", () => {
+    assert.match(LIST, /item\.categories\.slice\(0, 2\)\.join\(" · "\)/);
+  });
+});

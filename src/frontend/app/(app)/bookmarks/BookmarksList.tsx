@@ -19,6 +19,8 @@ export const BOOKMARKS_PAGE = 5;
 export interface BookmarkItem {
   pickId: string;
   name: string;
+  /** The place's own categories, the way the curation card shows them. */
+  categories: string[];
   placeId: string | null;
   at: string;
   note: string | null;
@@ -75,6 +77,7 @@ function BookmarkCard({ item }: { item: BookmarkItem }) {
           {/* The card's own line: why this place, straight from the
               curation card's reason. */}
           <span className="meta" style={{ display: "block", fontSize: 12.5 }}>
+            {item.categories.length > 0 && <>{item.categories.slice(0, 2).join(" · ")} · </>}
             {pick.reason}
           </span>
           {pick.whyItFits.length > 0 && (
