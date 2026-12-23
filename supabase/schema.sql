@@ -497,3 +497,31 @@ create policy "own rows" on account_deletions
   for all using (user_id = auth.uid());
 create policy "own rows" on thread_outcomes
   for all using (user_id = auth.uid());
+
+-- ---------- auth accounts and confirmation tokens (2026-12-23) ------------------
+-- The in-process store holds these for dev, but Netlify serves each request
+-- from a fresh lambda, so accounts, confirmation tokens and the session ->
+-- account link must live here for production sign-up and login to work.
+-- Service-role key only; RLS on with no policies, like the rest of the mirror.
+create table if not exists accounts (
+  id text primary key,
+  email text not null unique,
+  password_hash text,
+  via text not null,
+  confirmed_at timestamptz,
+  user_id text not null,
+  created_at timestamptz not null default now()
+);
+alter table accounts enable row level security;
+
+create table if not exists confirm_tokens (
+  token text primary key,
+  account_id text not null references accounts(id),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table confirm_tokens enable row level security;
+
+-- lets a session row resolve to its account without a uuid round-trip
+alter table sessions add column if not exists account_id text;

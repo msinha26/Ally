@@ -6,7 +6,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { resendAction } from "@/lib/actions";
-import { outbox } from "@/lib/store";
 
 export default async function SignupSentPage({
   searchParams,
@@ -14,13 +13,10 @@ export default async function SignupSentPage({
   searchParams: Promise<{ to?: string; resent?: string }>;
 }) {
   const { to, resent } = await searchParams;
-  /* PM 2026-12-18: sign-up must work in PRODUCTION too. The dev mailbox
-     (/dev/mail) is deliberately 404 there, so in production the
-     confirmation link is shown right here, read from the outbox. */
-  const prod = process.env.NODE_ENV === "production";
-  const confirmLink = prod && to
-    ? [...outbox()].reverse().find((m) => m.to === to && m.subject === "Confirm your email for Ally")?.link ?? null
-    : null;
+  /* The dev mailbox (/dev/mail) is 404 in production by design, and the
+     outbox is per-process there, so no dev affordance is shown in a
+     production build - only the real "check your email" card. */
+  const dev = process.env.NODE_ENV !== "production";
 
   return (
     <div className="app">
@@ -49,22 +45,10 @@ export default async function SignupSentPage({
             </form>
           </div>
 
-          {/* The stubbed transport, named as such. In production the dev
-              mailbox is 404 by design, so the confirmation link is shown
-              directly instead. */}
-          {confirmLink ? (
-            <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
-              <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
-                No mail server on this deployment
-              </strong>
-              <span className="muted">
-                Nothing is actually sent here. Open your confirmation link directly:
-              </span>
-              <Link href={confirmLink} className="btn2" style={{ minHeight: 44 }}>
-                Confirm your email
-              </Link>
-            </div>
-          ) : (
+          {/* The stubbed transport, named as such - development builds only.
+              In production the dev mailbox is 404 and the outbox is
+              per-process, so nothing dev-flavoured is rendered there. */}
+          {dev && (
             <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
               <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                 In this build, email is stubbed

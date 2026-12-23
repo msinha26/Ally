@@ -325,12 +325,15 @@ test("a clear gap separates the last text character from the thumbs, on cards an
   assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 10 \}\}/, "voted thumb keeps the same gap");
 });
 
-test("sign-up works in production: /signup/sent shows the confirmation link from the outbox (dev mailbox stays 404) (PM 2026-12-18)", () => {
+test("no dev affordances in production: /signup/sent hides the stubbed-mailbox card, /dev/mail stays 404", () => {
   const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/signup/sent/page.tsx"), "utf8");
-  assert.match(page, /process\.env\.NODE_ENV === "production"/);
-  assert.match(page, /outbox\(\)/, "the link is read from the outbox");
-  assert.match(page, /Confirm your email for Ally/, "the confirmation mail is matched");
-  assert.match(page, /<Link href=\{confirmLink\}/, "production shows the link directly");
+  assert.match(page, /process\.env\.NODE_ENV !== "production"/, "the stub card is gated to development builds");
+  assert.ok(!/outbox\(\)/.test(page), "the confirmation link is never read from the outbox");
+  assert.ok(!/confirmLink/.test(page), "no outbox-derived link in any build");
+  assert.match(page, /\{dev && \(/, "the stub card is wrapped in the dev-only gate");
+  const afterGate = page.slice(page.indexOf('{dev && ('));
+  assert.match(afterGate, /href="\/dev\/mail"/, "the mailbox link exists only inside the dev-gated block");
+  assert.ok(!page.slice(0, page.indexOf('{dev && (')).includes('href="/dev/mail"'), "nothing before the gate links the dev mailbox");
   const devMail = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/dev/mail/page.tsx"), "utf8");
   assert.match(devMail, /if \(process\.env\.NODE_ENV === "production"\) notFound\(\)/, "the dev mailbox still 404s in production");
   const confirm = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/signup/confirm/route.ts"), "utf8");

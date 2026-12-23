@@ -45,7 +45,7 @@ beforeEach(async () => {
 
 describe("the persistence wiring for every link of the trace", () => {
   test("session created on login is stored with its date-time", () => {
-    assert.match(AUTH, /persist\.mirror\(\(\) => persist\.persistSession\(account\.userId, token, createdAt\)\)/);
+    assert.match(AUTH, /persist\.mirror\(\(\) => persist\.persistSession\(account\.userId, token, createdAt, accountId\)\)/);
     assert.match(PERSIST, /export async function persistSession\(/);
     assert.match(PERSIST, /sbInsert\("sessions"/);
   });
@@ -133,5 +133,25 @@ describe("questions and the home chatbot are persisted with date-times", () => {
     const s = store.chatbotSession();
     assert.ok(s.messages.length >= 2, "question and answer both stored");
     for (const m of s.messages) assert.ok(!Number.isNaN(Date.parse(m.at)), "each message has a date-time");
+  });
+});
+
+describe("2026-12-23: auth persists to Supabase so production sign-up/login work across lambdas", () => {
+  const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "schema.sql"), "utf8");
+  test("accounts and confirm_tokens tables exist; sessions carry account_id", () => {
+    assert.match(SCHEMA, /create table if not exists accounts \(/);
+    assert.match(SCHEMA, /create table if not exists confirm_tokens \(/);
+    assert.match(SCHEMA, /alter table sessions add column if not exists account_id text/);
+  });
+  test("auth mutations write through to Supabase and hydrate on the entry points", () => {
+    assert.match(AUTH, /persist\.mirror\(\(\) => persist\.persistAccount\(account\)\)/);
+    assert.match(AUTH, /persist\.mirror\(\(\) => persist\.persistConfirmToken\(row\)\)/);
+    assert.match(AUTH, /export async function hydrateAuth\(force = false\)/);
+    const actions = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "actions.ts"), "utf8");
+    assert.ok((actions.match(/await auth\.hydrateAuth\(true\)/g) ?? []).length >= 3, "signup, login and resend all force-refresh");
+    const confirmRoute = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "signup", "confirm", "route.ts"), "utf8");
+    assert.match(confirmRoute, /await hydrateAuth\(true\)/);
+    const session = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "session.ts"), "utf8");
+    assert.match(session, /sessionAccountHydrated/);
   });
 });

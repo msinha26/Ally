@@ -10,11 +10,12 @@
 
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { confirmAccount, startSession } from "@/lib/auth";
+import { confirmAccount, hydrateAuth, startSession } from "@/lib/auth";
 import { SESSION_COOKIE } from "@/lib/session";
 import { postSignInPath, roleForEmail } from "@/lib/rules";
 
 export async function GET(request: NextRequest) {
+  await hydrateAuth(true);
   const token = request.nextUrl.searchParams.get("token") ?? "";
   const result = confirmAccount(token);
 

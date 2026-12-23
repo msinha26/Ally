@@ -32,6 +32,7 @@ import { calendarConfigured } from "./google-calendar";
  * read: the role comes from the address, later, at every sign-in (item 24).
  */
 export async function signupAction(formData: FormData) {
+  await auth.hydrateAuth(true);
   const via = String(formData.get("via") ?? "email") === "google" ? "google" : "email";
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
@@ -53,6 +54,7 @@ export async function signupAction(formData: FormData) {
 }
 
 export async function loginAction(formData: FormData) {
+  await auth.hydrateAuth(true);
   const email = String(formData.get("email") ?? "");
   const result = auth.authenticate(email, String(formData.get("password") ?? ""));
   if ("error" in result) {
@@ -86,6 +88,7 @@ export async function loginAction(formData: FormData) {
 /** Signing back in through the Google stub. An account created that way has
     no password, so there is nothing else to ask it for (review I2). */
 export async function loginGoogleAction(formData: FormData) {
+  await auth.hydrateAuth(true);
   const email = String(formData.get("email") ?? "");
   const result = auth.authenticateGoogle(email);
   if ("error" in result) {
@@ -108,6 +111,7 @@ function postLoginPath(account: Account): string {
 }
 
 export async function resendAction(formData: FormData) {
+  await auth.hydrateAuth(true);
   const email = String(formData.get("email") ?? "");
   auth.resendConfirmation(email);
   redirect(`/signup/sent?to=${encodeURIComponent(email.trim().toLowerCase())}&resent=1`);

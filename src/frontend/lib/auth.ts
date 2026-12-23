@@ -22,6 +22,7 @@ import { db } from "./store.ts";
 import * as store from "./store.ts";
 import { sendConfirmationEmail } from "./mail.ts";
 import * as persist from "./persist.ts";
+import { supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 import type { Account, User } from "./types";
 
@@ -89,11 +90,44 @@ export function createAccount(input: { email: string; password?: string; via: "e
     createdAt: new Date().toISOString(),
   };
   db().accounts.push(account);
+  /* Production runs on stateless lambdas: the account must reach Supabase or
+     the next request (on another instance) cannot find it. */
+  persist.mirror(() => persist.persistAccount(account));
 
   /* Both ways in get a confirmation email, Google included (item 1). */
   const token = mintConfirmToken(account.id);
   sendConfirmationEmail(email, `/signup/confirm?token=${token}`);
   return { account, token };
+}
+
+/* ------------------------------------------- supabase read-back (production) --
+ * The in-process store is the working copy; in production each Netlify lambda
+ * starts empty, so auth rows are pulled from Supabase once per process and
+ * force-refreshed on the auth entry points (sign-up, login, confirm, resend). */
+
+let authHydrated = false;
+
+export async function hydrateAuth(force = false): Promise<void> {
+  if (!supabaseOn()) return;
+  if (authHydrated && !force) return;
+  const [accounts, tokens, sessionRows] = await Promise.all([
+    persist.fetchAccounts(),
+    persist.fetchConfirmTokens(),
+    persist.fetchSessions(),
+  ]);
+  const d = db();
+  for (const a of accounts) {
+    if (!d.accounts.find((x) => x.id === a.id)) d.accounts.push(a as Account);
+  }
+  for (const t of tokens) {
+    if (!d.confirmTokens.find((x) => x.token === t.token)) {
+      d.confirmTokens.push({ token: t.token, accountId: t.accountId, expiresAt: t.expiresAt, usedAt: t.usedAt });
+    }
+  }
+  for (const s of sessionRows) {
+    if (!d.sessions.find((x) => x.token === s.token)) d.sessions.push(s);
+  }
+  authHydrated = true;
 }
 
 /** A fresh newcomer: pre-consent, pre-onboarding, unverified, no Lanterns. */
@@ -147,12 +181,14 @@ function newcomerFor(email: string): User {
 
 function mintConfirmToken(accountId: string): string {
   const token = randomBytes(24).toString("hex");
-  db().confirmTokens.push({
+  const row = {
     token,
     accountId,
     expiresAt: new Date(Date.now() + CONFIRM_TTL_MS).toISOString(),
     usedAt: null,
-  });
+  };
+  db().confirmTokens.push(row);
+  persist.mirror(() => persist.persistConfirmToken(row));
   return token;
 }
 
@@ -169,6 +205,10 @@ export function confirmAccount(token: string):
 
   row.usedAt = new Date().toISOString();
   account.confirmedAt = new Date().toISOString();
+  persist.mirror(async () => {
+    await persist.persistConfirmToken(row);
+    await persist.persistAccount(account);
+  });
   return { account };
 }
 
@@ -193,6 +233,7 @@ export function confirmViaGoogle(accountId: string): Account | null {
   const account = accountById(accountId);
   if (!account || account.confirmedAt) return null;
   account.confirmedAt = new Date().toISOString();
+  persist.mirror(() => persist.persistAccount(account));
   return account;
 }
 
@@ -235,10 +276,11 @@ export function startSession(accountId: string): string {
   db().sessions.push({ token, accountId, createdAt });
   /* PM 2026-12-16 (constitutional audit): the login/session is stored in
      the database with its date-time, so the trace starts at "user logged
-     in at this moment". */
+     in at this moment". account_id rides along so a fresh lambda can resolve
+     the session without the uuid round-trip. */
   const account = db().accounts.find((a) => a.id === accountId);
   if (account) {
-    persist.mirror(() => persist.persistSession(account.userId, token, createdAt));
+    persist.mirror(() => persist.persistSession(account.userId, token, createdAt, accountId));
   }
   return token;
 }
@@ -256,6 +298,21 @@ export function sessionAccount(token: string | undefined, now = new Date()): Acc
   return accountById(s.accountId) ?? null;
 }
 
+/** Async variant for request handlers: hydrates auth from Supabase first, and
+ * when the token is still unknown (a different lambda issued it), force-refreshes
+ * once from the database before answering. */
+export async function sessionAccountHydrated(token: string | undefined): Promise<Account | null> {
+  if (!token) return null;
+  await hydrateAuth(false);
+  let account = sessionAccount(token);
+  if (!account && supabaseOn()) {
+    await hydrateAuth(true);
+    account = sessionAccount(token);
+  }
+  return account;
+}
+
 export function endSession(token: string): void {
   db().sessions = db().sessions.filter((s) => s.token !== token);
+  persist.mirror(() => persist.deleteSession(token));
 }

@@ -7,7 +7,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { sessionAccount } from "./auth";
+import { sessionAccountHydrated } from "./auth";
 import * as rules from "./rules";
 import * as store from "./store";
 import type { Account, AccountRole } from "./types";
@@ -33,7 +33,7 @@ export async function sessionToken(): Promise<string | undefined> {
 }
 
 export async function currentAccount(): Promise<Account | null> {
-  return sessionAccount(await sessionToken());
+  return sessionAccountHydrated(await sessionToken());
 }
 
 /**
