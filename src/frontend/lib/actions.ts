@@ -50,6 +50,15 @@ export async function signupAction(formData: FormData) {
   if ("error" in result && result.error !== "taken") {
     redirect(`/?error=${result.error}&via=${via}`);
   }
+  /* Production has no mail server, so the email-link screen is bypassed:
+     the account is confirmed straight away (backend unchanged) and the
+     person lands on the first onboarding screen. Development keeps the
+     /signup/sent -> /dev/mail loop. */
+  if (process.env.NODE_ENV === "production" && "account" in result) {
+    auth.confirmAccount(result.token);
+    await setSessionCookie(auth.startSession(result.account.id));
+    redirect("/onboarding");
+  }
   redirect(`/signup/sent?to=${encodeURIComponent(email.trim().toLowerCase())}`);
 }
 
