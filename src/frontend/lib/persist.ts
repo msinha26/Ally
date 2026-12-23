@@ -669,10 +669,28 @@ export async function fetchConfirmLinkForEmail(email: string): Promise<string | 
 }
 
 export async function fetchSessionByToken(token: string): Promise<{ token: string; accountId: string; createdAt: string } | null> {
-  const rows = await sbSelect("sessions", `select=token,account_id,created_at&token=eq.${encodeURIComponent(token)}`);
+  const rows = await sbSelect("sessions", `select=token,user_id,created_at&token=eq.${encodeURIComponent(token)}`);
   const row = rows[0];
-  if (!row || row.account_id == null) return null;
-  return { token: String(row.token), accountId: String(row.account_id), createdAt: String(row.created_at) };
+  if (!row) return null;
+  const accounts = await sbSelect("accounts", `select=id&user_id=eq.${encodeURIComponent(mirrorUuid(String(row.user_id)))}`);
+  const account = accounts[0];
+  if (!account) return null;
+  return { token: String(row.token), accountId: String(account.id), createdAt: String(row.created_at) };
+}
+
+export async function fetchAccountById(id: string): Promise<AccountRow | null> {
+  const rows = await sbSelect("accounts", `select=id,email,password_hash,via,confirmed_at,user_id,created_at&id=eq.${encodeURIComponent(id)}`);
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: String(r.id),
+    email: String(r.email),
+    passwordHash: r.password_hash == null ? null : String(r.password_hash),
+    via: String(r.via) === "google" ? "google" : "email",
+    confirmedAt: r.confirmed_at == null ? null : String(r.confirmed_at),
+    userId: String(r.user_id),
+    createdAt: String(r.created_at),
+  };
 }
 
 /** PM 2026-12-16 (constitutional audit): every "where" gesture is stored -
