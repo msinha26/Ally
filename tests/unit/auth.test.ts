@@ -87,13 +87,17 @@ describe("sign-up (item 1)", () => {
 });
 
 describe("confirmation (item 1)", () => {
-  test("a valid token confirms once; the second click is refused", () => {
+  test("a valid token confirms once; a second click is idempotent success, not an error", () => {
     const r = createAccount({ email: "c@example.in", password: GOOD, via: "email" });
     assert.ok("account" in r);
     const first = confirmAccount(r.token);
     assert.ok("account" in first);
     assert.ok(first.account.confirmedAt);
-    assert.deepEqual(confirmAccount(r.token), { error: "used" });
+    /* Double-click / retried request on a used token whose account is confirmed
+       lands the person signed in, not on the expired page. */
+    const second = confirmAccount(r.token);
+    assert.ok("account" in second, "second click still succeeds");
+    assert.ok(second.account.confirmedAt);
   });
   test("an unknown token is invalid and an expired one says so", () => {
     assert.deepEqual(confirmAccount("nope"), { error: "invalid" });
