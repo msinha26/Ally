@@ -1292,8 +1292,13 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .qtab.is-active { background: var(--neutral-bg); color: var(--ink); font-weight: 600; }
 
-.pl-bar { margin: 18px auto 0; max-width: 594px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; }
-.pl-seg { height: 4px; background: var(--pl-track); border-radius: 2px; overflow: hidden; }
+/* PM 2026-12-23: ONE horizontal line, one flexible sub-segment per category -
+   never a fixed column count that wraps into several lines. */
+.pl-bar { margin: 18px auto 0; max-width: 594px; display: flex; gap: 5px; }
+.pl-seg {
+  flex: 1 1 0; height: 6px; padding: 0; border: none; cursor: pointer;
+  background: var(--pl-track); border-radius: 3px; overflow: hidden;
+}
 .pl-seg > span {
   display: block; height: 100%; width: 0; background: var(--pl-fill); border-radius: 2px;
   transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);

@@ -242,13 +242,18 @@ test("the open edit input carries the dark focus border of the reference card; a
   assert.ok(!doneBranch.includes("<form"), "no date form in the done branch");
 });
 
-test("the milestone bar is ONE segment per to-do, the first `done` filled dark (PM 2026-12-22)", () => {
+test("the milestone bar is ONE line with ONE segment per category, clickable to that section (PM 2026-12-23)", () => {
   const body = HEADER.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.ok(!/SEGMENTS/.test(body), "the fixed five-segment proportional bar is gone");
-  assert.match(body, /const filled = Math\.min\(done, total\);/);
-  assert.match(body, /Array\.from\(\{ length: Math\.max\(total, 1\) \}, \(_, i\) => \(/, "one segment per task");
-  assert.match(body, /i < filled \? \{ background: "var\(--pl-fill\)" \} : undefined/, "each done task fills its own segment dark");
-  assert.match(body, /aria-label=\{`\$\{done\} of \$\{total\} done`\}/, "the bar's label matches the count");
+  assert.ok(!/SEGMENTS|repeat\(5, 1fr\)/.test(body), "no fixed multi-segment bar");
+  assert.match(body, /cats\.map\(\(c\) => \(/, "one segment per category");
+  assert.match(body, /onClick=\{\(\) => goTo\(c\.group\)\}/, "clicking a segment navigates to its section");
+  assert.match(body, /scrollIntoView/, "navigation scrolls to the category section");
+  assert.match(body, /width: c\.total > 0 \? `\$\{Math\.round\(\(c\.done \/ c\.total\) \* 100\)\}%` : "0%"/, "a segment fills by its category's progress");
+  const css = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "globals.css"), "utf8");
+  assert.match(css, /\.pl-bar \{[^}]*display: flex[^}]*\}/, "one flexible line, never wrapping into several");
+  assert.ok(!/grid-template-columns: repeat\(5/.test(css), "the fixed 5-column grid is gone");
+  const sec = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "plan", "PlanSection.tsx"), "utf8");
+  assert.match(sec, /id=\{`pl-sec-\$\{group\}`\}/, "each section has a navigation anchor");
 });
 
 test("the cursor is ALWAYS after the last character when the editor opens (PM 2026-12-17)", () => {

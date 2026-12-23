@@ -50,6 +50,7 @@ export function PlanSection({
 
   return (
     <div
+      id={`pl-sec-${group}`}
       className="section"
       style={over
         ? { outline: "2px dashed var(--accent)", outlineOffset: 4, borderRadius: 12 }

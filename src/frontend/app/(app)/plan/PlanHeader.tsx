@@ -22,12 +22,17 @@ const FILTERS = [
   ["done", "Done"],
 ] as const;
 
-export function PlanHeader({ done, total }: { done: number; total: number }) {
+export interface PlanCat { group: string; label: string; done: number; total: number }
+
+export function PlanHeader({ done, total, cats }: { done: number; total: number; cats: PlanCat[] }) {
   const [filter, setFilter] = useState<"all" | "todo" | "done">("all");
-  /* Milestone bar: ONE segment per to-do, the first `done` segments filled
-     dark (PM 2026-12-22 reference: "1 of 14 done" shows 14 segments, the
-     leftmost solid dark). Not a fixed five-segment proportional bar. */
-  const filled = Math.min(done, total);
+  /* Milestone bar (PM 2026-12-23): ONE horizontal line, one sub-segment per
+     CATEGORY (not per to-do) - so it never wraps into several lines. A
+     segment fills by its category's own progress and clicking it navigates
+     to that category's section on the screen. */
+  const goTo = (group: string) => {
+    document.getElementById(`pl-sec-${group}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   /* A section's ADD switches the view back to All (a fresh task is a to-do
      and would be hidden under the Done filter); keep the pill in step. */
@@ -69,13 +74,18 @@ export function PlanHeader({ done, total }: { done: number; total: number }) {
         </div>
       </div>
 
-      <div className="pl-bar" role="img" aria-label={`${done} of ${total} done`}>
-        {Array.from({ length: Math.max(total, 1) }, (_, i) => (
-          <span
+      <div className="pl-bar" role="group" aria-label={`${done} of ${total} done - one segment per category`}>
+        {cats.map((c) => (
+          <button
+            type="button"
+            key={c.group}
             className="pl-seg"
-            key={i}
-            style={i < filled ? { background: "var(--pl-fill)" } : undefined}
-          />
+            aria-label={`Go to ${c.label}: ${c.done} of ${c.total} done`}
+            title={c.label}
+            onClick={() => goTo(c.group)}
+          >
+            <span style={{ width: c.total > 0 ? `${Math.round((c.done / c.total) * 100)}%` : "0%" }} />
+          </button>
         ))}
       </div>
     </header>

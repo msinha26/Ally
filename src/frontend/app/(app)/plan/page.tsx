@@ -52,7 +52,19 @@ export default async function PlanPage() {
           it writes data-filter above and the stylesheet hides what it is
           not showing, so no row is unmounted and nothing half-typed is
           lost. */}
-      <PlanHeader done={progress.done} total={progress.total} />
+      <PlanHeader
+        done={progress.done}
+        total={progress.total}
+        cats={GROUP_ORDER.map((g) => {
+          const steps = groups.find((x) => x.group === g)?.steps ?? [];
+          return {
+            group: g,
+            label: GROUP_LABEL[g] ?? g,
+            done: steps.filter((st) => st.status === "done").length,
+            total: steps.length,
+          };
+        })}
+      />
       {/* Category-wise sections, all on one screen, in the plan's own
           order: housing first, then setting up the home, essentials,
           everyday, eating out, getting around, formalities. Each row has
