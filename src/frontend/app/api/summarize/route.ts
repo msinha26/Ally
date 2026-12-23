@@ -24,6 +24,7 @@
    --------------------------------------------------------------------------- */
 
 import { requireUser } from "@/lib/session";
+import { backfillFromBlob } from "@/lib/profileText";
 import { composeSystemPrompt, PROFILE_WRITER_PROMPT } from "@/lib/prompts/compose";
 import { rulesSummaries, sanitizeSummaries, type Summaries } from "@/lib/summarize";
 
@@ -146,7 +147,10 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "bad request" }, { status: 400 });
   }
-  const answers = body.answers ?? {};
+  /* PM 2026-12-23: facts answered only inside the Tell Me About Yourself
+     blob are backfilled into the structured fields first, so the model sees
+     them as answers (and the dedupe rule has real data, not an empty field). */
+  const answers = backfillFromBlob(body.answers ?? {});
   if (typeof answers !== "object" || Array.isArray(answers))
     return Response.json({ error: "bad request" }, { status: 400 });
 

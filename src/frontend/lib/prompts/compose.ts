@@ -53,7 +53,7 @@ export const CLARIFYER_PROMPT = "onboarding-clarifier.v63.md";
    run together into flowing paragraphs - every sentence starts on its
    own row, a blank line between themes. The public summary stays one
    flowing paragraph. v2 stays beside it, unedited (PRD 12.8). */
-export const PROFILE_WRITER_PROMPT = "profile-writer.v5.md";
+export const PROFILE_WRITER_PROMPT = "profile-writer.v6.md";
 /* The Picks writer's live version - AI call 5 in HLD section 8, whose
    trigger is "Router says places; For-you refresh". v1 does the RANKING
    half (PM 2026-12-10: the curation list must depend on the area, the

@@ -8,7 +8,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 
-import { buildParagraphs, buildPublic, revoiceAboutYou } from "../../src/frontend/lib/profileText.ts";
+import { backfillFromBlob, buildParagraphs, buildPublic, revoiceAboutYou } from "../../src/frontend/lib/profileText.ts";
 import { NOT_ARRIVED_YET } from "../../src/frontend/lib/onboarding.ts";
 import { ABOUT_YOU_CHIPS } from "../../src/frontend/lib/onboarding.ts";
 
@@ -417,5 +417,43 @@ describe("the guided (numbered) about-you blob never reaches the profile raw", (
     assert.ok(!/^\d+\./m.test(out), "no numbering left");
     assert.ok(!out.includes("..."), "no dots left");
     assert.ok(!/\b(I|I'm|my|me)\b/.test(out), `no first person left: ${out}`);
+  });
+});
+
+describe("PM 2026-12-23: blob-only answers still reach the profile", () => {
+  const ASHOK: Record<string, string> = {
+    name: "Ashok", is_new: "Yes, I'm new here", city: "Bengaluru",
+    moved_from: "Batala, Punjab", arrived_on: "Not arrived yet",
+    moved_reason: "I got admission in a college here", moved_with: "just me",
+    occupation: "Student", has_place: "No",
+    about_you: [
+      "1. I moved or will move to Bengaluru because ...I got admission in a college here",
+      "3. What I like most about Bodh Gaya and Batala is ...the warmth of the people",
+      "4. For work, I (professional, student, homemaker) ...student currently but I was a professional earlier",
+      "5. I speak (languages) ...Chinese, Oriya, Latin, Hindi, Maghi etc",
+      "6. I'm (single, in a relationship, engaged or married) ...In relationship as of now",
+      "7. On weekdays I normally ...spend time with my mom and dad and my pet Leo",
+    ].join("\n"),
+  };
+
+  test("languages, relationship status and weekdays from the blob land in the profile", () => {
+    const text = buildParagraphs(ASHOK as never).join("\n");
+    assert.match(text, /You speak Chinese, Oriya, Latin, Hindi, Maghi/i, text);
+    assert.match(text, /relationship/i, text);
+    assert.match(text, /weekday.*mom and dad/i, text);
+  });
+
+  test("native place is recovered from the likes line, and past work survives", () => {
+    const text = buildParagraphs(ASHOK as never).join("\n");
+    assert.match(text, /native place is Bodh Gaya/i, text);
+    assert.match(text, /professional earlier/i, "the occupation nuance must not be swallowed by the chip");
+  });
+
+  test("backfillFromBlob fills empty fields without overwriting answered ones", () => {
+    const out = backfillFromBlob({ occupation: "Student", about_you: ASHOK.about_you });
+    assert.equal(out.occupation, "Student");
+    assert.match(out.languages, /Chinese/i);
+    assert.match(out.marital_status, /relationship/i);
+    assert.match(out.native_place, /Bodh Gaya/i);
   });
 });
