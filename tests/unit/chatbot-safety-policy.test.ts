@@ -8,7 +8,7 @@
    The prompt carried a one-line version of it ("Violence, sexual
    content, danger, crime, fraud, profanity, abuse, dating") and nothing
    about child safety, drugs, PII, coded language, or what to do when a
-   question is ambiguous. chatbot-city-answer.v6.md carries the whole
+   question is ambiguous. chatbot-city-answer.v7.md carries the whole
    policy now.
 
    AND THE FLOOR IS IN CODE. Safety is the one layer that may never fail
@@ -29,13 +29,13 @@ import { vetAddition } from "../../src/frontend/lib/rules.ts";
 
 const at = (...p: string[]) => join(import.meta.dirname, "..", "..", ...p);
 const PROMPT = readFileSync(
-  at("src", "frontend", "lib", "prompts", "chatbot-city-answer.v6.md"), "utf8");
+  at("src", "frontend", "lib", "prompts", "chatbot-city-answer.v7.md"), "utf8");
 const COMPOSE = readFileSync(at("src", "frontend", "lib", "prompts", "compose.ts"), "utf8");
 const ask = (q: string) => vetChatbotQuestion(q, "Bengaluru", ["Mumbai", "Delhi", "Chennai"]);
 
 describe("the eight headings are in the live prompt", () => {
   test("it IS the live prompt", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v6\.md"/);
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v7\.md"/);
   });
 
   test("each heading, with the category the app can actually render", () => {

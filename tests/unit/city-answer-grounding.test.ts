@@ -121,7 +121,7 @@ describe("the answer is built from what was fetched", () => {
 
 describe("the wiring and the contract", () => {
   test("the search happens BEFORE the model call", () => {
-    assert.ok(CITY.indexOf("searchForCityQuestion") < CITY.indexOf("callMistral(question, cityName, today, found)"),
+    assert.ok(CITY.indexOf("searchForCityQuestion") < CITY.indexOf("callMistral(question, cityName, today, found, history)"),
       "the model must be given the results, not asked to recall them");
   });
 
@@ -186,5 +186,27 @@ describe("what people say, including about safety (PM 2026-12-20)", () => {
 
   test("the same shape covers reputation and opinion generally", () => {
     assert.match(PROMPT, /Report\s+and attribute; do not pronounce/);
+  });
+});
+
+
+describe("PM 2026-12-23: the session's earlier exchanges travel with the question", () => {
+  const at = (...p: string[]) => join(import.meta.dirname, "..", "..", ...p);
+  test("answerCityQuestion takes a history and callMistral puts it in the messages", () => {
+    const src = readFileSync(at("src", "frontend", "lib", "cityAnswer.ts"), "utf8");
+    assert.match(src, /history\?: Array<\{ role: "user" \| "ally"; text: string \}>/);
+    assert.match(src, /\.\.\.\(history \?\? \[\]\)\.slice\(-10\)\.map/);
+    assert.match(src, /role: m\.role === "ally" \? "assistant" : "user"/);
+  });
+
+  test("chatbotAsk builds the history from the session's earlier messages", () => {
+    const store = readFileSync(at("src", "frontend", "lib", "store.ts"), "utf8");
+    assert.match(store, /const history = s\.messages[\s\S]*?answerCityQuestion\(question, cityName, seed\.TODAY\(\), history\)/);
+  });
+
+  test("the live prompt tells the model to resolve follow-ups from the session", () => {
+    const p = readFileSync(at("src", "frontend", "lib", "prompts", "chatbot-city-answer.v7.md"), "utf8");
+    assert.match(p, /Follow-up questions \(PM 2026-12-23\)/);
+    assert.match(p, /resolve it from\s+those earlier exchanges/i);
   });
 });

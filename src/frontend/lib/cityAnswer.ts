@@ -98,6 +98,7 @@ function schema() {
 
 async function callMistral(
   question: string, cityName: string, today: string, found: readonly WebResult[],
+  history?: Array<{ role: "user" | "ally"; text: string }>,
 ): Promise<unknown> {
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
   if (!apiKey) return null;
@@ -117,6 +118,13 @@ async function callMistral(
         max_tokens: 2600,
         messages: [
           { role: "system", content: composeSystemPrompt(CHATBOT_ANSWER_PROMPT) },
+          /* The session's earlier exchanges go in as real messages, so a
+             follow-up resolves against them (PM 2026-12-23). Capped to the
+             last 10 exchanges to keep the call small (PRD 12.7). */
+          ...(history ?? []).slice(-10).map((m) => ({
+            role: m.role === "ally" ? "assistant" : "user",
+            content: m.text.slice(0, 600),
+          })),
           {
             role: "user",
             content:
@@ -148,6 +156,11 @@ export async function answerCityQuestion(
   question: string,
   cityName: string,
   today: string,
+  /* PM 2026-12-23: the earlier exchanges of the SAME chat session, oldest
+     first, so a follow-up ("who is the caption?") is answered with the
+     context of what was just discussed ("who will win?"). Never the
+     current question - that is the `question` argument. */
+  history?: Array<{ role: "user" | "ally"; text: string }>,
 ): Promise<CityAnswer | null> {
   try {
     /* FETCH FIRST. PM 2026-12-20, on "who is the minister in Sikka?"
@@ -170,7 +183,7 @@ export async function answerCityQuestion(
       console.warn("city answer: nothing found to answer from - saying so, not guessing");
       return null;
     }
-    const sanitized = sanitizeCityAnswer(await callMistral(question, cityName, today, found));
+    const sanitized = sanitizeCityAnswer(await callMistral(question, cityName, today, found, history));
     if (sanitized) {
       /* A citation may only be one of the pages actually fetched. */
       const allowed = new Set(found.map((r) => r.url));

@@ -545,8 +545,16 @@ export async function chatbotAsk(question: string): Promise<void> {
      question about a city needs nothing from the pipeline to be
      answerable (PM's interim rule: until there are enough people on the
      platform Ally may answer from credible web sources, citing them). */
+  /* PM 2026-12-23: the session's EARLIER exchanges travel with the new
+     question, so a follow-up ("who is the caption?") is answered in the
+     context of what was just discussed ("who will win, Bengaluru FC vs
+     Punjab FC?") instead of as a standalone question. The just-pushed
+     question is not in here - it is the `question` argument. */
+  const history = s.messages
+    .filter((m) => m.role === "user" || m.role === "ally")
+    .map((m) => ({ role: m.role as "user" | "ally", text: m.text }));
   const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
-    const sourced = await answerCityQuestion(question, cityName, seed.TODAY())
+    const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history)
       .catch(() => null);
     if (!sourced || !sourced.text.trim()) return false;
     push("ally", sourced.text, sourced.sources, requestId);
