@@ -672,8 +672,10 @@ export async function fetchSessionByToken(token: string): Promise<{ token: strin
   const rows = await sbSelect("sessions", `select=token,user_id,created_at&token=eq.${encodeURIComponent(token)}`);
   const row = rows[0];
   if (!row) return null;
-  const accounts = await sbSelect("accounts", `select=id&user_id=eq.${encodeURIComponent(mirrorUuid(String(row.user_id)))}`);
-  const account = accounts[0];
+  /* accounts.user_id holds the demo id; sessions.user_id holds its mirrored
+     uuid - match through mirrorUuid. */
+  const accounts = await sbSelect("accounts", "select=id,user_id");
+  const account = accounts.find((a) => mirrorUuid(String(a.user_id)) === String(row.user_id));
   if (!account) return null;
   return { token: String(row.token), accountId: String(account.id), createdAt: String(row.created_at) };
 }
