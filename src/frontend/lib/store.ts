@@ -4482,8 +4482,16 @@ export function planView() {
       return item ? { step: s, item } : null;
     })
     .filter((x): x is { step: PlanStep; item: ContentItem | null } => x !== null)
-    .filter(({ step, item }) =>
-      step.customTitle ? true : item !== null && !item.informational && appliesTo(item, p));
+    .filter(({ step, item }) => {
+      if (step.customTitle) return true;
+      if (item === null || item.informational) return false;
+      /* PM 2026-12-23: a step the person already marked done (or skipped)
+         STAYS on the screen as done - marking "Select the area to stay"
+         done sets hasPlace, which makes the item stop "applying", and the
+         old filter then hid the very row that was just completed. */
+      if (step.status === "done" || step.status === "skipped" || step.status === "not_relevant") return true;
+      return appliesTo(item, p);
+    });
 
   /* The PM's sequence (2026-12-07): housing first, then the home, then the
      essential stores and medical, then everyday and personal, then food and

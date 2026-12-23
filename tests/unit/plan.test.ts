@@ -26,6 +26,8 @@
 
 import { test, describe, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 
@@ -60,7 +62,12 @@ describe("the settle-in plan follows the PM's sequence (2026-12-07)", () => {
        (its own rule is hasPlace: false): the plan is now everything that
        depends on where the person lives, in the PM's order. */
     const order = store.planView().groups.map((g) => g.group);
-    assert.deepEqual(order, ["home", "essentials", "everyday", "leisure", "transport"]);
+    /* PM 2026-12-23: the done housing step STAYS on screen as done - it no
+       longer applies (hasPlace: false) but must not vanish. */
+    assert.deepEqual(order, ["area", "home", "essentials", "everyday", "leisure", "transport"]);
+    const areaStep = store.planView().groups[0].steps[0];
+    assert.match(areaStep.title, /Select the area to stay/);
+    assert.equal(areaStep.status, "done");
     /* Housing, then the home, then essential stores and medical (grocery,
        medical store, hospital), then everyday and personal, then food and
        free time, then getting around. */
@@ -121,10 +128,10 @@ describe("the person's own items, in the person's own sequence", () => {
     const target = store.planView().groups.flatMap((g) => g.steps)[1];
     store.addCustomPlanStep("Find a dance class nearby", target.id);
     const mine = store.planView().groups.flatMap((g) => g.steps).find((s) => s.title === "Find a dance class nearby")!;
-    assert.equal(store.planView().progress.total, 14); /* 15 checked-content items, minus FRRO (not from abroad), minus the done housing item, plus her own */
+    assert.equal(store.planView().progress.total, 15); /* 15 checked-content items, minus FRRO (not from abroad), plus her own; the done housing item stays counted */
     store.setPlanStep(mine.id, "done");
-    /* The housing step itself no longer applies once it is done (its rule is
-       hasPlace: false), so the custom step's done is the honest count. */
+    /* The done housing step stays visible as done (PM 2026-12-23), so the
+       count includes it. */
     assert.equal(store.planView().groups.flatMap((g) => g.steps).find((s) => s.title === "Find a dance class nearby")!.status, "done");
     assert.ok(store.planView().progress.done >= 1);
   });
@@ -133,5 +140,21 @@ describe("the person's own items, in the person's own sequence", () => {
     const before = store.planView().progress.total;
     store.addCustomPlanStep("   ", null);
     assert.equal(store.planView().progress.total, before);
+  });
+});
+
+describe("PM 2026-12-23: nothing renders after the Getting-around guide card", () => {
+  test("the guide card is the LAST element of its section", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "plan", "PlanSection.tsx"), "utf8");
+    assert.ok(src.indexOf("steps.map((s) =>") < src.indexOf("info.map((i) =>"),
+      "to-do rows render before the guide card, so no to-do card follows it");
+  });
+
+  test("a done step that no longer applies stays on the plan", () => {
+    const housing = store.planView().groups[0].steps[0];
+    store.setPlanStep(housing.id, "done");
+    const still = store.planView().groups[0].steps.find((s) => s.id === housing.id);
+    assert.ok(still, "the done housing step must not vanish");
+    assert.equal(still!.status, "done");
   });
 });

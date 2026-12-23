@@ -74,6 +74,12 @@ export function PlanSection({
             2026-12-21: "Include colors the way it is in getting around
             card, in the to do item card") - the same warm off-white, the
             same hairline, the same soft shadow. */}
+        {steps.map((s) => (
+          <PlanStepRow key={s.id} step={s} />
+        ))}
+        {/* PM 2026-12-23: the guide card (e.g. "Getting around") renders
+            LAST in its section - no to-do card or button ever appears
+            after it. */}
         {info.map((i) => (
           <article key={i.id} className="pl-card pl-guide">
             <h3 className="pl-guide-title">{i.title}</h3>
@@ -83,9 +89,6 @@ export function PlanSection({
               Source: {i.source.name}, last checked {i.source.lastCheckedAt}.
             </p>
           </article>
-        ))}
-        {steps.map((s) => (
-          <PlanStepRow key={s.id} step={s} />
         ))}
       </div>
 

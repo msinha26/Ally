@@ -644,17 +644,20 @@ describe("the settle-in plan (R-20)", () => {
     await asNewcomer();
     /* PM feedback 2026-12-07: while there is no place, the only step is
        choosing one; everything else depends on where the person will live.
-       Completing it records a place was found (PRD 7.2 S13 re-rank included)
-       and reveals the dependent steps; the completed housing step itself
-       leaves the plan, because its own rule is hasPlace: false. */
+       Completing it records a place was found and reveals the dependent
+       steps. PM 2026-12-23: the completed housing step STAYS on the plan as
+       done (its rule hasPlace: false no longer applies, but it must not
+       vanish) - so it counts in progress.done. */
     const housing = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
     store.setPlanStep(housing.id, "done");
     const after = store.planView();
-    assert.equal(after.progress.done, 0, "the completed housing step leaves the plan");
+    assert.ok(after.progress.done >= 1, "the completed housing step stays on the plan as done");
+    assert.ok(after.groups.flatMap((g) => g.steps).some((s) => s.id === housing.id && s.status === "done"),
+      "the done housing row is still on screen");
     assert.ok(after.progress.total > 1, "finding a place reveals the steps that depend on it");
     const todo = after.groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
     store.setPlanStep(todo.id, "done");
-    assert.equal(store.planView().progress.done, 1);
+    assert.equal(store.planView().progress.done, 2); /* the done housing step + this one */
   });
 
   test("every step shows a named owner", async () => {
