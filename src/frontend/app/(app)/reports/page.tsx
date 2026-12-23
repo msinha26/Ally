@@ -18,7 +18,7 @@ import {
   IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView, rhythmDays, rhythmProgress,
   satisfactionView,
 } from "@/lib/store";
-import { ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
+import { ensureCheckinEmails, ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
 import { cityById } from "@/lib/cities";
 import { RhythmCharts } from "@/components/RhythmCharts";
 import { RhythmProgress } from "@/components/RhythmProgress";
@@ -40,6 +40,7 @@ export default async function ReportsPage({
   /* The satisfaction check-in emails (day 30 / 60 / 90) go out from here,
      once per reached day, until the person has rated that day. */
   ensureSatisfactionEmails();
+  ensureCheckinEmails();
   /* The rhythm follow-up emails ("did you make it?") go out from here too,
      once per passed slot, until that day is marked. */
   ensureRhythmFollowupEmails();
