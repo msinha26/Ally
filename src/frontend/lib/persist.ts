@@ -630,6 +630,24 @@ export async function fetchSessions(): Promise<{ token: string; accountId: strin
     .map((r) => ({ token: String(r.token), accountId: String(r.account_id), createdAt: String(r.created_at) }));
 }
 
+/** The live confirmation link for an address, read from Supabase. Used by
+ *  /signup/sent in production, where the outbox is per-lambda and no real
+ *  email leaves the machine: the link is shown on the page instead. Only the
+ *  latest unused, unexpired token for that address is returned. */
+export async function fetchConfirmLinkForEmail(email: string): Promise<string | null> {
+  const accounts = await sbSelect("accounts", `select=id&email=eq.${encodeURIComponent(email)}`);
+  const account = accounts[0];
+  if (!account) return null;
+  const tokens = await sbSelect(
+    "confirm_tokens",
+    `select=token,expires_at,used_at&account_id=eq.${encodeURIComponent(String(account.id))}&used_at=is.null&order=created_at.desc&limit=1`,
+  );
+  const row = tokens[0];
+  if (!row) return null;
+  if (new Date(String(row.expires_at)).getTime() < Date.now()) return null;
+  return `/signup/confirm?token=${row.token}`;
+}
+
 export async function fetchSessionByToken(token: string): Promise<{ token: string; accountId: string; createdAt: string } | null> {
   const rows = await sbSelect("sessions", `select=token,account_id,created_at&token=eq.${encodeURIComponent(token)}`);
   const row = rows[0];
