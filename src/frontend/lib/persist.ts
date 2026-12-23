@@ -640,7 +640,7 @@ export async function fetchSessions(): Promise<{ token: string; accountId: strin
     sbSelect("sessions", "select=token,user_id,created_at"),
     sbSelect("accounts", "select=id,user_id"),
   ]);
-  const byUserUuid = new Map(accounts.map((a) => [String(a.user_id), String(a.id)]));
+  const byUserUuid = new Map(accounts.map((a) => [mirrorUuid(String(a.user_id)), String(a.id)]));
   return sessions
     .filter((r) => byUserUuid.has(String(r.user_id)))
     .map((r) => ({
