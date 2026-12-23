@@ -42,6 +42,11 @@ export function SourceLink({ source }: { source: Source }) {
      component serves every rail (essentials, For You, bookmarks, the
      pick page), so flipping here makes them all behave the same. */
   const [dir, setDir] = useState<"up" | "down">("up");
+  /* PM 2026-12-23: the popup's max height is the REAL space on its opening
+     side, not a fixed 70vh - a fixed cap could still push it past the
+     viewport edge and truncate the content. Whatever fits is what shows;
+     the rest scrolls inside the popup. */
+  const [maxH, setMaxH] = useState<number>(window.innerHeight * 0.7);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   /* Three ways out of the popup: the cross, Escape, and a tap outside it
@@ -52,9 +57,13 @@ export function SourceLink({ source }: { source: Source }) {
     const wrap = wrapRef.current;
     if (wrap) {
       const r = wrap.getBoundingClientRect();
-      const spaceAbove = r.top;
-      const spaceBelow = window.innerHeight - r.bottom;
-      setDir(spaceAbove >= 220 || spaceAbove >= spaceBelow ? "up" : "down");
+      const spaceAbove = r.top - 8;
+      const spaceBelow = window.innerHeight - r.bottom - 8;
+      /* Open on the side with more room; if neither fits the popup's
+         minimum, open downward and let it scroll - never off-screen. */
+      const up = spaceAbove >= 220 || spaceAbove >= spaceBelow;
+      setDir(up ? "up" : "down");
+      setMaxH(Math.max(160, up ? spaceAbove : spaceBelow));
     }
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     const onDown = (e: MouseEvent) => {
@@ -97,7 +106,7 @@ export function SourceLink({ source }: { source: Source }) {
             textAlign: "left", color: "var(--ink)",
             /* Never taller than the screen: if even the flipped side
                cannot fit, the popup scrolls instead of being cut off. */
-            maxHeight: "70vh", overflowY: "auto",
+            maxHeight: maxH, overflowY: "auto",
           }}
         >
           <span style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>

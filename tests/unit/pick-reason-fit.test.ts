@@ -185,3 +185,14 @@ describe("preferences OR need, and never a contradiction (PM 2026-12-20)", () =>
     assert.match(PROMPT, /`you love the gym`\s+\(they never said it\)/);
   });
 });
+
+describe("PM 2026-12-23: the source popup is never truncated off-screen", () => {
+  test("its max height is the real space on its opening side, not a fixed cap", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "Trust.tsx"), "utf8");
+    assert.ok(!/maxHeight:\s*"70vh"/.test(src), "a fixed 70vh cap can still overflow the viewport edge");
+    assert.match(src, /const spaceAbove = r\.top - 8;/);
+    assert.match(src, /const spaceBelow = window\.innerHeight - r\.bottom - 8;/);
+    assert.match(src, /setMaxH\(Math\.max\(160, up \? spaceAbove : spaceBelow\)\)/);
+    assert.match(src, /maxHeight: maxH, overflowY: "auto"/);
+  });
+});
