@@ -302,14 +302,18 @@ export function sessionAccount(token: string | undefined, now = new Date()): Acc
 
 /** Async variant for request handlers: hydrates auth from Supabase first, and
  * when the token is still unknown (a different lambda issued it), force-refreshes
- * once from the database before answering. */
+ * from the database before answering. Supabase reads can lag the write by a
+ * moment, so a miss is retried once after a short pause. */
 export async function sessionAccountHydrated(token: string | undefined): Promise<Account | null> {
   if (!token) return null;
   await hydrateAuth(false);
   let account = sessionAccount(token);
   if (!account && supabaseOn()) {
-    await hydrateAuth(true);
-    account = sessionAccount(token);
+    for (let attempt = 0; attempt < 2 && !account; attempt++) {
+      await hydrateAuth(true);
+      account = sessionAccount(token);
+      if (!account && attempt === 0) await new Promise((r) => setTimeout(r, 400));
+    }
   }
   return account;
 }
