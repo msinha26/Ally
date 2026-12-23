@@ -491,11 +491,11 @@ export const contentItems: ContentItem[] = [
      city, used as the offline fallback exactly as the deterministic
      composition backs the profile writer. */
   {
-    id: "ci-area", cityId: CITY_ID, group: "area", title: "Choose where to live",
+    id: "ci-area", cityId: CITY_ID, group: "area", title: "Select the area to stay",
     bodyMd: "Pick an area by travel time to your office rather than by distance: in a big city a few kilometres can still take most of an hour at peak. Ask locals what a lane is like after dark before you commit.",
     phoneNumbers: [], officialLinks: [], appliesWhen: { hasPlace: false },
     urgency: 95, ownerName: "Content team", lastCheckedAt: reviewed, reviewDueAt: reviewOverdue,
-    hint: "Ideally in your first two weeks",
+    hint: null,
   },
   {
     id: "ci-wifi", cityId: CITY_ID, group: "home", title: "Get Wi-Fi at home",

@@ -11,7 +11,7 @@ import { rulesSummaries, sanitizeSummaries } from "../../src/frontend/lib/summar
 
 describe("having a place is an ANSWER, not only a ticked step", () => {
   /* profile().hasPlace was set in exactly one place - when someone marks
-     "Choose where to live" done - so a person who answered "Yes" in
+     "Select the area to stay" done - so a person who answered "Yes" in
      onboarding was still treated as looking, and their whole settle-in
      plan (Wi-Fi, electricity, gas, groceries, a doctor...) stayed locked
      behind a step they had no reason to tick. Home read the ANSWER, so
@@ -35,7 +35,7 @@ describe("having a place is an ANSWER, not only a ticked step", () => {
     store.applyOnboardingAnswers({ city: "Gangtok", has_place: "No", stay_length: "Long term" } as never, "");
     assert.equal(store.profile().hasPlace, false);
     const titles = store.planView().groups.flatMap((g) => g.steps).map((s) => s.title);
-    assert.deepEqual(titles, ["Choose where to live"],
+    assert.deepEqual(titles, ["Select the area to stay"],
       "nothing that depends on where they live may appear before they have a place");
   });
 

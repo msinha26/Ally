@@ -48,7 +48,7 @@ describe("the settle-in plan follows the PM's sequence (2026-12-07)", () => {
   test("housing is the first thing, and while there is no place it is the only task", () => {
     const view = store.planView();
     assert.equal(view.groups[0].group, "area");
-    assert.match(view.groups[0].steps[0].title, /Choose where to live/);
+    assert.match(view.groups[0].steps[0].title, /Select the area to stay/);
     /* PM rule 1: nothing that depends on where the person lives appears. */
     for (const t of titles()) assert.ok(!/metro card|pharmacy|medical store|grocery|salon|Wi-Fi/i.test(t), `shown too early: ${t}`);
   });
@@ -56,7 +56,7 @@ describe("the settle-in plan follows the PM's sequence (2026-12-07)", () => {
   test("finding a place reveals the dependent steps, in the PM's order", () => {
     const housing = store.planView().groups[0].steps[0];
     store.setPlanStep(housing.id, "done");
-    /* The housing step is done, so "Choose where to live" no longer applies
+    /* The housing step is done, so "Select the area to stay" no longer applies
        (its own rule is hasPlace: false): the plan is now everything that
        depends on where the person lives, in the PM's order. */
     const order = store.planView().groups.map((g) => g.group);
