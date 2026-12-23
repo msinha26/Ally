@@ -543,12 +543,22 @@ export async function persistUnsavedPick(userId: string, pickId: string): Promis
  *  "this was the session created on this date, user logged in then". */
 export async function persistSession(userId: string, token: string, createdAt: string, accountId?: string): Promise<void> {
   if (!supabaseOn()) return;
-  await sbInsert("sessions", [{
+  /* account_id is written when the column exists; the read side never depends
+     on it (it joins through user_id), so a schema that predates the column
+     still round-trips. */
+  const row: Record<string, unknown> = {
     user_id: mirrorUuid(userId),
     token,
     created_at: createdAt,
-    account_id: accountId ?? null,
-  }]);
+  };
+  if (accountId) row.account_id = accountId;
+  try {
+    await sbInsert("sessions", [row]);
+  } catch (e) {
+    if (!accountId) throw e;
+    delete row.account_id;
+    await sbInsert("sessions", [row]);
+  }
 }
 
 /** Auth rows live in Supabase in production (Netlify lambdas are stateless):
@@ -624,10 +634,20 @@ export interface ConfirmTokenRow {
 }
 
 export async function fetchSessions(): Promise<{ token: string; accountId: string; createdAt: string }[]> {
-  const rows = await sbSelect("sessions", "select=token,account_id,created_at");
-  return rows
-    .filter((r) => r.account_id != null)
-    .map((r) => ({ token: String(r.token), accountId: String(r.account_id), createdAt: String(r.created_at) }));
+  /* Resolve account via user_id (the mirrored uuid), not the optional
+     account_id column, so this works on any schema version. */
+  const [sessions, accounts] = await Promise.all([
+    sbSelect("sessions", "select=token,user_id,created_at"),
+    sbSelect("accounts", "select=id,user_id"),
+  ]);
+  const byUserUuid = new Map(accounts.map((a) => [String(a.user_id), String(a.id)]));
+  return sessions
+    .filter((r) => byUserUuid.has(String(r.user_id)))
+    .map((r) => ({
+      token: String(r.token),
+      accountId: byUserUuid.get(String(r.user_id))!,
+      createdAt: String(r.created_at),
+    }));
 }
 
 /** The live confirmation link for an address, read from Supabase. Used by
