@@ -346,7 +346,9 @@ describe("somebody who has no workplace here YET", () => {
 
   test("the help line says so, so the answer does not look like a dead end", () => {
     assert.match(questionByKey("anchor_goes_out")!.help!,
-      /still looking for work here/i);
+      /campus, office or home/i, "the help line aligns with the question asked (PM 2026-12-23)");
+    assert.match(questionByKey("anchor_goes_out")!.help!,
+      /does not ask for an address/i);
   });
 
   test("and somebody who DOES have a job here is asked for it, as before", () => {
