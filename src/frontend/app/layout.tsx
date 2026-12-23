@@ -5,6 +5,13 @@ export const metadata: Metadata = {
   title: "Ally - your friend in a new city",
   description:
     "An AI companion that helps a newcomer settle in, build a routine and feel they belong within their first 90 days.",
+  icons: {
+    icon: [
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-64.png", sizes: "64x64", type: "image/png" },
+    ],
+  },
 };
 
 /* One responsive web app for phone, tablet and laptop, with nothing to install
