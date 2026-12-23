@@ -10,7 +10,7 @@ import Link from "next/link";
 import { feedbackAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 import { SourceLink } from "@/components/Trust";
-import { formatDistance, formatTravel } from "@/lib/format";
+import { formatDistance, formatTravel, type TravelMode } from "@/lib/format";
 import { BookmarkNote } from "./BookmarkNote";
 import type { Source } from "@/lib/types";
 
@@ -30,7 +30,7 @@ export interface BookmarkItem {
     reason: string;
     distanceM: number;
     travelTimeS: number | null;
-    travelMode: string | null;
+    travelMode: TravelMode | null;
     travelTimeEstimated: boolean;
     source: Source;
     whyItFits: string[];
