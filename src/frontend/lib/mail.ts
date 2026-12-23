@@ -95,6 +95,52 @@ export function ensureRhythmFollowupEmails(): void {
   }
 }
 
+/* ------------------------------------------------- rhythm start reminders -- */
+
+/** PM 2026-12-23: a reminder email goes out 30 minutes before a rhythm
+ *  slot starts. Subject "Your Rhythm"; the body names the rhythm and says
+ *  it is about to start at its time. */
+export const RHYTHM_REMINDER_MINUTES = 30;
+
+export function sendRhythmReminderEmail(to: string, slotId: string, title: string, startTime: string, dateKey: string): void {
+  db().outbox.push({
+    id: `mail-${db().outbox.length + 1}`,
+    to,
+    subject: "Your Rhythm",
+    body:
+      `"${title}" About to Start at ${startTime} (${dateKey}). ` +
+      `This is your reminder, ${RHYTHM_REMINDER_MINUTES} minutes before the rhythm begins. ` +
+      `(slot ${slotId})`,
+    link: "/rhythm",
+    sentAt: new Date().toISOString(),
+  });
+}
+
+/** Sends the 30-minutes-before reminder for every active rhythm slot whose
+ *  start time today is still ahead but within the reminder window.
+ *  Idempotent per slot per day via the outbox. Called when the Rhythm tab
+ *  (and Reports) renders. */
+export function ensureRhythmReminderEmails(): void {
+  const me = currentUser();
+  if (!me.email) return;
+  const now = new Date();
+  const key = dateKeyOf(now);
+  for (const s of rhythm()) {
+    if (now.getDay() !== s.weekday) continue;
+    const [sh, sm] = s.startTime.split(":").map(Number);
+    const start = new Date(now);
+    start.setHours(sh, sm, 0, 0);
+    const remindAt = new Date(start.getTime() - RHYTHM_REMINDER_MINUTES * 60_000);
+    if (now < remindAt || now >= start) continue;
+    const alreadySent = db().outbox.some(
+      (m) => m.to === me.email && m.subject === "Your Rhythm"
+        && m.body.includes(`slot ${s.id}`) && m.body.includes(`(${key})`),
+    );
+    if (alreadySent) continue;
+    sendRhythmReminderEmail(me.email, s.id, s.title, s.startTime, key);
+  }
+}
+
 /* ------------------------------------------------- question emails to locals -- */
 
 /** The email a notified local gets: Ally's one-line AI summary of what the

@@ -22,7 +22,7 @@ import { cityById } from "@/lib/cities";
 import { feedbackAction } from "@/lib/actions";
 import { busyAsWeekly } from "@/lib/rules";
 import { calendarConfigured } from "@/lib/google-calendar";
-import { ensureRhythmFollowupEmails } from "@/lib/mail";
+import { ensureRhythmFollowupEmails, ensureRhythmReminderEmails } from "@/lib/mail";
 import { AddSlot } from "./AddSlot";
 import { AddAnything } from "./AddAnything";
 import { SlotCard } from "./SlotCard";
@@ -41,6 +41,7 @@ export default async function RhythmPage({
      has passed (PM: after the event, an email asks attended or not, and the
      rhythm report is built from the answers). */
   ensureRhythmFollowupEmails();
+  ensureRhythmReminderEmails();
 
   const { calendar, add, title } = await searchParams;
 
