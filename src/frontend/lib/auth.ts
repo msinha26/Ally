@@ -309,10 +309,10 @@ export async function sessionAccountHydrated(token: string | undefined): Promise
   await hydrateAuth(false);
   let account = sessionAccount(token);
   if (!account && supabaseOn()) {
-    for (let attempt = 0; attempt < 2 && !account; attempt++) {
+    for (let attempt = 0; attempt < 6 && !account; attempt++) {
       await hydrateAuth(true);
       account = sessionAccount(token);
-      if (!account && attempt === 0) await new Promise((r) => setTimeout(r, 400));
+      if (!account) await new Promise((r) => setTimeout(r, 500));
     }
   }
   return account;
