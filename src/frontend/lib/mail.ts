@@ -95,6 +95,92 @@ export function ensureRhythmFollowupEmails(): void {
   }
 }
 
+/* ------------------------------------------------- daily check-in email -- */
+
+/** PM 2026-12-23: the daily check-in email goes to the signup email, at the
+ *  exact time the person configured on the settings screen
+ *  (checkins.preferredTime, "HH:MM"), once per day. */
+export function sendCheckinEmail(to: string, dateKey: string): void {
+  db().outbox.push({
+    id: `mail-${db().outbox.length + 1}`,
+    to,
+    subject: "Ally check-in",
+    body:
+      `How are you feeling right now? Reply in your own words, and Ally will suggest one thing that fits the mood. (checkin ${dateKey})`,
+    link: "/home",
+    sentAt: new Date().toISOString(),
+  });
+}
+
+/** Sends today's check-in email if the configured time has arrived and no
+ *  check-in for today is in the outbox yet. Idempotent per day. Called when
+ *  the Rhythm and Reports tabs render. */
+export function ensureCheckinEmails(): void {
+  const me = currentUser();
+  if (!me.email) return;
+  const ck = db().checkins.find((c) => c.userId === me.id);
+  if (!ck || !ck.dailyEnabled || !ck.preferredTime) return;
+  if (!ck.channels.includes("email")) return;
+  if (ck.pausedUntil && dateKeyOf(new Date(ck.pausedUntil)) >= dateKeyOf(new Date())) return;
+  const now = new Date();
+  const [th, tm] = ck.preferredTime.split(":").map(Number);
+  const due = new Date(now);
+  due.setHours(th, tm, 0, 0);
+  if (now < due) return;
+  const key = dateKeyOf(now);
+  const alreadySent = db().outbox.some(
+    (m) => m.to === me.email && m.subject === "Ally check-in" && m.body.includes(`(checkin ${key})`),
+  );
+  if (alreadySent) return;
+  sendCheckinEmail(me.email, key);
+}
+
+/* ------------------------------------------------- rhythm start reminders -- */
+
+/** PM 2026-12-23: a reminder email goes out 30 minutes before a rhythm
+ *  slot starts. Subject "Your Rhythm"; the body names the rhythm and says
+ *  it is about to start at its time. */
+export const RHYTHM_REMINDER_MINUTES = 30;
+
+export function sendRhythmReminderEmail(to: string, slotId: string, title: string, startTime: string, dateKey: string): void {
+  db().outbox.push({
+    id: `mail-${db().outbox.length + 1}`,
+    to,
+    subject: "Your Rhythm",
+    body:
+      `"${title}" About to Start at ${startTime} (${dateKey}). ` +
+      `This is your reminder, ${RHYTHM_REMINDER_MINUTES} minutes before the rhythm begins. ` +
+      `(slot ${slotId})`,
+    link: "/rhythm",
+    sentAt: new Date().toISOString(),
+  });
+}
+
+/** Sends the 30-minutes-before reminder for every active rhythm slot whose
+ *  start time today is still ahead but within the reminder window.
+ *  Idempotent per slot per day via the outbox. Called when the Rhythm tab
+ *  (and Reports) renders. */
+export function ensureRhythmReminderEmails(): void {
+  const me = currentUser();
+  if (!me.email) return;
+  const now = new Date();
+  const key = dateKeyOf(now);
+  for (const s of rhythm()) {
+    if (now.getDay() !== s.weekday) continue;
+    const [sh, sm] = s.startTime.split(":").map(Number);
+    const start = new Date(now);
+    start.setHours(sh, sm, 0, 0);
+    const remindAt = new Date(start.getTime() - RHYTHM_REMINDER_MINUTES * 60_000);
+    if (now < remindAt || now >= start) continue;
+    const alreadySent = db().outbox.some(
+      (m) => m.to === me.email && m.subject === "Your Rhythm"
+        && m.body.includes(`slot ${s.id}`) && m.body.includes(`(${key})`),
+    );
+    if (alreadySent) continue;
+    sendRhythmReminderEmail(me.email, s.id, s.title, s.startTime, key);
+  }
+}
+
 /* ------------------------------------------------- question emails to locals -- */
 
 /** The email a notified local gets: Ally's one-line AI summary of what the

@@ -5,6 +5,13 @@ export const metadata: Metadata = {
   title: "Ally - your friend in a new city",
   description:
     "An AI companion that helps a newcomer settle in, build a routine and feel they belong within their first 90 days.",
+  icons: {
+    icon: [
+      { url: "/favicon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/favicon-64.png", sizes: "64x64", type: "image/png" },
+    ],
+  },
 };
 
 /* One responsive web app for phone, tablet and laptop, with nothing to install
@@ -24,7 +31,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;700;800&family=Inter:wght@400;500&display=swap"
+          /* TWO FAMILIES, EVERY SCREEN (PM 2026-12-21: "ensure that the
+             font style is consistent across all the screens" - the Home
+             look). Arimo for what is read, Tinos for every heading, both
+             named once in globals.css as --font-body and --font-head.
+             Plus Jakarta Sans stays loaded for ONE thing: the "ally"
+             wordmark in components/Logo.tsx, which is a brand mark rather
+             than text. Inter and DM Sans are gone. */
+          href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=Tinos:wght@400;700&family=Plus+Jakarta+Sans:wght@800&display=swap"
           rel="stylesheet"
         />
       </head>

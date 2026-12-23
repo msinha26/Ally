@@ -253,10 +253,25 @@ test("PM 2026-12-18: many like/dislike clicks in a row - no card ever vanishes f
 
 test("PM 2026-12-18: the area-membership filter only counts as a hard filter when it actually removed candidates; a same-length rebuild with a different tail is backfilled, not dropped", () => {
   const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
-  assert.match(src, /if \(members\.length > 0 && members\.length < kept\.length\) areaFilteredRequests\.add\(req\.id\);/,
-    "area filter marked hard only when it removed candidates");
-  assert.match(src, /if \(!areaFilteredRequests\.has\(req\.id\)\) \{\s*const seen = new Set\(req\.picks\.map/,
-    "backfill runs on replacement too, not only on a shorter list");
+  /* 2026-12-21: the area filter removes NOTHING any more, so it never
+     marks (PM: "fill up with nearby places from the next locality" - the
+     membership test became the ranking). The set and the suppression
+     below stay, because they are what the backfill reads, and because a
+     hard filter that does remove candidates may be added here again. */
+  assert.match(src, /areaFilteredRequests\.delete\(req\.id\);/,
+    "nothing is removed for being next door, so nothing is marked");
+  /* Since 2026-12-20 the backfill is a MERGE that keeps the order the person
+     already saw, not a loop that appends what went missing. It still covers
+     the same-length-different-tail replacement this test was written for,
+     and it additionally covers the case that appending could never fix: a
+     card the rebuild merely REORDERED below the display cap, which left the
+     screen while the list still held it (PM report 2026-12-20). The hard
+     filters - area membership, crossed out, absolute no - still win, now by
+     declining to revive rather than by skipping the backfill wholesale. */
+  assert.match(src, /const mayRevive = !areaFilteredRequests\.has\(req\.id\);/,
+    "the area filter must still suppress revival");
+  assert.match(src, /req\.picks = mergeKeepingOrder\(/,
+    "a replacement, a reorder and a shorter list are all reconciled by order");
   assert.match(src, /if \(!cur \|\| r\.picks\.length >= cur\.length\) lastGoodHomeLists\.set/,
     "the last good list only grows, never shrinks");
 });

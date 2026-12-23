@@ -69,8 +69,8 @@ describe("the spoken answer never repeats what the structured lines say", () => 
 describe("the live writer carries the same rule", () => {
   test("v4 is live and states it, and v3 stays unedited", () => {
     const compose = readFileSync(join(F, "lib/prompts/compose.ts"), "utf8");
-    assert.ok(compose.includes('"profile-writer.v5.md"'), "v5 is the live prompt");
-    const v5 = readFileSync(join(F, "lib/prompts/profile-writer.v5.md"), "utf8");
+    assert.ok(compose.includes('"profile-writer.v6.md"'), "v6 is the live prompt");
+    const v5 = readFileSync(join(F, "lib/prompts/profile-writer.v6.md"), "utf8");
     assert.ok(v5.includes("ENSURE THAT THERE IS NO DUPLICATION"),
       "the PM instruction is quoted verbatim in the prompt");
     assert.ok(/restatement in different words/.test(v5),

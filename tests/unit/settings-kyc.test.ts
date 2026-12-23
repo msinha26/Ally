@@ -80,10 +80,13 @@ describe("verification is renamed to KYC (PM 2026-12-08)", () => {
 
 test("the Google Calendar 'Pending' pill uses the same warn color as KYC's (PM 2026-12-17)", () => {
   const c = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/Connections.tsx"), "utf8");
-  assert.match(c, /connected \? "pill pill-safe" : "pill pill-warn"/);
+  /* PM 2026-12-21: both cards moved to the .st- scope, where the warn
+     colour is .st-pill-amber. The thing pinned is unchanged: ONE colour
+     for the Pending state, shared by the calendar row and KYC. */
+  assert.match(c, /connected \? "st-pill st-pill-green" : "st-pill st-pill-amber"/);
   const settings = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/settings/page.tsx"), "utf8");
   assert.match(settings, /: "Pending"\}/);
-  assert.ok(settings.includes('"pill pill-warn"'), "KYC Pending is pill-warn too");
+  assert.ok(settings.includes('"st-pill st-pill-amber"'), "KYC Pending is the same amber");
 });
 
 test("the Settings header no longer says 'Who you are is on Profile...' (PM 2026-12-17)", () => {

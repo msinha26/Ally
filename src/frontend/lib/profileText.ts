@@ -137,10 +137,10 @@ const GUIDED_SEEDS: Array<[string, RegExp, string]> = [
   ["moved_reason", /^I moved or will move to (.+?) because\s*(?:\.\.\.\s*)?/i, "You moved or will move to $1 because "],
   ["moved_with", /^Coming with me \(the people accompanying me\) are\s*(?:\.\.\.\s*)?/i, "You're coming with "],
   ["native_place", /^I'm originally from \(my native place\)\s*(?:\.\.\.\s*)?/i, "You're originally from "],
-  ["native_place_likes", /^What I like most about my native place and .+? is\s*(?:\.\.\.\s*)?/i, "What you like most about your native place is "],
+  ["native_place_likes", /^What I like most about (?:my native place and )?(.+?) is\s*(?:\.\.\.\s*)?/i, "What you like most about your native place is "],
   ["occupation", /^For work, I \(professional, student, homemaker\)\s*(?:\.\.\.\s*)?/i, "For work, you "],
   ["languages", /^I speak \(languages\)\s*(?:\.\.\.\s*)?/i, "You speak "],
-  ["marital_status", /^I'm \(single or married\)\s*(?:\.\.\.\s*)?/i, "You're "],
+  ["marital_status", /^I'm \((?:single or married|single, in a relationship, engaged or married)\)\s*(?:\.\.\.\s*)?/i, "You're "],
   ["housing", /^Right now I live in \(an area in .+?\)\s*(?:\.\.\.\s*)?/i, "Right now you live in "],
   ["weekdays", /^On weekdays I normally\s*(?:\.\.\.\s*)?/i, "On weekdays you normally "],
   ["weekends", /^On weekends I like to\s*(?:\.\.\.\s*)?/i, "On weekends you like to "],
@@ -178,6 +178,38 @@ const COVERED_BY: Record<string, (a: Record<string, string>) => boolean> = {
   open_to_meet: (a) => !!a.open_to_meet,
   hopes: (a) => !!a.hopes,
 };
+
+/* PM 2026-12-23: facts answered only inside the Tell Me About Yourself
+   blob used to vanish from the profile - the COVERED_BY filter dropped the
+   blob line whenever the structured field existed, and nothing filled the
+   field when the person answered only in the blob. Backfill the empty
+   fields from the guided blob lines before composing, so the fact has a
+   field and the blob line is a true duplicate. */
+export function backfillFromBlob(answers: Record<string, string>): Record<string, string> {
+  const text = (answers.about_you ?? "").trim();
+  if (!text || !/^\s*\d+\.\s*/m.test(text)) return answers;
+  const out: Record<string, string> = { ...answers };
+  const setIfEmpty = (key: string, val: string) => {
+    if (!out[key]?.trim() && val.trim()) out[key] = val.trim();
+  };
+  for (const raw of text.split("\n")) {
+    const line = raw.replace(/^\s*\d+\.\s*/, "");
+    for (const [k, re] of GUIDED_SEEDS) {
+      const m = line.match(re);
+      if (!m) continue;
+      const content = line.replace(re, "").replace(/\s+/g, " ").trim();
+      if (content && !NA_ONLY.test(content.replace(/[.!?]+$/, ""))) setIfEmpty(k, content);
+      /* "What I like most about Bodh Gaya and Batala is ..." names the native
+         place even though its own starter was never answered. */
+      if (k === "native_place_likes") {
+        const place = line.match(/^What I like most about (?:my native place and )?(.+?) is/i);
+        if (place) setIfEmpty("native_place", place[1]);
+      }
+      break;
+    }
+  }
+  return out;
+}
 
 /* Generic re-voice for the person's own typed words: first person
    becomes second, inside the sentence. */
@@ -339,6 +371,19 @@ const proseList = (v: string | undefined): string => {
    (PM request 2026-12-03). Old chip values and typed custom answers
    pass through, lower-cased so they sit mid-sentence. */
 const LOOK_FOR_PROSE: Record<string, string> = {
+  /* The chips as they read since 2026-12-21, one per thing Ally does. */
+  "Answer my questions about this city": "answers about the city",
+  "Point me to places to live": "help finding a place to live",
+  "Show me the essentials nearby": "the essentials nearby",
+  "Show me places to explore": "places to explore",
+  "Tell me what's happening nearby": "what's happening nearby",
+  "Connect me with locals who can help": "locals who can help",
+  "Help me build a routine here": "help building a routine",
+  /* THE OLDER WORDINGS, kept because they are STORED. A person who
+     answered before 2026-12-21 has one of these in their profile, and a
+     missing entry here would print the raw chip sentence back at them
+     mid-paragraph. Never offered again - LOOKING_FOR_THEMES is what the
+     screen shows - only read. */
   "Help me set up - house, wifi, the basics": "help with setting up home",
   "Help me know the places nearby": "the places nearby",
   "Help me know what's happening around": "what's happening around",
@@ -396,6 +441,7 @@ function anchorLine(a: Record<string, string>): string {
 
 /** The private profile: complete sentences to the person, in paragraphs. */
 function buildParagraphs(a: Record<string, string>): string[] {
+  a = backfillFromBlob(a);
   const isNew = a.is_new === "Yes, I'm new here";
   const name = a.name || "you";
   const paragraphs: string[][] = [];
@@ -474,8 +520,20 @@ function buildParagraphs(a: Record<string, string>): string[] {
   if (areas.length === 1) where.push(`You're staying in ${areas[0]}.`);
   else if (areas.length > 1) where.push(`You're planning to stay in ${proseList(a.home_area)}.`);
   if (a.languages) where.push(`You speak ${proseList(a.languages)}.`);
-  if (a.marital_status === "Single") where.push("You're single.");
-  if (a.marital_status === "Married") where.push("You're married.");
+  /* Every chip has a line. "Prefer not to say" deliberately has none -
+     a person who declined is not described (PM 2026-12-21 added the two
+     middle ones; before that, someone engaged was stored as Single). */
+  const MARITAL_LINE: Record<string, string> = {
+    "Single": "You're single.",
+    "In a relationship": "You're in a relationship.",
+    "Engaged": "You're engaged.",
+    "Married": "You're married.",
+  };
+  /* "Prefer not to say" deliberately has no line - a person who declined
+     is not described. Any other free-text status is read back in their
+     words (PM 2026-12-23: "In relationship as of now" must not vanish). */
+  if (a.marital_status && a.marital_status !== "Prefer not to say")
+    where.push(MARITAL_LINE[a.marital_status] ?? `You're ${lc(toYouWords(a.marital_status))}.`);
   const occ = multi(a.occupation)
     .map((o) => OCCUPATION_PHRASE[o] ?? lc(o))
     .filter(Boolean);
@@ -497,7 +555,18 @@ function buildParagraphs(a: Record<string, string>): string[] {
      what no field covers survives from the person's own words. */
   const revoiced = a.about_you
     ? revoicedLines(a.about_you)
-        .filter((l) => !(l.key !== null && COVERED_BY[l.key]?.(a)))
+        .filter((l) => {
+          if (l.key === null || !COVERED_BY[l.key]?.(a)) return true;
+          /* PM 2026-12-23: a partial occupation field (the chip "Student")
+             must not swallow the blob's extra words ("was a professional
+             earlier") - that nuance exists nowhere else. */
+          if (l.key === "occupation"
+              && /\b(was|earlier|previously|used to)\b/i.test(l.text)
+              && !/\b(was|earlier|previously|used to)\b/i.test((a.occupation ?? "") + " " + (a.profession ?? ""))) {
+            return true;
+          }
+          return false;
+        })
         .map((l) => l.text)
         .join(" ")
     : "";
@@ -676,7 +745,7 @@ function buildPublic(a: Record<string, string>): string {
 }
 
 
-export { buildParagraphs, buildPublic };
+export { buildParagraphs, buildPublic, toYouWords };
 
 /* PM rule 2026-12-10: the profile screen shows "the profile data
    information, where every sentence will start with a new row, and a

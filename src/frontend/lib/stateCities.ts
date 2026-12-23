@@ -65,6 +65,85 @@ export function stateNameKey(name: string): string {
   return name.toLowerCase().replace(/\s+/g, " ").trim();
 }
 
+/* A CITY THAT WAS RENAMED IS STILL ONE CITY.
+ *
+ * PM report 2026-12-20: the Puducherry dropdown offered both
+ * "Pondicherry" and "Puducherry" - the same place, renamed in 2006 - so
+ * the person was asked to choose between two spellings of where they
+ * live. Alias -> the name to keep.
+ *
+ * This matters beyond the baseline, which carried only that one pair:
+ * OSM and Google return either spelling for any of these, so a live
+ * answer can reintroduce a duplicate the data never had. */
+const CITY_ALIASES: Record<string, string> = {
+  pondicherry: "puducherry",
+  bangalore: "bengaluru",
+  bombay: "mumbai",
+  calcutta: "kolkata",
+  madras: "chennai",
+  gurgaon: "gurugram",
+  baroda: "vadodara",
+  cochin: "kochi",
+  trivandrum: "thiruvananthapuram",
+  mysore: "mysuru",
+  allahabad: "prayagraj",
+  poona: "pune",
+  mangalore: "mangaluru",
+  belgaum: "belagavi",
+  hubli: "hubballi",
+  gulbarga: "kalaburagi",
+  bellary: "ballari",
+  tumkur: "tumakuru",
+  shimoga: "shivamogga",
+  simla: "shimla",
+  panjim: "panaji",
+  cawnpore: "kanpur",
+  banaras: "varanasi",
+  benares: "varanasi",
+};
+
+/** The key two spellings of one CITY share.
+ *
+ *  stateNameKey only lowercases and collapses whitespace, which catches
+ *  "howrah " and nothing else. A scan of all 5,129 baseline rows found
+ *  five pairs it let through: one rename (Pondicherry / Puducherry) and
+ *  four that differ only in spacing or punctuation - Rae Bareli /
+ *  Raebareli, Bihar Sharif / Biharsharif, Ramkrishna Nagar /
+ *  Ramkrishnanagar, Palari / "Palari.".
+ *
+ *  So everything that is not a letter or a digit is dropped, and the
+ *  alias table above folds a rename onto its current name. Across those
+ *  5,129 rows this collapses exactly the five true duplicates and
+ *  nothing else - no two distinct cities in one state differ only by a
+ *  space. */
+export function cityNameKey(name: string): string {
+  const flat = name
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+  return CITY_ALIASES[flat] ?? flat;
+}
+
+/** Which of two spellings of one city to show.
+ *
+ *  The current name wins a rename. Otherwise the properly spaced form
+ *  wins ("Rae Bareli" over "Raebareli"), then the one that does not end
+ *  in punctuation ("Palari" over "Palari."). A tie keeps what was there,
+ *  so the registry's own order is never disturbed. */
+export function preferCityName(kept: string, other: string): string {
+  const canonical = CITY_ALIASES[kept.toLowerCase().replace(/[^a-z0-9]/g, "")];
+  if (canonical) return other;            /* `kept` is the old name */
+  if (CITY_ALIASES[other.toLowerCase().replace(/[^a-z0-9]/g, "")]) return kept;
+  /* INTERIOR spaces only: " mumbai " is not better spelled than "Mumbai"
+     for having been padded (tests/unit/state-cities.test.ts:47). */
+  const spaces = (v: string) => (v.trim().match(/\s/g) ?? []).length;
+  if (spaces(other) !== spaces(kept)) return spaces(other) > spaces(kept) ? other : kept;
+  const trailing = (v: string) => (/[^a-z0-9]$/i.test(v.trim()) ? 1 : 0);
+  if (trailing(other) !== trailing(kept)) return trailing(other) < trailing(kept) ? other : kept;
+  return kept;
+}
+
 /** Overpass mirrors, tried in order, with the same User-Agent as areas. */
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
@@ -120,20 +199,29 @@ export function mergeBaselineInto(state: string, live: RawStateCity[]): RawState
     order), then every live city the state has, biggest first, deduped.
     Pure, so tests pin it. */
 export function mergeStateCities(state: string, live: RawStateCity[]): string[] {
-  const out = [...registryCitiesInState(state)];
-  const seen = new Set(out.map(stateNameKey));
+  const out: string[] = [];
+  /* Keyed on cityNameKey, so a rename or a spacing variant is ONE entry
+     (PM 2026-12-20). The position is remembered, so a better spelling
+     replaces the one already there without moving it. */
+  const at = new Map<string, number>();
+  const add = (raw: string) => {
+    /* A dropdown row is DISPLAYED: padding and double spaces never reach it,
+       whichever source the name arrived from. */
+    const name = raw.trim().replace(/\s+/g, " ");
+    const key = cityNameKey(name);
+    if (!key) return;
+    const seen = at.get(key);
+    if (seen === undefined) { at.set(key, out.length); out.push(name); return; }
+    out[seen] = preferCityName(out[seen]!, name);
+  };
+  for (const c of registryCitiesInState(state)) add(c);
   const rest = [...live].sort((a, b) => {
     const pa = a.population ?? -1;
     const pb = b.population ?? -1;
     if (pa !== pb) return pb - pa;
     return a.name.localeCompare(b.name);
   });
-  for (const c of rest) {
-    const key = stateNameKey(c.name);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    out.push(c.name);
-  }
+  for (const c of rest) add(c.name);
   return out;
 }
 
@@ -149,15 +237,44 @@ export function mergeStateCities(state: string, live: RawStateCity[]): string[] 
  *  caller then geocodes the one city the person picked.
  *  liveCoordsFor itself is untouched: a cold cache still honestly knows
  *  nothing (pinned in tests/unit/state-cities.test.ts). */
+/** @param inState the state the PERSON picked, when it is known. A name
+ *  alone is not a city in India: the LGD list has a Basar in Arunachal
+ *  Pradesh and a Basar in Telangana, and scanning the states in object
+ *  order quietly returned the first.
+ *
+ *  PM report 2026-12-21: somebody in Basar, Telangana typed their own
+ *  landmark - Sri Gnana Saraswathi Devasthanam, which IS Basar's temple
+ *  - and Home said Ally could not find it on the map. It is at 18.878,
+ *  77.956; the city had been registered at 27.983, 94.690, the Basar in
+ *  Arunachal Pradesh, about a thousand kilometres away. Every pin fell
+ *  outside the city box, so the landmark could not be placed, no area
+ *  could be resolved, and all three rails came back empty.
+ *
+ *  The state is the person's own answer from the state-city cascade, so
+ *  honouring it is reading what they picked, not guessing. Without one
+ *  the old behaviour stands. */
 export function baselineCoordsFor(
   name: string,
+  inState?: string,
 ): { name: string; state: string; lat: number | null; lng: number | null } | null {
   const key = stateNameKey(name);
   if (!key) return null;
-  for (const [state, rows] of Object.entries(BASELINE_STATE_CITIES)) {
-    for (const [n, lat, lng] of rows) {
-      if (stateNameKey(n) === key) return { name: n, state, lat, lng };
+  const wanted = inState ? stateNameKey(inState) : "";
+  const rowsOf = (state: string, rows: readonly (readonly [string, number | null, number | null])[]) => {
+    for (const [n, lat, lng] of rows) if (stateNameKey(n) === key) return { name: n, state, lat, lng };
+    return null;
+  };
+  /* THEIR state first, in full, before any other is looked at. */
+  if (wanted) {
+    for (const [state, rows] of Object.entries(BASELINE_STATE_CITIES)) {
+      if (stateNameKey(state) !== wanted) continue;
+      const hit = rowsOf(state, rows);
+      if (hit) return hit;
     }
+  }
+  for (const [state, rows] of Object.entries(BASELINE_STATE_CITIES)) {
+    const hit = rowsOf(state, rows);
+    if (hit) return hit;
   }
   return null;
 }

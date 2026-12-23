@@ -132,13 +132,20 @@ describe("the requests row the mirror writes", () => {
  * reason into a fake "other". */
 describe("the feedback reason mapping", () => {
   test("a like's null reason stays null, never a fake other", () => {
-    assert.equal(feedbackReasonForDb(null), null);
-    assert.equal(feedbackReasonForDb(""), null);
+    assert.equal(feedbackReasonForDb("like", null), null);
+    assert.equal(feedbackReasonForDb("like", ""), null);
+    assert.equal(feedbackReasonForDb("save", null), null);
   });
 
   test("a known reason passes through, an unknown one becomes other", () => {
-    assert.equal(feedbackReasonForDb("too_loud"), "too_loud");
-    assert.equal(feedbackReasonForDb("too_costly"), "too_costly");
-    assert.equal(feedbackReasonForDb("did not like it"), "other");
+    assert.equal(feedbackReasonForDb("not_for_me", "too_loud"), "too_loud");
+    assert.equal(feedbackReasonForDb("not_for_me", "too_costly"), "too_costly");
+    assert.equal(feedbackReasonForDb("not_for_me", "did not like it"), "other");
+  });
+
+  /* The schema requires one of a not_for_me row, and the curation card's
+     thumbs-down is a single press with no reason to give (2026-12-20). */
+  test("a dislike with no reason still satisfies the CHECK", () => {
+    assert.equal(feedbackReasonForDb("not_for_me", null), "other");
   });
 });

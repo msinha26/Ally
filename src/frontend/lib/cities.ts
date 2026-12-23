@@ -193,6 +193,18 @@ const liveMap = () => (liveG.__allyLiveCities ??= new Map());
 /** Case- and space-tolerant, the same way an area name is matched. */
 const cityNameKey = (name: string) => name.toLowerCase().replace(/\s+/g, " ").trim();
 
+/** The key a live city is REMEMBERED under.
+ *
+ *  Name AND state. PM report 2026-12-21: there is a Basar in Arunachal
+ *  Pradesh and a Basar in Telangana. Keyed on the name alone, the first
+ *  one registered won permanently - registerLiveCity returns an existing
+ *  entry untouched by design - so somebody in the Telangana one was
+ *  pinned a thousand kilometres north for the life of the process, their
+ *  own landmark fell outside the city box, and all three Home rails came
+ *  back empty. Two cities that share a name are two cities. */
+const liveKey = (name: string, state: string) =>
+  `${cityNameKey(name)}|${cityNameKey(state ?? "")}`;
+
 /** Register (or find) a live city at its real position. The box is generous
     on purpose - the same rule as a registry city's: everything a person
     would call "in <city>" sits inside it, and the area fetch needs a box
@@ -201,11 +213,21 @@ const cityNameKey = (name: string) => name.toLowerCase().replace(/\s+/g, " ").tr
 export function registerLiveCity(input: {
   name: string; state: string; lat: number; lng: number;
 }): CityInfo {
-  const key = cityNameKey(input.name);
+  const key = liveKey(input.name, input.state);
   const existing = liveMap().get(key);
   if (existing) return existing;
+  /* THE ID STAYS WHAT IT WAS for the first city of a name. It is stored
+     on users.cityId and inside every home-rail request id, so changing
+     its shape for everybody would orphan the people who already have
+     one. A SECOND city of the same name - the Telangana Basar arriving
+     after the Arunachal one - takes the state in its id, because that
+     is the only one that needs telling apart. */
+  const slug = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const plain = `city-live-${slug(input.name)}`;
+  const taken = [...liveMap().values()].some((c) => c.id === plain)
+    || CITIES.some((c) => c.id === plain);
   const info: CityInfo = {
-    id: `city-live-${key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}`,
+    id: taken ? `${plain}-${slug(input.state)}` : plain,
     name: input.name.trim(),
     country: "IN",
     state: input.state,
@@ -236,7 +258,9 @@ export function registerLiveCity(input: {
 export function relocateLiveCity(input: {
   name: string; state: string; lat: number; lng: number;
 }): CityInfo {
-  const key = cityNameKey(input.name);
+  /* The same key registerLiveCity uses - name AND state - or relocating
+     the Telangana Basar would move the Arunachal one. */
+  const key = liveKey(input.name, input.state);
   const existing = liveMap().get(key);
   if (!existing) return registerLiveCity(input);
   existing.bbox = {
@@ -289,8 +313,17 @@ export const cityByName = (name: string) => {
   const key = cityNameKey(cityPart);
   if (!key) return undefined;
 
+  /* The live map is keyed by name AND state now, so a bare name has to
+     be looked up across its values. A named state picks the right one of
+     two cities that share a name; without one the first registered
+     answers, as it always did. */
+  const live = [...liveMap().values()].filter((c) => cityNameKey(c.name) === key);
   const found =
-    CITIES.find((c) => cityNameKey(c.name) === key) ?? liveMap().get(key);
+    CITIES.find((c) => cityNameKey(c.name) === key)
+    ?? (statePart
+      ? live.find((c) => cityNameKey(c.state ?? "") === cityNameKey(statePart))
+      : undefined)
+    ?? live[0];
   if (!found) return undefined;
   /* A state was named and it is not this city's: not a match. */
   if (statePart && cityNameKey(found.state ?? "") !== cityNameKey(statePart)) {

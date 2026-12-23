@@ -133,6 +133,13 @@ const notConfigured: EventsClient = {
 
 export function eventsClient(): EventsClient {
   if (eventsClientForTests) return eventsClientForTests;
-  const key = process.env.GOOGLE_MAPS_SERVER_KEY;
+  /* BRAVE's key, because live() authenticates to Brave Search with it as
+     the X-Subscription-Token. This read GOOGLE_MAPS_SERVER_KEY until
+     2026-12-20: Brave was being handed a Google Maps key, rejected it, and
+     live()'s own catch turned that into an empty list - so the events rail
+     was empty every time, while integrationModes() (which reads the API
+     register, where the key was correctly named BRAVE_SEARCH_API_KEY)
+     reported the integration live. */
+  const key = process.env.BRAVE_SEARCH_API_KEY;
   return key ? live(key) : notConfigured;
 }

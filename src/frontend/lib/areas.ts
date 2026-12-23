@@ -168,7 +168,11 @@ export function overpassQuery(cityId: string) {
 const OVERPASS_ENDPOINTS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
-  "https://overpass.nchc.org.tw/api/interpreter",
+  /* overpass.nchc.org.tw was here until 2026-12-21 and no longer has a
+     DNS record at all - every attempt failed with ENOTFOUND, twice per
+     fetch (the mirrors are tried in two passes), for nothing.
+     kumi.systems is the mirror lib/stateCities.ts already uses. */
+  "https://overpass.kumi.systems/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
 
@@ -251,8 +255,65 @@ export function areasSnapshot(forCity?: string): Area[] {
   return activeCityKnown ? (cacheMap().get(activeCityId)?.list ?? []) : [];
 }
 
+/* WHAT EVERY ID THIS PROCESS HAS EVER MINTED WAS CALLED.
+ *
+ * PM report 2026-12-20: "User selected 'Chhawla' from the curation
+ * dropdown but the selected dropdown value was not retained after
+ * displaying curation for it."
+ *
+ * An area's id depends on WHICH SOURCE answered that fetch - Overpass
+ * gives area-osm-<osmId>, the Google fallback gives area-g-<name-key>,
+ * because it has no osmId to use. The same neighbourhood, two ids. And
+ * the Overpass mirrors fail routinely, so the list is rebuilt from
+ * Google, every id in it changes, and anything holding the old one is
+ * holding a dead reference: the dropdown's value matches no option, and
+ * buildPicksAsync's `if (!area) return;` empties the rails.
+ *
+ * The id SCHEME is deliberately left alone - stored ids and the area_id
+ * on every mirrored request point at the old shape. The lookup heals
+ * instead: an id is remembered with the name it was minted for, and a
+ * miss is resolved by that name against the current list.
+ *
+ * Bounded, and nothing personal: public neighbourhood names, which is
+ * what the area list already is. */
+const nameOfId = new Map<string, string>();
+const NAME_OF_ID_MAX = 5_000;
+
+function rememberAreaId(id: string, name: string): void {
+  if (nameOfId.has(id)) return;
+  if (nameOfId.size >= NAME_OF_ID_MAX) nameOfId.clear();
+  nameOfId.set(id, name);
+}
+
 export function areaById(id: string): Area | undefined {
-  return areasSnapshot().find((a) => a.id === id);
+  const list = areasSnapshot();
+  const exact = list.find((a) => a.id === id);
+  if (exact) return exact;
+  /* The source changed under a held id. Resolve by the name it was
+     minted for - and only ever to an area the city still has, so this
+     can never invent one that is genuinely gone. */
+  const known = nameOfId.get(id);
+  if (!known) return undefined;
+  const key = nameKey(known);
+  return list.find((a) => nameKey(a.name) === key);
+}
+
+/** An area from a stored id, falling back to the name stored beside it.
+ *
+ *  The id is always preferred: when it is live it is exactly right. The
+ *  name only answers when the id no longer resolves - the source that
+ *  minted it was not the source that answered this time (PM 2026-12-20).
+ *  Returns undefined when the city genuinely no longer has the area, so
+ *  this can never invent one. */
+export function areaByIdOrName(
+  id: string | null | undefined,
+  name: string | null | undefined,
+): Area | undefined {
+  if (id) {
+    const hit = areaById(id);
+    if (hit) return hit;
+  }
+  return name ? areaByName(name) : undefined;
 }
 
 export function areaByName(name: string): Area | undefined {
@@ -497,6 +558,25 @@ async function googleFetch(cityId: string, quiet = false): Promise<RawCityArea[]
   const queries = [
     `residential areas and neighbourhoods in ${city.name}`,
     `neighbourhoods and localities in ${city.name}`,
+    /* A SMALL TOWN IS DIVIDED INTO VILLAGES, not neighbourhoods.
+    
+       PM report 2026-12-21: "No areas found for Basar yet", with the
+       area question mandatory and nothing but "Not sure yet" to pick.
+       Measured against the live Places API for Basar, Arunachal
+       Pradesh: the first phrasing returned a government office and a
+       circuit house, and the second returned the town itself, twice -
+       so the filter correctly kept none of them and the dropdown was
+       empty. Asking for VILLAGES returned twenty results, five of them
+       typed `locality` with names of their own: Pading, Kakki, Nyigam,
+       Loglu, Gori.
+    
+       The STATE is named here and not above because this phrasing is
+       the one that needs it - "Basar" alone is a town in Arunachal
+       Pradesh and another in Telangana - and because "near" rather
+       than "in" is what widens the search to the villages around a
+       town too small to have anything inside it. Third, so a city with
+       real neighbourhoods never reaches it. */
+    `villages near ${city.name}${city.state ? ` ${city.state}` : ""}`,
   ];
   for (const textQuery of queries) {
     let pageToken: string | undefined;
@@ -724,6 +804,7 @@ export function mergeCityAreas(raw: RawCityArea[], forCity?: string): Area[] {
     if (seenIds.has(id)) continue;
     seen.add(key);
     seenIds.add(id);
+    rememberAreaId(id, r.name);
     list.push({
       id,
       cityId,

@@ -18,7 +18,7 @@ import {
   IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView, rhythmDays, rhythmProgress,
   satisfactionView,
 } from "@/lib/store";
-import { ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
+import { ensureCheckinEmails, ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
 import { cityById } from "@/lib/cities";
 import { RhythmCharts } from "@/components/RhythmCharts";
 import { RhythmProgress } from "@/components/RhythmProgress";
@@ -40,6 +40,7 @@ export default async function ReportsPage({
   /* The satisfaction check-in emails (day 30 / 60 / 90) go out from here,
      once per reached day, until the person has rated that day. */
   ensureSatisfactionEmails();
+  ensureCheckinEmails();
   /* The rhythm follow-up emails ("did you make it?") go out from here too,
      once per passed slot, until that day is marked. */
   ensureRhythmFollowupEmails();
@@ -81,7 +82,7 @@ export default async function ReportsPage({
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div>
             <span className="label" style={{ margin: 0 }}>People you&apos;ve helped</span>
-            <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 36, lineHeight: 1.1 }}>
+            <strong style={{ display: "block", fontFamily: "var(--font-head)", fontSize: 36, lineHeight: 1.1 }}>
               {impact.peopleHelped}
             </strong>
           </div>
@@ -89,7 +90,7 @@ export default async function ReportsPage({
             <span className="label" style={{ margin: 0 }}>Lanterns</span>
             <span style={{ display: "flex", alignItems: "center", gap: 6, justifyContent: "flex-end" }}>
               <LanternIcon size={22} />
-              <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 36, lineHeight: 1.1, color: "var(--lantern)" }}>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 36, lineHeight: 1.1, color: "var(--lantern)" }}>
                 {impact.lanterns}
               </strong>
             </span>
@@ -134,7 +135,7 @@ export default async function ReportsPage({
         <div className="row">
           <strong className="h2" style={{ fontSize: 15 }}>Your satisfaction score</strong>
           {satisfaction.score !== null && (
-            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 30, lineHeight: 1.1, color: "var(--accent-deep)" }}>
+            <strong style={{ fontFamily: "var(--font-head)", fontSize: 30, lineHeight: 1.1, color: "var(--accent-deep)" }}>
               {satisfaction.score}<span className="muted" style={{ fontSize: 15 }}>/5</span>
             </strong>
           )}
@@ -146,8 +147,7 @@ export default async function ReportsPage({
         ) : (
           <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
             Not rated yet. An email goes out at day 30, 60 and 90 after you arrive asking you to rate
-            Ally from 1 to 5 - your latest rating is shown here. (In development the email lands in the{" "}
-            <Link href="/dev/mail" style={{ fontSize: 13 }}>dev mailbox</Link>.)
+            Ally from 1 to 5 - your latest rating is shown here.
           </span>
         )}
       </div>

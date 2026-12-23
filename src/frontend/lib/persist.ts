@@ -160,6 +160,21 @@ export async function persistAnswerColumns(
     movedWith?: string | null;
     stayLength?: string | null;
     hasPlace?: boolean | null;
+    /** Whether they travel to a campus or office, or work from home (PM
+     *  2026-12-20). The option sentence itself, so what is stored and
+     *  what they read stay in step. */
+    anchorGoesOut?: string | null;
+    /** "Would you prefer staying near {the office or college}? If yes,
+     *  would a max distance of 10 km be fine to commute?" (PM
+     *  2026-12-08), as the option sentence they picked.
+     *
+     *  profiles.anchor_near has existed since 2026-12-06 and NOTHING
+     *  ever wrote it: the answer reached onboarding_answers as raw text
+     *  and the column stayed null, so the one preference the housing
+     *  corner reads - near, further is fine, or anywhere - was not
+     *  queryable. The answer-columns ratchet checks a question HAS a
+     *  column, not that anything fills it, so it never caught this. */
+    anchorNear?: string | null;
     housing?: string | null;
     openToPeople?: boolean | null;
     checkinOk?: boolean | null;
@@ -194,6 +209,8 @@ export async function persistAnswerColumns(
     moved_with: cols.movedWith ?? null,
     stay_length: cols.stayLength ?? null,
     has_place: cols.hasPlace ?? null,
+    anchor_goes_out: cols.anchorGoesOut ?? null,
+    anchor_near: cols.anchorNear ?? null,
     housing: cols.housing ?? null,
     open_to_people: cols.openToPeople ?? null,
     open_to_people_at: at(cols.openToPeople),
@@ -324,12 +341,58 @@ export async function persistChatbotMessage(
   }]);
 }
 
-/** A feedback reason maps onto the schema's enum; NO reason (a like, a
-    save) is null, never a fake "other" - the old expression turned every
-    like's null into "other". */
-export function feedbackReasonForDb(reason: string | null): string | null {
-  if (!reason) return null;
-  return ["too_far", "too_loud", "too_costly", "other"].includes(reason) ? reason : "other";
+/** The app's word for what the person did, as the schema's `feedback_action`
+    enum spells it - or null when it is not a pick_feedback row at all.
+ 
+    The two vocabularies had drifted, and the mirror swallows its own
+    failures by design (a ledger write must never break a screen), so every
+    mismatch was rejected by Postgres, logged, and lost while the app looked
+    perfectly healthy:
+ 
+      - `been_there` is `went` in the enum, and was being sent verbatim;
+      - `note` is not an action; pick_feedback has a `note` COLUMN for it.
+
+    PM 2026-12-20: "unbookmark and un-like or un-dislike must be persisted
+    too in database along with bookmark, like and dislike." Taking an answer
+    back is an act with a time, so `unlike`, `undislike` and `unsave` are
+    enum members and each is written as its own row. pick_feedback is an
+    append-only ledger: the current answer is the LATEST row for that
+    (user, pick), and nothing is deleted.
+ 
+    Anything unrecognised returns null rather than being guessed at: a row
+    silently rejected is worse than a row deliberately not written. */
+export function feedbackActionForDb(action: string): string | null {
+  switch (action) {
+    case "like": return "like";
+    case "not_for_me": return "not_for_me";
+    case "save": return "save";
+    case "unsave": return "unsave";
+    case "unlike": return "unlike";
+    case "undislike": return "undislike";
+    case "been_there":
+    case "went": return "went";
+    case "accept": return "accept";
+    case "reject": return "reject";
+    case "wrong": return "wrong";
+    default: return null;
+  }
+}
+
+/** A feedback reason as the schema's `feedback_reason` enum spells it.
+ 
+    NO reason (a like, a save) stays null, never a fake "other" - the old
+    expression turned every like's null into "other".
+ 
+    A DISLIKE is the exception, and it is the schema that says so:
+      check (action <> 'not_for_me' or reason is not null)
+    The thumbs-down on a curation card posts no reason - it is one press,
+    not a form - so every dislike from the list was a constraint violation
+    and never reached the database at all (PM report 2026-12-20). "other" is
+    the enum's own word for "no reason given", which is exactly the case. */
+export function feedbackReasonForDb(action: string, reason: string | null): string | null {
+  const known = ["too_far", "too_loud", "too_costly", "other"];
+  if (reason) return known.includes(reason) ? reason : "other";
+  return action === "not_for_me" ? "other" : null;
 }
 
 /** For this question, this was suggested; here is what the person did. */
@@ -348,6 +411,11 @@ export async function persistPickFeedback(
   at?: string,
 ): Promise<void> {
   if (!supabaseOn()) return;
+  /* An action the enum cannot take is not written at all. Sending it
+     verbatim made Postgres reject the whole row, and the mirror's catch
+     turned that into a log line nobody reads. */
+  const dbAction = feedbackActionForDb(action);
+  if (dbAction === null) return;
   /* The pick and its request ride along, so the ledger joins without the
      app having to have written them earlier - and the request row carries
      the REAL kind, question, area and status (the "places"/"" stub would
@@ -366,8 +434,8 @@ export async function persistPickFeedback(
   await sbInsert("pick_feedback", [{
     pick_id: mirrorUuid(pick.id),
     user_id: mirrorUuid(userId),
-    action: action as never,
-    reason: feedbackReasonForDb(reason),
+    action: dbAction as never,
+    reason: feedbackReasonForDb(action, reason),
     ...(at ? { created_at: at } : {}),
   }]);
 }
@@ -392,12 +460,16 @@ export async function persistSavedPick(
     name: pick.name,
     reason: pick.reason,
   }], "id");
-  await sbInsert("saved_picks", [{
+  /* Upsert, not insert: saved_picks is keyed (user_id, pick_id), so a
+     second bookmark of the same pick - a double press, or the optimistic
+     toggle landing twice - was a 409 the mirror quietly swallowed. The
+     latest press is the one the row carries. */
+  await sbUpsert("saved_picks", [{
     user_id: mirrorUuid(userId),
     pick_id: mirrorUuid(pick.id),
     app_key: pick.id,
     created_at: at,
-  }]);
+  }], "user_id,pick_id");
 }
 
 /** A bookmark row as the database holds it: the app's pick id, the pick's
@@ -435,6 +507,30 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
 
 /** Removing a bookmark deletes ONLY that (user, pick) row - every other
  *  bookmark of the same person stays (2026-12-15). */
+/** The bookmark's own note ("why I saved this"), onto the saved_picks row
+ *  that already exists for this (user, pick).
+ *
+ *  PM 2026-12-20 review: the note never reached the database at ALL. The
+ *  store files it as a feedback row with action "note", and "note" is not
+ *  a member of pick_feedback_action - so Postgres rejected the insert and
+ *  the mirror, which swallows its own failures by design, logged it and
+ *  carried on. The note lived in memory only and was lost on restart,
+ *  while saved_picks.note - a column made for exactly this - sat empty.
+ *
+ *  An UPDATE, not an upsert: a note belongs to a bookmark that exists, and
+ *  the note form is only ever shown on a bookmarked row. If the row is
+ *  gone, this matches nothing, which is the right answer. */
+export async function persistSavedPickNote(
+  userId: string, pickId: string, note: string | null,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpdate(
+    "saved_picks",
+    `user_id=eq.${mirrorUuid(userId)}&pick_id=eq.${mirrorUuid(pickId)}`,
+    { note },
+  );
+}
+
 export async function persistUnsavedPick(userId: string, pickId: string): Promise<void> {
   if (!supabaseOn()) return;
   await sbDelete(
@@ -519,23 +615,6 @@ export async function persistResponseFeedbackRemoval(
   await sbDelete(
     "response_feedback",
     `user_id=eq.${mirrorUuid(userId)}&message_id=eq.${mirrorUuid(messageId)}&action=eq.${encodeURIComponent(action)}`,
-  );
-}
-
-/** PM 2026-12-16: EVERY feedback is saved in the database - and a toggle-off
- *  deletes exactly that (user, pick, action) row, so the in-memory ledger
- *  and the database never disagree about what the person answered. The
- *  delete matches the pick by its id OR by the place-keyed id used when the
- *  pick row was already gone at insert time (a rebuilt list renumbers ids). */
-export async function persistPickFeedbackRemoval(
-  userId: string, pickId: string, action: string, placeId?: string | null,
-): Promise<void> {
-  if (!supabaseOn()) return;
-  const ids = [pickId, ...(placeId ? [`place:${placeId}`] : [])].map((x) => mirrorUuid(x));
-  await sbDelete(
-    "pick_feedback",
-    `user_id=eq.${mirrorUuid(userId)}&action=eq.${encodeURIComponent(action)}` +
-    `&or=(${ids.map((i) => `pick_id=eq.${i}`).join(",")})`,
   );
 }
 

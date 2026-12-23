@@ -33,6 +33,20 @@ function formatEventDate(iso: string): string {
 
 export function SourceLink({ source }: { source: Source }) {
   const [open, setOpen] = useState(false);
+  /* The popup opens ABOVE the Source link when there is room in the
+     viewport and BELOW it when there is not. It used to open upward only,
+     so a card near the top of the screen - the first Essentials card,
+     the usual case - had the popup's top cut off by the screen edge and
+     only the tail (Reason, Google rating) stayed visible, which read as
+     a different, thinner popup than the one a lower card showed. One
+     component serves every rail (essentials, For You, bookmarks, the
+     pick page), so flipping here makes them all behave the same. */
+  const [dir, setDir] = useState<"up" | "down">("up");
+  /* PM 2026-12-23: the popup's max height is the REAL space on its opening
+     side, not a fixed 70vh - a fixed cap could still push it past the
+     viewport edge and truncate the content. Whatever fits is what shows;
+     the rest scrolls inside the popup. */
+  const [maxH, setMaxH] = useState<number>(window.innerHeight * 0.7);
   const wrapRef = useRef<HTMLSpanElement>(null);
 
   /* Three ways out of the popup: the cross, Escape, and a tap outside it
@@ -40,6 +54,17 @@ export function SourceLink({ source }: { source: Source }) {
      which nobody finds. */
   useEffect(() => {
     if (!open) return;
+    const wrap = wrapRef.current;
+    if (wrap) {
+      const r = wrap.getBoundingClientRect();
+      const spaceAbove = r.top - 8;
+      const spaceBelow = window.innerHeight - r.bottom - 8;
+      /* Open on the side with more room; if neither fits the popup's
+         minimum, open downward and let it scroll - never off-screen. */
+      const up = spaceAbove >= 220 || spaceAbove >= spaceBelow;
+      setDir(up ? "up" : "down");
+      setMaxH(Math.max(160, up ? spaceAbove : spaceBelow));
+    }
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     const onDown = (e: MouseEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
@@ -72,16 +97,20 @@ export function SourceLink({ source }: { source: Source }) {
           role="dialog"
           aria-label="Where this came from"
           style={{
-            position: "absolute", zIndex: 5, bottom: "100%", left: 0, marginBottom: 8,
+            position: "absolute", zIndex: 5, left: 0,
+            ...(dir === "up" ? { bottom: "100%", marginBottom: 8 } : { top: "100%", marginTop: 8 }),
             width: "min(320px, 78vw)", background: "var(--surface)",
             border: "1px solid var(--border)", borderRadius: 16,
             boxShadow: "var(--shadow-pop)", padding: 14,
             display: "flex", flexDirection: "column", gap: 8, fontSize: 13, lineHeight: 1.5,
             textAlign: "left", color: "var(--ink)",
+            /* Never taller than the screen: if even the flipped side
+               cannot fit, the popup scrolls instead of being cut off. */
+            maxHeight: maxH, overflowY: "auto",
           }}
         >
           <span style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-            <strong style={{ flex: 1, fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+            <strong style={{ flex: 1, fontFamily: "var(--font-head)", fontSize: 14 }}>
               {source.name}
             </strong>
             <button
@@ -316,7 +345,8 @@ export function BookmarkButton(
   return (
     <form action={feedbackAction} style={{ display: "inline-flex" }}>
       <input type="hidden" name="pickId" value={pickId} />
-      <input type="hidden" name="action" value={on ? "unsave" : "save"} />
+      {/* action = opposite of the PRE-CLICK server state (`saved`), never the optimistic `on` this click flips first. */}
+      <input type="hidden" name="action" value={saved ? "unsave" : "save"} />
       {back && <input type="hidden" name="back" value={back} />}
       <button
         type="submit"

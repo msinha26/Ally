@@ -376,9 +376,14 @@ describe("a LIST question is never skipped, whatever the model says", () => {
   });
 
   /* The five are exactly the multi-valued ones the PARTIAL rule names. */
-  test("the list is the five multi-valued questions", () => {
+  test("the list is the six multi-valued questions", () => {
+    /* food_drink joined on PM 2026-12-20, which names DRINKS in the rule
+       itself: "FOOD, DRINKS, OR LANGUAGE ETC WHERE USER CAN HAVE MULTIPLE
+       ANSWERS AND HE MAY HAVE JUST ANSWERED IN FEW WORDS IN TELL ME ABOUT
+       YOURSELF." It supersedes the 2026-12-18 decision that a stated drink
+       skips the drink screen - see the test below. */
     assert.deepEqual([...LIST_QUESTIONS].sort(),
-      ["absolute_nos", "food_veg", "languages", "looking_for", "meeting_people"]);
+      ["absolute_nos", "food_drink", "food_veg", "languages", "looking_for", "meeting_people"]);
   });
 });
 
@@ -438,7 +443,7 @@ test("v56: stated food pins food_veg and the eating screen preselects those chip
   assert.ok(flow.some((q) => q.key === "food_veg"), "the eating screen still comes, with the pins showing");
 });
 
-test("v56 + schema: a stated drink fills food_drink, the drink box never arrives empty, and the question is skipped (PM 2026-12-18)", () => {
+test("a stated drink fills food_drink and the drink box never arrives empty; the question now RETURNS pre-filled (PM 2026-12-18, superseded 2026-12-20)", () => {
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
   assert.match(compose, /CLARIFYER_PROMPT = "onboarding-clarifier\.v\d+\.md"/);
   const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts", CURRENT_PROMPT), "utf8");
@@ -450,9 +455,15 @@ test("v56 + schema: a stated drink fills food_drink, the drink box never arrives
   assert.match(route, /PREPOPULATED \(PM 2026-12-18[\s\S]*?ANY drink[\s\S]*?'fresh juice', 'plain water'/);
   assert.ok(!/description: "How they take their coffee or tea, in their words\. Null if not said\."/.test(route),
     "the coffee-or-tea-only description that made the model return null is gone");
-  /* code: a pinned drink stores verbatim and removes the question */
+  /* code: a pinned drink stores verbatim and the question COMES BACK with
+     it showing. PM 2026-12-18 had it skipped; PM 2026-12-20 names drinks
+     among the questions where "USER CAN HAVE MULTIPLE ANSWERS AND HE MAY
+     HAVE JUST ANSWERED IN FEW WORDS IN TELL ME ABOUT YOURSELF" - one
+     sentence of seventeen is not the whole answer, and skipping it left
+     nothing for the pre-selection to show. */
   const flow = screenFlow({ food_drink: "filter coffee, black" } as never, {});
-  assert.ok(!flow.some((q) => q.key === "food_drink"), "drink question not re-asked once stored");
+  assert.ok(flow.some((q) => q.key === "food_drink"),
+    "the drink screen returns, pre-filled, so more can be added");
   const page = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/onboarding/page.tsx"), "utf8");
   assert.match(page, /draft !== "" \? draft : answers\[q\.key\] \?\? ""/, "the box pre-fills from the stored answer");
 });

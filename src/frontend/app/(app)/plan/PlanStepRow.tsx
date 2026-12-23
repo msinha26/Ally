@@ -41,6 +41,20 @@ function dayMonth(iso: string): string {
   return d.split(",")[0] ?? iso;
 }
 
+const pad2 = (n: number) => String(n).padStart(2, "0");
+/** A Date as a local yyyy-mm-dd, the shape a date input's min/max speak. */
+function localIso(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+/** The "done by" window: today at the earliest, six months out at the
+    latest. The store enforces the same range on the posted form. */
+function dateWindow(): { min: string; max: string } {
+  const today = new Date();
+  const max = new Date(today);
+  max.setMonth(max.getMonth() + 6);
+  return { min: localIso(today), max: localIso(max) };
+}
+
 export function PlanStepRow({ step }: { step: Step }) {
   const [open, setOpen] = useState(false);
   /* True while the editor is just opening: the caret is forced to the end
@@ -54,6 +68,7 @@ export function PlanStepRow({ step }: { step: Step }) {
      disarm it, so clicking the handle without dragging changes nothing. */
   const rowRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  const { min: minDate, max: maxDate } = dateWindow();
   const armDrag = () => { if (rowRef.current) rowRef.current.draggable = true; };
   const disarmDrag = () => { if (rowRef.current) rowRef.current.draggable = false; };
 
@@ -78,10 +93,20 @@ export function PlanStepRow({ step }: { step: Step }) {
   return (
     <div
       ref={rowRef}
-      className={open ? "card" : "card flat"}
+      /* THE SAME SURFACE AS THE GETTING-AROUND CARD (PM 2026-12-21:
+         "Include colors the way it is in getting around card, in the to
+         do item card") - one warm off-white, one hairline, one soft
+         shadow, whether the card is something to do or something to
+         read. `data-done` is what the All / To do / Done filter reads;
+         it hides in CSS, so a row is never unmounted and a half-typed
+         date survives a change of filter. */
+      className="pl-card pl-item"
+      data-done={isDone ? "true" : "false"}
       style={{
         padding: 0,
-        borderColor: open ? "var(--accent)" : "var(--border)",
+        /* The open card keeps the same quiet hairline as every other card -
+           the dark focus border lives on the title input, as in the
+           reference. */
         ...(over ? { outline: "2px dashed var(--accent)", outlineOffset: 2 } : {}),
       }}
       onDragStart={(e) => {
@@ -120,11 +145,26 @@ export function PlanStepRow({ step }: { step: Step }) {
           ⠿
         </button>
 
-        <button
-          type="button"
+        {/* PM 2026-12-22: this toggle is a DIV, not a <button> - the open
+            editor's title input is nested inside it, and a real button
+            natively "clicks" on a spacebar press, collapsing the card
+            while the person types a space in the task name. As a div,
+            Enter/Space toggle only when the div ITSELF is focused; keys
+            from the nested input are ignored. */}
+        <div
+          role="button"
+          tabIndex={0}
           onClick={() => {
             caretAtEnd.current = true;
             setOpen((v) => !v);
+          }}
+          onKeyDown={(e) => {
+            if (e.target !== e.currentTarget) return;
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              caretAtEnd.current = true;
+              setOpen((v) => !v);
+            }
           }}
           aria-expanded={open}
           style={{
@@ -142,8 +182,11 @@ export function PlanStepRow({ step }: { step: Step }) {
                 character when the editor opens - set in the ref callback
                 (autoFocus alone leaves it at the start in some browsers). */}
             {open && !isDone ? (
+              <span style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
+                <span aria-hidden="true" style={{ color: "var(--ink-muted)", fontSize: 14 }}>→</span>
               <input
                 form={`rename-${step.id}`}
+                id={`title-${step.id}`}
                 name="title"
                 defaultValue={step.title}
                 required
@@ -171,28 +214,33 @@ export function PlanStepRow({ step }: { step: Step }) {
                   }
                 }}
                 onKeyDown={(e) => {
+                  /* The input sits inside the row's toggle (a div): a
+                     spacebar press must not bubble up and toggle the card
+                     closed while the person types a multi-word name. */
+                  e.stopPropagation();
                   caretAtEnd.current = false;
                   if (e.key === "Enter") {
                     e.preventDefault();
-                    e.stopPropagation();
                     e.currentTarget.form?.requestSubmit();
                   }
                 }}
+                onKeyUp={(e) => { e.stopPropagation(); }}
                 onClick={(e) => {
                   caretAtEnd.current = false;
                   e.stopPropagation();
                 }}
                 style={{
-                  display: "block", width: "100%", fontFamily: "'Plus Jakarta Sans', sans-serif",
-                  fontSize: 14, fontWeight: 700, color: isDone ? "var(--ink-muted)" : "var(--ink)",
-                  padding: "2px 4px", borderRadius: 6, border: "1px solid var(--border)",
-                  background: "var(--bg, #fff)",
+                  display: "block", width: "100%", fontFamily: "var(--font-head)",
+                  fontSize: 14, fontWeight: 700, color: "var(--ink)",
+                  padding: "10px 12px", borderRadius: 12, border: "1px solid var(--ink)",
+                  background: "#fff",
                 }}
               />
+              </span>
             ) : (
               <strong
                 style={{
-                  display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif",
+                  display: "block", fontFamily: "var(--font-head)",
                   color: isDone ? "var(--ink-muted)" : "var(--ink)",
                 }}
               >
@@ -212,7 +260,7 @@ export function PlanStepRow({ step }: { step: Step }) {
               <span style={{ display: "block", fontSize: 12, color: "var(--warn-ink)" }}>{step.hint}</span>
             )}
           </span>
-        </button>
+        </div>
 
         {/* PM 2026-12-16: the done / not-done toggle sits at the RIGHT side of
             the row, and the status text ("Done" / "To do") sits just BELOW
@@ -331,12 +379,27 @@ export function PlanStepRow({ step }: { step: Step }) {
               Done by {step.targetDate ? dayMonth(step.targetDate) : "-"}
             </span>
           ) : (
-          <form action={planTargetDateAction} style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}>
+          <form
+            action={planTargetDateAction}
+            style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap" }}
+            onSubmit={(e) => {
+              /* One Save saves the whole card: the edited title rides along
+                 with the date (the action renames when it is non-empty).
+                 The card COLLAPSES on save - the row's own input only, so
+                 saving this card can never read or write another card's. */
+              const t = document.getElementById(`title-${step.id}`) as HTMLInputElement | null;
+              const h = e.currentTarget.elements.namedItem("title") as HTMLInputElement | null;
+              if (t && h) h.value = t.value;
+              setOpen(false);
+            }}
+          >
             <input type="hidden" name="stepId" value={step.id} />
+            <input type="hidden" name="title" defaultValue="" />
             <label style={{ fontSize: 12, color: "var(--ink-muted)", flex: 1, minWidth: 150 }}>
               Done by (optional)
               <input
                 name="targetDate" type="date" defaultValue={step.targetDate ?? ""}
+                min={minDate} max={maxDate}
                 style={{ display: "block", width: "100%", marginTop: 4, fontSize: 13, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
               />
             </label>

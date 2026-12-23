@@ -18,9 +18,16 @@ const asked = (a: Record<string, string>) =>
 const wording = (a: Record<string, string>) => Q.promptFor!(a as never);
 const NO_PLACE = { has_place: "Not yet", city: "the settle-in city" };
 
-const STUDENT = "Since you are a student, what is your college/university name and address?";
+/* PM 2026-12-20: the student question names the settle-in city too, the
+   same shape the professional one took on 2026-12-18. NO_PLACE sets
+   city to the literal "the settle-in city", so the interpolation shows
+   here as plainly as it reads on the screen. */
+const STUDENT = "Since you are a student, what is your college/university name and address in the settle-in city?";
 const PRO = "Since you are a professional, what is your office name and address in the settle-in city?";
-const SPOUSE = "Since your spouse is a professional, what is your spouse's office name and address?";
+/* PM 2026-12-20: the city is named here too, so one screen does not ask
+   half its variants with the city and half without. NO_PLACE sets city
+   to the literal "the settle-in city". */
+const SPOUSE = "Since your spouse is a professional, what is your spouse's office name and address in the settle-in city?";
 
 describe("the college question is asked ONLY of a student", () => {
   test("a student gets it", () => {
@@ -84,5 +91,63 @@ describe("and only of someone who still needs somewhere to live", () => {
   test("its follow-up still comes on the very next screen (PM 2026-12-09)", () => {
     const order = applicableFor({ ...NO_PLACE, occupation: "Student" } as never).map((q) => q.key);
     assert.equal(order.indexOf("anchor_nearer"), order.indexOf("anchor_address") + 1);
+  });
+});
+
+describe("WHY they moved wins when they moved for SOMEONE ELSE (PM 2026-12-20)", () => {
+  /* Reported: a working professional said his wife got a job and he moved
+     to Gurugram for it. He was asked "Since you are a professional, what
+     is your office name and address in Gurugram?"
+
+     The occupation check ran before every moved_reason branch, so it
+     answered first and the spouse branch was never reached. The ordering
+     was deliberate and its reasoning was sound for a STUDENT - "a student
+     who moved for a spouse's job is still a student, and asking them for
+     their husband's office when they need to be near a campus would be
+     the wrong question". It does not hold for a professional who moved
+     for someone else: this question exists to decide WHERE THEY SHOULD
+     LIVE ("Ally keeps the areas near it in mind"), and what anchors that
+     household is the wife's workplace. He may not have an office here at
+     all - her job is why they came. */
+
+  test("a professional who moved for a spouse's job is asked about the SPOUSE", () => {
+    const a = { ...NO_PLACE, occupation: "Working professional", moved_reason: "transfer" };
+    const q = wording(a);
+    assert.match(q, /your spouse/i, `got: ${q}`);
+    assert.ok(!/Since you are a professional/.test(q),
+      "his own office is not what anchors this move");
+  });
+
+  test("the same when the reason is spelled out rather than coded", () => {
+    const a = { ...NO_PLACE, occupation: "Working professional", moved_reason: "I moved for my spouse's job" };
+    assert.match(wording(a), /your spouse/i);
+  });
+
+  test("a named person outranks the spouse chip and the occupation both", () => {
+    const a = { ...NO_PLACE, occupation: "Freelancer", moved_reason: "close_other", moved_for_who: "my father" };
+    const q = wording(a);
+    assert.match(q, /father/i, `got: ${q}`);
+    assert.ok(!/Since you are a professional/.test(q));
+  });
+
+  test("treatment still outranks everything below the campus", () => {
+    const a = { ...NO_PLACE, occupation: "Working professional", moved_reason: "medical" };
+    assert.match(wording(a), /hospital or clinic/i);
+  });
+
+  test("A STUDENT STILL WINS - the campus anchors them whatever else is true", () => {
+    const a = { ...NO_PLACE, occupation: "Student", moved_reason: "transfer" };
+    assert.match(wording(a), /you are a student/i,
+      "the 2026-12-13 rule that made occupation first in the first place");
+  });
+
+  test("and a professional who moved for their OWN job is still asked about theirs", () => {
+    const a = { ...NO_PLACE, occupation: "Working professional", moved_reason: "job" };
+    assert.equal(wording(a), PRO);
+  });
+
+  test("a homemaker who moved for a spouse's job is unchanged", () => {
+    const a = { ...NO_PLACE, occupation: "Homemaker", moved_reason: "transfer" };
+    assert.match(wording(a), /your spouse/i);
   });
 });

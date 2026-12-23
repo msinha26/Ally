@@ -16,11 +16,11 @@ export const dynamic = "force-dynamic";
 export default async function NewChatPage({
   searchParams,
 }: {
-  searchParams: Promise<{ req?: string; draft?: string; error?: string; q?: string }>;
+  searchParams: Promise<{ req?: string; draft?: string; error?: string; q?: string; why?: string }>;
 }) {
   await requireUser();
   await areas.getAreas();
-  const { req: reqId, draft: draftId, error, q } = await searchParams;
+  const { req: reqId, draft: draftId, error, q, why } = await searchParams;
 
   /* The agree step: Ally's AI summary of what the person is looking for
      (read with their location and personality). The map of notified locals
@@ -31,7 +31,7 @@ export default async function NewChatPage({
     const area = areas.areaById(draft.prefs.areaId ?? searchAreaId());
     return (
       <div className="wrap mid">
-        <Link href="/chats" className="back">← Your questions</Link>
+        <Link href="/chats" className="back">← My Queries</Link>
         <div className="page-head">
           <div>
             <h1 className="h1">Is this what you&apos;re looking for?</h1>
@@ -76,7 +76,7 @@ export default async function NewChatPage({
     const prefs = req.prefs;
     return (
       <div className="wrap mid">
-        <Link href="/chats" className="back">← Your questions</Link>
+        <Link href="/chats" className="back">← My Queries</Link>
         <div className="page-head">
           <div>
             <h1 className="h1">Your question</h1>
@@ -105,21 +105,39 @@ export default async function NewChatPage({
           <Link href={`/requests/${req.id}/people?from=chats`} className="btn" style={{ minHeight: 44 }}>
             See who was asked (map)
           </Link>
-          <Link href="/chats" className="btn2" style={{ minHeight: 44 }}>Your questions</Link>
+          <Link href="/chats" className="btn2" style={{ minHeight: 44 }}>My Queries</Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="wrap mid">
-      <Link href="/chats" className="back">← Your questions</Link>
+    <div className="wrap mid fc">
+      {/* The PM's reference, 2026-12-21: a quiet back link, a large light
+          title, the lead under it, and the whole form on one white card.
+          Nothing it posts changed. */}
+      <Link href="/chats" className="fc-back">← My Queries</Link>
       {error === "dating" && (
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
           Ally is <strong>not a dating platform</strong> - for finding a dating partner, please use a
           dating app. Find Company here is only for occasional company: errands, a gym partner, a
           foodie, someone to talk a topic through with. Repeated dating requests will get you
           barred from the platform.
+        </div>
+      )}
+      {/* PM 2026-12-20: an inappropriate question is told it is
+          inappropriate. Its own banner, deliberately NOT the not-company
+          one: that says "Ally can answer it in the Home chat", which for a
+          violent, criminal or abusive ask is an invitation to ask it again
+          somewhere else. The wording is the shared guardrails' refusal
+          shape, passed through from whichever layer refused - the fixed
+          rules offline, or the AI gate. Nothing is explained, nothing is
+          lectured, and the question is not repeated back. */}
+      {error === "inappropriate" && (
+        <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
+          {why && why.trim()
+            ? why.slice(0, 200)
+            : "I am sorry but questions pertains to this. Pls ask another question."}
         </div>
       )}
       {error === "notcompany" && (
@@ -135,15 +153,13 @@ export default async function NewChatPage({
           allowed on Ally - use a dating platform for that.
         </div>
       )}
-      <div className="page-head">
-        <div>
-          <h1 className="h1">Find company</h1>
-          <p className="meta" style={{ margin: 0 }}>
-            Speak or type what you&apos;re looking for - a grocery-shopping companion, a UPSC
-            study buddy, advice on anything.
-          </p>
-        </div>
-      </div>
+      <header style={{ marginBottom: 24 }}>
+        <h1 className="fc-title">Find company</h1>
+        <p className="fc-lead">
+          Speak or type what you&apos;re looking for - a grocery-shopping companion, a UPSC
+          study buddy, advice on anything.
+        </p>
+      </header>
 
       <CreateChatForm
         initialQuestion={(q ?? "").slice(0, 400)}

@@ -69,11 +69,35 @@ describe("a typed landmark curates, instead of only captioning", () => {
     assert.equal(store.searchOrigin(), "landmark", "the words are still the person's");
   });
 
-  test("the landmark is resolved to an AREA, never to a stored coordinate", async () => {
+  test("the landmark's point is a search origin and is never STORED", async () => {
+    /* SUPERSEDED 2026-12-20, and by something stricter. This used to assert
+       the client returned no coordinate at all - the type had no field for
+       one, which was the control. The PM then asked for curation built from
+       what the API returns FOR THE LANDMARK, and measuring everything from
+       the area's centroid could not do that: two landmarks at opposite ends
+       of one area gave identical curation.
+
+       So the point is returned now, and the rule it was protecting is
+       enforced where it actually matters - nothing may KEEP it. It is
+       resolved inside the build that searches from it and discarded with it
+       (PRD 10.3, R-05, R-08). */
     const r = await store.resolveLandmark("near Koramangala 5th block");
-    for (const forbidden of ["lat", "lng", "latitude", "longitude", "point"])
-      assert.ok(!(forbidden in (r as Record<string, unknown>)),
-        `a landmark must not carry a ${forbidden} out of the client (PRD 10.3, R-08)`);
+    store.setSearchFromLandmark("near Koramangala 5th block", r.areaId);
+
+    const me = store.currentUser() as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(me)) {
+      assert.ok(!/lat|lng|latitude|longitude|point|coord/i.test(k),
+        `the user record must not hold ${k} (PRD 10.3, R-08)`);
+      assert.ok(typeof v !== "object" || v === null || !("lat" in (v as object)),
+        `the user record must not hold a coordinate under ${k}`);
+    }
+    /* db().requests is serialised into the dev-state file, so a point on a
+       request would be a point on disk. */
+    for (const req of store.db().requests) {
+      for (const k of Object.keys(req as unknown as Record<string, unknown>))
+        assert.ok(!/lat|lng|latitude|longitude|point|coord/i.test(k),
+          `a request must not carry ${k}`);
+    }
   });
 });
 
@@ -233,9 +257,16 @@ describe("the three sections, and what each one fetches", () => {
       ["physical wellbeing", "gym"], ["mental wellbeing", "park"],
     ] as const)
       assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `${need} needs ${c}`);
-    /* A salon and a bus stop are not basic needs. */
-    for (const gone of ["salon", "transport"])
-      assert.ok(!rules.ESSENTIAL_CATEGORIES.includes(gone), `${gone} is not a basic need`);
+    /* PM 2026-12-20 EXTENDS the 12-14 definition rather than replacing
+       it: "essentials such as hospitals, pharmacy, schools, grocery
+       store, bus stand, metro station", and "essentials could be
+       stationary shops too, Bank ATM, park too". Getting about, getting
+       cash and buying what a new home needs are basic needs in the same
+       sense - nobody says out loud that they like an ATM. A salon stays
+       a want. */
+    for (const c of ["transport", "bank", "store", "salon", "yoga or meditation"])
+      assert.ok(rules.ESSENTIAL_CATEGORIES.includes(c), `${c} is a basic need since 2026-12-20`);
+    assert.ok(!rules.NON_ESSENTIAL_CATEGORIES.includes("salon"), "no kind sits on two rails");
   });
 
   test("nothing is on two rails at once", () => {
@@ -385,8 +416,8 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
       join(import.meta.dirname, "..", "..", "src/frontend/app/globals.css"), "utf8");
     assert.match(css, /@keyframes ally-dot/);
     assert.match(css, /\.working-dots i \{ font-style: normal; animation: ally-dot/);
-    assert.match(css, /\.working-overlay \{[\s\S]*?backdrop-filter: blur\(6px\)/,
-      "the screen blurs while Ally works");
+    assert.match(css, /\.working-overlay \{[\s\S]*?backdrop-filter: blur\(1px\)/,
+      "the screen gets only a barely-there blur while Ally works - the background stays visible");
     assert.match(css, /\.working-overlay \{[\s\S]*?pointer-events: none;/,
       "the controls underneath stay usable");
   });

@@ -18,6 +18,7 @@ import * as areas from "../../src/frontend/lib/areas.ts";
 import { areas as fixtureAreas } from "../../src/frontend/lib/seed.ts";
 import * as integ from "../../src/frontend/lib/integrations/index.ts";
 import { vetChatbotQuestion, FALLBACK, cityOnlyMessage, LANGUAGE_NOTICE } from "../../src/frontend/lib/chatbot.ts";
+import { CHATBOT_ANSWER_PROMPT } from "../../src/frontend/lib/prompts/compose.ts";
 import { setWeatherFetcherForTests } from "../../src/frontend/lib/weather.ts";
 
 integ.setPlacesClientForTests(integ.seedBackedPlacesStubForTests);
@@ -28,6 +29,10 @@ areas.setContinuityForTests(fixtureAreas);
 areas.setActiveCity("city-blr");
 
 const HOME = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "home", "page.tsx"), "utf8");
+/* PM 2026-12-20: the area rows moved into HousingAreas.tsx, where the
+   person's chosen areas are a group of their own and the rest paginate.
+   The rules below are unchanged; only the file they live in moved. */
+const AREA_ROWS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/HousingAreas.tsx"), "utf8");
 const CHATBOT = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "HomeChatbot.tsx"), "utf8");
 
 function asNewcomer(): void {
@@ -66,14 +71,32 @@ describe("the guardrails", () => {
     assert.equal(vetChatbotQuestion("which area of Bengaluru is best for families?", "Bengaluru", ["Mumbai"]).ok, true);
   });
 
-  test("companionship and dating questions get the city-only sentence, never a locals redirect (PM 2026-12-17)", () => {
-    for (const q of ["where can I meet people for drinks?", "I want a girlfriend in Bengaluru", "find me a date"]) {
+  test("dating is inappropriate; wanting to meet people goes to Find Company (PM 2026-12-20)", () => {
+    /* SUPERSEDES the 2026-12-17 rule that both got the city-only sentence.
+       They are two different things and now answer differently:
+         - dating is a SAFETY refusal, not a scope one. "I can only answer
+           questions about {city}" told somebody their dating ask was
+           merely off-topic;
+         - wanting to put a question to people here is a real need with a
+           home in the product, and was being refused as off-topic while
+           Ally's whole second half exists to serve it.
+       What the 2026-12-17 rule was written for still holds, and is pinned
+       below: an unanswerable CITY question is never palmed off onto
+       locals. Signposting an explicit request for people is not that. */
+    for (const q of ["I want a girlfriend in Bengaluru", "find me a date"]) {
+      const v = vetChatbotQuestion(q, "Bengaluru", ["Mumbai"]);
+      assert.equal(v.ok, false, q);
+      if (!v.ok) {
+        assert.equal(v.kind, "inappropriate", q);
+        assert.match(v.message, /questions pertains to dating/, q);
+      }
+    }
+    for (const q of ["where can I meet people for drinks?", "how do I make friends here"]) {
       const v = vetChatbotQuestion(q, "Bengaluru", ["Mumbai"]);
       assert.equal(v.ok, false, q);
       if (!v.ok) {
         assert.equal(v.kind, "companionship", q);
-        assert.equal(v.message, cityOnlyMessage("Bengaluru"), q);
-        assert.ok(!/chat screen|locals/i.test(v.message), "never sent to the locals");
+        assert.match(v.message, /Find Company in the My Queries tab/, q);
       }
     }
   });
@@ -157,15 +180,19 @@ describe("a chatbot exchange", () => {
 });
 
 describe("the UI pins", () => {
-  test("home renders the chatbot in the rail, collapsed behind a chat icon", () => {
+  test("home docks the chatbot as the assistant capsule", () => {
+    /* 2026-12-21, with the PM's screenshot: shut, it is the capsule at
+       the foot of the screen - a black disc, the word Assistant, one
+       line to type in and a violet send - not a card to open first.
+       Dismiss, not ✕, ends the session. Everything it posts is
+       unchanged. */
     assert.match(HOME, /<HomeChatbot/);
     const bare = CHATBOT.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    assert.match(bare, /aria-label=\{`Chat with Ally about \$\{city\}`\}/, "chat icon when closed");
-    assert.match(bare, /aria-label="Close the chat"/, "✕ ends the session");
+    assert.match(bare, /aria-label=\{`Ask Ally about \$\{city\}`\}/, "the capsule's own line");
+    assert.match(bare, /className="hm-cap"/, "the capsule shape");
+    assert.match(bare, /aria-label="Dismiss the chat"/, "Dismiss ends the session");
     assert.ok(!/type="file"/.test(bare), "no image/multimedia upload");
     assert.match(bare, /name="question"/, "text input only");
-    assert.ok(!/>Ask</.test(bare), "no Ask button - Enter sends");
-    assert.match(bare, /rows=\{5\}/, "the typing area is tall");
     assert.match(bare, /requestSubmit/, "Enter submits the form");
     assert.match(bare, /LANGUAGE_NOTICE/, "the rules are shown upfront");
     assert.match(bare, /Source: \{s\.name\}/, "answers carry a source link");
@@ -209,21 +236,40 @@ test("Home does NOT show the 'staying in <areas>' line (PM 2026-12-17)", () => {
 
 test("the 'further than the N km you wanted' note is subtext below the area name (PM 2026-12-17)", () => {
   const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
-  assert.ok(!/\{r\.name\}\s*\{beyond/.test(home), "not appended to the name in the same line");
-  assert.match(home, /<span style=\{\{ display: "flex", flexDirection: "column" \}\}>\s*<span>\{r\.name\}<\/span>/);
-  assert.match(home, /further than the \{rules\.ANCHOR_PREFERRED_KM\} km you wanted/);
+  assert.ok(!/\{row\.name\}\s*\{row\.beyond/.test(AREA_ROWS), "not appended to the name in the same line");
+  assert.match(AREA_ROWS, /<span style=\{\{ display: "flex", flexDirection: "column" \}\}>\s*<span>\{row\.name\}<\/span>/);
+  assert.match(AREA_ROWS, /further than the \{preferredKm\} km you wanted/);
 });
 
 test("within-10km answer also lists other areas within the cap, all sorted by distance (PM 2026-12-17)", () => {
   const home = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/home/page.tsx"), "utf8");
   assert.match(home, /const suggestions = withinOnly && ref/);
   assert.match(home, /r\.metres <= capKm \* 1000/);
-  assert.match(home, /const rows = \[...chosen, ...suggestions\]/);
+  /* PM 2026-12-20: the two are no longer merged into one list - the areas
+     the person CHOSE are their own group, shown first, and the rest follow
+     under "Also explore". Both are still nearest-first, which is what this
+     test was written to protect. */
+  assert.match(home, /const chosenRows = chosen\.map/);
+  assert.match(home, /const exploreRows = suggestions\.map/);
   assert.match(home, /sort\(\(x, y\) => \(x\.metres \?\? Infinity\) - \(y\.metres \?\? Infinity\)\)/);
+  assert.match(home, /\.sort\(\(x, y\) => x\.metres - y\.metres\)/);
 });
 
 test("the textbox is cleared once the question is sent (PM 2026-12-17)", () => {
-  assert.match(CHATBOT, /<form\s+action=\{chatbotAskAction\}\s+onSubmit=\{\(\) => setQuestion\(""\)\}/);
+  /* The clearing moved into the form's own action on 2026-12-20, where it
+     sits beside the optimistic echo: the box empties and the question
+     appears in the chat in the same step, rather than the box emptying
+     into a screen where nothing has changed yet.
+
+     2026-12-21: it clears the FORM, not a piece of state. setQuestion("")
+     was a transition update, and React replays an optimistic render
+     against the last COMMITTED state - so the echo and the thinking line
+     appeared while the box still held every word, for the whole round
+     trip. PM: "When user types question and presses enter - question must
+     be cleared from the textbox." The full case is in
+     tests/unit/explore-rail-area-filter.test.ts. */
+  assert.match(CHATBOT, /formRef\.current\?\.reset\(\);\s*\n\s*echoQuestion\(asked\);/);
+  assert.match(CHATBOT, /await chatbotAskAction\(formData\);/);
 });
 
 test("liking a chat response persists to the database with the click's date-time (PM 2026-12-17)", async () => {
@@ -251,14 +297,23 @@ test("liking a chat response persists to the database with the click's date-time
   assert.equal(store.db().chatbotFeedback.filter((f) => f.messageId === allyMsg.id).length, 1);
 });
 
-test("the city-answer prompt is v2: non-city and dating questions get the exact refusal, personal details never shared (PM 2026-12-17)", () => {
+test("the live city-answer prompt: the exact refusals, and no personal details (PM 2026-12-17, extended 2026-12-20)", () => {
+  /* Followed through the pointer rather than naming a version, so a bump
+     is one edit. v3 split the single catch-all refusal into three ordered
+     ones - inappropriate, then Find Company, then city-only - because v2
+     answered a violent question and a request to meet people with the
+     same "this isn't about {city}" sentence. */
   const compose = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
-  assert.match(compose, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v2\.md"/);
-  const prompt = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v2.md"), "utf8");
+  assert.match(compose, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v\d+\.md"/);
+  const prompt = readFileSync(join(import.meta.dirname, "..", "..",
+    "src/frontend/lib/prompts", CHATBOT_ANSWER_PROMPT), "utf8");
   assert.match(prompt, /I am sorry\. I can respond to questions pertaining to \{city\} only\./, "the exact city-only sentence");
-  assert.ok(/Never suggest asking locals/.test(prompt), "the model never redirects to locals");
-  assert.match(prompt, /Never share personal details of ANY person in the city/, "no personal details of any person");
-  assert.match(prompt, /dating or meeting people/, "dating is named as refused");
+  assert.match(prompt, /never palm a city question off onto locals/i,
+    "an unanswerable city question is still never sent to people");
+  assert.match(prompt, /Never share personal details of ANY person/, "no personal details of any person");
+  assert.match(prompt, /dating/, "dating is named as refused");
+  assert.match(prompt, /I am sorry but questions pertains to \{category\}/,
+    "and an inappropriate question is told it is inappropriate");
 });
 
 test("a clear gap separates the last text character from the thumbs, on cards and in chat (PM 2026-12-17)", () => {
@@ -287,4 +342,12 @@ test("hovering the gray ? badge says 'Unverified Profile' (PM 2026-12-18)", () =
   assert.match(badge, /<title>Unverified Profile<\/title>/, "hover title");
   assert.match(badge, /aria-label="Unverified Profile"/);
   assert.ok(!badge.includes("Not verified yet"), "old wording gone");
+});
+
+describe("PM 2026-12-23: the satisfaction section has no dev-mailbox sentence", () => {
+  test("the reports page does not mention the dev mailbox", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "reports", "page.tsx"), "utf8");
+    assert.ok(!/dev mailbox|dev\/mail/.test(src), "the dev-mailbox sentence is removed from the satisfaction score section");
+    assert.match(src, /Not rated yet\. An email goes out at day 30, 60 and 90/);
+  });
 });

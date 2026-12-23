@@ -116,8 +116,12 @@ export function MicButton({ onTranscript, onPhaseChange }: Props) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <button type="button" className="btn2" onClick={toggle}>
+        {/* "Stop listening" is the name the help line gives this button
+            (PM 2026-12-21), and an instruction that names a control has
+            to name the one on the screen. It also reads as the ACTION
+            the press performs, which "Listening - tap to stop" did not. */}
         {phase === "recording"
-          ? "Listening - tap to stop"
+          ? "⏹ Stop listening"
           : phase === "transcribing"
             ? "Transcribing…"
             : "🎙 Speak instead"}

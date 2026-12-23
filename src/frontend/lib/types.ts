@@ -110,9 +110,26 @@ export interface User {
   cityId: string | null;
   homeAreaId: string | null;
   anchorAreaId: string | null;
+  /* THE NAME BESIDE EACH ID, so a dead id can heal from cold.
+   *
+   * PM report 2026-12-20 ("Chhawla ... was not retained"): an area's id
+   * depends on which source answered that fetch - Overpass mints
+   * area-osm-<osmId>, the Google fallback area-g-<name-key>. The mirrors
+   * fail routinely, the list is rebuilt from the other source, every id
+   * in it changes, and a stored one is suddenly a dead reference: the
+   * dropdown shows nothing picked and buildPicksAsync's `if (!area)
+   * return;` empties the rails.
+   *
+   * areas.ts heals an id it has SEEN this process. These three fields are
+   * what let it heal after a restart, when it has seen nothing. The name
+   * is the stable thing about a neighbourhood; the id is not. */
+  homeAreaName: string | null;
+  anchorAreaName: string | null;
   /** The area Curated for you, Essentials and the next question all search.
       null means fall back to the home area (item 5). */
   searchAreaId: string | null;
+  /** The name of searchAreaId - see homeAreaName. */
+  searchAreaName: string | null;
   /** The nearest landmark, as the person typed it (item 45). Capped so it
       cannot become an address field, and still never a stored position:
       it is resolved to an AREA once (geocoding.forwardToArea) and the

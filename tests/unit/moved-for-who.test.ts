@@ -38,7 +38,7 @@ test("THE REPORT: the UPSC aspirant is not asked about an office or college they
 test("the address question names them too", () => {
   assert.equal(
     promptOf("anchor_address", UPSC),
-    "Since you moved for your parents' work, what is your parents' office name and address?",
+    "Since you moved for your parents' work, what is your parents' office name and address in your new city?",
   );
 });
 
@@ -49,7 +49,7 @@ test("THE CORRECTION: a FRIEND is whoever moved, just as much as family", () => 
   const hers = { has_place: "No", occupation: "Currently not working",
                  moved_reason: "close_other", moved_for_who: "my friend" };
   assert.equal(promptOf("anchor_address", hers),
-    "Since you moved for your friend's work, what is your friend's office name and address?");
+    "Since you moved for your friend's work, what is your friend's office name and address in your new city?");
   assert.match(promptOf("anchor_nearer", hers)!, /where your friend works/);
 });
 

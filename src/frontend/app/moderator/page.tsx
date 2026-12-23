@@ -106,7 +106,7 @@ export default function ModeratorPage() {
           )}
 
           <div className="card flat" style={{ fontSize: 13, lineHeight: 1.6 }}>
-            <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+            <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
               How this queue works
             </strong>
             <ul style={{ margin: "8px 0 0", paddingLeft: 18 }} className="muted">

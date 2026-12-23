@@ -30,7 +30,11 @@ export default async function VerifyPage({
   return (
     <div className="app">
       <main className="main">
-        <div className="wrap narrow" style={{ gap: 16 }}>
+        {/* KYC screen typography is the app's own, pinned here so a scoped
+            stylesheet can never drift it: body text is --font-body, the
+            h1/h2 headings ride --font-head through their classes. The
+            reference design's display font is deliberately NOT adopted. */}
+        <div className="wrap narrow" style={{ gap: 16, fontFamily: "var(--font-body)" }}>
           <Link href="/home" className="back">← Home</Link>
           <h1 className="h1" style={{ fontSize: 26 }}>Verify your ID</h1>
 
@@ -72,7 +76,10 @@ export default async function VerifyPage({
                 profile is shown as unverified. After day 14 the account is removed.
               </div>
 
-              <div className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {/* PM 2026-12-21: the Settings KYC card now carries a "Why KYC?"
+                  button beside "Start KYC", so the explanation it points at
+                  needs an anchor to land on. */}
+              <div id="why" className="card" style={{ display: "flex", flexDirection: "column", gap: 12, scrollMarginTop: 80 }}>
                 <strong className="h2">Why Ally asks</strong>
                 <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
                   Ally connects you with strangers nearby. Everyone verifying is what makes that

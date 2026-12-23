@@ -1,3 +1,15 @@
+-- RE-RUNNABLE. Every statement in this file is safe to apply to a database
+-- that already has some of it: tables and columns use `if not exists`, and
+-- each `create type` is wrapped so an existing type is skipped rather than
+-- aborting the run. Applying this file to the live project is how the
+-- database is brought back in step with the code.
+--
+-- Checked against the live project on 2026-12-20: it had 15 of the 23
+-- tables, users had no deleted_at, and pick_feedback_action had seven of
+-- its ten values. Every write to the missing eight returned 404 and every
+-- un-bookmark returned 400 - all swallowed, because the mirror catches its
+-- own failures by design so a ledger write can never break a screen.
+
 -- ===========================================================================
 -- Ally — Supabase (PostgreSQL 16) schema, Mumbai region (ap-south-1).
 --
@@ -30,19 +42,57 @@ create extension if not exists citext;
 
 -- ---------- enums -----------------------------------------------------------
 
-create type member_kind as enum ('newcomer', 'settled');
-create type answer_modality as enum ('typed', 'spoken');
-create type profile_change_source as enum ('onboarding', 'ai_draft', 'user_edit');
-create type pick_feedback_action as enum ('accept', 'reject', 'like', 'save', 'unsave', 'went', 'not_for_me', 'wrong');
+do $$ begin
+  create type member_kind as enum ('newcomer', 'settled');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type answer_modality as enum ('typed', 'spoken');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type profile_change_source as enum ('onboarding', 'ai_draft', 'user_edit');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type pick_feedback_action as enum ('accept', 'reject', 'like', 'save', 'unsave',
+                                          'unlike', 'undislike', 'went', 'not_for_me', 'wrong');
+exception when duplicate_object then null; end $$;
 -- PM 2026-12-17: 'unsave' was missing - un-bookmarking 400'd on the enum
 -- (server log: invalid input value for enum pick_feedback_action: "unsave").
--- For existing databases, also run:
---   alter type pick_feedback_action add value if not exists 'unsave';
-create type pick_feedback_reason as enum ('too_far', 'too_loud', 'too_costly', 'other');
-create type thread_kind as enum ('locals', 'housing', 'company', 'group');
-create type thread_state as enum ('open', 'collapsed', 'frozen', 'closed');
-create type thread_close_reason as enum ('blocked', 'removed', 'left');
-create type lantern_reason as enum ('meaningful_reply', 'helped_bonus', 'report_upheld_reset');
+-- The alter statements below are what actually deliver these to a database
+-- that already has the type; this list only serves a fresh one.
+-- PM 2026-12-20: "unbookmark and un-like or un-dislike must be persisted too
+-- in database along with bookmark, like and dislike." Taking a like back is
+-- an act with a time, exactly like giving it, so pick_feedback is an
+-- APPEND-ONLY LEDGER: one row per press, and the person's current answer is
+-- the latest row for that (user, pick). Nothing is deleted any more - the
+-- toggle-off used to delete the row it was undoing, which left no trace that
+-- it ever happened and, after a like -> dislike -> clear, left the stale
+-- 'like' as the only row so the database said "liked" about an item the
+-- person had cleared.
+-- VALUES ADDED AFTER THE TYPE EXISTED. The `create type` above is skipped
+-- on a database that already has the type, so a new member listed only
+-- there never arrives - it has to be altered in. Verified against the live
+-- database 2026-12-20: it had the original seven and none of these three,
+-- so every un-bookmark, un-like and un-dislike was rejected and swallowed
+-- by the mirror.
+alter type pick_feedback_action add value if not exists 'unsave';
+alter type pick_feedback_action add value if not exists 'unlike';
+alter type pick_feedback_action add value if not exists 'undislike';
+
+do $$ begin
+  create type pick_feedback_reason as enum ('too_far', 'too_loud', 'too_costly', 'other');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type thread_kind as enum ('locals', 'housing', 'company', 'group');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type thread_state as enum ('open', 'collapsed', 'frozen', 'closed');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type thread_close_reason as enum ('blocked', 'removed', 'left');
+exception when duplicate_object then null; end $$;
+do $$ begin
+  create type lantern_reason as enum ('meaningful_reply', 'helped_bonus', 'report_upheld_reset');
+exception when duplicate_object then null; end $$;
 
 -- ---------- identity (this build's subset) ------------------------------------
 
@@ -93,6 +143,13 @@ create table if not exists profiles (
   -- 2026-12-08), asked only of someone without a long term place: the
   -- intent plus the 10 km preference, as the option sentence itself.
   anchor_near text,
+  -- "Do you go out to an office or campus, or work from home?" (PM
+  -- 2026-12-20). A home-schooled student was asked for a college address
+  -- in Mahe and could neither answer it nor skip it; the six occupation
+  -- chips say WHAT a person does and none of them says WHERE. Asked only
+  -- of someone whose own campus or office was about to be asked for, and
+  -- stored as the option sentence they picked.
+  anchor_goes_out text,
   confirmed_at timestamptz not null,              -- "Looks right" (R-04)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -162,6 +219,11 @@ create table if not exists pick_feedback (
 );
 create index if not exists pick_feedback_user_idx on pick_feedback (user_id, created_at desc);
 create index if not exists pick_feedback_pick_idx on pick_feedback (pick_id);
+-- The ledger's main question, now that it is append-only: what is this
+-- person's CURRENT answer on this pick? The latest row wins, so the read is
+-- order by created_at desc limit 1 within (user_id, pick_id).
+create index if not exists pick_feedback_user_pick_idx
+  on pick_feedback (user_id, pick_id, created_at desc);
 
 -- ---------- conversations with locals --------------------------------------------
 

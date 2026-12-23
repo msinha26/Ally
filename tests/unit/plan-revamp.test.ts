@@ -143,3 +143,13 @@ test("the source line no longer says 'Kept by ...' (PM 2026-12-17)", () => {
   assert.ok(!/Kept by/.test(section.replace(/\{\/\*[\s\S]*?\*\//g, "")), "Kept by is gone from the source line");
   assert.match(section, /Source: \{i\.source\.name\}, last checked \{i\.source\.lastCheckedAt\}\./);
 });
+
+describe("the 'basics are done' card is gone for good", () => {
+  test("no allBasicsDone computation, no card, no Build-a-rhythm/Find-company CTAs on the plan screen", () => {
+    const PLAN = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/plan/page.tsx"), "utf8");
+    const code = PLAN.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    assert.ok(!/allBasicsDone/.test(code), "the basics-done flag is not even computed");
+    assert.ok(!/The basics are done/.test(code), "the card heading is gone from the rendered screen");
+    assert.ok(!/Build a rhythm|Find company/.test(code), "its CTAs are gone from the plan screen");
+  });
+});

@@ -84,7 +84,7 @@ export function ConnectPrompt({ missing }: { missing: ConnectionKey[] }) {
       }}
     >
       <span style={{ fontSize: 14 }}>
-        <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+        <strong style={{ display: "block", fontFamily: "var(--font-head)" }}>
           {headline}
         </strong>
         <span className="muted" style={{ fontSize: 13 }}>{body}</span>
@@ -104,11 +104,14 @@ export function ConnectionsSection({
       itself (PM 2026-12-07) rather than in a list above it that named the
       same things over again. */
 }) {
+  /* PM 2026-12-21: the .st- scope, so this card matches the summary card
+     above it and the check-in, helper and delete cards below it. The two
+     rows, their grants and their actions are unchanged. */
   return (
-    <div id="connections" className="card flat" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
-        <strong className="h2">How Ally reaches you</strong>
-        <span className="muted" style={{ fontSize: 12 }}>each one separate</span>
+    <div id="connections" className="st-card">
+      <div className="st-head">
+        <strong className="st-title">How Ally reaches you</strong>
+        <span className="st-meta">each one separate</span>
         {/* PM 2026-12-17: the PENDING badge is removed from this header. */}
       </div>
 
@@ -126,11 +129,11 @@ export function ConnectionsSection({
         detail={null}
       />
 
-      <span className="muted" style={{ fontSize: 12, lineHeight: 1.6 }}>
+      <p className="st-foot">
         Your email address is never shown to another member. Contact between people
         happens in chat on Ally, and only you can share your own details. Turning one of these off never
         turns off another, and Ally always keeps the in-app version of your check-ins.
-      </span>
+      </p>
     </div>
   );
 }
@@ -146,72 +149,73 @@ function Row({
   const meta = META[keyName];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingBottom: 12, borderBottom: "1px solid var(--border)" }}>
-      <div className="row" style={{ alignItems: "flex-start", gap: 12 }}>
-        <span style={{ minWidth: 0 }}>
-          <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 15 }}>
-            {meta.name}
-          </strong>
-          {meta.optional && <span className="pill pill-neutral" style={{ marginLeft: 8 }}>Optional</span>}
-          <span className="muted" style={{ display: "block", fontSize: 13, lineHeight: 1.5, marginTop: 2 }}>
-            {meta.what}
-          </span>
-          {connected && detail && (
-            <span className="meta" style={{ display: "block", marginTop: 4 }}>Connected as {detail}</span>
-          )}
+    <div className="st-channel">
+      <div className="st-channel-head">
+        <span className="st-channel-names">
+          <strong className="st-label">{meta.name}</strong>
+          {meta.optional && <span className="st-pill st-pill-plain">Optional</span>}
         </span>
         {/* PM 2026-12-16: the pill says the connection's own words -
             "Connected" when it is, "Pending" when it is not - not a
             generic On/Off. */}
         {/* PM 2026-12-17: "Pending" here is the SAME warn color as the KYC
             Pending pill - one color for one state across the settings screen. */}
-        <span className={connected ? "pill pill-safe" : "pill pill-warn"}>
+        <span className={connected ? "st-pill st-pill-green" : "st-pill st-pill-amber"}>
           {connected ? "Connected" : "Pending"}
         </span>
       </div>
 
+      <p className="st-channel-copy">{meta.what}</p>
+      {connected && detail && (
+        <p className="st-channel-account">Connected as {detail}</p>
+      )}
+
       {connected ? (
         <form action={disconnectChannelAction}>
           <input type="hidden" name="key" value={keyName} />
-          <button type="submit" className="btn2" style={{ width: "100%" }}>
+          <button type="submit" className="st-btn">
             Disconnect {meta.name}
           </button>
         </form>
       ) : keyName === "googleCalendar" ? (
         <form action={connectChannelAction}>
           <input type="hidden" name="key" value={keyName} />
-          <button type="submit" className="btn2" style={{ width: "100%" }}>
+          <button type="submit" className="st-btn">
             Connect Google Calendar
           </button>
         </form>
       ) : !open ? (
-        <button type="button" className="btn" onClick={() => setOpen(true)} style={{ width: "100%" }}>
+        <button type="button" className="st-btn st-btn-dark" onClick={() => setOpen(true)}>
           Connect {meta.name}
         </button>
       ) : (
-        <form action={connectChannelAction} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <form action={connectChannelAction} className="st-field">
           <input type="hidden" name="key" value={keyName} />
-          <label className="field">
-            {keyName === "whatsapp" ? "Your WhatsApp number" : "Your email address"}
-            <input
-              className="input"
-              name="value"
-              type={keyName === "whatsapp" ? "tel" : "email"}
-              inputMode={keyName === "whatsapp" ? "tel" : "email"}
-              placeholder={keyName === "whatsapp" ? "+91 98765 43210" : "name@email.com"}
-              required
-            />
-            <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
+          <label className="st-field">
+            <span className="st-label">
+              {keyName === "whatsapp" ? "Your WhatsApp number" : "Your email address"}
+            </span>
+            <span className="st-shell">
+              <input
+                className="st-input"
+                name="value"
+                type={keyName === "whatsapp" ? "tel" : "email"}
+                inputMode={keyName === "whatsapp" ? "tel" : "email"}
+                placeholder={keyName === "whatsapp" ? "+91 98765 43210" : "name@email.com"}
+                required
+              />
+            </span>
+            <span className="st-help">
               {keyName === "whatsapp"
                 ? "Never shown to another member. Ally messages you on the official WhatsApp Business Platform, and stop means stop."
                 : "Used for check-ins and anything about your account. No marketing, and nothing that tracks whether you opened it."}
             </span>
           </label>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setOpen(false)}>
+          <div className="st-btn-row">
+            <button type="button" className="st-btn" onClick={() => setOpen(false)}>
               Cancel
             </button>
-            <button type="submit" className="btn" style={{ flex: 1 }}>Connect</button>
+            <button type="submit" className="st-btn st-btn-dark">Connect</button>
           </div>
         </form>
       )}

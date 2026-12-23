@@ -30,8 +30,11 @@ test("a read path exists: sbSelect issues a GET and never throws", () => {
 test("saved_picks carries the app's own pick id and the click's date-time", () => {
   assert.match(SCHEMA, /create table if not exists saved_picks \(/);
   assert.match(SCHEMA, /alter table saved_picks add column if not exists app_key text;/);
-  assert.match(PERSIST, /await sbInsert\("saved_picks", \[\{[\s\S]*?app_key: pick\.id,[\s\S]*?created_at: at,[\s\S]*?\}\]\)/,
-    "the row stores the demo pick id AND the moment of the click");
+  /* An UPSERT since 2026-12-20: saved_picks is keyed (user_id, pick_id), so
+     a second bookmark of the same pick was a 409 that the mirror swallowed.
+     The row still stores the demo pick id AND the moment of the click. */
+  assert.match(PERSIST, /await sbUpsert\("saved_picks", \[\{[\s\S]*?app_key: pick\.id,[\s\S]*?created_at: at,[\s\S]*?\}\], "user_id,pick_id"\)/,
+    "the row stores the demo pick id AND the moment of the click, and re-bookmarking is not an error");
 });
 
 test("the bookmark screen reads bookmarks FROM the database, latest first", () => {
@@ -50,8 +53,9 @@ test("like, dislike AND bookmark all persist with the click's own time", () => {
   /* every feedback action rides to pick_feedback; save/unsave additionally
      ride to saved_picks. One mirror task, timestamped at the click. */
   assert.match(STORE, /await persist\.persistPickFeedback\(uid, pickRow, action, reason, owning, at\)/);
-  assert.match(STORE, /if \(action === "save"\) \{\s*await persist\.persistSavedPick\(/);
-  assert.match(STORE, /if \(action === "unsave"\) \{\s*await persist\.persistUnsavedPick\(/);
+  /* One writer for every press since 2026-12-20, un-presses included. */
+  assert.match(STORE, /if \(action === "save"\) await persist\.persistSavedPick\(/);
+  assert.match(STORE, /if \(action === "unsave"\) await persist\.persistUnsavedPick\(/);
   assert.match(PERSIST, /export async function persistPickFeedback\(/);
   assert.match(PERSIST, /sbInsert\("pick_feedback", \[{[\s\S]*?created_at: at/);
 });
@@ -93,8 +97,8 @@ test("bookmarks never show a raw pick id as the name; the unsave control reads S
   assert.match(storeSrc, /const snap = db\(\)\.savedSnapshots\.find\(\(s2\) => s2\.pickId === id\);/,
     "snapshot name resolves the display name");
   assert.match(storeSrc, /const name = snap\?\.name && snap\.name !== id \? snap\.name : id;/);
-  const page = readFileSync(join(ROOT, "src/frontend/app/(app)/bookmarks/page.tsx"), "utf8");
+  const page = readFileSync(join(ROOT, "src/frontend/app/(app)/bookmarks/BookmarksList.tsx"), "utf8");
   assert.ok(!page.includes("Remove the bookmark"), "no remove wording");
   assert.match(page, /title="Save"/);
-  assert.match(page, /aria-label=\{`Save \$\{pk\.name\}`\}/);
+  assert.match(page, /aria-label=\{`Save \$\{item\.name\}`\}/);
 });

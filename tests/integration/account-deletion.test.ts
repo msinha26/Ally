@@ -64,12 +64,20 @@ describe("delete my account really deletes", () => {
   });
 
   test("the action wires it: store delete + DB capture + session ended + redirect", () => {
-    assert.match(ACTIONS, /export async function deleteAccountAction\(\)/);
+    /* PM 2026-12-20 review: the action takes the form now, because it
+       CONFIRMS before it deletes. One tap used to erase the account and
+       everything in it - the most destructive action in the app, and the
+       only one with no second step. The tick is `required` so the browser
+       blocks it, and checked server-side because a form can be posted
+       without ever being rendered. */
+    assert.match(ACTIONS, /export async function deleteAccountAction\(formData: FormData\)/);
+    assert.match(ACTIONS, /formData\.get\("confirm"\) \?\? ""\) !== "yes"\) return;/);
     assert.match(ACTIONS, /store\.deleteAccount\(account\.userId\)/);
     assert.match(ACTIONS, /persist\.persistAccountDeletion\(account\.userId, at\)/);
     assert.match(ACTIONS, /await clearSessionCookie\(\)/);
-    assert.match(SETTINGS, /<form action=\{deleteAccountAction\}>/);
-    assert.match(SETTINGS, /<button type="submit" className="danger">Delete my account<\/button>/);
+    assert.match(SETTINGS, /<form action=\{deleteAccountAction\}/);
+    assert.match(SETTINGS, /<input type="checkbox" name="confirm" value="yes" required/);
+    assert.match(SETTINGS, /Delete my account/);
   });
 
   test("the DB capture: account_deletions row + users.deleted_at + reference tables cleared", () => {
@@ -84,7 +92,12 @@ describe("delete my account really deletes", () => {
 });
 
 describe("(optional) sits next to Where?", () => {
+  /* PM 2026-12-21: the Find Company screen was restyled to the .fc- scope,
+     so the inline "(optional)" now carries .fc-label-opt instead of .muted
+     plus an inline fontWeight. The INTENT of this pin is unchanged and is
+     what is checked: "Where?" and "(optional)" sit inside ONE inline span,
+     so the flex-column label cannot wrap "(optional)" below "Where?". */
   test("one inline span - the flex-column label cannot wrap it below", () => {
-    assert.match(FORM, /<span>Where\? <span className="muted" style=\{\{ fontWeight: 400 \}\}>\(optional\)<\/span><\/span>/);
+    assert.match(FORM, /<span className="fc-label">\s*Where\? <span className="fc-label-opt">\(optional\)<\/span>\s*<\/span>/);
   });
 });

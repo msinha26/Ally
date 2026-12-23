@@ -171,9 +171,22 @@ export function AreaSelect({
     /* PM 2026-12-14: "If user selects current location ... the landmark
        value entered must be removed from the textbox." Cleared here as
        well as on the server, so the box empties the moment the person
-       asks rather than after the round trip. */
+       asks rather than after the round trip.
+
+       PM 2026-12-20: and PUT BACK if the gesture does not happen. The box
+       was emptied before the browser had been asked, so a denied
+       permission or a timeout left the person looking at a blank landmark
+       while curation still ran on the landmark they had typed - the screen
+       and the server disagreeing about where they are. Note that
+       setChosen("")/forgetPick() were always inside the success callback;
+       only this one reset fired too early. */
+    const previousLandmark = landmarkRef.current?.value ?? "";
+    const restoreLandmark = () => {
+      if (landmarkRef.current) landmarkRef.current.value = previousLandmark;
+    };
     if (landmarkRef.current) landmarkRef.current.value = "";
     if (!("geolocation" in navigator)) {
+      restoreLandmark();
       setProblem("This browser can't share a location.");
       return;
     }
@@ -193,7 +206,10 @@ export function AreaSelect({
           void setSearchAreaFromPositionAction(pos.coords.latitude, pos.coords.longitude, seq);
         });
       },
-      () => setProblem("Ally couldn't get your location."),
+      () => {
+        restoreLandmark();
+        setProblem("Ally couldn't get your location.");
+      },
       { enableHighAccuracy: false, timeout: 8000 },
     );
   }
@@ -221,6 +237,14 @@ export function AreaSelect({
             name="areaId"
             className="select"
             value={chosen}
+            /* The area list is fetched live, so the <option> set can be
+               replaced under a mounted select - and when it is, the browser
+               drops the selection to the first option while React sees no
+               value change and does not write the DOM again, which is how
+               the dropdown came to show "Choose an area" after the curation
+               for the picked area had loaded. An inline ref runs on every
+               render, so the control re-asserts the pick each time. */
+            ref={(el) => { if (el && chosen) el.value = chosen; }}
             /* A city's areas are fetched live from OpenStreetMap; when that
                fetch fails the honest answer is a named, disabled control,
                never a dropdown that opens to nothing. (PM, 2026-12-03.) */
@@ -321,6 +345,13 @@ export function AreaSelect({
             maxLength={80}
             placeholder="Nearest landmark, optional"
             autoComplete="off"
+            /* THE GUARD MUST NOT OUTLIVE THE GESTURE THAT SET IT.
+               suppressLandmarkBlur is set by the dropdown's onChange and was
+               cleared only by the next blur - so after picking an area, the
+               person's NEXT landmark (click in, type, blur) was swallowed and
+               they had to type it twice (PM 2026-12-20). Focusing this box is
+               unambiguous: any blur after it is theirs. */
+            onFocus={() => { suppressLandmarkBlur.current = false; }}
             /* No submit button. The label saves when the person is done with
                it: on Enter, or on moving focus elsewhere. */
             onBlur={(e) => {

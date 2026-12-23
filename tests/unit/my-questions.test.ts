@@ -67,6 +67,33 @@ describe("the chat screen", () => {
     assert.match(STORE, /single\s*\?\s*single\.displayName/);
   });
 
+  test("a chatbot question never shows 'Posted to locals ... Not updated yet'", () => {
+    /* It was asked to the home chatbot, not posted to locals - the caption
+       is "Answered by Ally" and the thread is the session's Q&A. */
+    assert.match(LIST, /\{q\.isChatbot \? \(/);
+    assert.match(LIST, /Answered by Ally in the home chat/);
+    const capAt = LIST.indexOf("Posted to {q.postedTo}");
+    assert.ok(capAt > LIST.indexOf("{q.isChatbot ? ("),
+      "the 'Posted to ...' caption sits inside the non-chatbot branch only");
+    assert.match(LIST, /q\.chatbotMessages\.map\(\(m\) => \(/, "the expanded thread renders the session's Q&A");
+    assert.match(STORE, /isChatbot: r\.sessionId != null/);
+    assert.match(STORE, /chatbotMessages: cbSession/);
+  });
+
+  test("a like / dislike given in the home chat is shown on the Ally answer in My Queries", () => {
+    /* the vote rides on the message data from the store */
+    assert.match(STORE, /vote: chatbotVoteOf\(m\.id\)/);
+    /* and the thread renders it next to the Ally answer, display only */
+    assert.match(LIST, /m\.role === "ally" && m\.vote && \(/);
+    assert.match(LIST, /aria-label=\{m\.vote === "like" \? "Liked in the home chat" : "Disliked in the home chat"\}/);
+    assert.match(LIST, /color: m\.vote === "like" \? "var\(--lantern-ink\)" : "var\(--danger\)"/);
+  });
+
+  test("a local's reply keeps its interactive vote with its state in My Queries", () => {
+    assert.match(LIST, /<ResponseVote messageId=\{m\.id\} threadId=\{g\.threadId\} initial=\{m\.vote \?\? null\} \/>/);
+    assert.match(STORE, /messages: msgs\.map\(\(m\) => \(\{ \.\.\.m, vote: responseVoteOf\(m\.id\) \}\)\)/);
+  });
+
   test("each local's replies are visibly separated", () => {
     assert.match(LIST, /borderLeft: "3px solid var\(--accent-mid\)"/);
     assert.match(LIST, /g\.person!\.displayName/);
@@ -85,7 +112,8 @@ describe("getting there", () => {
     assert.ok(!/history\.map/.test(bare), "no history rows rendered");
     assert.ok(!/\/chats#q-\$\{r\.id\}/.test(bare), "no per-question history links");
     /* the single last-question card stays, linking into /chats */
-    assert.match(bare, /Your last question/);
+    /* Renamed "Last question" on 2026-12-21, with the PM screenshot. */
+    assert.match(bare, /Last question/);
     assert.match(bare, /destinationFor\(latest, chatByRequest\)/);
   });
 
@@ -111,8 +139,12 @@ describe("the Home list cache", () => {
        their picks - which is why the AREAS were right (live list) and only
        the PLACES were someone else's. */
     assert.match(STORE2, /function homeListId\(/);
-    assert.match(STORE2, /\$\{kind\}:\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
+    /* Built from searchScopeKey since 2026-12-20, which carries the person,
+       the area AND the landmark - two landmarks in one area now search from
+       different origins, so they are different curations. */
+    assert.match(STORE2, /\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
       "the person AND the area must be in the key");
+    assert.match(STORE2, /return `\$\{kind\}:\$\{searchScopeKey\(\)\}`;/);
     assert.ok(!/id: "r-foryou", userId/.test(STORE2), "the constant id is gone");
     assert.ok(!/id: "r-essentials", userId/.test(STORE2));
   });
@@ -120,7 +152,7 @@ describe("the Home list cache", () => {
   test("the list follows the area, because the area is in the key", () => {
     /* The same constant also meant changing the neighbourhood re-read a
        cache keyed on nothing, so the picks never moved. */
-    assert.match(STORE2, /searchAreaId\(\)\}`;/);
+    assert.match(STORE2, /\$\{searchAreaId\(\)\}\$\{where\}`;/);
   });
 
   test("one definition of 'this is Home's own list', used everywhere", () => {

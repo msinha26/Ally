@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { checkinsAction, helperOpenAction, publicSummaryAction, removeLearningAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 
@@ -43,53 +43,67 @@ export function LearningRow({
 /** Visibility is its own agreement, and turning it on stamps the time it was
     given. The database refuses visible without it (R-04). */
 export function PublicSummaryToggle({ summary, visible }: { summary: string; visible: boolean }) {
+  /* Held locally so the switch moves the instant it is pressed, and
+     RE-SYNCED when the server answers - the same pair the card thumbs and
+     the bookmark learned on 2026-12-16. Without the second half a failed
+     or diverging action left the control showing something the server does
+     not have, and nothing ever corrected it (PM 2026-12-20 review). */
   const [on, setOn] = useState(visible);
+  useEffect(() => { setOn(visible); }, [visible]);
 
   return (
-    <form action={publicSummaryAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div className="row">
-        <strong className="h2">How others see you</strong>
-        <span className={on ? "pill pill-safe" : "pill pill-neutral"}>{on ? "Shown" : "Hidden"}</span>
+    /* PM 2026-12-21: the .st- scope from the two settings mockups. The
+       card, the pill, the 20px tick and the 44px outline Save are the
+       same here as on every card below it, down to the delete button.
+       Field names, the action and the local/server re-sync above are
+       untouched - this is paint. */
+    <form action={publicSummaryAction} className="st-card">
+      <div className="st-head">
+        <div>
+          <strong className="st-title">How others see you</strong>
+          <p className="st-sub">Your words, shown beside your pin</p>
+        </div>
+        <span className={on ? "st-pill st-pill-green" : "st-pill st-pill-plain"}>
+          {on ? "Shown" : "Hidden"}
+        </span>
       </div>
 
       {/* Editable, because it is the person's own statement. Ally does not
           rewrite it: what they type is what a helper reads, verbatim. */}
-      <label className="field">
-        Your words, shown beside your pin
-        <textarea
-          name="summary"
-          className="input"
-          defaultValue={summary}
-          maxLength={300}
-          rows={3}
-          style={{ resize: "vertical" }}
-          aria-label="Your public summary"
-        />
-        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-          Edit these words any time. Leave the text and only change the toggle below, and the summary
-          itself is untouched.
-        </span>
-      </label>
+      <textarea
+        name="summary"
+        className="st-textarea"
+        defaultValue={summary}
+        maxLength={300}
+        rows={4}
+        aria-label="Your public summary"
+      />
+      <span className="st-help" style={{ marginTop: 8 }}>
+        Edit these words any time. Leave the text and only change the toggle below, and the summary
+        itself is untouched.
+      </span>
 
-      {/* PM 2026-12-16: the toggle sits at the RIGHT edge of its row, label
-          on the left - the settings pattern, not a box before the words. */}
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-        <span>Show this summary to others</span>
-        <input
-          type="checkbox"
-          name="visible"
-          checked={on}
-          onChange={(e) => setOn(e.target.checked)}
-          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
-        />
-      </label>
+      <div className="st-form">
+        {/* PM 2026-12-16: the toggle sits at the RIGHT edge of its row, label
+            on the left - the settings pattern, not a box before the words. */}
+        <label className="st-row">
+          <span className="st-check-label">Show this summary to others</span>
+          <input
+            type="checkbox"
+            name="visible"
+            className="st-check"
+            checked={on}
+            onChange={(e) => setOn(e.target.checked)}
+          />
+        </label>
 
-      <button type="submit" className="btn2">Save</button>
+        <button type="submit" className="st-btn">Save</button>
+      </div>
 
-      <span className="muted" style={{ fontSize: 12 }}>
+      <p className="st-foot">
         Only shown to people Ally surfaces you to for a live request. There is no public profile and
         no feed.
-      </span>
+      </p>
     </form>
   );
 }
@@ -111,91 +125,105 @@ export function HelperToggle({
   stopped: boolean;
 }) {
   const [on, setOn] = useState(!stopped);
+  useEffect(() => { setOn(!stopped); }, [stopped]);
   /* Which kind boxes are checked, derived from the role the person last
      chose - the role is the only stored shape, so a returning yes shows
-     what they actually had. */
+     what they actually had. Re-synced on the prop, or "what they actually
+     had" is only true on a fresh mount (PM 2026-12-20 review). */
   const [company, setCompany] = useState(role === "company" || role === "both");
   const [questions, setQuestions] = useState(role === "answer" || role === "both");
+  useEffect(() => {
+    setCompany(role === "company" || role === "both");
+    setQuestions(role === "answer" || role === "both");
+  }, [role]);
   const [who, setWho] = useState<"any" | "men" | "women">(companyFor);
+  useEffect(() => { setWho(companyFor); }, [companyFor]);
 
   return (
-    <form action={helperOpenAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div className="row">
-        <strong className="h2">Open to being a helper</strong>
-        <span className={on ? "pill pill-safe" : "pill pill-neutral"}>
+    <form action={helperOpenAction} className="st-card">
+      <div className="st-head">
+        <strong className="st-title">Open to being a helper</strong>
+        <span className={on ? "st-pill st-pill-green" : "st-pill st-pill-plain"}>
           {on ? (weeklyLimit ? `On · up to ${weeklyLimit} a week` : "On") : "Not right now"}
         </span>
       </div>
 
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-        <span>Yes, Ally can ask me to help</span>
-        <input
-          type="checkbox"
-          name="open"
-          checked={on}
-          onChange={(e) => setOn(e.target.checked)}
-          style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
-          aria-label="Open to being a helper"
-        />
-      </label>
+      <div className="st-form">
+        <label className="st-row">
+          <span className="st-check-label">Yes, Ally can ask me to help</span>
+          <input
+            type="checkbox"
+            name="open"
+            className="st-check"
+            checked={on}
+            onChange={(e) => setOn(e.target.checked)}
+            aria-label="Open to being a helper"
+          />
+        </label>
 
-      {/* The kind rows only exist once the person has said yes. Unchecking
-          both is a no: a helper nobody can match is not a helper. */}
-      {on && (
-        <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-          <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>What are you open to?</legend>
+        {/* The kind rows only exist once the person has said yes. Unchecking
+            both is a no: a helper nobody can match is not a helper. */}
+        {on && (
+          <fieldset className="st-sub-options" style={{ border: "none", padding: 0, margin: 0 }}>
+            <legend className="st-label" style={{ padding: 0 }}>What are you open to?</legend>
 
-          {/* ONE row for company, with the "who" beside the checkbox -
-              men / women, men only, women only are choices, not rows. */}
-          {/* PM 2026-12-18: one left-aligned row, no space-between - the
-              label sat alone at the far right edge, detached from the
-              checkbox it describes. Order: checkbox, label, then the
-              who-dropdown. */}
-          <div style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14 }}>
-            <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
+            {/* ONE row for company, with the "who" beside the checkbox -
+                men / women, men only, women only are choices, not rows. */}
+            {/* PM 2026-12-18: one left-aligned row, no space-between - the
+                label sat alone at the far right edge, detached from the
+                checkbox it describes. Order: checkbox, label, then the
+                who-dropdown. */}
+            <div className="st-inline">
+              <label className="st-row st-row-left">
+                <input
+                  type="checkbox"
+                  name="company"
+                  className="st-check st-check-sm"
+                  checked={company}
+                  onChange={(e) => setCompany(e.target.checked)}
+                  aria-label="Being company for"
+                />
+                <span className="st-check-label">Being company for</span>
+              </label>
+
+              <span className="st-compact-wrap">
+                <select
+                  name="companyFor"
+                  value={who}
+                  onChange={(e) => setWho(e.target.value as "any" | "men" | "women")}
+                  disabled={!company}
+                  className="st-compact"
+                  aria-label="Who you are company for"
+                >
+                  <option value="any">men / women</option>
+                  <option value="men">men only</option>
+                  <option value="women">women only</option>
+                </select>
+                <svg className="st-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </span>
+            </div>
+
+            <label className="st-row st-row-left">
               <input
                 type="checkbox"
-                name="company"
-                checked={company}
-                onChange={(e) => setCompany(e.target.checked)}
-                style={{ width: 18, height: 18, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
-                aria-label="Being company for"
+                name="questions"
+                className="st-check st-check-sm"
+                checked={questions}
+                onChange={(e) => setQuestions(e.target.checked)}
               />
-              <span>Being company for</span>
-              <select
-                name="companyFor"
-                value={who}
-                onChange={(e) => setWho(e.target.value as "any" | "men" | "women")}
-                disabled={!company}
-                className="input"
-                style={{ width: "auto", fontSize: 13, padding: "4px 8px" }}
-                aria-label="Who you are company for"
-              >
-                <option value="any">men / women</option>
-                <option value="men">men only</option>
-                <option value="women">women only</option>
-              </select>
-            </span>
-          </div>
+              <span className="st-check-label">Responding to questions</span>
+            </label>
+          </fieldset>
+        )}
 
-          <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-            <span>Responding to questions</span>
-            <input
-              type="checkbox"
-              name="questions"
-              checked={questions}
-              onChange={(e) => setQuestions(e.target.checked)}
-              style={{ width: 18, height: 18, accentColor: "var(--accent-deep)", flex: "0 0 auto" }}
-            />
-          </label>
-        </fieldset>
-      )}
+        <button type="submit" className="st-btn">Save</button>
+      </div>
 
-      <button type="submit" className="btn2">Save</button>
-
-      <span className="muted" style={{ fontSize: 12 }}>
+      <p className="st-foot">
         Opt-in only, and revocable here. Stopping is instant and nobody is told.
-      </span>
+      </p>
     </form>
   );
 }
@@ -210,76 +238,89 @@ export function CheckinSettingsForm({
   channels: string[];
 }) {
   return (
-    <form action={checkinsAction} className="card flat" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <strong className="h2">Check-ins</strong>
+    <form action={checkinsAction} className="st-card">
+      <div className="st-head">
+        <strong className="st-title">Check-ins</strong>
+      </div>
 
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-        <span>Daily: how are you feeling?</span>
-        <input type="checkbox" name="daily" defaultChecked={daily} style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }} />
-      </label>
-
-      <label style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-        <span>Weekly: what&apos;s done, what&apos;s next</span>
-        <input type="checkbox" name="weekly" defaultChecked={weekly} style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", flex: "0 0 auto" }} />
-      </label>
-
-      <label className="field">
-        When should Ally reach out?
-        <input name="preferredTime" type="time" className="input" defaultValue={preferredTime ?? ""} />
-        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-          Leave this empty and Ally starts at weekends, then learns from when you reply.
-        </span>
-      </label>
-
-      <label className="field">
-        Which day should check-ins wait for?
-        <select name="preferredDay" className="select" defaultValue={preferredDay ?? "any"}>
-          <option value="any">Any day</option>
-          <option value="weekend">Weekends (Saturday or Sunday)</option>
-          <option value="1">Mondays</option>
-          <option value="2">Tuesdays</option>
-          <option value="3">Wednesdays</option>
-          <option value="4">Thursdays</option>
-          <option value="5">Fridays</option>
-          <option value="6">Saturdays</option>
-          <option value="0">Sundays</option>
-        </select>
-        <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>
-          The day-30 / 60 / 90 check-in goes out on the first such day on or after the date.
-        </span>
-      </label>
-
-      <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: 8 }}>
-        <legend style={{ fontSize: 13, fontWeight: 500, padding: 0 }}>How?</legend>
-        {[["whatsapp", "WhatsApp"], ["email", "Email"], ["app", "In the app"]].map(([v, label]) => (
-          <label key={v} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 14, justifyContent: "space-between" }}>
-            <span>
-              {label}
-              {v === "whatsapp" && (
-                <span className="muted" style={{ fontSize: 12 }}> (not connected yet)</span>
-              )}
-            </span>
-            <input
-              type="checkbox"
-              name="channels"
-              value={v}
-              defaultChecked={channels.includes(v)}
-              /* WhatsApp stays visible but DISABLED: the integration is not
-                 connected yet, so the box cannot be ticked. */
-              disabled={v === "whatsapp"}
-              title={v === "whatsapp" ? "WhatsApp is not connected yet" : undefined}
-              style={{ width: 20, height: 20, accentColor: "var(--accent-deep)", opacity: v === "whatsapp" ? 0.45 : 1, flex: "0 0 auto" }}
-            />
+      <div className="st-form">
+        <div className="st-list">
+          <label className="st-row">
+            <span className="st-check-label">Daily: how are you feeling?</span>
+            <input type="checkbox" name="daily" className="st-check" defaultChecked={daily} />
           </label>
-        ))}
-      </fieldset>
 
-      <button type="submit" className="btn2">Save</button>
+          <label className="st-row">
+            <span className="st-check-label">Weekly: what&apos;s done, what&apos;s next</span>
+            <input type="checkbox" name="weekly" className="st-check" defaultChecked={weekly} />
+          </label>
+        </div>
 
-      <span className="muted" style={{ fontSize: 12 }}>
+        <label className="st-field">
+          <span className="st-label">When should Ally reach out?</span>
+          <span className="st-shell">
+            <input name="preferredTime" type="time" className="st-input" defaultValue={preferredTime ?? ""} />
+          </span>
+          <span className="st-help">
+            Leave this empty and Ally starts at weekends, then learns from when you reply.
+          </span>
+        </label>
+
+        <label className="st-field">
+          <span className="st-label">Which day should check-ins wait for?</span>
+          <span className="st-shell">
+            <select name="preferredDay" className="st-select" defaultValue={preferredDay ?? "any"}>
+              <option value="any">Any day</option>
+              <option value="weekend">Weekends (Saturday or Sunday)</option>
+              <option value="1">Mondays</option>
+              <option value="2">Tuesdays</option>
+              <option value="3">Wednesdays</option>
+              <option value="4">Thursdays</option>
+              <option value="5">Fridays</option>
+              <option value="6">Saturdays</option>
+              <option value="0">Sundays</option>
+            </select>
+            <svg className="st-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </span>
+          <span className="st-help">
+            The day-30 / 60 / 90 check-in goes out on the first such day on or after the date.
+          </span>
+        </label>
+
+        <fieldset className="st-list" style={{ border: "none", padding: 0, margin: 0 }}>
+          <legend className="st-label" style={{ padding: 0 }}>How?</legend>
+          {[["whatsapp", "WhatsApp"], ["email", "Email"], ["app", "In the app"]].map(([v, label]) => (
+            <label key={v} className="st-row">
+              <span className="st-check-label">
+                {label}
+                {v === "whatsapp" && (
+                  <span className="st-row-muted"> (not connected yet)</span>
+                )}
+              </span>
+              <input
+                type="checkbox"
+                name="channels"
+                className="st-check"
+                value={v}
+                defaultChecked={channels.includes(v)}
+                /* WhatsApp stays visible but DISABLED: the integration is not
+                   connected yet, so the box cannot be ticked. */
+                disabled={v === "whatsapp"}
+                title={v === "whatsapp" ? "WhatsApp is not connected yet" : undefined}
+              />
+            </label>
+          ))}
+        </fieldset>
+
+        <button type="submit" className="st-btn">Save</button>
+      </div>
+
+      <p className="st-foot">
         Reply &ldquo;stop&rdquo; to any check-in and that kind stops at once, with no follow-up. An
         ignored check-in is never resent.
-      </span>
+      </p>
     </form>
   );
 }

@@ -83,7 +83,11 @@ create type request_status       as enum ('routing', 'answered', 'awaiting_conse
 create type source_kind          as enum ('checked_content', 'google_places', 'web_search',
                                           'ally_records', 'local_answer', 'profile');
 create type confidence_level     as enum ('high', 'medium', 'low');
-create type feedback_action      as enum ('accept', 'reject', 'like', 'save', 'went', 'not_for_me', 'wrong');
+-- PM 2026-12-20: taking an answer back is an act with a time of its own, so
+-- the un- actions are members too and pick_feedback is append-only: one row
+-- per press, the current answer being the latest row for that (user, pick).
+create type feedback_action      as enum ('accept', 'reject', 'like', 'save', 'unsave',
+                                          'unlike', 'undislike', 'went', 'not_for_me', 'wrong');
 create type feedback_reason      as enum ('too_far', 'too_loud', 'too_costly', 'other');
 
 -- chat

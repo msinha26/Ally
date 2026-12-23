@@ -26,7 +26,8 @@
    - no emojis, no markdown, no headings, no bullet lists */
 
 import { bannedWordCheck } from "./rules.ts";
-import { buildParagraphs, buildPublic } from "./profileText.ts";
+import { EATING_PREFERENCES } from "./onboarding.ts";
+import { buildParagraphs, buildPublic, toYouWords } from "./profileText.ts";
 
 export interface Summaries {
   summaryPrivate: string;
@@ -87,7 +88,10 @@ const ELLIPSIS = /\.\.\./;
 const PUBLIC_FORBIDDEN: RegExp[] = [
   /age group|age band|years old/i,
   /\b\d{2}_\d{2}\b/,
-  /married|single|marital/i,
+  /* PM 2026-12-21 added "In a relationship" and "Engaged" to the chips.
+     A status the public text may not carry is EVERY status, not the two
+     that happened to exist when this line was written. */
+  /married|single|marital|engaged|in a relationship/i,
   /native place|originally from/i,
   /whatsapp only|check[- ]in/i,
   /\bspend\b/i,
@@ -173,13 +177,44 @@ function sayable(item: string): string {
   return item.split(" - ")[0]!.split(" - ")[0]!.trim().toLowerCase();
 }
 
+/**
+ * IS THIS STORED ANSWER ALREADY IN THE TEXT - in whatever voice it got there?
+ *
+ * PM report 2026-12-21: the profile ended
+ *
+ *     Food-wise, it's whatever your mom prepares.
+ *     (blank)
+ *     Food-wise, you're whatever my mom prepares.
+ *
+ * The stored answer is the person's OWN words, "whatever my mom prepares".
+ * The summary talks TO them, so the model had correctly written "whatever
+ * YOUR mom prepares" - and a raw `includes` of the stored string could not
+ * see it. The food repair below concluded the preference had been dropped
+ * and appended it again, pasting the first person straight into a text
+ * that is supposed to be in the second.
+ *
+ * So the comparison is made in ONE voice, and on the words that carry the
+ * meaning rather than on an exact run of characters: an item counts as
+ * said when every word of it is in the text. Still only a comparison of
+ * the person's own stored words against the model's - no reading of what
+ * either of them meant.
+ */
+function saysItem(text: string, item: string): boolean {
+  const words = (s: string) =>
+    toYouWords(s).toLowerCase().replace(/[^a-z0-9\s]/g, " ").split(/\s+/).filter(Boolean);
+  const want = words(sayable(item));
+  if (want.length === 0) return false;
+  const have = new Set(words(text));
+  return want.every((w) => have.has(w));
+}
+
 /** True when the text names SOME of a stored list and not the rest. */
 function namesPartOfAList(text: string, answers: Record<string, string>): boolean {
   const lower = text.toLowerCase();
   for (const key of LIST_ANSWERS) {
     const items = itemsOf(answers[key] ?? "");
     if (items.length < 2) continue;
-    const named = items.filter((i) => lower.includes(sayable(i)));
+    const named = items.filter((i) => saysItem(text, i));
     if (named.length > 0 && named.length < items.length) return true;
   }
   return false;
@@ -221,11 +256,26 @@ export function sanitizeSummaries(
   let privOut = priv;
   const eating = (answers.food_veg ?? "").split(" | ").map((x) => x.trim()).filter(Boolean);
   if (eating.length > 0) {
-    const lower = privOut.toLowerCase();
-    const missing = eating.filter((l) => !lower.includes(l.toLowerCase()));
+    const missing = eating.filter((l) => !saysItem(privOut, l));
     if (missing.length > 0) {
-      const line = `Food-wise, you're ${missing.map((l) => l.toLowerCase()).slice(0, -1).join(", ")}${missing.length > 1 ? " and " : ""}${missing[missing.length - 1].toLowerCase()}.`;
-      privOut = `${privOut}\n\n${line}`.slice(0, MAX_PRIVATE);
+      /* A DIET IS SOMETHING YOU ARE; A DISH IS SOMETHING YOU LOVE - the
+         same split profileText makes, by the closed chip list, so the
+         repair cannot produce "Food-wise, you're whatever my mom
+         prepares" out of a typed dish (PM 2026-12-21). */
+      const diets = missing.filter((l) => EATING_PREFERENCES.includes(l));
+      const dishes = missing.filter((l) => !EATING_PREFERENCES.includes(l));
+      /* RE-VOICED, never pasted raw: this text talks TO the person, and
+         the stored answer is in their own first person. */
+      const prose = (xs: string[]) => {
+        const said = xs.map((l) => toYouWords(l).toLowerCase());
+        return said.length > 1
+          ? `${said.slice(0, -1).join(", ")} and ${said[said.length - 1]}`
+          : said[0]!;
+      };
+      const lines: string[] = [];
+      if (diets.length > 0) lines.push(`Food-wise, you're ${prose(diets)}.`);
+      if (dishes.length > 0) lines.push(`When it comes to food, you love ${prose(dishes)}.`);
+      privOut = `${privOut}\n\n${lines.join("\n")}`.slice(0, MAX_PRIVATE);
     }
   }
 

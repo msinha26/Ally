@@ -222,3 +222,86 @@ export async function parse(src: string, file: string): Promise<string | null> {
     : "unknown line";
   return `${where}: ${ts.flattenDiagnosticMessageText(d.messageText, " ")}`;
 }
+
+/* ------------------------------------------------- hooks after a return --- */
+
+/**
+ * A hook called BELOW a conditional return.
+ *
+ * PM report 2026-12-21: clicking the collapsed chatbot replaced Home with
+ * "Something went wrong", and the console said
+ *
+ *     React has detected a change in the order of Hooks called by
+ *     HomeChatbot ... Previous render 2. undefined, Next render 2.
+ *     useOptimistic
+ *
+ * HomeChatbot returned the collapsed card early, above useOptimistic,
+ * useRef and useEffect - so a shut chatbot ran one hook and an open one
+ * ran five. React matches hooks by POSITION across renders, so a count
+ * that changes between two renders of the same component is fatal.
+ *
+ * This is the rule ESLint's react-hooks plugin enforces; the project has
+ * no ESLint (next, react and react-dom are the only dependencies), and
+ * `tsc` cannot see it either - the code type-checks perfectly. So it is
+ * checked here, on the real TypeScript AST, in the guard that already
+ * runs before every `npm run dev`. A grep cannot do this honestly: it has
+ * to know which returns are conditional and which function body a call
+ * belongs to.
+ */
+export async function checkHookOrder(src: string, file: string): Promise<string[]> {
+  const ts = (await import("typescript")).default;
+  const sf = ts.createSourceFile(file, src, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX);
+  const out: string[] = [];
+
+  const isHookCall = (n: import("typescript").Node): string | null =>
+    ts.isCallExpression(n) && ts.isIdentifier(n.expression) && /^use[A-Z]/.test(n.expression.text)
+      ? n.expression.text
+      : null;
+
+  /** Does this subtree return, without crossing into a nested function? */
+  const returnsInside = (n: import("typescript").Node): boolean => {
+    let found = false;
+    const look = (x: import("typescript").Node) => {
+      if (found || isFunctionLike(x)) return;
+      if (ts.isReturnStatement(x)) { found = true; return; }
+      ts.forEachChild(x, look);
+    };
+    ts.forEachChild(n, look);
+    return found;
+  };
+
+  function isFunctionLike(n: import("typescript").Node): boolean {
+    return ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)
+      || ts.isMethodDeclaration(n);
+  }
+
+  /** Walk ONE function body: hooks in order, and where the first
+      conditional return sits. A nested function starts its own scope. */
+  const walkBody = (body: import("typescript").Node) => {
+    let barrier: number | null = null;
+    const visit = (n: import("typescript").Node) => {
+      if (isFunctionLike(n)) { scan(n); return; }   /* its own scope */
+      if (ts.isIfStatement(n) && returnsInside(n) && barrier === null) barrier = n.getStart(sf);
+      const hook = isHookCall(n);
+      if (hook && barrier !== null && n.getStart(sf) > barrier) {
+        const { line } = sf.getLineAndCharacterOfPosition(n.getStart(sf));
+        out.push(`${line + 1}: ${hook}() is called after a conditional return`);
+      }
+      ts.forEachChild(n, visit);
+    };
+    ts.forEachChild(body, visit);
+  };
+
+  const scan = (n: import("typescript").Node) => {
+    const body = (n as { body?: import("typescript").Node }).body;
+    if (body && ts.isBlock(body as never)) walkBody(body);
+    else if (body) ts.forEachChild(body, (c) => { if (isFunctionLike(c)) scan(c); });
+  };
+
+  const top = (n: import("typescript").Node) => {
+    if (isFunctionLike(n)) scan(n);
+    ts.forEachChild(n, top);
+  };
+  ts.forEachChild(sf, top);
+  return out;
+}

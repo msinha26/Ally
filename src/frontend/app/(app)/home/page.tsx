@@ -24,17 +24,20 @@ import * as rules from "@/lib/rules";
 import { stamp, relative } from "@/lib/when";
 import { cityById } from "@/lib/cities";
 import { HomeChatbot } from "@/components/HomeChatbot";
+import { ShowMore } from "@/components/ShowMore";
 import type { Area } from "@/lib/types";
 import Link from "next/link";
 import {
   chatbotSession, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces,
   onboardingAnswersOf,
-  eventsForHome, isHomeListRequest, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  anchorAreaId, eventsForHome, isHomeListRequest, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
 import { AreaSelect } from "@/components/AreaSelect";
+import { HousingAreas } from "./HousingAreas";
+import { ESSENTIALS_SHOWN } from "@/lib/home-rails";
 
 /* This route reads live application state, so it is rendered per request. */
 export const dynamic = "force-dynamic";
@@ -109,7 +112,9 @@ export default async function HomePage({
      PM 2026-12-16 ("Essentials vanishes after feedback"): one rail throwing
      must never 500 the whole page and blank every section - each rail is
      read through safeRail, which falls back to an empty list. */
-  const eventsP = safeRail(eventsForHome(), [] as Awaited<ReturnType<typeof eventsForHome>>);
+  /* PM 2026-12-20: the fallback was a literal [], so one throw emptied the
+     events rail while the other two fell back to their last good list. */
+  const eventsP = safeRail(eventsForHome(), lastGoodHomeEvents());
   /* PM 2026-12-17, constitutional: curation must NEVER vanish on like/dislike -
      if a rail rebuild throws, safeRail falls back to the LAST GOOD list, not []. */
   const basics = await safeRail(essentials(), lastGoodHomeList("r-essentials"));
@@ -121,18 +126,85 @@ export default async function HomePage({
     ?? cityName
     ?? "you";
 
+  /* ONE RAIL EACH, NOW THAT "SEE ALL" CAN REACH THE WHOLE LIST.
+  
+     PM 2026-12-14: "Same recommendation eg park name cant be part of
+     Essentials, You might like to explore these and events. It can be
+     part of only 1 of these 3." The store honours that by excluding the
+     essentials Home SHOWS - which used to be a fixed first few.
+     Now "See all" can show every essential there is, so the tail has to
+     be deduplicated here, at the point it becomes visible.
+  
+     THE TAIL GIVES WAY, NOT FOR YOU. Doing it the other way round - 
+     excluding the whole essentials list from For You - is what the PM
+     reported on 2026-12-20: "a place sitting ninth in Essentials
+     silently thinned For You". So For You keeps everything it found, and
+     a place it is already showing simply does not appear again when the
+     essentials list is expanded. The first five are untouched: the store
+     has already kept those off For You. */
+  const onForYou = new Set(picks.map((pk) => pk.placeId).filter(Boolean) as string[]);
+  const essentialsToShow = [
+    ...basics.slice(0, ESSENTIALS_SHOWN),
+    ...basics.slice(ESSENTIALS_SHOWN).filter((pk) => !onForYou.has(pk.placeId ?? "")),
+  ];
+
   const areaName = areas.areaById(searchAreaId())?.name ?? "your area";
   const planPct = Math.round((plan.progress.done / Math.max(1, plan.progress.total)) * 100);
 
+  /* The Essentials heading, defined once: the rail renders it inside
+     ShowMore (so "See all" can share the row) and the empty state renders
+     it on its own. */
+  const essentialsHeading = (
+    <>
+      <strong className="h2" style={{ fontSize: 15 }}>Essentials</strong>
+      {/* PM 2026-12-14: "Verify whether these places belong to the
+          attached area..." - the rail names the attached area, and
+          its own places always come first.
+
+          "NEAR", not "in", since 2026-12-21. The PM was asked
+          whether a thin area should show only its own places or
+          fill up from the next locality, and chose to fill up -
+          so the rail may now carry a place a few streets into
+          the neighbouring area, and saying "in" about it would
+          be a claim Ally cannot make. Every card prints its own
+          measured distance underneath, which is the honest
+          version of the same thing. */}
+      <span className="muted" style={{ fontSize: 12 }}>what you need to function here, near {areaName}</span>
+    </>
+  );
+
   return (
-    <div className="wrap">
-      <div className="page-head">
+    <div className="wrap hm">
+      <div className="page-head hm-topbar">
         <div>
           <h1 className="h1">{greeting()}</h1>
           <p className="meta" style={{ margin: 0 }}>
-            Day {day} in {cityName}
+            Day {day} in {cityName} · {areaName}
           </p>
         </div>
+
+        {/* THE WHERE CONTROLS, TOP RIGHT (PM 2026-12-21: "the curation
+            drop down and where am I now, that will be moved slightly
+            towards the right side"). They used to sit under the "Curated
+            for you" heading, halfway down the left column - the one
+            control that changes everything below it, below most of it.
+            AreaSelect is unchanged: the same dropdown, the same landmark
+            box and the same "Where I am now", still posting the same
+            actions. */}
+        <span className="hm-where">
+          <span className="muted" style={{ fontSize: 12 }}>near</span>
+          <AreaSelect
+            areas={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
+            /* The DROPDOWN's own value, not the curation area: a landmark
+               or a shared position sets an area to curate on, but neither
+               was chosen in this control, and showing one here would
+               claim it was (PM 2026-12-14). */
+            current={selectedAreaId()}
+            landmark={me.searchLandmark}
+            landmarkPlaced={!me.searchLandmark || !!me.searchAreaId}
+            cityName={cityName}
+          />
+        </span>
         <Link
           href="/settings"
           aria-label="Me"
@@ -172,22 +244,8 @@ export default async function HomePage({
         <section className="col" aria-labelledby="curated-heading">
           <div className="row" style={{ alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
             <h2 id="curated-heading" className="h2" style={{ fontSize: 19 }}>Curated for you</h2>
-            {/* Not a label: the control. Changing it re-measures both panes
-                and sets the area the next question searches (item 5). */}
-            <span className="muted" style={{ fontSize: 12, display: "inline-flex", alignItems: "flex-start", gap: 6, flexWrap: "wrap" }}>
-              <span style={{ paddingTop: 9 }}>near</span>
-              <AreaSelect
-                areas={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
-                /* The DROPDOWN's own value, not the curation area: a
-                   landmark or a shared position sets an area to curate
-                   on, but neither was chosen in this control, and
-                   showing one here would claim it was (PM 2026-12-14). */
-                current={selectedAreaId()}
-                landmark={me.searchLandmark}
-                landmarkPlaced={!me.searchLandmark || !!me.searchAreaId}
-                cityName={cityName}
-              />
-            </span>
+            {/* The area controls moved to the top right of the screen on
+                2026-12-21 - see the header above. */}
             {/* PM 2026-12-17: the "staying in Krishna Lanka, Kuragallu,
                 Mandadam, Nulakapeta" line is REMOVED from this position on
                 the Home screen. */}
@@ -218,22 +276,27 @@ export default async function HomePage({
 
           {/* ---- pane 1: essentials ---- */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div className="row" style={{ alignItems: "baseline" }}>
-              <strong className="h2" style={{ fontSize: 15 }}>Essentials</strong>
-              {/* PM 2026-12-14: "Verify whether these places belong to the
-                  attached area..." - the rail names the attached area, and
-                  every pick in it is verified to belong to that area (the
-                  store drops anything whose nearest area is another one). */}
-              <span className="muted" style={{ fontSize: 12 }}>what you need to function here, in {areaName}</span>
-            </div>
-
+            {/* The heading row is rendered BY ShowMore when there are
+                picks, so "See all" can sit at its right-hand end (PM
+                2026-12-21, with the screenshot). With no picks there is
+                nothing to see all of, so the row is plain. */}
             {basics.length === 0 ? (
+              <>
+              <div className="row" style={{ alignItems: "baseline", gap: 8 }}>
+                {essentialsHeading}
+              </div>
               <Empty
                 title="Nothing nearby that fits yet"
                 body="Ally couldn't find the basics close to you."
               />
+              </>
             ) : (
-              basics.slice(0, 4).map((pk) => (
+              /* FIVE BY DEFAULT, THEN ALL OF THEM (PM 2026-12-21: "see all
+                 shows all essentials. by default show 5 essentials").
+                 ESSENTIALS_SHOWN is the five, and it is read rather than
+                 retyped because the For You rail excludes exactly those. */
+              <ShowMore initial={ESSENTIALS_SHOWN} label="essentials" heading={essentialsHeading}>
+                {essentialsToShow.map((pk) => (
                 <PickCard
                   key={pk.id}
                   pickId={pk.id}
@@ -254,7 +317,8 @@ export default async function HomePage({
                   safetyFlag={pk.safetyFlag}
                   saved={pk.saved}
                 />
-              ))
+                ))}
+              </ShowMore>
             )}
           </div>
 
@@ -265,7 +329,8 @@ export default async function HomePage({
                   ESSENTIALS, "You might like to explore these" and
                   "Events". */}
               <strong className="h2" style={{ fontSize: 15 }}>You might like to explore these</strong>
-              <span className="muted" style={{ fontSize: 12 }}>in {areaName}</span>
+              {/* "near", not "in" - see the Essentials header above. */}
+              <span className="muted" style={{ fontSize: 12 }}>near {areaName}</span>
               {/* PM 2026-12-16: the "What Ally knows" hyperlink is removed. */}
             </div>
 
@@ -283,7 +348,14 @@ export default async function HomePage({
                 body="Rather than show you something that doesn't fit, Ally shows nothing here."
               />
             ) : (
-              picks.map((pk) => (
+              /* SIDEWAYS, NOT DOWN (PM 2026-12-21: "curated for you will
+                 be a right to left scroll ... the user can bookmark, like,
+                 and dislike"). The three controls are PickCard's own and
+                 are untouched - the rail only changes how the cards are
+                 laid out, so every thumb still posts the same action.
+                 There was no Refresh on this screen to remove. */
+              <div className="hm-rail">
+              {picks.map((pk) => (
                 <PickCard
                   key={pk.id}
                   pickId={pk.id}
@@ -304,7 +376,8 @@ export default async function HomePage({
                   safetyFlag={pk.safetyFlag}
                   saved={pk.saved}
                 />
-              ))
+              ))}
+              </div>
             )}
           </div>
 
@@ -315,7 +388,7 @@ export default async function HomePage({
               store.eventsForHome for why the 10 km bound applies to
               places and not to these. */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong className="h2" style={{ fontSize: 15 }}>Events</strong>
+            <strong className="h2" style={{ fontSize: 15 }}>Events this week</strong>
             {events.length === 0 ? (
               <Empty
                 title="Nothing on just yet"
@@ -358,6 +431,17 @@ export default async function HomePage({
 
         {/* ═══════════════ RIGHT: where you are up to ═══════════════ */}
         <aside className="col">
+          {/* PM 2026-12-21: "the 'Curated for you' container and the
+              container at its right must start from the same vertical
+              height." The left column opens with the "Curated for you"
+              heading and the right one opened straight into a card, so the
+              first card on each side sat at a different height. This is the
+              same heading row, empty and hidden from screen readers, so the
+              two columns line up by the heading's OWN height rather than by
+              a pixel figure that would drift the moment the type changes. */}
+          <div className="row" aria-hidden="true">
+            <span className="h2" style={{ fontSize: 19 }}>&nbsp;</span>
+          </div>
           {/* ---- housing, only while they are looking ----
               Moved to the right column (PM, 2026-12-03): it is a question
               about what to DO next, not a curated suggestion, and the right
@@ -370,7 +454,7 @@ export default async function HomePage({
               vanish after visiting other tabs was that, not a bug. */}
           {!p.hasPlace && p.stayLength !== "short" && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong className="h2" style={{ fontSize: 15 }}>Looking for a place?</strong>
+              <strong className="h2 hm-card-title">Looking for a place?</strong>
               {/* The reference is what the person actually said: their
                   office or college if they named one, otherwise the area
                   Ally is curating for. Never a claim about an office that
@@ -387,7 +471,26 @@ export default async function HomePage({
                   centroids, so it is always an "approx" number, never a
                   road distance or a commute time. */}
 {(() => {
-                const anchor = me.anchorAreaId ? areas.areaById(me.anchorAreaId) : undefined;
+                /* anchorAreaId() heals a stored id whose source changed
+                   under it, and repairs the record (PM 2026-12-20): a dead
+                   one here emptied the whole housing corner. */
+                const anchorId = anchorAreaId();
+                /* PM 2026-12-23: when the person named an office or college
+                   (with its address) in onboarding, the distances in this
+                   card are measured from THAT area - even if the stored
+                   anchor id never resolved (thin city list, geocoder down).
+                   Fall back to matching the address text against the city's
+                   own area names, the same by-name rule the edit form uses. */
+                const ansEarly = onboardingAnswersOf(me.id);
+                const anchorText = (ansEarly.anchor_address?.value ?? "").trim();
+                const anchorFromText = anchorText
+                  ? areas.areaByName(anchorText)
+                      ?? areas.areasSnapshot().find((a) =>
+                          anchorText.toLowerCase().includes(a.name.toLowerCase()))
+                  : undefined;
+                const anchor = anchorId
+                  ? areas.areaByIdOrName(anchorId, me.anchorAreaName)
+                  : anchorFromText;
                 /* The housing corner's reference is the office/college/
                    hospital pin ONLY. The curation dropdown's area is a
                    separate "look anywhere in the city" control and must
@@ -439,13 +542,18 @@ export default async function HomePage({
                       .filter((r) => !picked.some((n) => n.toLowerCase() === r.name.toLowerCase()))
                       .sort((x, y) => x.metres - y.metres)
                   : [];
-                const approxKm = (m: number) =>
-                  m < 950
-                    ? "under 1 km"
-                    : `${Math.round(m / 100) / 10} km`;
-                const rows = [...chosen, ...suggestions]
-                  .sort((x, y) => (x.metres ?? Infinity) - (y.metres ?? Infinity));
-                const showAreas = rows.length > 0;
+                /* PM 2026-12-20: the two groups are NO LONGER MERGED.
+                   `[...chosen, ...suggestions].sort(by distance)` scattered
+                   the five areas the person had actually picked among forty
+                   they had never mentioned. Their own answer goes first, as
+                   a group; everything else follows under "Also explore".
+                   Both stay nearest-first (PM 2026-12-08), and the long
+                   tail paginates - see HousingAreas. */
+                const beyondCap = (m: number | null) =>
+                  withinOnly && m !== null && m > rules.ANCHOR_PREFERRED_KM * 1000;
+                const chosenRows = chosen.map((r) => ({ ...r, beyond: beyondCap(r.metres) }));
+                const exploreRows = suggestions.map((r) => ({ ...r, beyond: beyondCap(r.metres) }));
+                const showAreas = chosenRows.length + exploreRows.length > 0;
                 return (
                   <>
                     <span className="meta">
@@ -459,42 +567,21 @@ export default async function HomePage({
                       You can connect with locals in {ref?.name ?? cityName} to know of
                       available housing.
                     </span>
-                    {rows.map((r) => {
-                      const beyond = withinOnly && r.metres !== null
-                        && r.metres > rules.ANCHOR_PREFERRED_KM * 1000;
-                      return (
-                        <div key={r.id || r.name} className="row" style={{ fontSize: 14 }}>
-                          <span style={{ display: "flex", flexDirection: "column" }}>
-                            <span>{r.name}</span>
-                            {/* PM 2026-12-17: the distance note is SUBTEXT
-                                below the area name, never appended to the
-                                row label. */}
-                            {beyond && (
-                              <span className="muted" style={{ fontSize: 12.5 }}>
-                                further than the {rules.ANCHOR_PREFERRED_KM} km you wanted
-                              </span>
-                            )}
-                          </span>
-                          <span className="row" style={{ gap: 8 }}>
-                            {r.metres !== null && (
-                              <span className="muted" style={{ fontSize: 12.5 }}>≈ {approxKm(r.metres)}</span>
-                            )}
-                            {/* PM 2026-12-16: the housing corner keeps its
-                                per-area ask-locals link - only the curated
-                                rails lost theirs. */}
-                            <Link
-                              href={r.id ? `/ask?mode=housing&area=${r.id}` : "/ask?mode=housing"}
-                              style={{ fontSize: 13 }}
-                            >Ask locals</Link>
-                          </span>
-                        </div>
-                      );
-                    })}
+                    <HousingAreas
+                      chosen={chosenRows}
+                      explore={exploreRows}
+                      preferredKm={rules.ANCHOR_PREFERRED_KM}
+                    />
                     {/* No areas to show (nothing chosen and the 10 km question
                         never came up): no area rows, but the ask-locals way
                         out stays - per the 2026-12-15 housing spec. */}
+                    {/* A BUTTON, not a link (PM 2026-12-21: "ask locals
+                        will be like a button, so ensure that ask locals is
+                        a button"). Same href, same screen - asking locals
+                        is the thing this card is for, and it now looks
+                        like it. */}
                     {!showAreas && (
-                      <Link href="/ask?mode=housing" style={{ fontSize: 13 }}>
+                      <Link href="/ask?mode=housing" className="hm-ask-btn">
                         Ask locals about housing
                       </Link>
                     )}
@@ -513,17 +600,18 @@ export default async function HomePage({
                   stacked lines for two links, which read as a section of
                   its own and competed with asking locals above it. One
                   row, wrapping only when the column is too narrow. */}
-              <div
-                style={{
-                  display: "flex", alignItems: "baseline", gap: 8,
-                  flexWrap: "wrap", fontSize: 12.5,
-                }}
-              >
+              {/* PLAINLY LESSER than asking a local (PM 2026-12-21:
+                  "NoBroker and housing.com are slightly lesser grade").
+                  The hierarchy now says what the 2026-12-07 note always
+                  meant: a local knows whether the lane floods, a portal
+                  does not. Same two links, same nofollow, still no
+                  listing fetched from either. */}
+              <div className="hm-sites">
                 <span className="muted">Also try housing websites -</span>
                 {rules.HOUSING_SITES.map((site, i) => (
                   <span key={site.url} style={{ display: "inline-flex", gap: 8 }}>
                     {i > 0 && <span className="muted" aria-hidden="true">·</span>}
-                    <a href={site.url} target="_blank" rel="nofollow noreferrer" style={{ fontSize: 13 }}>
+                    <a href={site.url} target="_blank" rel="nofollow noreferrer">
                       {site.name}
                     </a>
                   </span>
@@ -537,19 +625,32 @@ export default async function HomePage({
           )}
 
           {/* ---- 1. plan progress ---- */}
+          {/* The grey panel of the PM's screenshot (2026-12-21): serif
+              heading, the count on the right, the bar under it - and
+              nothing else, because the milestone is the whole card. */}
           <Link
             href="/plan"
-            className="card"
-            style={{ textDecoration: "none", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 10 }}
+            className="hm-panel"
+            style={{ textDecoration: "none", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 14 }}
           >
-            <div className="row">
-              <strong className="h2">Your settle-in plan</strong>
-              <span style={{ color: "var(--accent-deep)", fontSize: 13 }}>Open</span>
+            <div className="row" style={{ alignItems: "baseline" }}>
+              <strong className="h2">Settle-in plan</strong>
+              <span className="muted" style={{ fontSize: 13, marginLeft: "auto" }}>
+                {plan.progress.done} of {plan.progress.total}
+              </span>
             </div>
-            <span className="meta">{plan.progress.done} of {plan.progress.total} done</span>
-            <span className="bar" aria-hidden="true"><span style={{ width: `${planPct}%` }} /></span>
-            <span className="meta">
-              Next: {plan.groups.flatMap((g) => g.steps).find((s) => s.status === "todo")?.title ?? "all done"}
+            {/* THE MILESTONE ONLY (PM 2026-12-21: "The settle in plan will
+                only show the milestone. There will be no text given, only
+                the milestone will be there"). The "N of M done" line and
+                the "Next: ..." line are gone; the bar carries the count in
+                its label so a screen reader is not left with a silent
+                graphic, and the card still opens the plan itself. */}
+            <span
+              className="hm-plan-bar"
+              role="img"
+              aria-label={`Settle-in plan: ${plan.progress.done} of ${plan.progress.total} done`}
+            >
+              <span style={{ width: `${planPct}%` }} />
             </span>
           </Link>
 
@@ -559,7 +660,7 @@ export default async function HomePage({
 
           {/* ---- 2. your last question ---- */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong className="h2" style={{ fontSize: 15 }}>Your last question</strong>
+            <strong className="h2 hm-card-title">Last question</strong>
 
             {latest ? (
               <Link
@@ -567,16 +668,16 @@ export default async function HomePage({
                 className="card flat"
                 style={{ textDecoration: "none", color: "var(--ink)", display: "flex", flexDirection: "column", gap: 4 }}
               >
-                <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+                <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                   {latest.questionText}
                 </strong>
                 <span className="meta">{outcomeOf(latest)}</span>
-                <span style={{ color: "var(--accent-deep)", fontSize: 13 }}>
+                <span className="hm-violet">
                   {chatByRequest.has(latest.id)
                     ? "See the conversation"
                     : latest.status === "notifying"
                       ? "See who was asked"
-                      : "See the answer"}
+                      : "See the answer"} →
                 </span>
               </Link>
             ) : (
@@ -586,13 +687,23 @@ export default async function HomePage({
             )}
           </div>
 
-          {/* ---- 3. the chatbot, where the history list used to be ---- */}
-          <HomeChatbot
-            city={cityName}
-            open={chatbotSession().open}
-            messages={chatbotSession().messages}
-          />
         </aside>
+      </div>
+
+      {/* ---- the assistant, docked at the foot of the screen ----
+          PM 2026-12-21: "the assistant or the chatbot that we have worked
+          on, it will be like towards the bottom of the screen". It used
+          to sit at the end of the right-hand column, which on a long page
+          meant scrolling past everything to reach it. Fixed now, so it is
+          there from anywhere; .hm carries the matching bottom padding so
+          the last card is never under it. The component itself is
+          unchanged - same session, same server actions, same collapse. */}
+      <div className="hm-dock">
+        <HomeChatbot
+          city={cityName}
+          open={chatbotSession().open}
+          messages={chatbotSession().messages}
+        />
       </div>
     </div>
   );

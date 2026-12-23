@@ -33,13 +33,13 @@ export default async function ImpactPage() {
         <div className="row" style={{ alignItems: "flex-start" }}>
           <div>
             <span className="label" style={{ margin: 0 }}>People you&apos;ve helped</span>
-            <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 40, lineHeight: 1.1 }}>
+            <strong style={{ display: "block", fontFamily: "var(--font-head)", fontSize: 40, lineHeight: 1.1 }}>
               {v.peopleHelped}
             </strong>
           </div>
           <div style={{ textAlign: "right" }}>
             <span className="label" style={{ margin: 0 }}>Lanterns</span>
-            <strong style={{ display: "block", fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 40, lineHeight: 1.1, color: "var(--lantern)" }}>
+            <strong style={{ display: "block", fontFamily: "var(--font-head)", fontSize: 40, lineHeight: 1.1, color: "var(--lantern)" }}>
               {v.lanterns}
             </strong>
           </div>

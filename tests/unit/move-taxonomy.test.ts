@@ -31,7 +31,8 @@ test("someone else moved for work -> THAT person's office", () => {
 });
 
 test("their own job, or a transfer with the same office -> their own office", () => {
-  assert.match(ask({ ...base, moved_reason: "job" })!, /What is your office name and address\?/);
+  /* PM 2026-12-20: every variant names the settle-in city now. */
+  assert.match(ask({ ...base, moved_reason: "job" })!, /What is your office name and address in /);
   assert.ok(chipsOf("moved_reason").some((c) => /or my office moved me here/.test(c)),
     "a transfer within the same employer is the same question");
 });

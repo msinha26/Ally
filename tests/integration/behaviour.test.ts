@@ -644,17 +644,20 @@ describe("the settle-in plan (R-20)", () => {
     await asNewcomer();
     /* PM feedback 2026-12-07: while there is no place, the only step is
        choosing one; everything else depends on where the person will live.
-       Completing it records a place was found (PRD 7.2 S13 re-rank included)
-       and reveals the dependent steps; the completed housing step itself
-       leaves the plan, because its own rule is hasPlace: false. */
+       Completing it records a place was found and reveals the dependent
+       steps. PM 2026-12-23: the completed housing step STAYS on the plan as
+       done (its rule hasPlace: false no longer applies, but it must not
+       vanish) - so it counts in progress.done. */
     const housing = store.planView().groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
     store.setPlanStep(housing.id, "done");
     const after = store.planView();
-    assert.equal(after.progress.done, 0, "the completed housing step leaves the plan");
+    assert.ok(after.progress.done >= 1, "the completed housing step stays on the plan as done");
+    assert.ok(after.groups.flatMap((g) => g.steps).some((s) => s.id === housing.id && s.status === "done"),
+      "the done housing row is still on screen");
     assert.ok(after.progress.total > 1, "finding a place reveals the steps that depend on it");
     const todo = after.groups.flatMap((g) => g.steps).find((s) => s.status === "todo")!;
     store.setPlanStep(todo.id, "done");
-    assert.equal(store.planView().progress.done, 1);
+    assert.equal(store.planView().progress.done, 2); /* the done housing step + this one */
   });
 
   test("every step shows a named owner", async () => {
@@ -1088,37 +1091,39 @@ describe("a pick's distance is measured from the area being searched (item 5, PR
     else assert.ok(true);
   });
 
-  test("a place is shown only under the area it belongs to (PM 2026-12-14, verbatim: \"Verify whether these places belong to the attached area in Sairang >>>>>\")", async () => {
-    /* This pin is superseded by the PM's 2026-12-14 report: it used to
-       require one place to appear from TWO different areas at re-measured
-       distances, which is exactly the shape that let a neighbouring
-       locality's place (Sikulpuikawm under Dawrpui Vengthar) render as a
-       pick of the wrong area. Now a pick's nearest area must BE the area
-       being searched; the distance is still re-measured per area, but only
-       for places that belong there (or, when the registry verifies nobody,
-       under the radius fallback). */
-    store.setSearchArea("area-hsr");
-    const fromHsr = await store.forYou();
-    assert.ok(fromHsr.length > 0, "HSR has picks");
-    for (const p of fromHsr) {
-      const pos = seed.placePosition[p.placeId ?? ""];
-      assert.ok(pos, "every pick must come from a place the client returned");
-      assert.equal(
-        store.areaNearest(pos)?.id, "area-hsr",
-        `pick "${p.name}" renders under HSR Layout but its nearest area is ${store.areaNearest(pos)?.name}`,
-      );
-    }
-    store.setSearchArea("area-kora");
-    const fromKora = await store.forYou();
-    assert.ok(fromKora.length > 0, "Koramangala has picks");
-    for (const p of fromKora) {
-      const pos = seed.placePosition[p.placeId ?? ""];
-      assert.ok(pos, "every pick must come from a place the client returned");
-      assert.equal(
-        store.areaNearest(pos)?.id, "area-kora",
-        `pick "${p.name}" renders under Koramangala but its nearest area is ${store.areaNearest(pos)?.name}`,
-      );
-    }
+  test("the area being searched leads its own rail (PM 2026-12-14, as a ranking since 2026-12-21)", async () => {
+    /* This pin has been through both halves of the same argument.
+
+       It first required one place to appear from TWO different areas at
+       re-measured distances - which is the shape that let a
+       neighbouring locality's place render as a pick of the wrong area
+       (PM 2026-12-14, Sikulpuikawm under Dawrpui Vengthar). It then
+       required EVERY pick's nearest area to be the area searched, which
+       is a hard filter.
+
+       The hard filter is gone (PM decision 2026-12-21: "fill up with
+       nearby places from the next locality" - the Voronoi cell of a
+       dense registry deleted forty-one of 43 candidates at KR Puram).
+       What stands is the intent: the area's OWN places lead, and a
+       neighbour may follow but never jump them. */
+    const leads = async (areaId: string) => {
+      store.setSearchArea(areaId);
+      const picks = await store.forYou();
+      assert.ok(picks.length > 0, `${areaId} has picks`);
+      /* Every pick belonging to the searched area sits above every pick
+         that does not - the ranking the filter became. */
+      const own = picks.map((p) =>
+        store.areaNearest(seed.placePosition[p.placeId ?? ""] ?? { lat: 0, lng: 0 })?.id === areaId);
+      const lastOwn = own.lastIndexOf(true);
+      const firstOther = own.indexOf(false);
+      if (lastOwn > -1 && firstOther > -1)
+        assert.ok(lastOwn < firstOther,
+          `a neighbour outranks ${areaId}'s own: ${picks.map((p) => p.name).join(", ")}`);
+      return picks;
+    };
+    const hsr = await leads("area-hsr");
+    const kora = await leads("area-kora");
+    assert.ok(hsr.length > 0 && kora.length > 0, "both areas still curate");
   });
 });
 
@@ -1520,17 +1525,19 @@ describe("curation runs on location, personality and likes (item 43)", () => {
   });
 
   test("an introvert and an extrovert are not shown the same order", async () => {
-    store.resetStore();
-    await asSomebody();
-    store.profile().personality.socialEnergy = "introvert";
-    const quiet = (await store.forYou()).map((p) => p.name);
-
-    store.resetStore();
-    await asSomebody();
-    store.profile().personality.socialEnergy = "extrovert";
-    const loud = (await store.forYou()).map((p) => p.name);
-
-    assert.notDeepEqual(quiet, loud);
+    /* The search area is set EXPLICITLY (2026-12-21). It used to be
+       whatever the previous describe happened to leave behind, and once
+       the area filter stopped discarding candidates the rail grew -
+       which made this test's answer depend on that leftover. The
+       behaviour it checks is the same; it just names its own state now. */
+    const forPersonality = async (energy: "introvert" | "extrovert") => {
+      store.resetStore();
+      await asSomebody();
+      store.setSearchArea("area-hsr");
+      store.profile().personality.socialEnergy = energy;
+      return (await store.forYou()).map((p) => p.name);
+    };
+    assert.notDeepEqual(await forPersonality("introvert"), await forPersonality("extrovert"));
   });
 
   test("liking a place changes what is suggested next", async () => {

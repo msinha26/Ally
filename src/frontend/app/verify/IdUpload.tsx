@@ -21,7 +21,7 @@ export function IdUpload() {
 
   return (
     <form action={uploadIdAction} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <strong style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: 14 }}>
+      <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
         Upload a photo of your ID
       </strong>
       <span className="muted" style={{ fontSize: 13 }}>

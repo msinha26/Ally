@@ -119,7 +119,10 @@ describe("every chip on the screen can be preselected (PM report 2026-12-10)", (
   /* freelance and medical added 2026-12-14 with the PM's full
      taxonomy: both led to a question about WHERE that could not be
      asked, because neither had a code and "other" asks nothing. */
-  const CODES = ["job", "transfer", "close_other", "study", "staycation",
+  /* job_search added 2026-12-21: moving TO LOOK for work is not moving
+     for a job, and the difference is whether Ally goes on to demand an
+     office address (PM: "though he said he is looking for a job"). */
+  const CODES = ["job", "job_search", "transfer", "close_other", "study", "staycation",
                  "freelance", "medical", "homemaker", "other"];
 
   test("every chip is reachable from some code", () => {

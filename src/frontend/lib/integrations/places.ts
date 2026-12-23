@@ -63,7 +63,11 @@ const GOOGLE_TYPE: Record<string, string[]> = {
      both Places API generations (checked like the rest). */
   dentist: ["dentist"],
   salon: ["hair_salon", "beauty_salon"],
-  transport: ["transit_station"],
+  transport: ["transit_station", "bus_station", "train_station", "subway_station"],
+  /* PM 2026-12-20, naming more of what counts as essential: "stationary
+     shops too, Bank ATM, park too". Money you can reach is a basic need
+     the same way medicine is; both types are Places' own. */
+  bank: ["bank", "atm"],
   /* PM 2026-12-14, naming the two lists outright: essentials are
      "STORS, HOSPITALS, CLINICS, PARK, SCHOOLS, COLLEGES, SALON" and
      non-essentials "MALLS, CAFES, EATERIES ETS". Six of those had no

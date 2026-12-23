@@ -128,10 +128,16 @@ describe("the learnings screen: last 14 days only, 3 per page, all in the databa
   });
 
   test("every feedback is mirrored to the database, including the toggle-off", () => {
-    assert.match(PERSIST, /export async function persistPickFeedbackRemoval/);
-    assert.match(PERSIST, /sbDelete\(\s*"pick_feedback"/);
-    assert.equal((STORE_SRC.match(/persistPickFeedbackRemoval/g) ?? []).length >= 2,
-      true, "called from both toggle-off paths in the store");
+    /* PM 2026-12-20: the toggle-off reaches the database as an ACT OF ITS
+       OWN - `unlike` / `undislike`, stamped at the press - instead of
+       deleting the row it undoes. Deleting left no record that the person
+       had ever liked it or ever changed their mind, and after
+       like -> dislike -> clear it left the stale `like` as the only row. */
+    assert.match(STORE_SRC, /"unlike", null, nowIso\(\)/, "un-liking is recorded");
+    assert.match(STORE_SRC, /"undislike", null, nowIso\(\)/, "un-disliking is recorded");
+    assert.ok(!/persistPickFeedbackRemoval/.test(PERSIST), "nothing deletes a row now");
+    assert.equal((STORE_SRC.match(/mirrorFeedbackRow\(/g) ?? []).length >= 4, true,
+      "one writer, used by every press and every un-press");
   });
 
   test("an old learning drops off the screen, a fresh one stays", () => {
@@ -151,17 +157,23 @@ describe("every like, dislike and bookmark reaches the database (PM 2026-12-16)"
     join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
 
   test("the mirror no longer depends on the pick row still existing", () => {
-    assert.match(STORE_SRC, /const byPlace = fbRow\.placeId/,
+    /* Lifted into mirrorFeedbackRow on 2026-12-20 so a press and an
+       un-press cannot be written differently; the fallbacks are unchanged. */
+    assert.match(STORE_SRC, /const byPlace = placeId/,
       "falls back to the pick row of the same PLACE when the id was renumbered");
-    assert.match(STORE_SRC, /`place:\$\{fbRow\.placeId\}`/,
+    assert.match(STORE_SRC, /`place:\$\{placeId\}`/,
       "and to a place-keyed row when there is no pick row at all");
     assert.ok(!/if \(pk\) \{\s*const owning/.test(STORE_SRC),
       "the old pk-only guard that dropped the database write is gone");
   });
 
-  test("the toggle-off delete matches the place-keyed row too", () => {
-    assert.match(PERSIST_SRC, /or=\(\$\{ids\.map/);
-    assert.match(PERSIST_SRC, /`place:\$\{placeId\}`/);
+  test("the toggle-off's own row finds the place-keyed pick too", () => {
+    /* There is no delete to aim any more (2026-12-20). The un- row goes
+       through the same writer as the press, so it inherits the same
+       fallback: the pick row of that PLACE, or a place-keyed synthetic row. */
+    assert.match(STORE_SRC, /mirrorFeedbackRow\(pickId, pk, placeId, "unlike"/);
+    assert.match(STORE_SRC, /mirrorFeedbackRow\(pickId, pk, placeId, "undislike"/);
+    assert.match(STORE_SRC, /\?\? \(placeId \? `place:\$\{placeId\}` : pickId\)/);
   });
 
   test("a like on a renumbered id is still recorded in the ledger", async () => {

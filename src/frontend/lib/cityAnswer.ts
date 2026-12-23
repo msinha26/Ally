@@ -16,6 +16,7 @@
    injects the model call in tests). */
 
 import { composeSystemPrompt, CHATBOT_ANSWER_PROMPT } from "./prompts/compose.ts";
+import { resultsBlock, searchForCityQuestion, type WebResult } from "./webSearch.ts";
 
 const MODEL = process.env.MISTRAL_MODEL?.trim() || "mistral-small-latest";
 const TIMEOUT_MS = 10_000;
@@ -95,7 +96,10 @@ function schema() {
   };
 }
 
-async function callMistral(question: string, cityName: string, today: string): Promise<unknown> {
+async function callMistral(
+  question: string, cityName: string, today: string, found: readonly WebResult[],
+  history?: Array<{ role: "user" | "ally"; text: string }>,
+): Promise<unknown> {
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
   if (!apiKey) return null;
   const doFetch = fetcherForTests ?? fetch;
@@ -114,11 +118,21 @@ async function callMistral(question: string, cityName: string, today: string): P
         max_tokens: 2600,
         messages: [
           { role: "system", content: composeSystemPrompt(CHATBOT_ANSWER_PROMPT) },
+          /* The session's earlier exchanges go in as real messages, so a
+             follow-up resolves against them (PM 2026-12-23). Capped to the
+             last 10 exchanges to keep the call small (PRD 12.7). */
+          ...(history ?? []).slice(-10).map((m) => ({
+            role: m.role === "ally" ? "assistant" : "user",
+            content: m.text.slice(0, 600),
+          })),
           {
             role: "user",
             content:
-              `City: ${cityName}\nToday's date: ${today}\nQuestion: ${question}\n` +
-              "Answer about this city only, as of today, and name the credible sources you used.",
+              `City: ${cityName}\nToday's date: ${today}\nQuestion: ${question}\n\n` +
+              `SEARCH RESULTS (${found.length}) - the only facts you have:\n` +
+              `${resultsBlock(found)}\n\n` +
+              "Answer about this city only, from these results alone, and cite the " +
+              "ones you used by their own url.",
           },
         ],
         response_format: { type: "json_schema", json_schema: schema() },
@@ -142,9 +156,39 @@ export async function answerCityQuestion(
   question: string,
   cityName: string,
   today: string,
+  /* PM 2026-12-23: the earlier exchanges of the SAME chat session, oldest
+     first, so a follow-up ("who is the caption?") is answered with the
+     context of what was just discussed ("who will win?"). Never the
+     current question - that is the `question` argument. */
+  history?: Array<{ role: "user" | "ally"; text: string }>,
 ): Promise<CityAnswer | null> {
   try {
-    const sanitized = sanitizeCityAnswer(await callMistral(question, cityName, today));
+    /* FETCH FIRST. PM 2026-12-20, on "who is the minister in Sikka?"
+       answered with "I don't have a reliable answer": "AI must fetch
+       latest credible information about public places and personalities
+       and events or anything public about the settle-in city."
+
+       This used to be a bare chat completion. The prompt asked for the
+       latest facts WITH citations and forbade inventing a source, while
+       the call gave the model no way to obtain either - so anything
+       outside its training became an honest "I don't know", which is what
+       the prompt's own instruction 4 tells it to say. The search is the
+       half that was missing.
+
+       No results is a real answer, and the caller says it does not know.
+       Falling back to the model's memory here would be an uncited claim,
+       which is the one thing the grounding rule forbids (constitution 1). */
+    const found = await searchForCityQuestion(question, cityName);
+    if (found.length === 0) {
+      console.warn("city answer: nothing found to answer from - saying so, not guessing");
+      return null;
+    }
+    const sanitized = sanitizeCityAnswer(await callMistral(question, cityName, today, found, history));
+    if (sanitized) {
+      /* A citation may only be one of the pages actually fetched. */
+      const allowed = new Set(found.map((r) => r.url));
+      sanitized.sources = sanitized.sources.filter((src) => allowed.has(src.url));
+    }
     return sanitized;
   } catch (e) {
     console.warn(

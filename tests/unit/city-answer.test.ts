@@ -16,6 +16,7 @@ import { join } from "node:path";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 import * as areas from "../../src/frontend/lib/areas.ts";
+import { setWebSearchFetcherForTests } from "../../src/frontend/lib/webSearch.ts";
 import { sanitizeCityAnswer, setCityAnswerFetcherForTests } from "../../src/frontend/lib/cityAnswer.ts";
 import { setPlacesClientForTests, seedBackedPlacesStubForTests } from "../../src/frontend/lib/integrations/index.ts";
 
@@ -86,6 +87,17 @@ describe("the sanitizer keeps only real, https citations", () => {
 
 describe("an ice-cream question gets the cited city answer, not the housing item", () => {
   test("with the model available, the answer is the model's, with its sources", async () => {
+    /* PM 2026-12-20: a web search now runs BEFORE the model and its
+       results are the only facts the model may use, so the search has to
+       be injected too - without results the call does not happen at all,
+       which is the point of it. */
+    process.env.BRAVE_SEARCH_API_KEY = "test-key";
+    setWebSearchFetcherForTests((async () => ({
+      ok: true, status: 200,
+      json: async () => ({ web: { results: [
+        { title: "Shop's own page", url: "https://example.com/icecream", description: "ice cream in Koramangala" },
+      ] } }),
+    })) as unknown as typeof fetch);
     setCityAnswerFetcherForTests(mistralReply({
       answer: "For ice cream in Bengaluru, 5th Block Koramangala has ... check current timings on the shop's page.",
       sources: [{ name: "Shop's own page", url: "https://example.com/icecream" }],

@@ -6,7 +6,7 @@
    Text only: no images or multimedia. Every exchange is also a question in
    the Chats tab. */
 
-import { useState } from "react";
+import { useEffect, useOptimistic, useRef } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
 import { LANGUAGE_NOTICE } from "@/lib/chatbot";
 
@@ -103,47 +103,134 @@ export function HomeChatbot({
   open: boolean;
   messages: Msg[];
 }) {
-  const [question, setQuestion] = useState("");
-  if (!open) {
-    return (
-      <form action={chatbotToggleAction}>
-        <input type="hidden" name="open" value="1" />
-        <button
-          type="submit"
-          className="card flat"
-          aria-label={`Chat with Ally about ${city}`}
-          title={`Ask Ally about ${city}`}
-          style={{
-            display: "flex", alignItems: "center", gap: 10, width: "100%",
-            cursor: "pointer", font: "inherit", textAlign: "left",
-          }}
-        >
-          <span aria-hidden="true" style={{ fontSize: 20 }}>💬</span>
-          <span style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <strong className="h2" style={{ fontSize: 15 }}>Ask Ally about {city}</strong>
-            <span className="muted" style={{ fontSize: 12 }}>City questions, answered with sources</span>
-          </span>
-        </button>
-      </form>
-    );
-  }
+  /* THE BOX IS UNCONTROLLED, and cleared through the form rather than
+     through state (PM 2026-12-21: "When user types question and presses
+     enter - question must be cleared from the textbox").
+
+     It WAS controlled, and the action did call setQuestion("") before
+     awaiting the server. That is a TRANSITION update, and React replays
+     an optimistic render against the last COMMITTED state - so the echo
+     bubble and "Ally is finding an answer..." appeared at once while the
+     textarea still held every word, until the whole round trip came
+     back. That round trip is seconds long now that the city answer runs
+     a web search in front of the model, which is exactly the wait this
+     screen was changed to make visible.
+
+     form.reset() clears the DOM node itself, in the same tick as the
+     echo, with no state to be deferred. */
+  const formRef = useRef<HTMLFormElement | null>(null);
+  /* THE QUESTION APPEARS THE MOMENT IT IS SENT, and Ally's side shows it is
+     working (PM 2026-12-20). The form posts a server action, so until now
+     nothing moved until the whole round trip came back: the textbox
+     emptied and the screen sat still. That wait got longer when the city
+     answer gained a web search in front of the model, which is exactly
+     when a person starts wondering whether Enter did anything.
+
+     useOptimistic, not a second piece of state: the echoed question lives
+     only until the server's own list arrives, and then it is replaced by
+     the real message rather than having to be cleared. A failed action
+     unwinds it for the same reason - no orphan bubble for an answer that
+     never came. */
+  const [shown, echoQuestion] = useOptimistic(
+    messages,
+    (current: Msg[], text: string): Msg[] =>
+      [...current, { id: `asking-${current.length}`, role: "user", text }],
+  );
+  /* Ally is thinking exactly while an echoed question has no answer yet. */
+  const thinking = shown.length > messages.length;
+  /* A new question must be in view, not below the fold of a 320px box. */
+  const endRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [shown.length, thinking]);
+
+  /* EVERY HOOK ABOVE THIS LINE, and the only conditional return below it.
+     PM report 2026-12-21, with the console: "React has detected a change
+     in the order of Hooks called by HomeChatbot ... Previous render 2.
+     undefined, Next render 2. useOptimistic" - and the screen became
+     "Something went wrong" the moment anybody clicked the collapsed bar.
+
+     The collapsed card used to return from here, ABOVE useOptimistic,
+     useRef and useEffect, so a shut chatbot ran one hook and an open one
+     ran five. The bug arrived with the optimistic echo on 2026-12-20
+     (the question showing the instant it is sent): the new hook was
+     written beside the code that uses it rather than above the return.
+     Hooks are positional - the early return has to come last. */
+  /* THE CAPSULE, the bar the PM's screenshot shows docked at the foot of
+     Home (2026-12-21): a black disc, the word Assistant, one line to type
+     in and a violet send. It is the SAME form as before - it posts
+     chatbotAskAction, resets through formRef and echoes the question
+     optimistically - so nothing behind it changed. It is shown whether
+     the chat is open or shut, which also removes the old two-step of
+     tapping to open and then typing. */
+  const capsule = (
+    <form
+      ref={formRef}
+      className="hm-cap"
+      action={async (formData: FormData) => {
+        const asked = String(formData.get("question") ?? "").trim();
+        if (!asked) return;
+        /* Emptied the moment it is sent - the question is in the chat
+           above by now, and retyping over it is nobody's intention. */
+        formRef.current?.reset();
+        echoQuestion(asked);
+        await chatbotAskAction(formData);
+      }}
+    >
+      <span className="hm-cap-badge">
+        <span className="hm-cap-disc" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M5 10c4-3 10-3 14 0" />
+            <path d="M5 15c4 3 10 3 14 0" />
+          </svg>
+        </span>
+        <span className="hm-cap-name">Assistant</span>
+      </span>
+      <textarea
+        name="question"
+        className="hm-cap-input"
+        rows={1}
+        required
+        defaultValue=""
+        aria-label={`Ask Ally about ${city}`}
+        placeholder={`Ask Ally anything about ${city}...`}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            e.currentTarget.form?.requestSubmit();
+          }
+        }}
+      />
+      <button type="submit" className="hm-cap-send" aria-label="Ask Ally">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+          strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12" />
+          <polyline points="13 6 19 12 13 18" />
+        </svg>
+      </button>
+    </form>
+  );
+
+  /* Shut and nothing in flight: the capsule alone. But the moment a
+     question is sent from the collapsed capsule, the panel must open AT
+     ONCE with the echoed question and the thinking dots - otherwise the
+     person stares at the collapsed bar for the whole 2-3 s round trip and
+     only then sees question and answer land together. */
+  if (!open && shown.length === 0) return capsule;
 
   return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div className="row" style={{ alignItems: "baseline" }}>
-        <strong className="h2" style={{ fontSize: 15 }}>Ask Ally about {city}</strong>
-        <form action={chatbotToggleAction} style={{ marginLeft: "auto" }}>
+    <>
+    <div className="hm-reply">
+      <div className="hm-reply-head">
+        <strong style={{ color: "var(--ink)" }}>Ally</strong>
+        <form action={chatbotToggleAction}>
           <input type="hidden" name="open" value="0" />
           <button
             type="submit"
-            aria-label="Close the chat"
-            title="Close - this ends the session"
-            style={{
-              border: "none", background: "none", cursor: "pointer", fontSize: 16,
-              color: "var(--ink-muted)", minWidth: 34, minHeight: 34,
-            }}
+            className="hm-reply-dismiss"
+            aria-label="Dismiss the chat"
+            title="Dismiss - this ends the session"
           >
-            ✕
+            Dismiss
           </button>
         </form>
       </div>
@@ -153,10 +240,12 @@ export function HomeChatbot({
       <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 320, overflowY: "auto" }}>
         {messages.length === 0 && (
           <span className="muted" style={{ fontSize: 13 }}>
-            Ask anything about {city} - areas, cafés, errands. Answers come from today&apos;s public data, with the source linked.
+            {/* PM 2026-12-20: the "Answers come from today's public data,
+                with the source linked" half is removed. */}
+            Ask anything about {city} - areas, cafés, errands.
           </span>
         )}
-        {messages.map((m) => (
+        {shown.map((m) => (
           <div
             key={m.id}
             className={m.role === "ally" ? "hover-host" : undefined}
@@ -168,7 +257,12 @@ export function HomeChatbot({
               borderRadius: 10,
               padding: "8px 10px",
               fontSize: 13.5,
-              lineHeight: 1.5,
+              /* 1.5 left a wrapped sentence looking double-spaced - the
+                 refusal "I am sorry. I can respond to questions /
+                 pertaining to Basar only." read as two paragraphs rather
+                 than one sentence that ran on (PM 2026-12-21). 1.35 is
+                 the leading the rest of the app's small text uses. */
+              lineHeight: 1.35,
               whiteSpace: "pre-wrap",
             }}
           >
@@ -187,36 +281,29 @@ export function HomeChatbot({
             {m.role === "ally" && <ChatbotVote messageId={m.id} vote={m.vote ?? null} />}
           </div>
         ))}
+        {thinking && (
+          <div
+            style={{
+              alignSelf: "flex-start", maxWidth: "88%",
+              background: "var(--bg, #f6f6f7)", border: "1px solid var(--border)",
+              borderRadius: 10, padding: "8px 10px", fontSize: 13.5, lineHeight: 1.5,
+            }}
+            role="status"
+            aria-live="polite"
+          >
+            {/* The same blinking dots the curation fetch uses, so a wait
+                looks the same wherever it happens. */}
+            <span className="muted">Ally is finding an answer</span>
+            <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+          </div>
+        )}
+        <div ref={endRef} />
       </div>
 
       {/* No Ask button: Enter sends, Shift+Enter makes a new line. The
           typing area is tall enough to read what you wrote. */}
-      {/* PM 2026-12-17: once a question is sent and answered, the textbox is
-          cleared - the question already lives in the chat above. */}
-      <form
-        action={chatbotAskAction}
-        onSubmit={() => setQuestion("")}
-        style={{ display: "flex", flexDirection: "column", gap: 8 }}
-      >
-        <textarea
-          name="question"
-          className="textarea"
-          rows={5}
-          required
-          value={question}
-          onChange={(e) => setQuestion(e.target.value)}
-          placeholder={`e.g. Which area of ${city} is best for a young professional?`}
-          style={{ resize: "vertical", minHeight: 110 }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              e.currentTarget.form?.requestSubmit();
-            }
-          }}
-        />
-        {/* PM 2026-12-16: the home-page chat is TEXT ONLY - no mic, no speak
-            option here (the mic stays on onboarding and /chats/new). */}
-      </form>
     </div>
+    {capsule}
+    </>
   );
 }

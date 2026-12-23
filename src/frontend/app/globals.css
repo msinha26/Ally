@@ -86,8 +86,18 @@
 
 html, body { padding: 0; margin: 0; }
 
+/* ONE PAIR FOR EVERY SCREEN (PM 2026-12-21: "ensure that the font style is
+   consistent across all the screens", answered: the Home look). Arimo for
+   everything that is read, Tinos for every heading. Declared here, named
+   everywhere else - a screen that wants to look different changes colour,
+   weight or size, never the family. */
+:root {
+  --font-body: "Arimo", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-head: "Tinos", Georgia, serif;
+}
+
 body {
-  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-body);
   color: var(--ink);
   background: var(--bg-to);
   -webkit-font-smoothing: antialiased;
@@ -236,7 +246,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .h1 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-family: var(--font-head);
   font-weight: 700;
   font-size: 32px;
   line-height: 1.15;
@@ -245,7 +255,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .h2 {
   margin: 0;
-  font-family: "Plus Jakarta Sans", "Inter", sans-serif;
+  font-family: var(--font-head);
   font-weight: 700;
   font-size: 17px;
   line-height: 1.3;
@@ -300,6 +310,14 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .danger:hover { background: var(--danger-bg); color: var(--danger-ink); }
 
+/* PM 2026-12-23: the pager is ONE control everywhere (housing card, profile
+   lists, bookmarks, questions). It wraps inside its container instead of
+   extending past the card edge when a list has many pages. */
+.pager {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;
@@ -347,6 +365,22 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   width: 100%;
 }
 .textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+
+/* Ally's sentence starters in the guided answer box (S4, "Tell me about
+   yourself"). The box is a transparent-text textarea over a backdrop that
+   paints these; the caret is the textarea's and the glyphs are the
+   backdrop's, so the two layers must advance character for character.
+   A bold <strong> did not - Inter's bold is wider than its regular - which
+   drifted the caret left of the words and, on any line long enough to wrap,
+   broke the two layers at different words and put every line after it out of
+   register. The weight therefore stays at the textarea's own 400 and the
+   glyph is thickened with a stroke, which takes no advance width at all. */
+.starter-ink {
+  font-weight: 400;
+  -webkit-text-stroke: 0.4px currentColor;
+  paint-order: stroke fill;
+  color: var(--ink);
+}
 
 .pill {
   display: inline-flex;
@@ -509,9 +543,12 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .working-overlay {
   position: fixed; inset: 0; z-index: 60;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(255, 255, 255, 0.45);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  /* A FAINT veil only: the screen must stay clearly visible while Ally
+     works - the original blur(6px) + 45% white made it illegible, then
+     blur(2px) + 25%; now a barely-there 1px / 12% so the background reads. */
+  background: rgba(255, 255, 255, 0.12);
+  -webkit-backdrop-filter: blur(1px);
+  backdrop-filter: blur(1px);
   pointer-events: none; /* the controls underneath stay usable */
 }
 .working-card {
@@ -727,4 +764,1186 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 /* Reduced motion keeps the appearance, drops the fade. */
 @media (prefers-reduced-motion: reduce) {
   .hover-reveal { transition: none; }
+}
+
+/* ===========================================================================
+   THE LANDING PAGE (app/page.tsx), 2026-12-21.
+
+   Every class here is prefixed .lp- and used by that one route. The
+   signed-in app's 97 component classes are untouched, so restyling the
+   front door cannot move a screen behind the login.
+
+   WHAT IS NOT HERE, and why. The reference design carried photographs
+   from a CDN, two named testimonials and a founder's quote. Remote
+   images are off at the framework level (next.config.ts: "No remote
+   images"), so the illustration stays the drawn ArrivalScene and the
+   product shots are CODED - the phone and the laptop below are CSS, not
+   pictures. The testimonials and the quote are not here at all: see the
+   note in app/page.tsx.
+   =========================================================================== */
+
+.lp {
+  --lp-ink: #171717;
+  --lp-ink-2: #6f6f6f;
+  --lp-ink-3: #999999;
+  --lp-hair: #eeeeee;
+  --lp-hair-strong: #dddddd;
+  --lp-signup: #faf9fc;
+  --lp-signup-border: #f3f1f5;
+  /* The landing page reads the shared pair now - DM Sans is gone. */
+  --lp-serif: var(--font-head);
+  --lp-sans: var(--font-body);
+  background: #ffffff;
+  color: var(--lp-ink);
+  font-family: var(--lp-sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.lp-container {
+  width: 100%;
+  max-width: 1366px;
+  margin: 0 auto;
+  padding: 0 37px;
+}
+
+/* --- header --- */
+.lp-header { height: 64px; display: flex; align-items: center; }
+.lp-header-inner { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.lp-login { font-size: 14px; color: #222; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+.lp-underline { position: relative; display: inline-block; }
+.lp-underline::after {
+  content: ""; position: absolute; left: 0; bottom: -2px; width: 100%; height: 1px;
+  background: currentColor; transform: scaleX(0); transform-origin: left center;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.lp-login:hover .lp-underline::after,
+.lp-login:focus-visible .lp-underline::after { transform: scaleX(1); }
+
+/* --- hero --- */
+.lp-hero { padding: 42px 0 84px; }
+.lp-hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 55px; align-items: start; }
+.lp-h1 {
+  margin: 0; font-family: var(--lp-serif); font-weight: 400;
+  font-size: 56px; line-height: 64px; letter-spacing: -2.5px; color: var(--lp-ink);
+}
+.lp-lead { margin: 16px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); max-width: 480px; }
+
+.lp-checklist {
+  margin: 28px 0 0; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 25px; row-gap: 12px;
+}
+.lp-checklist li {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 18px; line-height: 27px; letter-spacing: -0.2px; color: var(--lp-ink-2);
+}
+.lp-check { width: 18px; height: 18px; flex-shrink: 0; color: var(--lp-hair-strong); }
+
+.lp-illus {
+  margin-top: 36px; width: 100%; border-radius: 22px; overflow: hidden;
+  background: var(--lantern-soft);
+}
+.lp-caption { margin: 10px 0 0; font-size: 16px; line-height: 23px; color: var(--lp-ink-3); }
+
+.lp-safety {
+  margin-top: 15px; background: #fff; border: 1px solid var(--lp-hair);
+  border-radius: 22px; padding: 28px;
+}
+.lp-safety h2 { margin: 0; font-family: var(--lp-sans); font-size: 18px; line-height: 27px; font-weight: 500; }
+.lp-safety p { margin: 8px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); }
+
+/* --- the sign-up card --- */
+.lp-signup {
+  background: var(--lp-signup); border: 1px solid var(--lp-signup-border);
+  border-radius: 28px; padding: 38px 37px 34px; width: 100%;
+}
+.lp-signup-title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 500; letter-spacing: -0.6px; }
+.lp-signup-sub { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--lp-ink-3); }
+.lp-divider { margin: 17px 0; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #aaa; }
+.lp-divider::before, .lp-divider::after { content: ""; flex: 1; height: 1px; background: var(--lp-hair); }
+
+.lp-field { display: flex; flex-direction: column; font-size: 14px; color: #555; }
+.lp-field + .lp-field { margin-top: 13px; }
+.lp-field > span { margin-bottom: 10px; }
+.lp-input {
+  width: 100%; height: 42px; padding: 0 14px; background: #fff;
+  border: 1px solid var(--lp-hair); border-radius: 12px;
+  font-family: inherit; font-size: 15px; letter-spacing: -0.15px; color: #555; outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.lp-input::placeholder { color: var(--lp-ink-3); }
+.lp-input:hover { border-color: var(--lp-hair-strong); }
+.lp-input:focus { border-color: var(--lp-hair-strong); box-shadow: 0 0 0 2px rgba(23, 23, 23, 0.08); }
+
+.lp-btn-ghost {
+  margin-top: 20px; width: 100%; min-height: 44px; background: #fff;
+  border: 1px solid var(--lp-hair); border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  font-family: inherit; font-size: 15px; letter-spacing: -0.15px; color: var(--lp-ink);
+  cursor: pointer; transition: border-color 150ms ease;
+}
+.lp-btn-ghost:hover { border-color: var(--lp-hair-strong); }
+
+.lp-btn {
+  margin-top: 22px; width: 100%; min-height: 48px; background: #050505; color: #fff;
+  border: none; border-radius: 13px; padding: 0 20px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-family: inherit; font-size: 15px; letter-spacing: -0.15px; cursor: pointer;
+  transition: background-color 160ms ease, transform 100ms ease;
+}
+.lp-btn:hover { background: #1d1d1d; }
+.lp-btn:active { transform: scale(0.99); }
+.lp-arrow { width: 18px; height: 18px; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
+.lp-btn:hover .lp-arrow { transform: translateX(4px); }
+
+.lp-confirm { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--lp-ink-3); }
+.lp-account { margin-top: 7px; text-align: center; }
+.lp-account a { font-size: 14px; color: var(--lp-ink); border-bottom: 1px solid rgba(23, 23, 23, 0.35); }
+
+/* --- editorial sections --- */
+.lp-section { padding-top: 120px; }
+.lp-split { display: grid; grid-template-columns: 32% 66%; gap: 2%; align-items: start; }
+.lp-split-belief { grid-template-columns: 30% 68%; }
+.lp-h2 {
+  margin: 0; font-family: var(--lp-serif); font-weight: 400;
+  font-size: 50px; line-height: 55px; letter-spacing: -2.5px;
+}
+.lp-section-lead { margin: 20px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); }
+
+.lp-mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.lp-col { display: flex; flex-direction: column; gap: 16px; }
+.lp-col-72 { margin-top: 72px; }
+.lp-col-100 { margin-top: 100px; }
+
+.lp-card {
+  background: #fff; border: 1px solid var(--lp-hair); border-radius: 22px;
+  padding: 22px; display: flex; flex-direction: column;
+}
+.lp-badge {
+  display: inline-flex; align-items: center; align-self: flex-start;
+  padding: 4px 12px; border-radius: 30px; border: 1px solid var(--lp-hair-strong);
+  font-size: 13px; line-height: 18px; letter-spacing: -0.15px;
+}
+.lp-badge-yellow { background: #fdebf1; color: #a94356; border-color: rgba(169, 67, 86, 0.14); }
+.lp-badge-lilac { background: #f3edf9; color: #6d3fa8; border-color: rgba(109, 63, 168, 0.14); }
+.lp-badge-green { background: #eaf5ee; color: #2f7d4f; border-color: rgba(47, 125, 79, 0.14); }
+.lp-badge-blue { background: #e8f0fc; color: #285e9e; border-color: rgba(40, 94, 158, 0.14); }
+
+.lp-card-title {
+  margin: 16px 0 0; font-family: var(--lp-serif); font-weight: 400;
+  font-size: 28px; line-height: 32px; letter-spacing: -0.8px;
+}
+.lp-card-copy { margin: 12px 0 0; font-size: 16px; line-height: 23px; letter-spacing: -0.15px; color: var(--lp-ink-2); }
+.lp-card-media {
+  margin-top: 24px; width: 100%; aspect-ratio: 1 / 1; border-radius: 16px;
+  overflow: hidden; background: #f1f3f5; position: relative;
+}
+
+.lp-belief { min-height: 220px; }
+.lp-belief-copy { margin: 16px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); }
+.lp-pill-new { background: #eef0f1; border-radius: 20px; padding: 3px 10px; font-size: 12px; line-height: 16px; }
+.lp-belief-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+.lp-appline { text-align: center; padding: 70px 0 90px; font-size: 18px; line-height: 27px; color: var(--lp-ink-3); }
+.lp-closing-section { padding: 85px 0 120px; }
+.lp-closing {
+  margin: 0; max-width: 880px; font-family: var(--lp-serif); font-weight: 400;
+  font-size: 50px; line-height: 55px; letter-spacing: -2.5px;
+}
+
+.lp-final { padding: 120px 0; }
+.lp-final-grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 70px; align-items: center; }
+
+.lp-footer { padding: 60px 0 30px; }
+.lp-wordmark-big {
+  margin: 0; font-family: var(--lp-sans); font-weight: 700;
+  font-size: 156px; line-height: 156px; letter-spacing: -4px; color: var(--lp-ink);
+}
+.lp-footer-line { margin: 130px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-3); }
+
+/* --- the coded product shots (no photographs) --- */
+.lp-stage { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
+.lp-stage-phone { background: radial-gradient(circle at 35% 25%, #2a2f36 0%, #15181d 100%); padding: 20px; }
+.lp-phone {
+  width: 52%; aspect-ratio: 390 / 844; background: #0d0f12; border-radius: 14%; padding: 7px;
+  box-shadow: 0 22px 44px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  transform: rotate(22deg); display: flex; flex-direction: column;
+}
+.lp-phone-screen {
+  width: 100%; height: 100%; background: #10192b; border-radius: 11%; overflow: hidden;
+  display: flex; flex-direction: column; justify-content: space-between;
+  padding: 12px 11px 10px; color: #fff;
+}
+.lp-phone-status { display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: rgba(255,255,255,.72); padding: 0 4px; }
+.lp-phone-notch { width: 34%; height: 7px; background: #080c14; border-radius: 99px; }
+.lp-phone-greet { margin: 10px 0 6px; font-family: var(--lp-serif); font-size: 16px; line-height: 1.15; }
+.lp-phone-sub { font-size: 9px; color: rgba(255,255,255,.65); margin: 0 0 10px; }
+.lp-phone-list { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.lp-phone-row { background: rgba(255,255,255,.06); border-radius: 8px; padding: 6px 7px; display: flex; justify-content: space-between; align-items: center; }
+.lp-phone-name { font-size: 9.5px; font-weight: 500; }
+.lp-phone-meta { font-size: 8px; color: rgba(255,255,255,.62); }
+.lp-phone-pill { font-size: 7.5px; padding: 2px 5px; border-radius: 99px; background: rgba(234,245,238,.16); color: #a8e0bc; }
+.lp-phone-bar { margin-top: 9px; height: 24px; background: #0a101d; border-radius: 99px; display: flex; align-items: center; justify-content: space-around; padding: 0 8px; }
+.lp-dot { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.35); }
+.lp-dot-on { background: #fff; }
+
+.lp-stage-laptop { background: linear-gradient(180deg, #f6efe6 0%, #ede3d6 100%); flex-direction: column; padding: 22px 18px; }
+.lp-lid {
+  width: 88%; aspect-ratio: 16 / 10; background: #d8d9dc; border-radius: 12px 12px 4px 4px;
+  padding: 7px 7px 6px; box-shadow: 0 12px 26px rgba(23,23,23,.12), inset 0 0 0 1px rgba(255,255,255,.7);
+  display: flex; flex-direction: column;
+}
+.lp-lid-screen { width: 100%; height: 100%; background: #fff; border-radius: 6px; overflow: hidden; display: grid; grid-template-columns: 34% 66%; border: 1px solid #e7e7e7; }
+.lp-side { background: #faf9fc; border-right: 1px solid #eee; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.lp-side-title { font-size: 8.5px; font-weight: 700; letter-spacing: -0.3px; }
+.lp-side-item { padding: 5px 6px; border-radius: 6px; font-size: 7.5px; color: var(--lp-ink-2); }
+.lp-side-item-on { background: #fff; color: var(--lp-ink); border: 1px solid #eee; font-weight: 500; }
+.lp-lid-main { padding: 9px 10px; display: flex; flex-direction: column; justify-content: space-between; }
+.lp-msgs { display: flex; flex-direction: column; gap: 6px; }
+.lp-bubble { font-size: 8px; line-height: 1.35; padding: 6px 8px; border-radius: 9px; max-width: 88%; }
+.lp-bubble-ally { background: #f4f3f6; align-self: flex-start; }
+.lp-bubble-user { background: #171717; color: #fff; align-self: flex-end; }
+.lp-inputbar { height: 18px; border: 1px solid #eee; border-radius: 99px; padding: 0 8px; display: flex; align-items: center; font-size: 7.5px; color: #999; }
+.lp-base { width: 96%; height: 10px; background: linear-gradient(180deg, #e2e3e6 0%, #c8c9cd 100%); border-radius: 0 0 10px 10px; box-shadow: 0 8px 18px rgba(23,23,23,.14); position: relative; }
+.lp-base::before { content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 18%; height: 3px; background: #b6b8bc; border-radius: 0 0 4px 4px; }
+
+/* Initials, never a face: avatars are initials everywhere in Ally. */
+.lp-stage-people { background: #f1f3f5; gap: 10px; flex-wrap: wrap; padding: 24px; }
+.lp-initial {
+  width: 56px; height: 56px; border-radius: 50%; display: inline-flex;
+  align-items: center; justify-content: center; font-weight: 700; font-size: 18px;
+  background: #fff; border: 1px solid var(--lp-hair-strong); color: var(--lp-ink-2);
+}
+.lp-stage-belong { background: #f7f2ea; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 26px; }
+
+@media (max-width: 900px) {
+  .lp-container { padding: 0 20px; }
+  .lp-hero { padding: 32px 0 70px; }
+  .lp-hero-grid { grid-template-columns: 1fr; gap: 36px; }
+  .lp-h1 { font-size: 44px; line-height: 50px; letter-spacing: -1.8px; }
+  .lp-section { padding-top: 70px; }
+  .lp-split, .lp-split-belief { grid-template-columns: 1fr; gap: 32px; }
+  .lp-h2 { font-size: 38px; line-height: 43px; letter-spacing: -1.5px; }
+  .lp-col-72, .lp-col-100 { margin-top: 0; }
+  .lp-closing-section { padding: 70px 0; }
+  .lp-closing { font-size: 36px; line-height: 42px; letter-spacing: -1.4px; }
+  .lp-final { padding: 70px 0; }
+  .lp-final-grid { grid-template-columns: 1fr; gap: 40px; }
+  .lp-wordmark-big { font-size: clamp(48px, 10vw, 120px); line-height: 1; letter-spacing: -0.06em; }
+  .lp-footer-line { margin-top: 64px; }
+}
+
+@media (max-width: 520px) {
+  .lp-checklist { grid-template-columns: 1fr; }
+  .lp-mosaic { grid-template-columns: 1fr; }
+  .lp-card-title { font-size: 24px; line-height: 28px; }
+  .lp-signup { padding: 28px 22px 26px; }
+}
+
+/* --- the photographs (PM 2026-12-21: "ADD THE IMAGES THE WAY THEY ARE
+       ADDED ON THE LANDING SCREEN").
+
+   SERVED FROM public/landing/, not from the CDN the reference pointed
+   at. Same files, same placements - but hot-linking somebody else's
+   host puts every visitor's first impression behind a server Ally does
+   not control, and spends their bandwidth. These are the app's own
+   copies. next.config.ts's `remotePatterns: []` is untouched: it
+   governs next/image, and nothing here is remote any more. */
+
+.lp-illus-img { width: 100%; height: 290px; object-fit: cover; display: block; }
+
+.lp-band-outer { padding: 0 16px; }
+.lp-band {
+  width: 100%; height: 760px; border-radius: 32px; overflow: hidden;
+  background: #d8d8d6; position: relative;
+}
+.lp-band > img { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; }
+
+.lp-band-quote { background: #343b35; }
+.lp-band-quote::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(90deg, rgba(25,29,26,.72) 0%, rgba(25,29,26,.42) 52%, rgba(25,29,26,.08) 100%);
+}
+.lp-band-copy { position: absolute; left: 15%; top: 40%; max-width: 560px; z-index: 2; color: #fff; }
+.lp-band-copy p {
+  margin: 0; font-family: var(--lp-serif); font-weight: 400;
+  font-size: 50px; line-height: 55px; letter-spacing: -2.5px; color: #fff;
+}
+
+.lp-final-illus { width: 100%; height: 640px; border-radius: 22px; overflow: hidden; background: var(--lantern-soft); }
+.lp-final-illus > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+.lp-card-media > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+@media (max-width: 900px) {
+  .lp-band { height: 500px; border-radius: 20px; }
+  .lp-band-copy { left: 28px; right: 28px; top: 50%; transform: translateY(-50%); max-width: 520px; }
+  .lp-band-copy p { font-size: 32px; line-height: 38px; letter-spacing: -1.2px; }
+  .lp-final-illus { height: 420px; }
+  .lp-illus-img { height: 220px; }
+}
+
+/* ===========================================================================
+   HOME (app/(app)/home), restyled 2026-12-21 to the PM's reference.
+
+   Scoped .hm- for the same reason the landing page is scoped .lp-: a
+   restyle of one screen must not move the other nineteen. NOTHING in
+   lib/store.ts changed for it - every control on this screen posts the
+   same server action it posted before.
+   =========================================================================== */
+
+.hm { font-family: var(--font-body); }
+.hm .h1, .hm .h2, .hm-serif {
+  font-family: var(--font-head);
+  font-weight: 400;
+  letter-spacing: -0.5px;
+}
+.hm .h1 { font-size: 40px; line-height: 1.08; letter-spacing: -1.5px; }
+
+/* The greeting on the left, the WHERE controls on the right (PM
+   2026-12-21: "the curation drop down and where am I now, that will be
+   moved slightly towards the right side"). They used to sit under the
+   "Curated for you" heading, halfway down the column. */
+.hm-topbar {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: 24px; flex-wrap: wrap;
+  padding-bottom: 20px; margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.hm-where { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.hm-where > span { flex: 0 1 auto; }
+
+/* CURATED FOR YOU SCROLLS SIDEWAYS (PM 2026-12-21). Each card keeps its
+   own like, dislike and bookmark - they are PickCard's own controls and
+   are untouched. */
+.hm-rail {
+  display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;
+  padding: 2px 2px 10px; margin: 0 -2px;
+  scroll-snap-type: x proximity; scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+.hm-rail > * { flex: 0 0 clamp(240px, 78vw, 300px); scroll-snap-align: start; }
+.hm-rail::-webkit-scrollbar { height: 8px; }
+.hm-rail::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 99px; }
+
+.hm-seeall {
+  margin-left: auto; background: none; border: none; padding: 0;
+  font: inherit; font-size: 13px; color: var(--ink-muted); cursor: pointer;
+}
+.hm-seeall:hover { color: var(--ink); }
+
+/* The settle-in card shows the MILESTONE ONLY (PM 2026-12-21: "There
+   will be no text given, only the milestone will be there"). */
+.hm-plan-bar { width: 100%; height: 5px; background: var(--border); border-radius: 999px; overflow: hidden; }
+.hm-plan-bar > span { display: block; height: 100%; background: var(--ink); border-radius: 999px; }
+
+/* Ask locals is a BUTTON, and the housing sites are plainly lesser
+   (PM 2026-12-21). A local knows whether the lane floods; a portal does
+   not - the hierarchy now says so. */
+.hm-ask-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 10px 18px; border: none; border-radius: 12px;
+  background: #000; color: #fff; font: inherit; font-size: 14px;
+  text-decoration: none; cursor: pointer; transition: opacity 150ms ease;
+}
+.hm-ask-btn:hover { opacity: 0.88; }
+.hm-sites { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.hm-sites a { color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; }
+.hm-sites a:hover { color: var(--ink); }
+
+/* The assistant docks at the FOOT of the screen (PM 2026-12-21: "the
+   chatbot that we have worked on, it will be like towards the bottom of
+   the screen"). Fixed, so it is reachable from anywhere on a long page;
+   the page carries matching bottom padding so nothing hides under it. */
+.hm { padding-bottom: 96px; }
+.hm-dock {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: 18px; width: min(620px, calc(100% - 32px)); z-index: 40;
+}
+/* PM 2026-12-21: "the chatbot assistant should be positioned at the bottom
+   center of the home screen in floating manner." It used to swing to the
+   right edge on a wide screen; it is centred at every width now. */
+@media (min-width: 900px) {
+  .hm-dock { width: min(680px, 60vw); }
+}
+
+@media (max-width: 760px) {
+  .hm .h1 { font-size: 30px; }
+  .hm-topbar { align-items: flex-start; }
+  .hm-where { margin-left: 0; }
+}
+
+/* --- the assistant capsule (PM 2026-12-21, with the screenshot) ---
+   The docked bar at the foot of Home: a black disc, the word Assistant,
+   one line to type in, and a violet send. The reply sits in a card above
+   it with a Dismiss. Presentation only - the form still posts
+   chatbotAskAction and the close still posts chatbotToggleAction. */
+.hm-cap {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 58px; padding: 0 10px 0 16px;
+  background: #fff; border: 1px solid var(--border); border-radius: 40px;
+  box-shadow: 0 3px 8px rgba(164, 157, 129, .10), 0 8px 24px rgba(164, 157, 129, .08);
+  transition: border-color 200ms ease;
+}
+.hm-cap:focus-within { border-color: var(--ink); }
+.hm-cap-badge { display: inline-flex; align-items: center; gap: 9px; flex-shrink: 0; }
+.hm-cap-disc {
+  width: 28px; height: 28px; border-radius: 50%; background: #111;
+  display: grid; place-items: center; color: #fff;
+}
+.hm-cap-name { font-family: var(--font-head); font-size: 14px; }
+.hm-cap-input {
+  flex: 1; min-width: 0; border: none; background: transparent;
+  font: inherit; font-size: 14px; color: var(--ink); outline: none;
+  resize: none; padding: 18px 0; line-height: 1.45; max-height: 96px;
+}
+.hm-cap-input::placeholder { color: #999; }
+.hm-cap-send {
+  width: 36px; height: 36px; border-radius: 50%; border: none;
+  background: #7451ff; color: #fff; display: grid; place-items: center;
+  cursor: pointer; flex-shrink: 0; transition: transform 160ms ease;
+}
+.hm-cap-send:hover { transform: translateX(2px); }
+
+.hm-reply {
+  margin-bottom: 12px; background: #fff; border: 1px solid var(--border);
+  border-radius: 14px; padding: 16px 20px;
+  box-shadow: 0 3px 8px rgba(164, 157, 129, .10), 0 8px 24px rgba(164, 157, 129, .08);
+  max-height: 46vh; overflow-y: auto;
+}
+.hm-reply-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; margin-bottom: 8px; font-size: 13px; color: var(--ink-muted);
+}
+.hm-reply-dismiss {
+  background: none; border: none; padding: 0; font: inherit; font-size: 13px;
+  color: var(--ink-muted); cursor: pointer;
+}
+.hm-reply-dismiss:hover { color: var(--ink); }
+
+/* The right-hand column, as the screenshot has it: the plan on the grey
+   panel, housing and the last question on white cards. */
+.hm-panel { background: #f2f1ef; border: none; border-radius: 18px; padding: 22px 24px; }
+.hm-panel .h2, .hm-card-title {
+  font-family: var(--font-head); font-weight: 400;
+  font-size: 22px; letter-spacing: -0.5px;
+}
+.hm-violet {
+  color: #7451ff; font-weight: 700; font-size: 13px;
+  display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+}
+.hm-violet:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ===========================================================================
+   THE SETTLE-IN PLAN (app/(app)/plan), restyled 2026-12-21 to the PM's
+   reference. Scoped .pl- like .lp- and .hm-, so the other screens are
+   untouched. Plus Jakarta Sans is already loaded by the layout, which is
+   the family the reference uses - no new font.
+
+   Nothing in lib/store.ts changed for it: every toggle, rename, date,
+   remove and add posts the same server action it posted before.
+   =========================================================================== */
+
+.pl {
+  --pl-ink: #1f211e;
+  --pl-ink-2: #7b7d78;
+  --pl-muted: #8a8c86;
+  --pl-section: #8b8d87;
+  --pl-card: #faf9f8;
+  --pl-line: #e8e8e4;
+  --pl-rail: #faf9f7;
+  --pl-track: #ece9e5;
+  --pl-fill: #262724;
+  --pl-date: #f0f0ed;
+  color: var(--pl-ink);
+}
+
+/* --- the header: centred, with the count, the filter and the bar --- */
+.pl-head { text-align: center; margin-bottom: 40px; }
+.pl-title { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.55px; margin: 0; }
+.pl-meta { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.pl-count { font-size: 11px; line-height: 14px; color: var(--pl-muted); }
+
+.pl-pills {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: var(--pl-rail); padding: 2px; border-radius: 999px; border: 1px solid var(--pl-line);
+}
+.pl-pill {
+  border: none; background: transparent; font: inherit;
+  font-size: 10.5px; line-height: 14px; font-weight: 500; color: var(--pl-muted);
+  padding: 4px 10px; border-radius: 999px; cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.pl-pill.is-active { background: #fff; color: var(--pl-ink); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+
+/* My Queries category tabs (PM 2026-12-22, the reference): a full-width row
+   with a hairline divider under it, generous spacing between labels; the
+   selected tab is a light-gray pill with dark semibold text, unselected tabs
+   are plain gray text with no fill, and no counts sit on the tabs. */
+.qtabs {
+  display: flex; align-items: center; gap: 26px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--border); padding-bottom: 10px;
+}
+.qtab {
+  border: none; background: transparent; font: inherit; cursor: pointer;
+  font-size: 13px; line-height: 20px; font-weight: 500; color: var(--ink-muted);
+  padding: 6px 14px; border-radius: 999px; white-space: nowrap;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.qtab.is-active { background: var(--neutral-bg); color: var(--ink); font-weight: 600; }
+
+/* PM 2026-12-23: ONE horizontal line, one flexible sub-segment per category -
+   never a fixed column count that wraps into several lines. */
+.pl-bar { margin: 18px auto 0; max-width: 594px; display: flex; gap: 5px; }
+.pl-seg {
+  flex: 1 1 0; height: 6px; padding: 0; border: none; cursor: pointer;
+  background: var(--pl-track); border-radius: 3px; overflow: hidden;
+}
+.pl-seg > span {
+  display: block; height: 100%; width: 0; background: var(--pl-fill); border-radius: 2px;
+  transition: width 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --- sections --- */
+.pl-sections { display: flex; flex-direction: column; gap: 42px; }
+.pl-section-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.pl-section-label {
+  font-size: 11px; line-height: 14px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.55px; color: var(--pl-section); margin: 0;
+}
+.pl-add {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 13px; border-radius: 999px; border: 1px solid var(--pl-line);
+  background: #fff; font: inherit; font-size: 10.5px; line-height: 14px; font-weight: 500;
+  color: var(--pl-ink); cursor: pointer; min-height: 0;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.pl-add:hover { border-color: var(--pl-muted); background: var(--pl-rail); }
+.pl-stack { display: flex; flex-direction: column; gap: 12px; }
+.pl-helper { font-size: 12px; color: var(--pl-muted); margin: 0; }
+
+/* --- a card. THE SAME SURFACE AS THE GETTING-AROUND CARD (PM 2026-12-21:
+       "Include colors the way it is in getting around card, in the to do
+       item card") - one warm off-white, one hairline, one soft shadow,
+       whether the card is something to do or something to read. --- */
+.pl-card {
+  background: var(--pl-card); border: 1px solid var(--pl-line); border-radius: 15px;
+  box-shadow: 0 2px 5px rgba(240, 234, 228, .35);
+  transition: box-shadow 180ms ease, border-color 180ms ease;
+}
+.pl-card:hover { box-shadow: 0 4px 12px rgba(235, 228, 220, .55); }
+.pl-task { padding: 15px 16px 14px 32px; position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pl-guide { padding: 16px 18px; }
+.pl-guide-title { font-size: 13.5px; font-weight: 600; margin: 0 0 8px; }
+.pl-guide-copy { font-size: 12px; line-height: 18px; color: var(--pl-ink-2); }
+
+.pl-grip { position: absolute; left: 10px; top: 17px; width: 12px; color: var(--pl-ink-2); opacity: .65; cursor: grab; }
+.pl-task:hover .pl-grip { color: var(--pl-ink); opacity: 1; }
+.pl-task-title { font-size: 13.5px; line-height: 19px; font-weight: 500; }
+.pl-task.is-done .pl-task-title { text-decoration: line-through; color: var(--pl-muted); }
+.pl-task-note { margin-top: 6px; font-size: 12px; line-height: 18px; color: #81837d; }
+.pl-task-date { margin-top: 7px; font-size: 10.5px; line-height: 14px; color: var(--pl-muted); }
+
+.pl-controls { display: flex; align-items: flex-start; gap: 10px; flex-shrink: 0; }
+.pl-toggle-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pl-toggle {
+  width: 38px; height: 22px; border-radius: 999px; border: 1px solid var(--pl-line);
+  background: var(--pl-rail); padding: 2px; cursor: pointer; display: block;
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+.pl-toggle[aria-pressed="true"] { background: var(--pl-fill); border-color: var(--pl-fill); }
+.pl-knob {
+  width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid #eee9e2;
+  display: flex; align-items: center; justify-content: center; color: var(--pl-muted);
+  transition: transform 200ms cubic-bezier(.4,0,.2,1), color 200ms ease;
+}
+.pl-toggle[aria-pressed="true"] .pl-knob { transform: translateX(16px); color: var(--pl-fill); border-color: transparent; }
+.pl-toggle-label { font-size: 10.5px; line-height: 14px; color: var(--pl-muted); }
+.pl-dismiss {
+  width: 24px; height: 24px; border: none; background: transparent; color: var(--pl-muted);
+  border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  transition: color 150ms ease, background-color 150ms ease; font: inherit;
+}
+.pl-dismiss:hover { color: var(--pl-ink); background: rgba(0,0,0,.04); }
+
+/* --- the inline editor --- */
+.pl-edit-wrap { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid #262824; border-radius: 10px; padding: 6px 10px; }
+.pl-edit { border: none; background: transparent; font: inherit; font-size: 13.5px; color: #252723; outline: none; width: 100%; }
+.pl-date {
+  background: var(--pl-date); border: 1px solid var(--pl-muted); border-radius: 6px;
+  font: inherit; font-size: 11px; padding: 5px 8px; color: var(--pl-ink);
+}
+.pl-save {
+  border-radius: 8px; border: 1px solid var(--pl-line); background: #fff;
+  font: inherit; font-size: 11px; padding: 5px 12px; color: #222; cursor: pointer; min-height: 0;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.pl-save:hover { border-color: var(--pl-muted); background: var(--pl-rail); }
+
+/* The filter hides what it is not showing, in CSS, so no row is unmounted
+   and nothing in flight is lost. */
+.pl[data-filter="todo"] .pl-item[data-done="true"],
+.pl[data-filter="done"] .pl-item[data-done="false"] { display: none; }
+
+/* ===========================================================================
+   FIND COMPANY (app/(app)/chats/new), restyled 2026-12-21 to the PM's
+   reference. Scoped .fc- like the others. Plus Jakarta Sans is already
+   loaded, which is the family the reference uses.
+
+   A RESTYLE ONLY: the form is the same server action, the same field
+   names (question, gender, tag, prefAreaId), the same two-layer vetting
+   behind it. Only the surfaces changed.
+   =========================================================================== */
+
+.fc {
+  --fc-ink: #111;
+  --fc-body: #303030;
+  --fc-chip: #373737;
+  --fc-2: #666;
+  --fc-card: #e7e7e7;
+  --fc-field: #e5e5e5;
+  --fc-rest: #858585;
+  color: var(--fc-ink);
+}
+
+.fc-back {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; line-height: 16px; font-weight: 500;
+  color: var(--fc-ink); text-decoration: none; margin-bottom: 20px;
+}
+.fc-title { font-size: 38px; line-height: 44px; font-weight: 500; letter-spacing: -0.9px; margin: 0; }
+.fc-lead { margin: 12px 0 0; font-size: 15px; line-height: 21px; color: var(--fc-2); max-width: 620px; }
+
+.fc-card {
+  background: #fff; border: 1px solid var(--fc-card); border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.03); padding: 24px;
+  display: flex; flex-direction: column; gap: 0;
+}
+.fc-group { margin-bottom: 20px; display: flex; flex-direction: column; }
+.fc-group:last-of-type { margin-bottom: 0; }
+.fc-label {
+  display: block; font-size: 12px; line-height: 16px; font-weight: 500;
+  color: var(--fc-body); margin-bottom: 12px;
+}
+.fc-label-opt { font-weight: 400; color: var(--fc-2); }
+
+.fc-textarea {
+  width: 100%; min-height: 100px; padding: 14px 16px;
+  background: #fff; border: 1px solid var(--fc-field); border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.02);
+  font: inherit; font-size: 13px; line-height: 20px; color: var(--fc-ink);
+  resize: vertical; transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.fc-textarea:focus { outline: none; border-color: var(--fc-ink); }
+
+/* The mic reads as a full-width bar under the box, as the reference has
+   it - the transcript still lands in the box above and is editable. */
+.fc-mic .btn2 {
+  margin-top: 12px; width: 100%; min-height: 40px;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #fff; border: 1px solid var(--fc-field); border-radius: 8px;
+  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--fc-ink);
+}
+
+.fc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.fc-chip {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 30px; padding: 0 12px;
+  background: #fff; border: 1px solid var(--fc-field); border-radius: 9999px;
+  font: inherit; font-size: 12px; line-height: 16px; font-weight: 500;
+  color: var(--fc-chip); cursor: pointer; user-select: none;
+  transition: border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.fc-chip:hover { border-color: var(--fc-chip); }
+.fc-chip[aria-pressed="true"] {
+  border-color: var(--fc-ink); color: var(--fc-ink); font-weight: 600;
+  box-shadow: inset 0 0 0 0.5px var(--fc-ink);
+}
+
+.fc-select-wrap { position: relative; display: block; max-width: 420px; }
+.fc-select {
+  width: 100%; min-height: 42px; padding: 0 36px 0 14px;
+  background: #fff; border: 1px solid var(--fc-field); border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0,0,0,.02);
+  font: inherit; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--fc-ink);
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+}
+.fc-select:focus { outline: none; border-color: var(--fc-ink); }
+.fc-chevron { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--fc-2); }
+
+.fc-hint { font-size: 11px; line-height: 15px; color: var(--fc-2); margin: 0 0 12px; }
+.fc-ask {
+  width: 100%; min-height: 38px; background: var(--fc-rest); color: #fff;
+  border: none; border-radius: 10px; font: inherit; font-size: 12px; font-weight: 500;
+  cursor: pointer; transition: background-color 150ms ease;
+}
+.fc-ask:hover:not(:disabled) { background: #6e6e6e; }
+.fc-ask:disabled { opacity: .55; cursor: not-allowed; }
+
+/* ===========================================================================
+   S15 - Settings, the .st- scope (PM 2026-12-21).
+
+   Two reference mockups - 18323786436708352 (how others see you, KYC, how
+   Ally reaches you) and 18324184450990080 (check-ins, helper, delete) -
+   asked for ONE look from the summary card down to the delete button. The
+   tokens below are read off those two files: Inter, 16px cards on a hairline
+   #e5e7eb, 14/12/11.5px type, a 20px square tick, 44px full-width outline
+   buttons, and the pink danger card at the foot.
+
+   Scoped under .st so nothing here can reach the other nineteen screens,
+   the same discipline as .lp-, .hm-, .pl- and .fc-. EVERY control keeps its
+   name, value and server action: this block is paint only.
+   =========================================================================== */
+.st {
+  --st-card: #ffffff;
+  --st-ink: #111827;
+  --st-ink-2: #4b5563;
+  --st-muted: #6b7280;
+  --st-border: #e5e7eb;
+  --st-border-input: #d1d5db;
+  --st-hairline: #f3f4f6;
+  --st-amber-bg: #f8e3b5;
+  --st-amber-ink: #7c612b;
+  --st-green-bg: #d5eedb;
+  --st-green-ink: #276d41;
+  --st-danger-bg: #fff5f4;
+  --st-danger-border: #fcdcd9;
+  --st-danger-line: #f4c7c3;
+  --st-danger-btn: #fbcfc9;
+  --st-danger-ink: #b84740;
+
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-family: var(--font-body);
+  color: var(--st-ink);
+}
+
+.st-card {
+  background: var(--st-card);
+  border: 1px solid var(--st-border);
+  border-radius: 16px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.st-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.st-title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--st-ink);
+  margin: 0;
+}
+
+.st-sub,
+.st-meta {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--st-muted);
+}
+
+.st-sub { margin-top: 2px; }
+
+.st-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* Pills - one colour per state across the whole screen. */
+.st-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.st-pill-amber { background: var(--st-amber-bg); color: var(--st-amber-ink); }
+.st-pill-green { background: var(--st-green-bg); color: var(--st-green-ink); }
+.st-pill-plain {
+  background: #ffffff;
+  border: 1px solid var(--st-border);
+  color: var(--st-muted);
+  font-weight: 500;
+}
+
+/* The form body of a card. */
+.st-form {
+  margin-top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.st-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Tick rows: label left, 20px square right. */
+.st-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--st-ink);
+}
+
+.st-row-left { justify-content: flex-start; }
+.st-row-top { align-items: flex-start; }
+
+.st-row:has(.st-check:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.st-row-muted {
+  color: var(--st-muted);
+  margin-left: 4px;
+  font-size: 12px;
+}
+
+/* A NATIVE checkbox, painted. Keeping the real input - rather than a
+   div with role=checkbox as the mockups use - is what lets every form
+   here post exactly the fields it posted before. */
+.st-check {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  margin: 0;
+  border-radius: 5px;
+  border: 1.5px solid var(--st-ink);
+  background: #ffffff;
+  cursor: inherit;
+  position: relative;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.st-check:checked {
+  background: var(--st-ink);
+  border-color: var(--st-ink);
+}
+
+.st-check:checked::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 2px;
+  width: 5px;
+  height: 10px;
+  border: solid #ffffff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.st-check:disabled {
+  border-color: var(--st-border-input);
+  background: #fafafa;
+  cursor: not-allowed;
+}
+
+.st-check:focus-visible {
+  outline: 2px solid var(--st-ink);
+  outline-offset: 2px;
+}
+
+.st-check-sm { width: 18px; height: 18px; }
+.st-check-sm:checked::after { left: 5px; top: 2px; width: 5px; height: 9px; }
+
+/* Fields */
+.st-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-label {
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--st-ink);
+}
+
+.st-help {
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--st-muted);
+  font-weight: 400;
+}
+
+.st-shell {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.st-input,
+.st-select {
+  width: 100%;
+  height: 44px;
+  padding: 0 40px 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--st-border-input);
+  background: #ffffff;
+  color: var(--st-ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color 150ms ease;
+}
+
+.st-input:focus,
+.st-select:focus {
+  outline: none;
+  border-color: var(--st-ink);
+}
+
+.st-chevron {
+  position: absolute;
+  right: 12px;
+  width: 14px;
+  height: 14px;
+  color: var(--st-ink-2);
+  pointer-events: none;
+}
+
+.st-textarea {
+  width: 100%;
+  min-height: 124px;
+  margin-top: 14px;
+  padding: 16px;
+  border: 1px solid var(--st-border-input);
+  border-radius: 10px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 19.5px;
+  color: var(--st-ink);
+  resize: vertical;
+  transition: border-color 150ms ease;
+}
+
+.st-textarea:focus { outline: none; border-color: var(--st-ink); }
+
+/* Buttons */
+.st-btn {
+  width: 100%;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid var(--st-border);
+  border-radius: 12px;
+  color: var(--st-ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
+}
+
+.st-btn:hover { border-color: var(--st-border-input); background: #fafafa; }
+.st-btn:active { transform: scale(0.985); }
+
+.st-btn-dark {
+  background: var(--st-ink);
+  border-color: var(--st-ink);
+  color: #ffffff;
+}
+
+.st-btn-dark:hover { background: #26262c; border-color: #26262c; color: #ffffff; }
+
+.st-btn-row {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.st-btn-row > * { flex: 1 1 0; min-width: 0; }
+
+/* The closing sentence under a card's controls. */
+.st-foot {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--st-hairline);
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--st-muted);
+}
+
+.st-note {
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--st-muted);
+  margin-top: 12px;
+}
+
+.st-aside {
+  padding: 2px 4px;
+  font-size: 11.5px;
+  line-height: 17px;
+  color: var(--st-muted);
+}
+
+/* How Ally reaches you - one block per channel, hairline between. */
+.st-channel { padding-top: 20px; }
+
+.st-channel + .st-channel {
+  margin-top: 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--st-hairline);
+}
+
+.st-channel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.st-channel-names {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-channel-copy {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--st-ink-2);
+  margin-bottom: 8px;
+}
+
+.st-channel-account {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--st-ink);
+  font-weight: 500;
+  margin-bottom: 16px;
+}
+
+/* Helper card's second level. */
+.st-sub-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-left: 28px;
+}
+
+.st-inline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.st-compact {
+  height: 34px;
+  padding: 0 30px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--st-border);
+  background: #ffffff;
+  color: var(--st-ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.st-compact:focus { outline: none; border-color: var(--st-ink); }
+
+.st-compact-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.st-compact-wrap .st-chevron { right: 8px; width: 12px; height: 12px; }
+
+/* The danger card. */
+.st-danger {
+  background: var(--st-danger-bg);
+  border: 1px solid var(--st-danger-border);
+  border-radius: 16px;
+  padding: 22px 24px;
+}
+
+.st-danger-title {
+  font-size: 13px;
+  line-height: 19px;
+  font-weight: 500;
+  color: var(--st-ink);
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--st-danger-line);
+  margin-bottom: 14px;
+}
+
+.st-danger-copy {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--st-ink-2);
+  margin-bottom: 16px;
+}
+
+.st-danger-check { margin-bottom: 18px; }
+
+.st-btn-danger {
+  width: 100%;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid var(--st-danger-btn);
+  border-radius: 12px;
+  color: var(--st-danger-ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.st-btn-danger:hover { background: #fef2f2; border-color: #f5b4ae; }
+
+@media (max-width: 960px) {
+  .st-card { padding: 20px; }
+  .st-sub-options { padding-left: 0; }
+}
+
+.st-check-label {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--st-ink);
 }

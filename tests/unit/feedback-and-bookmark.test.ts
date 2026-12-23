@@ -134,15 +134,20 @@ test("bookmarks are mirrored to saved_picks with the click's own time, one row p
   const persist = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
   assert.match(persist, /export async function persistSavedPick/);
-  assert.match(persist, /sbInsert\("saved_picks", \[\{/);
+  /* Upserted on (user_id, pick_id) since 2026-12-20 - a plain insert was a
+     409 the second time the same pick was bookmarked. */
+  assert.match(persist, /sbUpsert\("saved_picks", \[\{/);
+  assert.match(persist, /\}\], "user_id,pick_id"\);/);
   assert.match(persist, /created_at: at/, "the row carries when the person clicked, not when the mirror ran");
   assert.match(persist, /export async function persistUnsavedPick/);
   assert.match(persist, /sbDelete\(\s*"saved_picks",\s*`user_id=eq\.\$\{mirrorUuid\(userId\)\}&pick_id=eq\.\$\{mirrorUuid\(pickId\)\}`/,
     "un-save deletes only that (user, pick) row - other bookmarks stay");
   const storeSrc = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
-  assert.match(storeSrc, /if \(action === "save"\) \{\s*await persist\.persistSavedPick\(/);
-  assert.match(storeSrc, /if \(action === "unsave"\) \{\s*await persist\.persistUnsavedPick\(/);
+  /* Both now sit in mirrorFeedbackRow, the one writer every press and
+     un-press goes through (2026-12-20). */
+  assert.match(storeSrc, /if \(action === "save"\) await persist\.persistSavedPick\(/);
+  assert.match(storeSrc, /if \(action === "unsave"\) await persist\.persistUnsavedPick\(/);
 });
 
 test("thumbs are border-only; pressed, only the glyph fills - not the circle (PM 2026-12-15/16)", () => {

@@ -73,20 +73,23 @@ describe("the sanitize step joins the echoes so the chip preselects", () => {
     assert.match(CLARIFY, /pickOpen\("looking_for", LOOKING_FOR_THEMES\)/);
   });
 
+  /* The theme sentences were rewritten on 2026-12-21 to what Ally can
+     actually do (PM: "Ally does not help in getting job or singing a
+     song etc"). The echo mechanism is unchanged; only the sentences are. */
   test("a theme echo lands first and preselects the chip", () => {
     const out = sanitizeExtracted(
-      { looking_for: ["Help me set up - house, wifi, the basics"] }, {},
+      { looking_for: ["Point me to places to live"] }, {},
     );
-    assert.equal(out.looking_for, "Help me set up - house, wifi, the basics");
+    assert.equal(out.looking_for, "Point me to places to live");
   });
 
   test("her own words for needs that fit no theme still join, after the themes", () => {
     const out = sanitizeExtracted(
-      { looking_for: ["a badminton group", "Help me set up - house, wifi, the basics"] }, {},
+      { looking_for: ["a badminton group", "Point me to places to live"] }, {},
     );
     assert.equal(
       out.looking_for,
-      `Help me set up - house, wifi, the basics${MULTI_SEP}a badminton group`,
+      `Point me to places to live${MULTI_SEP}a badminton group`,
       "themes first, her words after",
     );
   });

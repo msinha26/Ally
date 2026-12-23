@@ -70,7 +70,11 @@ describe("the guided screen's own text", () => {
   });
 
   test("completeness is read from the stored answer, not the cleared draft", () => {
-    assert.ok(PAGE.includes('(draft || answers[q.key] || "").split("\\n")'),
+    /* The splitting moved into onboarding.guidedAnsweredCount on
+       2026-12-21 - it has to count a SPOKEN answer, which lands on a row
+       of its own - but what it is READ FROM is the point of this pin and
+       is unchanged: the draft while editing, the stored answer after. */
+    assert.ok(PAGE.includes('guidedAnsweredCount(draft || answers[q.key] || "")'),
       "coming back to a finished answer must not disable Next");
   });
 
@@ -82,6 +86,7 @@ describe("the guided screen's own text", () => {
 
 describe("rhythm & bookmarks (separate tabs since 2026-12-16)", () => {
   const BMARKS = read("app/(app)/bookmarks/page.tsx");
+  const BMLIST = read("app/(app)/bookmarks/BookmarksList.tsx");
   test("the rhythm screen names the city the week belongs to", () => {
     assert.match(RHYTHM, /cityById\(currentUser\(\)\.cityId/, "live cities included");
     assert.match(RHYTHM, /pill pill-neutral/);
@@ -94,8 +99,8 @@ describe("rhythm & bookmarks (separate tabs since 2026-12-16)", () => {
   });
 
   test("a bookmark can be removed from the bookmarks tab via the icon toggle", () => {
-    assert.ok(BMARKS.includes('name="action" value="unsave"'));
-    assert.ok(BMARKS.includes('title="Save"'), "hover reads Save (PM 2026-12-18)");
-    assert.ok(!BMARKS.includes("hidePlaceAction"), "removing a bookmark is not crossing out");
+    assert.ok(BMLIST.includes('name="action" value="unsave"'));
+    assert.ok(BMLIST.includes('title="Save"'), "hover reads Save (PM 2026-12-18)");
+    assert.ok(!BMLIST.includes("hidePlaceAction"), "removing a bookmark is not crossing out");
   });
 });

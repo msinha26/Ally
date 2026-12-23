@@ -2,7 +2,7 @@
    about yourself" that she moved because her husband had to move for
    work, ask in the question - What is your husband's office name and
    address? If the user had mentione earlier that she moved because of
-   HER work, ask -"What is your office name and address?", If the user
+   HER work, ask -"What is your office name and address in your new city?", If the user
    mentioned in "tell me about yourself" that she moved because she got
    admission in a college in the city, ask - "what is your college ame
    and adress"? THEN THE NEXT QUESTION ON THE NEXT SCREEN WILL BE -
@@ -49,22 +49,22 @@ describe("the office-or-college question asks per move reason (PM rule 2026-12-0
        because the report behind it came from a woman whose husband had
        moved; it was never meant as the general case. */
     assert.equal(q.promptFor!({ moved_reason: "I moved for my spouse's job" }),
-      "Since your spouse is a professional, what is your spouse's office name and address?");
-    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "Since your spouse is a professional, what is your spouse's office name and address?");
+      "Since your spouse is a professional, what is your spouse's office name and address in your new city?");
+    assert.equal(q.promptFor!({ moved_reason: "transfer" }), "Since your spouse is a professional, what is your spouse's office name and address in your new city?");
   });
 
   test("the your-office wording, for her own work", () => {
     assert.equal(q.promptFor!({ moved_reason: "I moved for a job" }),
-      "What is your office name and address?");
+      "What is your office name and address in your new city?");
     assert.equal(q.promptFor!({ moved_reason: "job" }),
-      "What is your office name and address?");
+      "What is your office name and address in your new city?");
   });
 
   test("the your-college wording, for a studies move", () => {
     assert.equal(q.promptFor!({ moved_reason: "I moved for my studies" }),
-      "What is your college name and address?");
+      "What is your college name and address in your new city?");
     assert.equal(q.promptFor!({ moved_reason: "study" }),
-      "What is your college name and address?");
+      "What is your college name and address in your new city?");
   });
 });
 

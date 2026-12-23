@@ -88,8 +88,8 @@ describe("the two layers, in the right order", () => {
 
   test("the question is sent, so a language is judged as a language", () => {
     assert.match(PAGE, /questionKey: q\.key, prompt/);
-    assert.match(F("lib", "prompts", "addition-vetter.v1.md"), /THE QUESTION DECIDES WHAT COUNTS/);
-    assert.match(F("lib", "prompts", "addition-vetter.v1.md"), /"XYZ", "asdf" or "123" is not\s+a language/);
+    assert.match(F("lib", "prompts", "addition-vetter.v2.md"), /THE QUESTION DECIDES WHAT COUNTS/);
+    assert.match(F("lib", "prompts", "addition-vetter.v2.md"), /"XYZ", "asdf" or "123" is not\s+a language/);
   });
 
   test("an AREA is never vetted - a place name is not a request", () => {
@@ -104,19 +104,24 @@ describe("the refusal is subtext, never a layout event", () => {
        used to be a notice-warn box INSIDE the flex row of the text box
        and Add, so it squeezed both as a flex item. It must be a muted
        subtext span OUTSIDE that row, and no notice box may sit between
-       the input and the Add button again. */
+       the input and the save button again.
+
+       2026-12-21: the row moved behind an Other chip and the button now
+       says Save (PM: "Remove text box and add button. Instead give
+       option to the user to select 'Other' chip"). The rule is
+       unchanged - it is still a subtext span outside the row. */
     const PAGE = F("app", "onboarding", "page.tsx");
-    const row = PAGE.indexOf('{q.allowCustom && (');
-    const add = PAGE.indexOf('{adding ? "Checking…" : "Add"}');
+    const row = PAGE.indexOf('{q.allowCustom && otherOpen && (');
+    const add = PAGE.indexOf('{adding ? "Checking…" : "Save"}');
     const refusal = PAGE.indexOf("{addRefusal && (");
-    assert.ok(row > -1 && add > row && refusal > add, "the refusal must render after the Add button, outside the flex row");
+    assert.ok(row > -1 && add > row && refusal > add, "the refusal must render after the save button, outside the flex row");
     assert.match(
       PAGE,
       /addRefusal && \(\s*\n\s*<span className="muted" role="alert"/,
       "the refusal must be a muted subtext span, not a notice box in the row",
     );
     const between = PAGE.slice(add, refusal);
-    assert.ok(!/notice notice-warn/.test(between), "no notice box may sit between the text box and Add any more");
+    assert.ok(!/notice notice-warn/.test(between), "no notice box may sit between the text box and Save any more");
   });
 });
 

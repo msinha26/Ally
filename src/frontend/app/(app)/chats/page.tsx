@@ -30,7 +30,6 @@ import { QuestionsList } from "./QuestionsList";
 export default async function ChatsPage() {
   await requireUser();
   const questions = myQuestions();
-  const answered = questions.filter((q) => q.updatedAt !== null).length;
 
   return (
     <div className="wrap mid">
@@ -38,23 +37,37 @@ export default async function ChatsPage() {
          other tabs, not a screen pushed on top of one. */}
       <div className="page-head">
         <div>
-          <h1 className="h1">Your questions</h1>
-          <p className="meta" style={{ margin: 0 }}>
-            {questions.length === 0
-              ? "Questions you put to locals appear here, with their replies"
-              : `${questions.length} posted · ${answered} with replies`}
-          </p>
+          <h1 className="h1" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            My Queries
+            {questions.length > 0 && (
+              <span className="pill pill-neutral" aria-label={`${questions.length} queries`}>
+                {questions.length}
+              </span>
+            )}
+          </h1>
+          {/* The posted/response counts live on the tab row, computed per
+              selected tab from the actual responses received - not here. */}
+          {questions.length === 0 && (
+            <p className="meta" style={{ margin: 0 }}>
+              Questions you put to locals appear here, with their replies
+            </p>
+          )}
         </div>
         {/* PM 2026-12-17: renamed to "Find Company" - this flow is only for
             finding company for local errands. */}
-        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company</Link>
+        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company →</Link>
       </div>
 
       {questions.length === 0 ? (
+        /* NO SECOND BUTTON FOR THE SAME ACTION (PM 2026-12-21). The empty
+           state carried "Find company for an errand" straight under the
+           "+ Find Company" in the header, both going to /chats/new - two
+           calls to action for one thing, and the longer one read like a
+           different feature. The header's button stays; it is on this
+           screen whether or not the list is empty. */
         <Empty
           title="You haven't asked anything yet"
           body="When you ask locals something, the question and every reply to it live here."
-          action={{ label: "Find company for an errand", href: "/chats/new" }}
         />
       ) : (
         <QuestionsList questions={questions} />

@@ -1,9 +1,9 @@
 "use client";
 
 /* The Create flow on the chat list: speak or type what you're looking for
-   (mic lands the transcript in the same box, editable), then pick at
-   least one preference - gender, interest hashtags, or a location - and
-   press Ask. The question locks once asked. */
+   (mic lands the transcript in the same box, editable) and press Ask -
+   preferences (gender, interest hashtags, location) are optional
+   filters, not a gate. The question locks once asked. */
 
 import { useState } from "react";
 import { createChatAction } from "@/lib/actions";
@@ -42,7 +42,10 @@ export function CreateChatForm({
 
   const tagChoices = [...new Set([...ownInterests, ...SUGGESTED_TAGS])];
   const prefCount = (gender !== "any" ? 1 : 0) + tags.length + (prefAreaId !== null ? 1 : 0);
-  const canAsk = question.trim().length > 0 && prefCount >= 1;
+  /* The Ask button gates on the QUESTION only: a typed or spoken question is
+     enough to ask. Preferences narrow the search but are optional - with
+     none picked, the ask goes to the whole city. */
+  const canAsk = question.trim().length > 0;
 
   const toggleTag = (t: string) =>
     setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
@@ -51,15 +54,15 @@ export function CreateChatForm({
   const onAreaChange = (e: { target: { value: string } }) => setPrefAreaId(e.target.value || null);
 
   return (
-    <form action={createChatAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <label className="field">
-        What are you looking for?
+    <form action={createChatAction} className="fc-card">
+      <label className="fc-group">
+        <span className="fc-label">What are you looking for?</span>
         {/* PM 2026-12-17: Enter sends the question to Ally (Shift+Enter
             makes a new line) - same as the home chatbot. Only when the
             form can actually be asked. */}
         <textarea
           name="question"
-          className="textarea"
+          className="fc-textarea"
           placeholder="e.g. Anyone up for grocery shopping this Saturday? Or someone preparing for UPSC to brainstorm with?"
           required
           value={question}
@@ -73,20 +76,21 @@ export function CreateChatForm({
         />
         {/* The mic sits BELOW the textbox, never at its side: the transcript
             lands in the same box and can be edited before asking. */}
-        <div><MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} /></div>
+        <div className="fc-mic"><MicButton onTranscript={(t) => setQuestion((q) => (q ? `${q} ${t}` : t))} /></div>
       </label>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="label" style={{ margin: 0 }}>Who should answer? (pick at least one)</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <div className="fc-group">
+        <span className="fc-label">
+          Who should answer? <span className="fc-label-opt">(optional)</span>
+        </span>
+        <div className="fc-chips">
           {GENDERS.map((g) => (
             <button
               key={g.value}
               type="button"
-              className={gender === g.value ? "chip chip-on" : "chip"}
+              className="fc-chip"
               aria-pressed={gender === g.value}
               onClick={() => setGender(g.value)}
-              style={{ minHeight: 38 }}
             >
               {g.label}
             </button>
@@ -95,17 +99,18 @@ export function CreateChatForm({
         <input type="hidden" name="gender" value={gender} />
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <span className="label" style={{ margin: 0 }}>Interests (hashtags)</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <div className="fc-group">
+        <span className="fc-label">
+          Interests <span className="fc-label-opt">(hashtags)</span>
+        </span>
+        <div className="fc-chips">
           {tagChoices.map((t) => (
             <button
               key={t}
               type="button"
-              className={tags.includes(t) ? "chip chip-on" : "chip"}
+              className="fc-chip"
               aria-pressed={tags.includes(t)}
               onClick={() => toggleTag(t)}
-              style={{ minHeight: 38 }}
             >
               #{t}
             </button>
@@ -116,31 +121,40 @@ export function CreateChatForm({
         </div>
       </div>
 
-      <label className="field">
+      <label className="fc-group">
         {/* PM 2026-12-17: "(optional)" sits NEXT to "Where?", not below it -
             one inline span so the flex-column label cannot wrap it. */}
-        <span>Where? <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></span>
-        <select
-          name="prefAreaId"
-          className="select"
-          defaultValue=""
-          onChange={onAreaChange}
-        >
-          <option value="">My current area ({defaultAreaName})</option>
-          {areas.map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
-          ))}
-        </select>
+        <span className="fc-label">
+          Where? <span className="fc-label-opt">(optional)</span>
+        </span>
+        <span className="fc-select-wrap">
+          <select
+            name="prefAreaId"
+            className="fc-select"
+            defaultValue=""
+            onChange={onAreaChange}
+          >
+            <option value="">My current area ({defaultAreaName})</option>
+            {areas.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </select>
+          <svg className="fc-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"
+            aria-hidden="true">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </span>
       </label>
 
       {prefCount === 0 && (
-        <span className="muted" style={{ fontSize: 12.5 }}>
-          Pick at least one preference - who should answer, what they&apos;re into, or where -
-          otherwise the search is the whole city.
-        </span>
+        <p className="fc-hint">
+          Optional: pick who should answer, what they&apos;re into, or where - with none picked,
+          the search is the whole city.
+        </p>
       )}
 
-      <button type="submit" className="btn" disabled={!canAsk} style={{ minHeight: 46 }}>
+      <button type="submit" className="fc-ask" disabled={!canAsk}>
         Ask
       </button>
     </form>
