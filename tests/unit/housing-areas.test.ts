@@ -111,3 +111,27 @@ describe("what each row still carries", () => {
     assert.match(LIST, /further than the \{preferredKm\} km you wanted/);
   });
 });
+
+describe("PM 2026-12-23: the housing card's pager", () => {
+  const CSS = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "globals.css"), "utf8");
+  const PROFILE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "profile", "LearningsList.tsx"), "utf8");
+
+  test("stays inside its container - the shared .pager rule wraps and caps at 100%", () => {
+    assert.match(CSS, /\.pager\s*\{[^}]*flex-wrap:\s*wrap[^}]*max-width:\s*100%[^}]*\}/s,
+      "a many-page pager must wrap inside the housing card, not extend past it");
+  });
+
+  test("is the SAME control the Profile section uses", () => {
+    for (const frag of ['className="pager"', 'aria-label="Previous page"', 'aria-label="Next page"',
+                        'aria-current={n === current ? "page" : undefined}', 'className="chip"']) {
+      assert.ok(LIST.includes(frag) && PROFILE.includes(frag), `pager fragment missing somewhere: ${frag}`);
+    }
+  });
+
+  test("distances fall back to the office/college address AREA when no anchor id resolved", () => {
+    assert.match(PAGE_CODE, /anchorText/);
+    assert.match(PAGE_CODE, /areas\.areaByName\(anchorText\)/);
+    assert.match(PAGE_CODE, /anchorText\.toLowerCase\(\)\.includes\(a\.name\.toLowerCase\(\)\)/);
+    assert.match(PAGE_CODE, /: anchorFromText;/);
+  });
+});

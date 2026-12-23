@@ -310,6 +310,14 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .danger:hover { background: var(--danger-bg); color: var(--danger-ink); }
 
+/* PM 2026-12-23: the pager is ONE control everywhere (housing card, profile
+   lists, bookmarks, questions). It wraps inside its container instead of
+   extending past the card edge when a list has many pages. */
+.pager {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

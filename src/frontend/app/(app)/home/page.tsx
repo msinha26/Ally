@@ -475,9 +475,22 @@ export default async function HomePage({
                    under it, and repairs the record (PM 2026-12-20): a dead
                    one here emptied the whole housing corner. */
                 const anchorId = anchorAreaId();
+                /* PM 2026-12-23: when the person named an office or college
+                   (with its address) in onboarding, the distances in this
+                   card are measured from THAT area - even if the stored
+                   anchor id never resolved (thin city list, geocoder down).
+                   Fall back to matching the address text against the city's
+                   own area names, the same by-name rule the edit form uses. */
+                const ansEarly = onboardingAnswersOf(me.id);
+                const anchorText = (ansEarly.anchor_address?.value ?? "").trim();
+                const anchorFromText = anchorText
+                  ? areas.areaByName(anchorText)
+                      ?? areas.areasSnapshot().find((a) =>
+                          anchorText.toLowerCase().includes(a.name.toLowerCase()))
+                  : undefined;
                 const anchor = anchorId
                   ? areas.areaByIdOrName(anchorId, me.anchorAreaName)
-                  : undefined;
+                  : anchorFromText;
                 /* The housing corner's reference is the office/college/
                    hospital pin ONLY. The curation dropdown's area is a
                    separate "look anywhere in the city" control and must
