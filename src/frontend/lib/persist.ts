@@ -541,13 +541,100 @@ export async function persistUnsavedPick(userId: string, pickId: string): Promis
 
 /** PM 2026-12-16 (constitutional audit): the SESSION itself is stored -
  *  "this was the session created on this date, user logged in then". */
-export async function persistSession(userId: string, token: string, createdAt: string): Promise<void> {
+export async function persistSession(userId: string, token: string, createdAt: string, accountId?: string): Promise<void> {
   if (!supabaseOn()) return;
   await sbInsert("sessions", [{
     user_id: mirrorUuid(userId),
     token,
     created_at: createdAt,
+    account_id: accountId ?? null,
   }]);
+}
+
+/** Auth rows live in Supabase in production (Netlify lambdas are stateless):
+ *  accounts, confirm_tokens and the session -> account link are written through
+ *  here on every mutation and read back by fetchAuthState. */
+export async function persistAccount(a: {
+  id: string; email: string; passwordHash: string | null; via: string;
+  confirmedAt: string | null; userId: string; createdAt: string;
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("accounts", [{
+    id: a.id,
+    email: a.email,
+    password_hash: a.passwordHash,
+    via: a.via,
+    confirmed_at: a.confirmedAt,
+    user_id: a.userId,
+    created_at: a.createdAt,
+  }], "id");
+}
+
+export async function persistConfirmToken(row: {
+  token: string; accountId: string; expiresAt: string; usedAt: string | null;
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("confirm_tokens", [{
+    token: row.token,
+    account_id: row.accountId,
+    expires_at: row.expiresAt,
+    used_at: row.usedAt,
+    created_at: new Date().toISOString(),
+  }], "token");
+}
+
+export async function deleteSession(token: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbDelete("sessions", `token=eq.${encodeURIComponent(token)}`);
+}
+
+/** Read the auth tables back into the process store. A read must never break a
+ *  request: when the mirror is off or the call fails, the answer is empty and
+ *  the caller keeps the in-memory state. */
+export async function fetchAccounts(): Promise<AccountRow[]> {
+  const rows = await sbSelect("accounts", "select=id,email,password_hash,via,confirmed_at,user_id,created_at");
+  return rows.map((r) => ({
+    id: String(r.id),
+    email: String(r.email),
+    passwordHash: r.password_hash == null ? null : String(r.password_hash),
+    via: String(r.via) === "google" ? "google" : "email",
+    confirmedAt: r.confirmed_at == null ? null : String(r.confirmed_at),
+    userId: String(r.user_id),
+    createdAt: String(r.created_at),
+  }));
+}
+
+export interface AccountRow {
+  id: string; email: string; passwordHash: string | null;
+  via: "email" | "google"; confirmedAt: string | null; userId: string; createdAt: string;
+}
+
+export async function fetchConfirmTokens(): Promise<ConfirmTokenRow[]> {
+  const rows = await sbSelect("confirm_tokens", "select=token,account_id,expires_at,used_at");
+  return rows.map((r) => ({
+    token: String(r.token),
+    accountId: String(r.account_id),
+    expiresAt: String(r.expires_at),
+    usedAt: r.used_at == null ? null : String(r.used_at),
+  }));
+}
+
+export interface ConfirmTokenRow {
+  token: string; accountId: string; expiresAt: string; usedAt: string | null;
+}
+
+export async function fetchSessions(): Promise<{ token: string; accountId: string; createdAt: string }[]> {
+  const rows = await sbSelect("sessions", "select=token,account_id,created_at");
+  return rows
+    .filter((r) => r.account_id != null)
+    .map((r) => ({ token: String(r.token), accountId: String(r.account_id), createdAt: String(r.created_at) }));
+}
+
+export async function fetchSessionByToken(token: string): Promise<{ token: string; accountId: string; createdAt: string } | null> {
+  const rows = await sbSelect("sessions", `select=token,account_id,created_at&token=eq.${encodeURIComponent(token)}`);
+  const row = rows[0];
+  if (!row || row.account_id == null) return null;
+  return { token: String(row.token), accountId: String(row.account_id), createdAt: String(row.created_at) };
 }
 
 /** PM 2026-12-16 (constitutional audit): every "where" gesture is stored -
