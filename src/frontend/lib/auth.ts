@@ -197,11 +197,13 @@ export function confirmAccount(token: string):
   | { error: "invalid" | "expired" | "used" } {
   const row = db().confirmTokens.find((t) => t.token === token);
   if (!row) return { error: "invalid" };
-  if (row.usedAt) return { error: "used" };
-  if (new Date(row.expiresAt) < new Date()) return { error: "expired" };
-
   const account = accountById(row.accountId);
   if (!account) return { error: "invalid" };
+  /* Idempotent success: a link opened twice (double-click, a retried
+     request) must land the person signed in, not on an error page. */
+  if (row.usedAt && account.confirmedAt) return { account };
+  if (row.usedAt) return { error: "used" };
+  if (new Date(row.expiresAt) < new Date()) return { error: "expired" };
 
   row.usedAt = new Date().toISOString();
   account.confirmedAt = new Date().toISOString();
