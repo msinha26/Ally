@@ -10,7 +10,7 @@ import { join } from "node:path";
 import assert from "node:assert/strict";
 
 import {
-  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVED_FROM_ERROR, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET, PERSONALITY_TYPES,
+  ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET, PERSONALITY_TYPES,
   MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, screenFlow,
   LOOKING_FOR_THEMES,
   type Answers,
@@ -774,10 +774,12 @@ describe("where you moved from is a validated city and state", () => {
        being) and the city half accepts the person's own words. */
     assert.equal(v("Chhapra, Bihar"), null, "Chhapra is not on the list, but Bihar is real");
     assert.equal(v("Some Small Town, Bihar"), null, "a typed town with a picked state passes");
-    assert.ok(v("Narnia"), "no state at all must not pass");
-    assert.ok(v("Pune"), "a city without the state is not a pick yet");
-    assert.ok(v("Pune, Narnia"), "a made-up state must not pass");
-    assert.match(v("Pune"), /type your city/i, "the error teaches the typed shape (PM 2026-12-04)");
+    /* PM 2026-12-23: the typed-shape error message is no longer displayed -
+       invalid input returns an empty message, valid returns null; validity
+       itself is enforced server-side (actions.ts isRealPlace). */
+    assert.equal(v("Narnia"), "", "no state at all must not pass (no message shown)");
+    assert.equal(v("Pune"), "", "a city without the state is not a pick yet (no message shown)");
+    assert.equal(v("Pune, Narnia"), "", "a made-up state must not pass (no message shown)");
   });
 
   /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at
@@ -790,13 +792,13 @@ describe("where you moved from is a validated city and state", () => {
   test("the move-from question asks for the typed shape, not a second state dropdown", () => {
     assert.ok(!/pick your state/i.test(q.help!), "no second state instruction on a paired screen");
     assert.match(q.help!, /for example: patna, bihar/i);
-    assert.equal(v("Pune"), MOVED_FROM_ERROR, "the error teaches the typed shape");
+    assert.equal(v("Pune"), "", "the typed-shape error message is no longer displayed (PM 2026-12-23); validity is enforced server-side");
     assert.equal(v("Patna, Bihar"), null);
 
     const native = questionByKey("native_place")!;
     assert.match(native.help!, /pick the state/i, "the unpaired place keeps its cascade help");
     assert.equal(native.validate!("Chhapra, Bihar"), null);
-    assert.ok(native.validate!("Pune"));
+    assert.equal(native.validate!("Pune"), "", "invalid place shows no message (PM 2026-12-23)");
   });
 
   test("the typed-city rule is a shared contract, and the state half is strict", () => {
@@ -974,8 +976,8 @@ describe("the whole-person topics: coverable in the rich answer, never asked twi
     assert.equal(q.prompt, "What is your native place?");
     assert.ok(q.validate);
     assert.equal(q.validate!("Lucknow, Uttar Pradesh"), null, "a real City, State passes");
-    assert.ok(q.validate!("Lucknow"), "a city without a state does not pass");
-    assert.ok(q.validate!("Narnia, Narnia"), "a made-up place does not pass");
+    assert.equal(q.validate!("Lucknow"), "", "a city without a state does not pass - no message shown (PM 2026-12-23)");
+    assert.equal(q.validate!("Narnia, Narnia"), "", "a made-up place does not pass - no message shown (PM 2026-12-23)");
     assert.ok(MOVE_FROM_STATES.includes("Uttar Pradesh"), "the state dropdown's data");
     /* CHANGED 2026-12-13. This froze the hand-written 39-city list for
        Uttar Pradesh, which WAS the defect the PM reported: the dropdown

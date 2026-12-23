@@ -679,14 +679,11 @@ export const citiesInState = (state: string): string[] => {
   return [...registry, ...extra].sort((a, b) => a.localeCompare(b));
 };
 
-export const MOVE_FROM_ERROR = "Pick your state, then your city - or type your city if it isn't listed.";
-
 /* PM report 2026-12-04 (screenshot "Screenshot 2026-12-04 at 5.49.19 PM"):
    "Remove duplicate state entries". The move-from screen asks the state
    ONCE (for the destination city, the pair control above); the source
    question is ONE typed "City, State" box now, so its error says the
    shape it wants instead of describing dropdowns that are not there. */
-export const MOVED_FROM_ERROR = "Type your city and state. For example: Patna, Bihar.";
 
 /** A place of origin is honest when the STATE is real (picked from the
     list, never typed into being) and the city is either from the list
@@ -1079,7 +1076,7 @@ export function noFixedPlace(a: Answers): boolean {
         2026-12-14) - eight of its 36 entries are union territories. */
     help: "Your city and state or union territory before this one. For example: Patna, Bihar.",
     type: "place",
-    validate: (v) => (isRealPlace(v) ? null : MOVED_FROM_ERROR),
+    validate: (v) => (isRealPlace(v) ? null : ""),  /* PM 2026-12-23: the typed-shape error message is no longer displayed; isRealPlace is still enforced server-side (actions.ts) */
   },
 
   {
@@ -1102,7 +1099,7 @@ export function noFixedPlace(a: Answers): boolean {
     prompt: "What is your native place?",
     help: "Home, before here. Pick the state, then the city.",
     type: "place",
-    validate: (v) => (isRealPlace(v) ? null : MOVE_FROM_ERROR),
+    validate: (v) => (isRealPlace(v) ? null : ""),  /* PM 2026-12-23: error message display removed; isRealPlace enforced server-side (actions.ts) */
   },
 
   /* --- 2. new or settled. Mandatory. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): the answer no longer
