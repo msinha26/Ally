@@ -1249,7 +1249,7 @@ export function noFixedPlace(a: Answers): boolean {
       return ["I go to an office", "Some days at the office, some at home", "I work from home",
               "I don't have one here yet"];
     },
-    help: "If there is no one place you travel to - or you are still looking for work here - Ally builds the suggestions around home instead, and does not ask for an address.",
+    help: "Your answer anchors Ally's suggestions - campus, office or home. If you don't have one here yet, Ally builds the suggestions around home instead, and does not ask for an address.",
   },
 
   {
