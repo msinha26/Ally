@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/Logo";
 import { resendAction } from "@/lib/actions";
+import { fetchConfirmLinkForEmail } from "@/lib/persist";
 
 export default async function SignupSentPage({
   searchParams,
@@ -14,9 +15,11 @@ export default async function SignupSentPage({
 }) {
   const { to, resent } = await searchParams;
   /* The dev mailbox (/dev/mail) is 404 in production by design, and the
-     outbox is per-process there, so no dev affordance is shown in a
-     production build - only the real "check your email" card. */
-  const dev = process.env.NODE_ENV !== "production";
+     outbox is per-process there, so in production the confirmation link
+     is read from Supabase and shown on this page instead. */
+  const prod = process.env.NODE_ENV === "production";
+  const confirmLink = prod && to ? await fetchConfirmLinkForEmail(to.trim().toLowerCase()) : null;
+  const dev = !prod;
 
   return (
     <div className="app">
@@ -45,10 +48,22 @@ export default async function SignupSentPage({
             </form>
           </div>
 
-          {/* The stubbed transport, named as such - development builds only.
-              In production the dev mailbox is 404 and the outbox is
-              per-process, so nothing dev-flavoured is rendered there. */}
-          {dev && (
+          {/* Development: the stubbed transport and the dev mailbox. Production:
+              no mail server, so the live confirmation link from Supabase is
+              shown directly (scoped to the address just entered). */}
+          {confirmLink ? (
+            <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
+              <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
+                No mail server on this deployment
+              </strong>
+              <span className="muted">
+                Nothing is actually sent here. Open your confirmation link directly:
+              </span>
+              <Link href={confirmLink} className="btn2" style={{ minHeight: 44 }}>
+                Confirm your email
+              </Link>
+            </div>
+          ) : dev && (
             <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 13 }}>
               <strong style={{ fontFamily: "var(--font-head)", fontSize: 14 }}>
                 In this build, email is stubbed
