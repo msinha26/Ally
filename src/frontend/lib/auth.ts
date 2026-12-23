@@ -118,6 +118,11 @@ export async function hydrateAuth(force = false): Promise<void> {
   const d = db();
   for (const a of accounts) {
     if (!d.accounts.find((x) => x.id === a.id)) d.accounts.push(a as Account);
+    /* A cold lambda has an empty domain store: re-provision the person's
+       user graph (profile, plan, settings) so app screens can render. */
+    if (!d.users.find((x) => x.id === a.userId)) {
+      newcomerFor(a.email);
+    }
   }
   for (const t of tokens) {
     if (!d.confirmTokens.find((x) => x.token === t.token)) {
