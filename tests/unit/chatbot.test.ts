@@ -343,3 +343,11 @@ test("hovering the gray ? badge says 'Unverified Profile' (PM 2026-12-18)", () =
   assert.match(badge, /aria-label="Unverified Profile"/);
   assert.ok(!badge.includes("Not verified yet"), "old wording gone");
 });
+
+describe("PM 2026-12-23: the satisfaction section has no dev-mailbox sentence", () => {
+  test("the reports page does not mention the dev mailbox", () => {
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "reports", "page.tsx"), "utf8");
+    assert.ok(!/dev mailbox|dev\/mail/.test(src), "the dev-mailbox sentence is removed from the satisfaction score section");
+    assert.match(src, /Not rated yet\. An email goes out at day 30, 60 and 90/);
+  });
+});

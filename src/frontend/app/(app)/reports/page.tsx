@@ -146,8 +146,7 @@ export default async function ReportsPage({
         ) : (
           <span className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
             Not rated yet. An email goes out at day 30, 60 and 90 after you arrive asking you to rate
-            Ally from 1 to 5 - your latest rating is shown here. (In development the email lands in the{" "}
-            <Link href="/dev/mail" style={{ fontSize: 13 }}>dev mailbox</Link>.)
+            Ally from 1 to 5 - your latest rating is shown here.
           </span>
         )}
       </div>
