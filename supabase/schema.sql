@@ -541,3 +541,35 @@ create table if not exists onboarding_drafts (
   updated_at timestamptz not null default now()
 );
 alter table onboarding_drafts enable row level security;
+
+-- ---------- rhythm slots and plan steps, per account (2026-12-24) ---------------
+-- The HLD's rhythm/checkins and plan content were in-process only; these carry
+-- the person's own rhythm slots and to-dos, keyed by user like everything else.
+create table if not exists rhythm_slots (
+  id text primary key,
+  user_id uuid not null references users(id),
+  place_id text,
+  title text not null,
+  weekday integer not null,
+  start_time text not null,
+  end_time text not null,
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table rhythm_slots enable row level security;
+
+create table if not exists plan_steps (
+  id text primary key,
+  user_id uuid not null references users(id),
+  content_item_id text not null default '',
+  grp text not null,
+  position real not null default 0,
+  status text not null default 'todo',
+  reorder_note text,
+  custom_title text,
+  renamed_title text,
+  target_date text,
+  removed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+alter table plan_steps enable row level security;

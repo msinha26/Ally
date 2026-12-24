@@ -955,3 +955,60 @@ export async function fetchProfileConfirmedAt(userId: string): Promise<string | 
   const r = rows[0];
   return r && r.confirmed_at != null ? String(r.confirmed_at) : null;
 }
+
+/* ---------- rhythm slots and plan steps (per-account) ---------------------- */
+export async function persistRhythmSlot(s: {
+  id: string; userId: string; placeId: string | null; title: string;
+  weekday: number; startTime: string; endTime: string; active: boolean; createdAt: string;
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("rhythm_slots", [{
+    id: s.id, user_id: mirrorUuid(s.userId), place_id: s.placeId, title: s.title,
+    weekday: s.weekday, start_time: s.startTime, end_time: s.endTime,
+    active: s.active, created_at: s.createdAt,
+  }], "id");
+}
+
+export async function persistPlanStep(s: {
+  id: string; userId: string; contentItemId: string; group: string; position: number;
+  status: string; reorderNote: string | null; customTitle?: string | null;
+  renamedTitle?: string | null; targetDate?: string | null; removedAt?: string | null; createdAt?: string;
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("plan_steps", [{
+    id: s.id, user_id: mirrorUuid(s.userId), content_item_id: s.contentItemId,
+    grp: s.group, position: s.position, status: s.status, reorder_note: s.reorderNote,
+    custom_title: s.customTitle ?? null, renamed_title: s.renamedTitle ?? null,
+    target_date: s.targetDate, removed_at: s.removedAt ?? null, created_at: s.createdAt ?? new Date().toISOString(),
+  }], "id");
+}
+
+export async function fetchRhythmSlots(userId: string): Promise<{
+  id: string; userId: string; placeId: string | null; title: string; weekday: number;
+  startTime: string; endTime: string; active: boolean; createdAt: string;
+}[]> {
+  const rows = await sbSelect("rhythm_slots", `select=*&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`);
+  return rows.map((r) => ({
+    id: String(r.id), userId, placeId: r.place_id == null ? null : String(r.place_id),
+    title: String(r.title), weekday: Number(r.weekday), startTime: String(r.start_time),
+    endTime: String(r.end_time), active: Boolean(r.active), createdAt: String(r.created_at),
+  }));
+}
+
+export async function fetchPlanSteps(userId: string): Promise<{
+  id: string; userId: string; contentItemId: string; group: string; position: number;
+  status: string; reorderNote: string | null; customTitle: string | null; renamedTitle: string | null;
+  targetDate: string | null; removedAt: string | null; createdAt: string;
+}[]> {
+  const rows = await sbSelect("plan_steps", `select=*&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`);
+  return rows.map((r) => ({
+    id: String(r.id), userId, contentItemId: String(r.content_item_id ?? ""),
+    group: String(r.grp) as never, position: Number(r.position),
+    status: String(r.status), reorderNote: r.reorder_note == null ? null : String(r.reorder_note),
+    customTitle: r.custom_title == null ? null : String(r.custom_title),
+    renamedTitle: r.renamed_title == null ? null : String(r.renamed_title),
+    targetDate: r.target_date == null ? null : String(r.target_date),
+    removedAt: r.removed_at == null ? null : String(r.removed_at),
+    createdAt: String(r.created_at),
+  }));
+}

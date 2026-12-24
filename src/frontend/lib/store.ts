@@ -373,6 +373,24 @@ export function markOnboardingCompleted(confirmedAt: string): void {
   profile().confirmedAt = confirmedAt;
 }
 
+/** Cold-lambda hydration for the acting account's own content rows: rhythm
+ *  slots and plan steps, merged by id (in-process rows win). Per-account
+ *  only - keyed by the session's userId. */
+export async function hydrateUserContent(userId: string): Promise<void> {
+  const d = db();
+  const [slots, steps] = await Promise.all([
+    persist.fetchRhythmSlots(userId),
+    persist.fetchPlanSteps(userId),
+  ]);
+  for (const s of slots) {
+    const slot = { ...s, companionUserId: null, companionConsentAt: null, calendarEventId: null, calendarConsentAt: null } as never;
+    if (!d.rhythmSlots.find((x) => x.id === s.id)) d.rhythmSlots.push(slot);
+  }
+  for (const s of steps) {
+    if (!d.planSteps.find((x) => x.id === s.id)) d.planSteps.push(s as never);
+  }
+}
+
 export function saveOnboardingDraft(
   userId: string,
   draft: {
@@ -4646,6 +4664,7 @@ export function addCustomPlanStep(
     status: "todo", reorderNote: null, createdAt: nowIso(), targetDate: null,
   };
   d.planSteps.push(step);
+  persist.mirror(() => persist.persistPlanStep(step));
   return step;
 }
 
@@ -4673,6 +4692,7 @@ export function renamePlanStep(stepId: string, title: string): boolean {
   const clean = title.trim().slice(0, 80);
   if (!clean) return false;
   s.renamedTitle = clean;
+  persist.mirror(() => persist.persistPlanStep(s));
   return true;
 }
 
@@ -4680,6 +4700,7 @@ export function removePlanStep(stepId: string): boolean {
   const s = db().planSteps.find((x) => x.id === stepId && x.userId === actingUserId());
   if (!s) return false;
   s.removedAt = nowIso();
+  persist.mirror(() => persist.persistPlanStep(s));
   return true;
 }
 
@@ -4734,6 +4755,7 @@ export function setPlanStep(stepId: string, status: PlanStep["status"]): { note:
   /* Sliding a row to done stamps the completion moment. The date is the
      person's own action, never Ally's. */
   s.completedAt = status === "done" ? nowIso() : null;
+  persist.mirror(() => persist.persistPlanStep(s));
 
   /* PM 2026-12-16: the "Moved up because you found a place" messages are
      removed - no reorder note is written or shown any more. Finding a place
@@ -4811,6 +4833,7 @@ export function addSlot(input: {
     calendarEventId: null, calendarConsentAt: null, active: true,
   };
   db().rhythmSlots.push(s);
+  persist.mirror(() => persist.persistRhythmSlot(s));
   return s;
 }
 
