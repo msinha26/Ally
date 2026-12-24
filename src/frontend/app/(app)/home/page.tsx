@@ -19,6 +19,7 @@
    (PRD 7.1). */
 
 import { requireUser } from "@/lib/session";
+import * as persist from "@/lib/persist";
 import * as areas from "@/lib/areas";
 import * as rules from "@/lib/rules";
 import { stamp, relative } from "@/lib/when";
@@ -119,6 +120,10 @@ export default async function HomePage({
      if a rail rebuild throws, safeRail falls back to the LAST GOOD list, not []. */
   const basics = await safeRail(essentials(), lastGoodHomeList("r-essentials"));
   const picks = await safeRail(forYou(), lastGoodHomeList("r-foryou"));
+  /* The curation mirror (requests/picks) is queued while the rails build;
+     wait for it before the response, or a lambda freeze loses it and later
+     bookmark/like rows 400 on the missing picks FK (2026-12-24). */
+  await persist.mirrorIdle();
   /* The third rail (PM 2026-12-14). */
   const events = await eventsP;
   const eventsWhere = me.searchLandmark
