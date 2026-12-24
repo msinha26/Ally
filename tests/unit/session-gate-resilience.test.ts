@@ -89,3 +89,23 @@ describe("PM 2026-12-24: the landing page never bounces a finished user to /onbo
     assert.doesNotMatch(PAGE, /redirect\(store\.hasCompletedOnboarding\(\) \? "\/home" : "\/onboarding"\)/);
   });
 });
+
+describe("PM 2026-12-24: account deletion is durable in the database", () => {
+  test("deleteAccountAction AWAITS the deletion write, not a fire-and-forget mirror", () => {
+    const ACTIONS = readFileSync(join(FE, "lib", "actions.ts"), "utf8");
+    const body = ACTIONS.slice(ACTIONS.indexOf("export async function deleteAccountAction"));
+    assert.match(body, /await persist\.persistAccountDeletion\(account\.userId, at\)/);
+    assert.match(body, /persist\.mirror\(\(\) => persist\.persistAccountDeletion/); // fallback retry only
+    assert.ok(body.indexOf("await persist.persistAccountDeletion") < body.indexOf("await clearSessionCookie()"),
+      "the write lands before the session is cleared");
+  });
+
+  test("persistAccountDeletion also removes the accounts row (no sign-back-in)", () => {
+    const P = readFileSync(join(FE, "lib", "persist.ts"), "utf8");
+    const fn = P.slice(P.indexOf("export async function persistAccountDeletion"));
+    assert.match(fn, /sbInsert\("account_deletions"/);
+    assert.match(fn, /sbUpdate\("users"[\s\S]*?deleted_at/);
+    assert.match(fn, /sbDelete\("accounts", `user_id=eq\.\$\{encodeURIComponent\(userId\)\}`\)/);
+    assert.match(fn, /const tables = \["sessions", "search_events"/);
+  });
+});
