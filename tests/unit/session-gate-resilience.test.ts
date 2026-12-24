@@ -77,3 +77,15 @@ describe("requireUser never bounces a signed-in user over mirror lag", () => {
     assert.match(SESSION, /if \(!account \|\| !account\.confirmedAt\) redirect\("\/login"\);/);
   });
 });
+
+describe("PM 2026-12-24: the landing page never bounces a finished user to /onboarding", () => {
+  test("the landing decides /home vs /onboarding from the persisted marker, strictly", () => {
+    const PAGE = readFileSync(join(FE, "app", "page.tsx"), "utf8");
+    assert.match(PAGE, /fetchProfileConfirmedAtStrict\(account\.userId\)/);
+    assert.match(PAGE, /for \(let attempt = 0; attempt < 4; attempt\+\+\)/);
+    assert.match(PAGE, /store\.markOnboardingCompleted\(confirmedAt\);\s*\n\s*dest = "\/home"/);
+    assert.match(PAGE, /completion-marker read failed 4x, sending signed-in user to \/home/);
+    /* the raw in-memory check alone is no longer the decider */
+    assert.doesNotMatch(PAGE, /redirect\(store\.hasCompletedOnboarding\(\) \? "\/home" : "\/onboarding"\)/);
+  });
+});
