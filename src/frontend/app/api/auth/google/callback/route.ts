@@ -66,7 +66,16 @@ export async function GET(request: Request) {
   const existing = auth.accountByEmail(identity.email);
   if (existing) {
     if (!existing.confirmedAt) auth.confirmViaGoogle(existing.id);
-    await setSessionCookie(auth.startSession(existing.id));
+    const token = auth.startSession(existing.id);
+    await setSessionCookie(token);
+    /* PM 2026-12-24: session row written AWAITED so a cold lambda can
+       resolve it (otherwise the user is bounced to /login). */
+    try {
+      const { persistSession } = await import("@/lib/persist");
+      await persistSession(existing.userId, token, new Date().toISOString(), existing.id);
+    } catch (e) {
+      console.error("google callback: session write failed:", e instanceof Error ? e.message : e);
+    }
     /* Same gate as a password login: a user whose onboarding was never
        approved resumes at /onboarding, never lands on /home. */
     const role = rules.roleForEmail(existing.email);
@@ -88,7 +97,15 @@ export async function GET(request: Request) {
   }
   if (process.env.NODE_ENV === "production") {
     auth.confirmViaGoogle(created.account.id);
-    await setSessionCookie(auth.startSession(created.account.id));
+    const token = auth.startSession(created.account.id);
+    await setSessionCookie(token);
+    /* PM 2026-12-24: session row written AWAITED (see above). */
+    try {
+      const { persistSession } = await import("@/lib/persist");
+      await persistSession(created.account.userId, token, new Date().toISOString(), created.account.id);
+    } catch (e) {
+      console.error("google callback: session write failed:", e instanceof Error ? e.message : e);
+    }
     /* The next request may hit a different lambda: wait for the account and
        session rows to land in Supabase before the redirect is followed. */
     const { mirrorIdle } = await import("@/lib/persist");

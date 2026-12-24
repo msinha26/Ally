@@ -110,3 +110,22 @@ describe("PM 2026-12-24: account deletion is durable in the database", () => {
     assert.match(fn, /const tables = \["sessions", "search_events"/);
   });
 });
+
+describe("PM 2026-12-24: the session row is written AWAITED at every sign-in", () => {
+  test("signupAction, loginAction (both) and the Google callback await persistSession", () => {
+    const ACTIONS = readFileSync(join(FE, "lib", "actions.ts"), "utf8");
+    const sign = ACTIONS.slice(ACTIONS.indexOf("export async function signupAction"), ACTIONS.indexOf("export async function loginAction"));
+    assert.match(sign, /await persist\.persistSession\(account\.userId, token/);
+    const logins = ACTIONS.split("await persist.mirrorIdle();").length - 1;
+    assert.ok(logins >= 2, "both login paths await persistSession");
+    assert.ok((ACTIONS.match(/await persist\.persistSession\(result\.account\.userId, token/g) ?? []).length >= 2);
+    const CB = readFileSync(join(FE, "app", "api", "auth", "google", "callback", "route.ts"), "utf8");
+    assert.ok((CB.match(/await persistSession\(/g) ?? []).length >= 2, "google callback (existing + new account)");
+  });
+
+  test("the awaited write happens BEFORE the redirect", () => {
+    const ACTIONS = readFileSync(join(FE, "lib", "actions.ts"), "utf8");
+    const sign = ACTIONS.slice(ACTIONS.indexOf("export async function signupAction"), ACTIONS.indexOf("export async function loginAction"));
+    assert.ok(sign.indexOf("await persist.persistSession") < sign.indexOf('redirect("/onboarding")'));
+  });
+});
