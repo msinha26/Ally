@@ -118,6 +118,33 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
     } else if (lastError) {
       console.error("[requireUser] completion-marker read failed 4x, passing the gate:", lastError instanceof Error ? lastError.message : lastError);
       store.markOnboardingCompleted(new Date().toISOString());
+    } else {
+      /* PM 2026-12-24 URGENT: a DEFINITIVE null can still mean a lost write,
+         not an unfinished journey - the completion marker used to travel on
+         the fire-and-forget mirror, and a lambda freeze right after the
+         response killed it (the user reached /home on the warm lambda, then
+         the next tab hit a cold lambda, read null, and was bounced back to
+         /onboarding at their draft's question). onboarding_answers rows are
+         written ONLY by the complete path, so their presence proves the
+         journey finished: repair the marker and pass the gate instead of
+         bouncing. A genuinely unfinished user has no answers rows and is
+         still sent to /onboarding to resume. */
+      const { hasOnboardingAnswersStrict, persistConfirmedAtStrict } = await import("./persist");
+      let answered = false;
+      try {
+        answered = await hasOnboardingAnswersStrict(account.userId);
+      } catch {
+        answered = false;
+      }
+      if (answered) {
+        const repairedAt = new Date().toISOString();
+        store.markOnboardingCompleted(repairedAt);
+        try {
+          await persistConfirmedAtStrict(account.userId, repairedAt);
+        } catch (e) {
+          console.error("[requireUser] confirmed_at repair write failed:", e instanceof Error ? e.message : e);
+        }
+      }
     }
   }
   /* Cold lambda: pull this account's rhythm slots and plan steps (per-account

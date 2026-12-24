@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbDelete, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbDelete, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, sbUpsertStrict, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -1098,6 +1098,31 @@ export async function fetchProfileConfirmedAtStrict(userId: string): Promise<str
   );
   const r = rows[0];
   return r && r.confirmed_at != null ? String(r.confirmed_at) : null;
+}
+
+/** STRICT write of the one column that gates navigation: profiles.confirmed_at.
+ *  Merges on user_id and touches nothing else. Called awaited (with retries)
+ *  from the onboarding-complete route, so the marker cannot be lost to a
+ *  lambda freeze or a swallowed mirror error - a cold lambda reading null
+ *  used to bounce a FINISHED user back to /onboarding (PM 2026-12-24). */
+export async function persistConfirmedAtStrict(userId: string, confirmedAt: string): Promise<void> {
+  await sbUpsertStrict(
+    "profiles",
+    [{ user_id: mirrorUuid(userId), confirmed_at: confirmedAt, updated_at: nowIso() }],
+    "user_id",
+  );
+}
+
+/** Did this user's raw answers ever land? onboarding_answers rows are written
+ *  ONLY by the onboarding-complete path, so their presence is proof the
+ *  journey finished even when the confirmed_at marker was lost. Used to
+ *  repair the gate instead of bouncing a finished user to /onboarding. */
+export async function hasOnboardingAnswersStrict(userId: string): Promise<boolean> {
+  const rows = await sbSelectStrict(
+    "onboarding_answers",
+    `select=user_id&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&limit=1`,
+  );
+  return rows.length > 0;
 }
 
 /* ---------- profile and public summary hydration (per-account) -------------
