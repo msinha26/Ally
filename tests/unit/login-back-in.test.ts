@@ -266,3 +266,96 @@ describe("PM 2026-12-24: lanterns are earned, never seeded; reports shows the ac
     assert.ok(!/"Add to Rythm"/.test(A), "no misspelled label in code (comments excepted)");
   });
 });
+
+describe("PM 2026-12-24: the Done filter view shows only done tasks, and a friendly empty state", () => {
+  test("CSS: in the Done view, categories with no done task are hidden entirely, except Getting around; ADD never shows", () => {
+    const CSS = F("app", "globals.css");
+    assert.match(CSS, /\.pl\[data-filter="done"\] \.section:not\(#pl-sec-transport\):not\(:has\(\.pl-item\[data-done="true"\]\)\) \{ display: none; \}/,
+      "a category with zero done tasks disappears (header, empty text and ADD) in the Done view");
+    assert.match(CSS, /\.pl\[data-filter="done"\] \.pl-add \{ display: none; \}/, "no ADD button in the Done view");
+    assert.match(CSS, /\.pl\[data-filter="done"\]:not\(:has\(\.pl-item\[data-done="true"\]\)\) \.pl-done-empty \{ display: block; \}/,
+      "when nothing is done anywhere, the friendly message shows");
+  });
+
+  test("the plan page renders the empty-done message inside the sections list", () => {
+    const P = F("app", "(app)", "plan", "page.tsx");
+    assert.match(P, /<p className="pl-done-empty muted"[^>]*>\s*\n?\s*No planned task is done yet\./);
+  });
+});
+
+describe("PM 2026-12-24: the done-slider is one tap, and hover says done is final", () => {
+  test("the toggle and delete forms stopPropagation - a slider tap never expands the row", () => {
+    const R = F("app", "(app)", "plan", "PlanStepRow.tsx");
+    const toggle = R.slice(R.indexOf("applyDone(!isDone)"), R.indexOf("planStepAction(fd)") + 160);
+    const del = R.slice(R.indexOf("applyRemoved(true)"), R.indexOf("planDeleteStepAction(fd)") + 160);
+    assert.match(toggle, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+    assert.match(del, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+  });
+
+  test("hovering a not-done task says once done it can't be undone; the switch is a bigger tap target", () => {
+    const R = F("app", "(app)", "plan", "PlanStepRow.tsx");
+    assert.match(R, /title=\{isDone \? undefined : "Slide the switch right to mark this done - once done, it can't be undone"\}/);
+    assert.match(R, /width: 52, height: 28/);
+  });
+});
+
+describe("PM 2026-12-24: the My Queries header says locals AND Ally conversations are shown", () => {
+  test("subtitle and empty state both name locals' replies and the Ally chat", () => {
+    const P = F("app", "(app)", "chats", "page.tsx");
+    assert.match(P, /Ask your questions to locals here - their replies appear with them\. Your chat\s*\n?\s*conversation with Ally is shown here too\./);
+    assert.match(P, /Ask locals a question, or chat with Ally from Home - the question and every reply, from locals or from Ally, live here\./);
+  });
+});
+
+describe("PM 2026-12-24: supporting text is justified to the container width", () => {
+  test(".fc-lead has no max-width cap and is justified", () => {
+    const CSS = F("app", "globals.css");
+    const lead = CSS.slice(CSS.indexOf(".fc-lead {"), CSS.indexOf(".fc-lead {") + 600);
+    assert.match(lead, /width:\s*100%;\s*max-width:\s*none;\s*text-align:\s*justify;/);
+    assert.ok(!/max-width: 620px/.test(lead), "the 620px cap that made the subtext narrower than the card below is gone");
+  });
+});
+
+describe("PM 2026-12-24: interest label, 'others' pin, and area placeholder", () => {
+  test("the interest label is just 'Interests' - no '(hashtags)' bracket; pins stay", () => {
+    const C = F("app", "(app)", "chats", "new", "CreateChatForm.tsx");
+    assert.ok(!/\(hashtags\)/.test(C.replace(/\/\*[\s\S]*?\*\//g, "")), "no bracketed 'hashtags' label");
+    const bareC = C.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.match(bareC, /^\s*Interests\s*<\/span>/m, "the label is 'Interests' alone");
+    assert.match(C, /#\{t\}/, "the # pins render unchanged");
+  });
+
+  test("an 'others' pin is always offered, last", () => {
+    const C = F("app", "(app)", "chats", "new", "CreateChatForm.tsx");
+    assert.match(C, /\.\.\.new Set\(\[\.\.\.ownInterests, \.\.\.SUGGESTED_TAGS\]\), "others"\]/);
+  });
+
+  test("with no current area the dropdown says 'Choose an area', never a dash", () => {
+    const C = F("app", "(app)", "chats", "new", "CreateChatForm.tsx");
+    assert.match(C, /defaultAreaName === "-"\s*\n?\s*\? <option value="">Choose an area<\/option>/);
+    assert.match(C, /defaultAreaName === "-"[\s\S]*?Choose an area[\s\S]*?My current area \(\{defaultAreaName\}\)/,
+      "dash placeholder only in the has-area branch; 'Choose an area' when none");
+  });
+});
+
+describe("PM 2026-12-24: 'Where? (optional)' sits nearer the dropdown than the pins", () => {
+  test("the Where? group carries extra top margin, separating it from the interest pins", () => {
+    const C = F("app", "(app)", "chats", "new", "CreateChatForm.tsx");
+    assert.match(C, /<label className="fc-group" style=\{\{ marginTop: 12 \}\}>/);
+  });
+});
+
+describe("PM 2026-12-24: Ask button spacing and gating", () => {
+  test("the Ask button has top margin - it no longer touches the area dropdown", () => {
+    const CSS = F("app", "globals.css");
+    const ask = CSS.slice(CSS.indexOf(".fc-ask {"), CSS.indexOf(".fc-ask {") + 300);
+    assert.match(ask, /margin-top: 20px;/);
+  });
+
+  test("Ask enables on a typed question alone - preferences are optional and never gate it", () => {
+    const C = F("app", "(app)", "chats", "new", "CreateChatForm.tsx");
+    assert.match(C, /const canAsk = question\.trim\(\)\.length > 0;/);
+    assert.match(C, /disabled=\{!canAsk\}/);
+    assert.ok(!/canAsk.*prefCount|prefCount.*canAsk/.test(C), "prefCount never enters the canAsk gate");
+  });
+});

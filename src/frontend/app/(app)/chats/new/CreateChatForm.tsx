@@ -40,7 +40,7 @@ export function CreateChatForm({
   const [tags, setTags] = useState<string[]>([]);
   const [prefAreaId, setPrefAreaId] = useState<string | null>(null);
 
-  const tagChoices = [...new Set([...ownInterests, ...SUGGESTED_TAGS])];
+  const tagChoices = [...new Set([...ownInterests, ...SUGGESTED_TAGS]), "others"];
   const prefCount = (gender !== "any" ? 1 : 0) + tags.length + (prefAreaId !== null ? 1 : 0);
   /* The Ask button gates on the QUESTION only: a typed or spoken question is
      enough to ask. Preferences narrow the search but are optional - with
@@ -101,7 +101,8 @@ export function CreateChatForm({
 
       <div className="fc-group">
         <span className="fc-label">
-          Interests <span className="fc-label-opt">(hashtags)</span>
+          {/* PM 2026-12-24: the label is just "Interests" - the # pins say it. */}
+          Interests
         </span>
         <div className="fc-chips">
           {tagChoices.map((t) => (
@@ -121,7 +122,7 @@ export function CreateChatForm({
         </div>
       </div>
 
-      <label className="fc-group">
+      <label className="fc-group" style={{ marginTop: 12 }}>
         {/* PM 2026-12-17: "(optional)" sits NEXT to "Where?", not below it -
             one inline span so the flex-column label cannot wrap it. */}
         <span className="fc-label">
@@ -134,7 +135,9 @@ export function CreateChatForm({
             defaultValue=""
             onChange={onAreaChange}
           >
-            <option value="">My current area ({defaultAreaName})</option>
+            {defaultAreaName === "-"
+              ? <option value="">Choose an area</option>
+              : <option value="">My current area ({defaultAreaName})</option>}
             {areas.map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
             ))}

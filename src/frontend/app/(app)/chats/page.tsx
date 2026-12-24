@@ -49,7 +49,8 @@ export default async function ChatsPage() {
               selected tab from the actual responses received - not here. */}
           {questions.length === 0 && (
             <p className="meta" style={{ margin: 0 }}>
-              Questions you put to locals appear here, with their replies
+              Ask your questions to locals here - their replies appear with them. Your chat
+              conversation with Ally is shown here too.
             </p>
           )}
         </div>
@@ -67,7 +68,7 @@ export default async function ChatsPage() {
            screen whether or not the list is empty. */
         <Empty
           title="You haven't asked anything yet"
-          body="When you ask locals something, the question and every reply to it live here."
+          body="Ask locals a question, or chat with Ally from Home - the question and every reply, from locals or from Ally, live here."
         />
       ) : (
         <QuestionsList questions={questions} />

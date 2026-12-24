@@ -164,6 +164,7 @@ export function PlanStepRow({ step }: { step: Step }) {
         <div
           role="button"
           tabIndex={0}
+          title={isDone ? undefined : "Slide the switch right to mark this done - once done, it can't be undone"}
           onClick={() => {
             caretAtEnd.current = true;
             setOpen((v) => !v);
@@ -283,6 +284,7 @@ export function PlanStepRow({ step }: { step: Step }) {
               applyDone(!isDone);
               startTransition(() => planStepAction(fd));
             }}
+            onClick={(e) => e.stopPropagation()}
             style={{ display: "flex", alignItems: "center" }}
           >
             <input type="hidden" name="stepId" value={step.id} />
@@ -297,7 +299,7 @@ export function PlanStepRow({ step }: { step: Step }) {
                 ? "Slide to mark done. Once done, it can't be reset to undone"
                 : "Slide to mark done. Once done, it can't be reset to undone"}
               style={{
-                position: "relative", width: 44, height: 24, borderRadius: 999, flex: "0 0 auto",
+                position: "relative", width: 52, height: 28, borderRadius: 999, flex: "0 0 auto",
                 border: "1px solid " + (isDone ? "var(--done-line)" : "var(--border)"),
                 background: isDone ? "var(--done-line)" : "var(--accent-soft)",
                 cursor: isDone ? "default" : "pointer", padding: 0, transition: "background 120ms ease",
@@ -330,6 +332,7 @@ export function PlanStepRow({ step }: { step: Step }) {
             applyRemoved(true);
             startTransition(() => planDeleteStepAction(fd));
           }}
+          onClick={(e) => e.stopPropagation()}
           style={{ display: "flex" }}
         >
           <input type="hidden" name="stepId" value={step.id} />

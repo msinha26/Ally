@@ -1385,6 +1385,18 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .pl[data-filter="todo"] .pl-item[data-done="true"],
 .pl[data-filter="done"] .pl-item[data-done="false"] { display: none; }
 
+/* PM 2026-12-24, the Done view: a category with no done task is not shown
+   at all (no header, no "Nothing here yet", no ADD) - EXCEPT Getting
+   around, whose guide card always stays at the bottom. ADD buttons never
+   show in the Done view: done is a record, not an editing surface. */
+.pl[data-filter="done"] .section:not(#pl-sec-transport):not(:has(.pl-item[data-done="true"])) { display: none; }
+.pl[data-filter="done"] .pl-add { display: none; }
+
+/* And when NOTHING is done anywhere, the sections list is replaced by one
+   friendly line; the Getting-around card below still shows. */
+.pl-done-empty { display: none; }
+.pl[data-filter="done"]:not(:has(.pl-item[data-done="true"])) .pl-done-empty { display: block; }
+
 /* ===========================================================================
    FIND COMPANY (app/(app)/chats/new), restyled 2026-12-21 to the PM's
    reference. Scoped .fc- like the others. Plus Jakarta Sans is already
@@ -1412,7 +1424,13 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   color: var(--fc-ink); text-decoration: none; margin-bottom: 20px;
 }
 .fc-title { font-size: 38px; line-height: 44px; font-weight: 500; letter-spacing: -0.9px; margin: 0; }
-.fc-lead { margin: 12px 0 0; font-size: 15px; line-height: 21px; color: var(--fc-2); max-width: 620px; }
+.fc-lead {
+  /* PM 2026-12-24: supporting text is justified to the container's width -
+     no max-width cap - so it lines up with the card below it, and
+     text-align: justify keeps both edges flush. */
+  margin: 12px 0 0; font-size: 15px; line-height: 21px; color: var(--fc-2);
+  width: 100%; max-width: none; text-align: justify;
+}
 
 .fc-card {
   background: #fff; border: 1px solid var(--fc-card); border-radius: 14px;
@@ -1473,6 +1491,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .fc-hint { font-size: 11px; line-height: 15px; color: var(--fc-2); margin: 0 0 12px; }
 .fc-ask {
+  /* PM 2026-12-24: the Where? group is the last .fc-group, so its
+     margin-bottom is zeroed and the button touched the dropdown. */
+  margin-top: 20px;
   width: 100%; min-height: 38px; background: var(--fc-rest); color: #fff;
   border: none; border-radius: 10px; font: inherit; font-size: 12px; font-weight: 500;
   cursor: pointer; transition: background-color 150ms ease;

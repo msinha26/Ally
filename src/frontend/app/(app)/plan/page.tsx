@@ -75,6 +75,14 @@ export default async function PlanPage() {
           "Formalities", which must not show below the Getting-around card
           (PlanSection returns null for it). */}
       <div className="pl-sections">
+      {/* PM 2026-12-24: in the Done view, when no planned task is done yet,
+          this line replaces the empty categories (CSS shows it only then):
+          "No planned task is done yet..." - and Getting around still shows
+          below, as always. */}
+      <p className="pl-done-empty muted" style={{ fontSize: 14, lineHeight: 1.55, margin: "8px 0" }}>
+        No planned task is done yet. When you slide a task to Done, it lands here under its
+        category - Getting around stays at the bottom either way.
+      </p>
       {GROUP_ORDER.map((g) => (
         <PlanSection
           key={g}
