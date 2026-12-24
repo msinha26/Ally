@@ -66,6 +66,7 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v5.md";
    test can read the live file (it was hard-coded in companyVet.ts, and
    v1.md's own header already said v2). */
 export const COMPANY_NEED_PROMPT = "company-need.v4.md";
+export const LOCAL_NEED_PROMPT = "local-need.v1.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken
@@ -89,7 +90,7 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    about the person's city as of today, with citations - the old loose
    title matcher answered an ice-cream question with the housing item).
    v1 is its first version. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v7.md";
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v8.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

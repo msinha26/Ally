@@ -16,13 +16,12 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
   IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView,
-  rhythmDays, rhythmProgress, satisfactionView,
+  rhythmProgress, satisfactionView,
 } from "@/lib/store";
 import { ensureCheckinEmails, ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
 import { cityById } from "@/lib/cities";
 import { LanternIcon } from "@/components/Lantern";
 import { RhythmCharts } from "@/components/RhythmCharts";
-import { RhythmProgress } from "@/components/RhythmProgress";
 import { SettledCard, NpsCard } from "../me/progress/SurveyCards";
 
 export const dynamic = "force-dynamic";
@@ -181,7 +180,10 @@ export default async function ReportsPage({
       <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
         Weekly rhythm
       </p>
-      <RhythmProgress days={rhythmDays(weeksBack)} weeksBack={weeksBack} basePath="/reports" />
+      {/* PM 2026-12-24: ONLY the week-strip card (RhythmProgress - the
+          Fri27..Thu3 strip, the done/missed legend, "Nothing in your rhythm
+          fell in these seven days" and the did-you-make-it footnote) is
+          removed; the graph card above/below stays. */}
       <RhythmCharts {...rhythmProgress()} />
 
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
