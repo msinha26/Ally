@@ -174,7 +174,7 @@ export function ReviewForm() {
               onChange={(e) => { setDirty(true); setPublicSummary(e.target.value); }}
               aria-label="Your public summary"
             />
-            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5 }}>
+            <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 14, lineHeight: 1.5, fontFamily: "var(--font-body)" }}>
               <input
                 type="checkbox"
                 checked={showPublic}
@@ -183,7 +183,7 @@ export function ReviewForm() {
               />
               Show this summary to others
             </label>
-            <span className="muted" style={{ fontSize: 12 }}>
+            <span className="muted" style={{ fontSize: 12, fontFamily: "var(--font-body)" }}>
               Until you turn this on, nobody sees it. Your age group is never shown, whatever you
               choose here, and your gender only reaches others if your summary says it.
             </span>

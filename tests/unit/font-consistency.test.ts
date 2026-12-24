@@ -78,7 +78,7 @@ describe("no screen keeps a family of its own", () => {
 
 describe("the onboarding helper footnote (PM 2026-12-24)", () => {
   test("reads in the heading face, non-bold, 12px muted", () => {
-    const PAGE = read("app/onboarding/page.tsx");
+    const PAGE = read("app/onboarding/OnboardingFlow.tsx");
     const m = PAGE.match(/<p className="muted" style=\{\{([^}]*)\}\}>[\s\S]*?Ally asks up front/);
     assert.ok(m, "the helper footnote is the muted 12px paragraph under the question");
     assert.match(m![1], /fontFamily: "var\(--font-head\)"/, "Tinos serif via the variable");
@@ -86,4 +86,15 @@ describe("the onboarding helper footnote (PM 2026-12-24)", () => {
     assert.match(m![1], /fontSize: 12/);
     assert.match(PAGE, /<p className="muted" style=\{\{[^}]*\}\}>[\s\S]*?Ally asks up front/, "still .muted = --ink-muted gray");
   });
+});
+
+test("the 'Show this summary to others' block names the app family explicitly (PM 2026-12-24)", () => {
+  const review = read("app/onboarding/review/ReviewForm.tsx");
+  const controls = read("app/(app)/me/Controls.tsx");
+  assert.match(review, /fontFamily: "var\(--font-body\)"[\s\S]*?Until you turn this on, nobody sees it\./,
+    "the review-screen helper note pins var(--font-body)");
+  assert.match(review, /fontFamily: "var\(--font-body\)"[\s\S]*?Show this summary to others/,
+    "the review-screen label pins var(--font-body)");
+  assert.match(controls, /Show this summary to others[\s\S]*?fontFamily: "var\(--font-body\)"|fontFamily: "var\(--font-body\)"[\s\S]*?Show this summary to others/,
+    "the settings-screen label pins var(--font-body)");
 });
