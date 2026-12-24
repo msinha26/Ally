@@ -94,3 +94,27 @@ describe("PM 2026-12-24: a bookmarked curation always shows on the bookmark scre
     assert.match(ACT, /for \(let attempt = 0; attempt < 3 && !done; attempt\+\+\)/);
   });
 });
+
+describe("PM 2026-12-25: clicking Ask in Find Company never 404s (draft survives cold lambdas)", () => {
+  const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "schema.sql"), "utf8");
+  const PERSIST2 = read("lib/persist.ts");
+  const STORE4 = read("lib/store.ts");
+  const PAGE = read("app/(app)/chats/new/page.tsx");
+  test("chat_drafts table exists in the schema", () => {
+    assert.match(SCHEMA, /create table if not exists chat_drafts \(/);
+  });
+  test("stageChatDraft awaits a retried STRICT chat_drafts write", () => {
+    assert.match(STORE4, /await persist\.persistChatDraftStrict\(uid, draft\)/);
+    assert.match(STORE4, /for \(let attempt = 0; attempt < 3 && !marked; attempt\+\+\)/);
+  });
+  test("the agree screen recovers the draft from the DB and never calls notFound() for it", () => {
+    assert.match(PAGE, /const draft = await chatDraftFor\(currentUser\(\)\.id, draftId\);/);
+    const draftBlock = PAGE.slice(PAGE.indexOf("if (draftId) {"), PAGE.indexOf("if (reqId) {"));
+    assert.ok(!/notFound\(\)/.test(draftBlock), "no 404 in the draft branch");
+    assert.match(draftBlock, /redirect\(`\/chats\/new\?q=/);
+  });
+  test("confirmChatDraft also falls back to the persisted draft and deletes the row when consumed", () => {
+    assert.match(STORE4, /fetchChatDraftsForUserStrict\(uid\)/);
+    assert.match(STORE4, /deleteChatDraftStrict\(uid, draft\.id\)/);
+  });
+});

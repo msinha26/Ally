@@ -615,6 +615,67 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
     .filter((r) => r.pickId !== "");
 }
 
+/** STRICT write of a staged Find-Company draft, awaited by stageChatDraft -
+ *  PM 2026-12-25: the draft used to live only in one lambda's memory, so
+ *  the agree GET on another lambda called notFound() and the person saw
+ *  a 404 right after clicking Ask. */
+export async function persistChatDraftStrict(
+  userId: string,
+  draft: { id: string; question: string; summary: string; prefs: unknown; createdAt: string },
+): Promise<void> {
+  await sbUpsertStrict("chat_drafts", [{
+    id: draft.id,
+    user_id: mirrorUuid(userId),
+    question: draft.question,
+    summary: draft.summary,
+    prefs: draft.prefs,
+    created_at: draft.createdAt,
+  }], "id");
+}
+
+/** STRICT read of one staged draft; null when there is none. */
+export async function fetchChatDraftStrict(userId: string, draftId: string): Promise<{
+  id: string; question: string; summary: string;
+  prefs: { gender: string | null; tags: string[]; areaId: string | null }; createdAt: string;
+} | null> {
+  const rows = await sbSelectStrict(
+    "chat_drafts",
+    `select=id,question,summary,prefs,created_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&id=eq.${encodeURIComponent(draftId)}&limit=1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: String(r.id ?? draftId),
+    question: String(r.question ?? ""),
+    summary: String(r.summary ?? ""),
+    prefs: (r.prefs ?? {}) as { gender: string | null; tags: string[]; areaId: string | null },
+    createdAt: String(r.created_at ?? ""),
+  };
+}
+
+/** STRICT read of this user's staged drafts, newest first. */
+export async function fetchChatDraftsForUserStrict(userId: string): Promise<Array<{
+  id: string; question: string; summary: string;
+  prefs: { gender: string | null; tags: string[]; areaId: string | null }; createdAt: string;
+}>> {
+  const rows = await sbSelectStrict(
+    "chat_drafts",
+    `select=id,question,summary,prefs,created_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&order=created_at.desc`,
+  );
+  return rows.map((r) => ({
+    id: String(r.id ?? ""),
+    question: String(r.question ?? ""),
+    summary: String(r.summary ?? ""),
+    prefs: (r.prefs ?? {}) as { gender: string | null; tags: string[]; areaId: string | null },
+    createdAt: String(r.created_at ?? ""),
+  }));
+}
+
+/** STRICT delete of a consumed/dropped draft. */
+export async function deleteChatDraftStrict(userId: string, draftId: string): Promise<void> {
+  await sbDeleteStrict("chat_drafts", `user_id=eq.${mirrorUuid(userId)}&id=eq.${encodeURIComponent(draftId)}`);
+}
+
 /** STRICT read of the saved_picks rows for the bookmark screen. PM
  *  2026-12-24: a bookmarked curation went missing from the bookmark screen
  *  because this read used the swallowing sbSelect - on a cold lambda a

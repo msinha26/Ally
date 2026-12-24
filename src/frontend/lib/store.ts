@@ -1270,7 +1270,44 @@ export async function stageChatDraft(question: string, prefs: ChatDraft["prefs"]
   const summary = await summarizeQuestion(question, { city: cityName, personality });
   const draft: ChatDraft = { id: id("cd"), question, summary, prefs, createdAt: nowIso() };
   db().chatDrafts[uid] = draft;
+  /* PM 2026-12-25: persist the draft STRICTLY and await it (retried) -
+     the agree screen /chats/new?draft=... used to read only this lambda's
+     memory and called notFound() (a 404) on any other lambda. */
+  let marked = false;
+  let err: unknown = null;
+  for (let attempt = 0; attempt < 3 && !marked; attempt++) {
+    try {
+      await persist.persistChatDraftStrict(uid, draft);
+      marked = true;
+    } catch (e) {
+      err = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (!marked)
+    console.error("stageChatDraft: chat_drafts strict write failed 3x:",
+      err instanceof Error ? err.message : err);
   return draft;
+}
+
+/** The staged draft for the agree screen: in-memory first, then the
+ *  persisted chat_drafts row (strict, retried) - a cold lambda must find
+ *  it, or the agree GET would 404. */
+export async function chatDraftFor(uid: string, draftId: string): Promise<ChatDraft | null> {
+  const mem = db().chatDrafts[uid] ?? null;
+  if (mem && mem.id === draftId) return mem;
+  let err: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await persist.fetchChatDraftStrict(uid, draftId);
+    } catch (e) {
+      err = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (err)
+    console.error("chatDraftFor: chat_drafts read failed 4x:", err instanceof Error ? err.message : err);
+  return mem;
 }
 
 export function chatDraft(): ChatDraft | null {
@@ -1281,9 +1318,16 @@ export function chatDraft(): ChatDraft | null {
  *  created, locals matched), and the map is the next screen. */
 export async function confirmChatDraft(): Promise<AllyRequest | null> {
   const uid = actingUserId();
-  const draft = db().chatDrafts[uid];
+  let draft = db().chatDrafts[uid] ?? null;
+  if (!draft) {
+    /* Cold lambda: recover the staged draft from the database. */
+    const rows = await persist.fetchChatDraftsForUserStrict(uid).catch(() => [] as Awaited<ReturnType<typeof persist.fetchChatDraftsForUserStrict>>);
+    draft = rows[0] ?? null;
+    if (draft) db().chatDrafts[uid] = draft;
+  }
   if (!draft) return null;
   delete db().chatDrafts[uid];
+  void persist.deleteChatDraftStrict(uid, draft.id).catch(() => {});
   const { request } = await createRequest({
     questionText: draft.question,
     kindOverride: "company",
