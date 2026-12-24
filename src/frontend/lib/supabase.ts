@@ -166,27 +166,38 @@ export async function sbSelect(
   query: string,
 ): Promise<Record<string, unknown>[]> {
   if (!resolved.on) return [];
-  try {
-    const res = await fetch(`${URL}/rest/v1/${table}?${query}`, {
-      method: "GET",
-      headers: {
-        "apikey": KEY,
-        "Authorization": `Bearer ${KEY}`,
-        "Accept": "application/json",
-      },
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!res.ok) {
-      const why = await res.text().catch(() => "");
-      console.error(`supabase ${table} GET ${res.status}: ${why.slice(0, 200)}`);
-      return [];
-    }
-    const data = await res.json();
-    return Array.isArray(data) ? data : [];
-  } catch (e) {
+  return sbSelectStrict(table, query).catch((e) => {
     console.error(`supabase ${table} GET failed`, e instanceof Error ? e.message : e);
     return [];
+  });
+}
+
+/** Like sbSelect, but a transport/HTTP failure THROWS instead of answering
+ *  []. For the reads that gate navigation (the onboarding-completion marker):
+ *  an empty list means "no row", an error means "could not ask" - and those
+ *  two must not be confused, or a transient Supabase failure becomes a
+ *  redirect (PM 2026-12-24: a signed-in user was bounced to /onboarding when
+ *  the marker read failed on a cold lambda). */
+export async function sbSelectStrict(
+  table: string,
+  query: string,
+): Promise<Record<string, unknown>[]> {
+  if (!resolved.on) return [];
+  const res = await fetch(`${URL}/rest/v1/${table}?${query}`, {
+    method: "GET",
+    headers: {
+      "apikey": KEY,
+      "Authorization": `Bearer ${KEY}`,
+      "Accept": "application/json",
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    const why = await res.text().catch(() => "");
+    throw new Error(`supabase ${table} GET ${res.status}: ${why.slice(0, 200)}`);
   }
+  const data = await res.json();
+  return Array.isArray(data) ? data : [];
 }
 
 /** Upsert rows on their natural key (on conflict do update). */

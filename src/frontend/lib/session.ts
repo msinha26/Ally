@@ -49,11 +49,37 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
   store.setActingUser(account.userId);
   /* Cold lambda: hydrate THIS account's completion marker so a finished
      onboarding is not restarted and an abandoned one resumes via its draft.
-     All reads are keyed by the acting user - accounts never overlap. */
+     All reads are keyed by the acting user - accounts never overlap.
+
+     PM 2026-12-24 URGENT: a signed-in user on /home was bounced to
+     /onboarding while the chatbot was "thinking" - the post-action
+     re-render landed on a cold lambda where the single marker read failed
+     transiently, sbSelect answered [] (indistinguishable from "no row"),
+     and the (app) layout's gate redirected. The read is now STRICT (throws
+     on failure) and retried; only a definitive empty answer means "not
+     done". If the database cannot be reached at all, the person is already
+     signed in and was already past this gate once, so the gate is passed
+     rather than bouncing them - logged loudly either way. */
   if (!store.hasCompletedOnboarding()) {
-    const { fetchProfileConfirmedAt } = await import("./persist");
-    const confirmedAt = await fetchProfileConfirmedAt(account.userId);
-    if (confirmedAt) store.markOnboardingCompleted(confirmedAt);
+    const { fetchProfileConfirmedAtStrict } = await import("./persist");
+    let confirmedAt: string | null = null;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        confirmedAt = await fetchProfileConfirmedAtStrict(account.userId);
+        lastError = null;
+        break;
+      } catch (e) {
+        lastError = e;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+    if (confirmedAt) {
+      store.markOnboardingCompleted(confirmedAt);
+    } else if (lastError) {
+      console.error("[requireUser] completion-marker read failed 4x, passing the gate:", lastError instanceof Error ? lastError.message : lastError);
+      store.markOnboardingCompleted(new Date().toISOString());
+    }
   }
   /* Cold lambda: pull this account's rhythm slots and plan steps (per-account
      hydration, merged by id inside store.hydrateUserContent). */

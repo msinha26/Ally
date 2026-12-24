@@ -185,7 +185,7 @@ describe("2026-12-24: onboarding/profiles are per-email and never overlap (const
     assert.match(store, /db\(\)\.onboardingDrafts\[userId\] = draft/, "in-process drafts are per-userId");
     const session = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "session.ts"), "utf8");
     assert.match(session, /store\.setActingUser\(account\.userId\)/, "every request points the store at the session's own account");
-    assert.match(session, /fetchProfileConfirmedAt\(account\.userId\)/);
+    assert.match(session, /fetchProfileConfirmedAtStrict\(account\.userId\)/, "the gate read is strict+retried (PM 2026-12-24)");
   });
 });
 

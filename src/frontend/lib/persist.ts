@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbDelete, sbInsert, sbSelect, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbDelete, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -949,6 +949,20 @@ export async function fetchOnboardingDraft(userId: string): Promise<OnboardingDr
  *  back to question 1. */
 export async function fetchProfileConfirmedAt(userId: string): Promise<string | null> {
   const rows = await sbSelect(
+    "profiles",
+    `select=confirmed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  return r && r.confirmed_at != null ? String(r.confirmed_at) : null;
+}
+
+/** The navigation-gating read: unlike fetchProfileConfirmedAt, a transport
+ *  or HTTP failure THROWS (an empty answer still means "no row"). The caller
+ *  retries, and only a definitive empty answer means "onboarding not done" -
+ *  PM 2026-12-24: a transient failure here once bounced a signed-in user to
+ *  /onboarding mid-chatbot. */
+export async function fetchProfileConfirmedAtStrict(userId: string): Promise<string | null> {
+  const rows = await sbSelectStrict(
     "profiles",
     `select=confirmed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
   );

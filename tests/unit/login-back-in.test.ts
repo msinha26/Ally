@@ -142,3 +142,33 @@ describe("the whole sequence the PM described, end to end", () => {
       "and none of it reaches the screen, which would enumerate who is on Ally");
   });
 });
+
+describe("PM 2026-12-24 URGENT: a transient marker-read failure must not bounce a signed-in user to /onboarding", () => {
+  const SESSION = F("lib", "session.ts");
+  const SUPABASE = F("lib", "supabase.ts");
+
+  test("requireUser reads the completion marker with a STRICT read and retries 4x", () => {
+    const req = SESSION.slice(SESSION.indexOf("export async function requireUser"));
+    assert.match(req, /fetchProfileConfirmedAtStrict\(account\.userId\)/);
+    assert.match(req, /for \(let attempt = 0; attempt < 4; attempt\+\+\)/);
+    assert.match(req, /setTimeout\(r, 400\)/);
+  });
+
+  test("only a definitive empty answer means 'not done'; persistent DB failure passes the gate (logged)", () => {
+    const req = SESSION.slice(SESSION.indexOf("export async function requireUser"));
+    assert.match(req, /if \(confirmedAt\) \{\s*\n\s*store\.markOnboardingCompleted\(confirmedAt\);\s*\n\s*\} else if \(lastError\) \{/);
+    assert.match(req, /passing the gate/);
+  });
+
+  test("sbSelect still answers [] on failure (reads never break a page); sbSelectStrict throws", () => {
+    assert.match(SUPABASE, /export async function sbSelect\([\s\S]*?sbSelectStrict\(table, query\)\.catch/);
+    const strict = SUPABASE.slice(SUPABASE.indexOf("export async function sbSelectStrict"));
+    assert.match(strict, /if \(!res\.ok\) \{\s*\n[\s\S]*?throw new Error\(`supabase \$\{table\} GET/);
+  });
+
+  test("persist exposes the strict marker read alongside the tolerant one", () => {
+    const P = F("lib", "persist.ts");
+    assert.match(P, /export async function fetchProfileConfirmedAtStrict\(userId: string\)/);
+    assert.match(P, /sbSelectStrict\(\s*\n?\s*"profiles"/);
+  });
+});
