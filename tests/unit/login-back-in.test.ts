@@ -206,3 +206,63 @@ describe("PM 2026-12-24 URGENT: Home must not render empty on a cold lambda", ()
     assert.match(C, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/);
   });
 });
+
+describe("PM 2026-12-24: plan ADD / delete / done taps are instant (optimistic)", () => {
+  test("the plan row applies done and delete optimistically in a transition", () => {
+    const R = F("app", "(app)", "plan", "PlanStepRow.tsx");
+    assert.match(R, /useOptimistic\(false, \(_s, _v: true\) => true\)/, "delete: row removed optimistically");
+    assert.match(R, /if \(removed\) return null;/);
+    assert.match(R, /applyDone\(!isDone\);\s*\n\s*startTransition\(\(\) => planStepAction\(fd\)\)/);
+    assert.match(R, /applyRemoved\(true\);\s*\n\s*startTransition\(\(\) => planDeleteStepAction\(fd\)\)/);
+  });
+
+  test("the section ADD appends the new row optimistically while the action runs", () => {
+    const S = F("app", "(app)", "plan", "PlanSection.tsx");
+    assert.match(S, /useOptimistic<Step\[\], Step>\(\[\], \(cur, s\) => \[...cur, s\]\)/);
+    assert.match(S, /applyAdded\(\{[\s\S]*?id: `tmp-\$\{Date\.now\(\)\}`/);
+    assert.match(S, /startTransition\(\(\) => planAddCustomAction\(fd\)\)/);
+  });
+
+  test("plan server actions flush the mirror with a 1.5s bound, not the 6s default", () => {
+    const A = F("lib", "actions.ts");
+    const step = A.slice(A.indexOf("export async function planStepAction"), A.indexOf("export async function planDeleteStepAction"));
+    assert.match(step, /await persist\.mirrorIdle\(1500\);/);
+    const del = A.slice(A.indexOf("export async function planDeleteStepAction"), A.indexOf("export async function planTargetDateAction"));
+    assert.match(del, /await persist\.mirrorIdle\(1500\);/);
+  });
+});
+
+describe("PM 2026-12-24: lanterns are earned, never seeded; reports shows the acting user; rhythm arrows swap only the card", () => {
+  test("lanternsOf has no seed base - only lantern events count, 0 shows 0", () => {
+    const S = F("lib", "store.ts");
+    const fn = S.slice(S.indexOf("export function lanternsOf"), S.indexOf("/**", S.indexOf("export function lanternsOf")));
+    assert.ok(!/seed\.users/.test(fn), "no seed base in the lantern calculation");
+    assert.match(fn, /Math\.max\(0, delta\)/);
+  });
+
+  test("impactView defaults to the acting user, not a seeded demo account", () => {
+    const S = F("lib", "store.ts");
+    assert.match(S, /export function impactView\(helperId = actingUserId\(\)\)/);
+  });
+
+  test("the rhythm week arrows are buttons that fetch /api/rhythm/week - no Link, no page reload", () => {
+    const R = F("components", "RhythmProgress.tsx");
+    assert.ok(!/<Link/.test(R), "no navigation links remain in the chart");
+    assert.match(R, /fetch\(`\/api\/rhythm\/week\?weeksBack=\$\{next\}`\)/);
+    assert.match(R, /onClick=\{\(\) => showWeek\(weeksBack \+ 1\)\}/);
+    const ROUTE = F("app", "api", "rhythm", "week", "route.ts");
+    assert.match(ROUTE, /await requireUser\(\);/);
+    assert.match(ROUTE, /rhythmDays\(weeksBack\)/, "the week is computed from the DB-hydrated rhythm slots");
+  });
+
+  test("the 'Your progress' rhythm card is removed from Reports (the Rhythm tab owns it)", () => {
+    const REP = F("app", "(app)", "reports", "page.tsx");
+    assert.ok(!/RhythmCharts|RhythmProgress/.test(REP), "the rhythm section is gone from Reports");
+  });
+
+  test("the add button reads 'Add to Rhythm' - no 'Rythm' label is user-facing", () => {
+    const A = F("app", "(app)", "rhythm", "AddAnything.tsx").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.match(A, /"Add to Rhythm"/);
+    assert.ok(!/"Add to Rythm"/.test(A), "no misspelled label in code (comments excepted)");
+  });
+});

@@ -74,7 +74,7 @@ export default async function ProfilePage({
             {/* PM 2026-12-24: the heading says whose profile this is -
                 "YOUR ALLY PROFILE" above the name, in the shared label
                 style (small caps). */}
-            <span className="label" style={{ display: "block", margin: "0 0 2px" }}>Your Ally Profile</span>
+            <span className="label" style={{ display: "block", margin: "0 0 2px" }}>YOUR ALLY PROFILE</span>
             {/* PM rule 2026-12-09, verbatim: "Verified profile icon - blue,
                 unverified profile icon- gray. Place the icons next to the
                 user's name". The badge sits beside the NAME itself now,

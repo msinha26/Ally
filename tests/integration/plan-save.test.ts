@@ -65,8 +65,8 @@ describe("SAVE collapses the card", () => {
 
   test("the collapse sits on the Save form only - the toggle and delete forms never collapse", () => {
     const body = ROW.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
-    const toggleForm = /<form action=\{planStepAction\}[\s\S]*?<\/form>/.exec(body)?.[0] ?? "";
-    const deleteForm = /<form action=\{planDeleteStepAction\}[\s\S]*?<\/form>/.exec(body)?.[0] ?? "";
+    const toggleForm = /<form\s+action=\{\(fd\) => \{[\s\S]*?planStepAction\(fd\)[\s\S]*?<\/form>/.exec(body)?.[0] ?? "";
+    const deleteForm = /<form\s+action=\{\(fd\) => \{[\s\S]*?planDeleteStepAction\(fd\)[\s\S]*?<\/form>/.exec(body)?.[0] ?? "";
     assert.ok(toggleForm && deleteForm);
     assert.ok(!/setOpen/.test(toggleForm), "marking done does not collapse the card");
     assert.ok(!/setOpen/.test(deleteForm), "deleting does not collapse via setOpen");

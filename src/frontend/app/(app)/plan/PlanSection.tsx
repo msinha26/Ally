@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type DragEvent } from "react";
+import { useOptimistic, useState, useTransition, type DragEvent } from "react";
 import { planAddCustomAction, planMoveStepAction } from "@/lib/actions";
 import { PlanStepRow } from "./PlanStepRow";
 import type { Step } from "./PlanStepRow";
@@ -30,6 +30,11 @@ export function PlanSection({
   info: InfoCard[];
 }) {
   const [over, setOver] = useState(false);
+  /* PM 2026-12-24: ADD must feel instant. The new row is appended
+     OPTIMISTICALLY the moment the + is tapped while planAddCustomAction
+     runs in a transition; the revalidated props replace it when they land. */
+  const [, startTransition] = useTransition();
+  const [added, applyAdded] = useOptimistic<Step[], Step>([], (cur, s) => [...cur, s]);
 
   /* An empty Formalities section is not rendered at all: it would sit
      straight below the Getting-around card as a heading, an ADD and a
@@ -78,6 +83,9 @@ export function PlanSection({
         {steps.map((s) => (
           <PlanStepRow key={s.id} step={s} />
         ))}
+        {added.map((s) => (
+          <PlanStepRow key={s.id} step={s} />
+        ))}
         {/* PM 2026-12-23: the guide card (e.g. "Getting around") renders
             LAST in its section - no to-do card or button ever appears
             after it. */}
@@ -93,7 +101,7 @@ export function PlanSection({
         ))}
       </div>
 
-      {steps.length === 0 && info.length === 0 && (
+      {steps.length === 0 && added.length === 0 && info.length === 0 && (
         <p className="pl-helper" style={{ marginTop: 12 }}>
           Nothing here yet - add an item here to file it under this section.
         </p>
@@ -115,7 +123,17 @@ export function PlanSection({
           about getting around has a category that takes it. */}
       {group !== "transport" && (
         <form
-          action={planAddCustomAction}
+          action={(fd) => {
+            applyAdded({
+              id: `tmp-${Date.now()}`, group, title: "New task", custom: true,
+              status: "todo", targetDate: null, createdAt: new Date().toISOString(),
+              completedAt: null, hint: null, reorderNote: null, bodyMd: "",
+              phoneNumbers: [], officialLinks: [],
+              source: { name: "You", lastCheckedAt: new Date().toISOString().slice(0, 10), stale: false },
+              ownerName: "you",
+            });
+            startTransition(() => planAddCustomAction(fd));
+          }}
           style={{ display: "flex", marginTop: 12 }}
           onSubmit={() => {
             /* A new task is a TO DO: if the All / To do / Done filter is

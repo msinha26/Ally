@@ -46,7 +46,7 @@ describe("the small x on the row (PM rule 2026-12-09)", () => {
 
   test("the row carries a small x button that posts the delete", () => {
     const body = stripComments(ROW);
-    assert.match(body, /<form action=\{planDeleteStepAction\}/);
+    assert.match(body, /startTransition\(\(\) => planDeleteStepAction\(fd\)\)/, "delete posts via the action in a transition (optimistic, PM 2026-12-24)");
     assert.match(body, /aria-label=\{`Delete \$\{step\.title\}`\}/);
     assert.match(body, /title="Remove this to do"/);
     assert.match(body, /✕/);
@@ -55,7 +55,7 @@ describe("the small x on the row (PM rule 2026-12-09)", () => {
   test("the x is its own button outside the toggle, and the toggle still expands the card", () => {
     const body = stripComments(ROW);
     assert.match(body, /aria-expanded=\{open\}/, "the expand toggle is still there");
-    assert.ok(body.indexOf("<form action={planDeleteStepAction}") > body.indexOf('style={{ display: "flex", alignItems: "stretch" }}'),
+    assert.ok(body.indexOf("planDeleteStepAction(fd)") > body.indexOf('style={{ display: "flex", alignItems: "stretch" }}'),
       "the x form sits outside the toggle button, not nested in it");
   });
 

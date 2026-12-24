@@ -72,7 +72,7 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
     const body = stripComments(ROW);
     assert.match(body, /role="switch"/);
     assert.match(body, /aria-checked=\{isDone\}/);
-    assert.match(body, /<form action=\{planStepAction\}/);
+    assert.match(body, /startTransition\(\(\) => planStepAction\(fd\)\)/, "the switch posts via the action in a transition (optimistic, PM 2026-12-24)");
     assert.match(body, /name="status" value=\{isDone \? "todo" : "done"\}/);
   });
 
@@ -81,7 +81,7 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
     assert.match(body, /Added \{dayMonth\(addedOn\)\}/);
     assert.match(body, /by \{dayMonth\(step\.targetDate\)\}/);
     assert.match(body, /done \{dayMonth\(step\.completedAt\.slice\(0, 10\)\)\}/);
-    assert.match(body, /<form action=\{planDeleteStepAction\}/);
+    assert.match(body, /startTransition\(\(\) => planDeleteStepAction\(fd\)\)/);
     assert.match(body, /<form id=\{`rename-\$\{step\.id\}`\} action=\{planRenameStepAction\}/);
     assert.match(body, /name="title"/);
     assert.match(body, /defaultValue=\{step\.title\}/, "the inline title editor keeps the current name");

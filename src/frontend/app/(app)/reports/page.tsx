@@ -15,13 +15,11 @@
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
-  IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView, rhythmDays, rhythmProgress,
+  IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView,
   satisfactionView,
 } from "@/lib/store";
 import { ensureCheckinEmails, ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
 import { cityById } from "@/lib/cities";
-import { RhythmCharts } from "@/components/RhythmCharts";
-import { RhythmProgress } from "@/components/RhythmProgress";
 import { LanternIcon } from "@/components/Lantern";
 import { SettledCard, NpsCard } from "../me/progress/SurveyCards";
 
@@ -46,7 +44,6 @@ export default async function ReportsPage({
   ensureRhythmFollowupEmails();
 
   const { week } = await searchParams;
-  const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
 
   const v = progressView();
   const plan = planView();
@@ -120,8 +117,9 @@ export default async function ReportsPage({
 
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="row">
+          {/* PM 2026-12-24: the "Open" hyperlink is removed - the card
+              itself is the content; the Plan tab owns navigation. */}
           <strong className="h2" style={{ fontSize: 15 }}>Your plan</strong>
-          <Link href="/plan" style={{ fontSize: 13 }}>Open</Link>
         </div>
         <span className="meta">{plan.progress.done} of {plan.progress.total} done</span>
         <span className="bar" aria-hidden="true"><span style={{ width: `${planPct}%` }} /></span>
@@ -152,44 +150,28 @@ export default async function ReportsPage({
         )}
       </div>
 
-      {v.checkpoints.length === 0 ? (
-        <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <strong className="h2" style={{ fontSize: 15 }}>How settled do you feel?</strong>
-          <span className="muted" style={{ fontSize: 14, lineHeight: 1.55 }}>
-            Ally asks four questions at day 30, day 60 and day 90, so you can see the change rather
-            than guess at it. The first set arrives on day 30.
-          </span>
-          {30 - v.dayCount > 0 && (
-            <span className="muted" style={{ fontSize: 12 }}>{30 - v.dayCount} days to go.</span>
-          )}
+      {/* PM 2026-12-24: the "How settled do you feel?" explainer card is
+          REMOVED from Reports - not useful there. Checkpoint cards still
+          render when they exist. */}
+      {v.checkpoints.map((c) => (
+        <div key={c.dayIndex} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <p className="label">Day {c.dayIndex}</p>
+          {c.parts.map((p) => (
+            <SettledCard
+              key={p.part}
+              part={p.part}
+              question={p.question}
+              dayIndex={c.dayIndex}
+              score={p.score}
+            />
+          ))}
         </div>
-      ) : (
-        v.checkpoints.map((c) => (
-          <div key={c.dayIndex} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <p className="label">Day {c.dayIndex}</p>
-            {c.parts.map((p) => (
-              <SettledCard
-                key={p.part}
-                part={p.part}
-                question={p.question}
-                dayIndex={c.dayIndex}
-                score={p.score}
-              />
-            ))}
-          </div>
-        ))
-      )}
+      ))}
 
       {v.npsDue && <NpsCard />}
 
-      {/* ═══════════ 3. rhythm report, with the graph view ═══════════ */}
-      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
-        Rhythm
-      </p>
-      <RhythmProgress days={rhythmDays(weeksBack)} weeksBack={weeksBack} basePath="/reports" />
-
-      <RhythmCharts {...rhythmProgress()} />
-
+      {/* PM 2026-12-24: the rhythm "Your progress" section is REMOVED from
+          Reports - not useful there; the Rhythm tab owns it. */}
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         Ally keeps helping past day 90, until you say you&apos;re settled. Then it asks whether
         you&apos;d like to help the next newcomers, and you can say no.

@@ -118,8 +118,8 @@ describe("PM 2026-12-24: the profile header reads YOUR ALLY PROFILE / area+state
   const head = PAGE.slice(PAGE.indexOf("page-head"));
 
   test("the heading 'Your Ally Profile' sits above the name in the shared label style", () => {
-    assert.match(PAGE, /<span className="label"[^>]*>Your Ally Profile<\/span>/);
-    assert.ok(PAGE.indexOf("Your Ally Profile") < PAGE.indexOf("{m.displayName}"), "label is above the name");
+    assert.match(PAGE, /<span className="label"[^>]*>YOUR ALLY PROFILE<\/span>/, "the heading text itself is ALL CAPS (PM 2026-12-24)");
+    assert.ok(PAGE.indexOf("YOUR ALLY PROFILE") < PAGE.indexOf("{m.displayName}"), "label is above the name");
   });
 
   test("left of the lanterns: the area with its state code (Koramangla, KN)", () => {

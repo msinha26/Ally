@@ -26,7 +26,7 @@ export function AddAnything({ existing, busy }: {
   /* PM 2026-12-20: "Add to your rythm" -> "Add to Rythm", which also
      matches the second label beside it and the "+ Add to rhythm" on a
      curation card. */
-  const label = existing.length === 0 ? "Add to Rythm" : "Add more to Rythm";
+  const label = existing.length === 0 ? "Add to Rhythm" : "Add more to Rhythm";
 
   if (!open) {
     return (

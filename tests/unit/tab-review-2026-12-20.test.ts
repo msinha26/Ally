@@ -101,8 +101,9 @@ describe("what was already right", () => {
       "meView may only ever read the acting user's row");
   });
 
-  test("Reports' week parameter is bounded, and an unparseable one is zero", () => {
-    assert.match(REPORTS, /Math\.max\(0, Math\.min\(520, Number\(week\) \|\| 0\)\)/);
+  test("the rhythm week parameter is bounded at the API, and an unparseable one is zero (PM 2026-12-24: arrows fetch, they do not navigate)", () => {
+    const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "rhythm", "week", "route.ts"), "utf8");
+    assert.match(ROUTE, /Math\.max\(0, Math\.min\(520, Math\.floor\(raw\)\)\)/);
   });
 });
 

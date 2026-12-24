@@ -583,7 +583,7 @@ export async function planStepAction(formData: FormData) {
   const status = String(formData.get("status") ?? "todo") as PlanStep["status"];
   if (!stepId) return;
   store.setPlanStep(stepId, status);
-  await persist.mirrorIdle();
+  await persist.mirrorIdle(1500);
   revalidatePath("/plan");
   revalidatePath("/home");
   /* The reports tab's "x of y done" is read straight off the plan, so it
@@ -600,7 +600,7 @@ export async function planDeleteStepAction(formData: FormData) {
   const stepId = String(formData.get("stepId") ?? "");
   if (!stepId) return;
   store.removePlanStep(stepId);
-  await persist.mirrorIdle();
+  await persist.mirrorIdle(1500);
   revalidatePath("/plan");
   revalidatePath("/home");
   revalidatePath("/reports");
@@ -659,7 +659,7 @@ export async function planAddCustomAction(formData: FormData) {
   const group = String(formData.get("group") ?? "") || undefined;
   if (!title.trim()) return;
   const step = store.addCustomPlanStep(title, beforeStepId, group);
-  await persist.mirrorIdle();
+  await persist.mirrorIdle(1500);
   /* The date rides in with the item, so adding one is a single submit
      rather than add-then-edit (PM 2026-12-07). Validated in the store. */
   const target = String(formData.get("targetDate") ?? "");

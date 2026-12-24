@@ -766,9 +766,11 @@ export function provisionUser(userId: string, email: string): void {
 }
 
 export function lanternsOf(uid: string): number {
-  const base = seed.users.find((u) => u.id === uid)?.lanterns ?? 0;
+  /* PM 2026-12-24: no seed base, no hardcoded count. A Lantern exists only
+     when a lantern event earned it, so the number shown is always the
+     current, real one - and 0 shows as 0. */
   const delta = db().lanternEvents.filter((e) => e.userId === uid).reduce((a, e) => a + e.delta, 0);
-  return Math.max(0, base + delta);
+  return Math.max(0, delta);
 }
 
 /**
@@ -5232,7 +5234,7 @@ export function weekdayName(d: number): string {
     "1 of 1 person you helped feels settled" identifies that person (R-32). */
 export const IMPACT_MIN_COHORT = 5;
 
-export function impactView(helperId = "u-priya") {
+export function impactView(helperId = actingUserId()) {
   const threads = db().threads.filter((t) => t.participantIds.includes(helperId));
   const helped = threads.filter((t) => t.outcome?.helped).length;
   return {

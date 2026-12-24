@@ -576,6 +576,9 @@ describe("moderation (R-29, PRD 9.4)", () => {
   test("upholding removes the account and zeroes its Lanterns", async () => {
     const r = store.fileReport({ subjectId: "u-fatima", threadId: null, reason: "harassment", details: null, conversationShared: false, blockToo: false });
     const c = store.queue().find((x) => x.reportId === r.id)!;
+        /* PM 2026-12-24: no seed base any more - a Lantern exists only when an
+       event earned it, so earn one before the zeroing is asserted. */
+    store.db().lanternEvents.push({ userId: "u-fatima", delta: 3, reason: "response_liked", threadId: null });
     assert.ok(store.lanternsOf("u-fatima") > 0, "they had Lanterns to lose");
     store.decideCase(c.id, "uphold_remove", "Clear harassment.");
     assert.equal(store.userById("u-fatima")!.status, "removed");

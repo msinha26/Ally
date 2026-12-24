@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import { planDeleteStepAction, planMoveStepAction, planRenameStepAction, planStepAction, planTargetDateAction } from "@/lib/actions";
 import { stamp } from "@/lib/when";
 
@@ -60,7 +60,14 @@ export function PlanStepRow({ step }: { step: Step }) {
   /* True while the editor is just opening: the caret is forced to the end
      of the text; the first keystroke or click hands it to the person. */
   const caretAtEnd = useRef(true);
-  const isDone = step.status === "done";
+  /* PM 2026-12-24: taps on this row must feel instant. The done-toggle and
+     the x apply their change OPTIMISTICALLY (the row flips / disappears at
+     once) while the server action runs in a transition; when the
+     revalidation lands the real props replace the optimistic ones. */
+  const [, startTransition] = useTransition();
+  const [removed, applyRemoved] = useOptimistic(false, (_s, _v: true) => true);
+  const [doneOverride, applyDone] = useOptimistic<boolean | null, boolean>(null, (_, v) => v);
+  const isDone = doneOverride ?? step.status === "done";
   const addedOn = (step.createdAt ?? step.source.lastCheckedAt).slice(0, 10);
   /* PM 2026-12-16: any plan item can be DRAGGED onto any section. The grip
      handle arms the row's draggable flag on press; the drag itself is the
@@ -68,6 +75,9 @@ export function PlanStepRow({ step }: { step: Step }) {
      disarm it, so clicking the handle without dragging changes nothing. */
   const rowRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  /* Optimistically removed: the row is gone from the screen the moment the
+     x is tapped; the server action confirms it in the background. */
+  if (removed) return null;
   const { min: minDate, max: maxDate } = dateWindow();
   const armDrag = () => { if (rowRef.current) rowRef.current.draggable = true; };
   const disarmDrag = () => { if (rowRef.current) rowRef.current.draggable = false; };
@@ -268,7 +278,13 @@ export function PlanStepRow({ step }: { step: Step }) {
             refuses the slide-back too); to repeat the item the person adds
             a new one. */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2, padding: "0 12px", borderLeft: "1px solid var(--border)" }}>
-          <form action={planStepAction} style={{ display: "flex", alignItems: "center" }}>
+          <form
+            action={(fd) => {
+              applyDone(!isDone);
+              startTransition(() => planStepAction(fd));
+            }}
+            style={{ display: "flex", alignItems: "center" }}
+          >
             <input type="hidden" name="stepId" value={step.id} />
             <input type="hidden" name="status" value={isDone ? "todo" : "done"} />
             <button
@@ -309,7 +325,13 @@ export function PlanStepRow({ step }: { step: Step }) {
             row's toggle (a button cannot nest in a button), so the x deletes
             and never expands, and the expand area between the title and the
             x still toggles the card. */}
-        <form action={planDeleteStepAction} style={{ display: "flex" }}>
+        <form
+          action={(fd) => {
+            applyRemoved(true);
+            startTransition(() => planDeleteStepAction(fd));
+          }}
+          style={{ display: "flex" }}
+        >
           <input type="hidden" name="stepId" value={step.id} />
           <button
             type="submit"

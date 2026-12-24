@@ -11,7 +11,9 @@
    when nobody said so would be a stated fact with no source behind it
    (PRD 8.1). */
 
-import Link from "next/link";
+"use client";
+
+import { useState } from "react";
 import type { RhythmDay } from "@/lib/store";
 import { MarkDay } from "./MarkDay";
 
@@ -23,13 +25,38 @@ function monthDay(date: string): string {
 }
 
 export function RhythmProgress({
-  days, weeksBack, basePath,
+  days: initialDays, weeksBack: initialWeeksBack,
 }: {
   days: RhythmDay[];
   weeksBack: number;
-  /** The route the week arrows link to, e.g. "/rhythm" or "/reports". */
-  basePath: string;
+  /** Kept in the props for callers, but the arrows no longer navigate:
+      PM 2026-12-24 - they fetch the week from /api/rhythm/week and swap
+      only this container, so the page never reloads. */
+  basePath?: string;
 }) {
+  /* The week shown, held locally: arrow presses re-fetch the container's
+     data from the database and re-render just this card. */
+  const [days, setDays] = useState<RhythmDay[]>(initialDays);
+  const [weeksBack, setWeeksBack] = useState(initialWeeksBack);
+  const [loading, setLoading] = useState(false);
+
+  async function showWeek(next: number) {
+    if (next < 0 || next === weeksBack || loading) return;
+    setLoading(true);
+    try {
+      const r = await fetch(`/api/rhythm/week?weeksBack=${next}`);
+      if (!r.ok) return;
+      const d = (await r.json()) as { days?: RhythmDay[] };
+      if (Array.isArray(d.days)) {
+        setDays(d.days);
+        setWeeksBack(next);
+      }
+    } catch {
+      /* A failed fetch leaves the current week on screen. */
+    } finally {
+      setLoading(false);
+    }
+  }
   const peak = Math.max(1, ...days.map((d) => d.occurrences.length));
   const totalDone = days.reduce((a, d) => a + d.done, 0);
   const totalMissed = days.reduce((a, d) => a + d.missed, 0);
@@ -44,27 +71,30 @@ export function RhythmProgress({
           <span className="meta" style={{ display: "block" }}>{range}</span>
         </div>
         <span style={{ display: "flex", gap: 6 }}>
-          <Link
-            href={`${basePath}?week=${weeksBack + 1}`}
+          {/* PM 2026-12-24: buttons, not links - the arrows swap only this
+              card's content (fetched from /api/rhythm/week, i.e. the
+              database); the page itself must not refresh. */}
+          <button
+            type="button"
             className="chip"
             aria-label="Show the previous seven days"
+            disabled={loading}
+            onClick={() => showWeek(weeksBack + 1)}
             style={{ minHeight: 38, minWidth: 44 }}
           >
             ←
-          </Link>
-          <Link
-            href={weeksBack <= 1 ? basePath : `${basePath}?week=${weeksBack - 1}`}
+          </button>
+          <button
+            type="button"
             className="chip"
             aria-label="Show the next seven days"
             aria-disabled={weeksBack === 0}
-            style={{
-              minHeight: 38, minWidth: 44,
-              opacity: weeksBack === 0 ? 0.4 : 1,
-              pointerEvents: weeksBack === 0 ? "none" : undefined,
-            }}
+            disabled={loading || weeksBack === 0}
+            onClick={() => showWeek(weeksBack - 1)}
+            style={{ minHeight: 38, minWidth: 44, opacity: weeksBack === 0 ? 0.4 : 1 }}
           >
             →
-          </Link>
+          </button>
         </span>
       </div>
 

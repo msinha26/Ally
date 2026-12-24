@@ -175,7 +175,7 @@ describe("an ADD button after the last item of every category (PM 2026-12-17)", 
 
   test("each section renders + ADD posting title and its own group", () => {
     assert.match(SECTION, /<input type="hidden" name="group" value=\{group\} \/>/);
-    assert.match(SECTION, /<form\s+action=\{planAddCustomAction\}/);
+    assert.match(SECTION, /startTransition\(\(\) => planAddCustomAction\(fd\)\)/, "ADD posts via the action in a transition, after an optimistic row (PM 2026-12-24)");
     /* ADD resets the All / To do / Done filter to All on submit, so a fresh
        to-do is never hidden under the Done filter (PM 2026-12-22). */
     assert.match(SECTION, /onSubmit=\{\(\) => \{/);
