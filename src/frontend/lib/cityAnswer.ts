@@ -99,6 +99,7 @@ function schema() {
 async function callMistral(
   question: string, cityName: string, today: string, found: readonly WebResult[],
   history?: Array<{ role: "user" | "ally"; text: string }>,
+  profileCtx?: string,
 ): Promise<unknown> {
   const apiKey = process.env.MISTRAL_API_KEY?.trim() || "";
   if (!apiKey) return null;
@@ -128,6 +129,7 @@ async function callMistral(
           {
             role: "user",
             content:
+              (profileCtx ? `ASKER PROFILE (read and weigh this BEFORE answering):\n${profileCtx}\n\n` : "") +
               `City: ${cityName}\nToday's date: ${today}\nQuestion: ${question}\n\n` +
               `SEARCH RESULTS (${found.length}) - the only facts you have:\n` +
               `${resultsBlock(found)}\n\n` +
@@ -161,6 +163,10 @@ export async function answerCityQuestion(
      context of what was just discussed ("who will win?"). Never the
      current question - that is the `question` argument. */
   history?: Array<{ role: "user" | "ally"; text: string }>,
+  /* PM 2026-12-24: context #1 - the asker's own profile (name, likes,
+     dislikes, food, areas, profession, summary). The model must read it
+     before answering (prompt v8, instruction 0). */
+  profileCtx?: string,
 ): Promise<CityAnswer | null> {
   try {
     /* FETCH FIRST. PM 2026-12-20, on "who is the minister in Sikka?"
@@ -183,7 +189,7 @@ export async function answerCityQuestion(
       console.warn("city answer: nothing found to answer from - saying so, not guessing");
       return null;
     }
-    const sanitized = sanitizeCityAnswer(await callMistral(question, cityName, today, found, history));
+    const sanitized = sanitizeCityAnswer(await callMistral(question, cityName, today, found, history, profileCtx));
     if (sanitized) {
       /* A citation may only be one of the pages actually fetched. */
       const allowed = new Set(found.map((r) => r.url));

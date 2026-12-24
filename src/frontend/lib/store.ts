@@ -646,8 +646,29 @@ export async function chatbotAsk(question: string): Promise<void> {
   const history = s.messages
     .filter((m) => m.role === "user" || m.role === "ally")
     .map((m) => ({ role: m.role as "user" | "ally", text: m.text }));
+  /* PM 2026-12-24: context #1 for the chatbot - the asker's own PROFILE,
+     fed on every answer so the model always knows who it is talking to:
+     name, city, areas, likes, dislikes (absolute nos), food, profession,
+     and their own summary. Session history is context #2 (above), the
+     Brave web results are context #3 (inside answerCityQuestion). */
+  const me = currentUser();
+  const p = profile();
+  const profileCtx = [
+    `Name: ${me.displayName}`,
+    `City they are settling in: ${cityName}`,
+    me.homeAreaName ? `Home area: ${me.homeAreaName}` : null,
+    me.anchorAreaName ? `Office/college anchor area: ${me.anchorAreaName}` : null,
+    me.interests.length ? `Likes: ${me.interests.join("; ")}` : null,
+    p.absoluteNos.length ? `Dislikes / absolute nos (NEVER suggest these): ${p.absoluteNos.join("; ")}` : null,
+    p.food.vegetarian !== null || p.food.drinks ? `Food: ${[p.food.vegetarian === true ? "vegetarian" : p.food.vegetarian === false ? "non-vegetarian" : null, p.food.drinks].filter(Boolean).join(", ")}` : null,
+    p.profession ? `Profession: ${p.profession}` : null,
+    p.weekends ? `Weekends: ${p.weekends}` : null,
+    p.passion ? `Passion: ${p.passion}` : null,
+    p.goals ? `Goals: ${p.goals}` : null,
+    p.summaryPrivate ? `Their own profile summary: ${p.summaryPrivate.slice(0, 600)}` : null,
+  ].filter(Boolean).join("\n");
   const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
-    const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history)
+    const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx)
       .catch(() => null);
     if (!sourced || !sourced.text.trim()) return false;
     push("ally", sourced.text, sourced.sources, requestId);
@@ -1249,7 +1270,44 @@ export async function stageChatDraft(question: string, prefs: ChatDraft["prefs"]
   const summary = await summarizeQuestion(question, { city: cityName, personality });
   const draft: ChatDraft = { id: id("cd"), question, summary, prefs, createdAt: nowIso() };
   db().chatDrafts[uid] = draft;
+  /* PM 2026-12-25: persist the draft STRICTLY and await it (retried) -
+     the agree screen /chats/new?draft=... used to read only this lambda's
+     memory and called notFound() (a 404) on any other lambda. */
+  let marked = false;
+  let err: unknown = null;
+  for (let attempt = 0; attempt < 3 && !marked; attempt++) {
+    try {
+      await persist.persistChatDraftStrict(uid, draft);
+      marked = true;
+    } catch (e) {
+      err = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (!marked)
+    console.error("stageChatDraft: chat_drafts strict write failed 3x:",
+      err instanceof Error ? err.message : err);
   return draft;
+}
+
+/** The staged draft for the agree screen: in-memory first, then the
+ *  persisted chat_drafts row (strict, retried) - a cold lambda must find
+ *  it, or the agree GET would 404. */
+export async function chatDraftFor(uid: string, draftId: string): Promise<ChatDraft | null> {
+  const mem = db().chatDrafts[uid] ?? null;
+  if (mem && mem.id === draftId) return mem;
+  let err: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await persist.fetchChatDraftStrict(uid, draftId);
+    } catch (e) {
+      err = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (err)
+    console.error("chatDraftFor: chat_drafts read failed 4x:", err instanceof Error ? err.message : err);
+  return mem;
 }
 
 export function chatDraft(): ChatDraft | null {
@@ -1260,9 +1318,16 @@ export function chatDraft(): ChatDraft | null {
  *  created, locals matched), and the map is the next screen. */
 export async function confirmChatDraft(): Promise<AllyRequest | null> {
   const uid = actingUserId();
-  const draft = db().chatDrafts[uid];
+  let draft = db().chatDrafts[uid] ?? null;
+  if (!draft) {
+    /* Cold lambda: recover the staged draft from the database. */
+    const rows = await persist.fetchChatDraftsForUserStrict(uid).catch(() => [] as Awaited<ReturnType<typeof persist.fetchChatDraftsForUserStrict>>);
+    draft = rows[0] ?? null;
+    if (draft) db().chatDrafts[uid] = draft;
+  }
   if (!draft) return null;
   delete db().chatDrafts[uid];
+  void persist.deleteChatDraftStrict(uid, draft.id).catch(() => {});
   const { request } = await createRequest({
     questionText: draft.question,
     kindOverride: "company",
@@ -2744,6 +2809,27 @@ export function dayCount(): number {
   return Math.max(1, Math.floor((Date.now() - new Date(me.arrivedOn).getTime()) / DAY_MS));
 }
 
+/* PM 2026-12-24: a HELPER - someone who answered "No, I've been living
+   here a while" and picked a span ("One to three years ago") - must never
+   be greeted with "Day 0 in Mumbai". The onboarding arrived_on answer is
+   the source: map it to the tenure phrase shown instead of a day count. */
+const TENURE_LABEL: Record<string, string> = {
+  "Within the last year": "Less than 1 year",
+  "One to three years ago": "1-3 years",
+  "Three to five years ago": "3-5 years",
+  "More than five years ago": "5+ years",
+};
+
+/** The tenure phrase for a settled local ("1-3 years"), or null for a
+ *  newcomer (whose header keeps the day count). Read from the raw
+ *  onboarding answer, which is the only record for "not arrived yet" and
+ *  for the settled-user spans. */
+export function cityTenureLabel(): string | null {
+  const me = currentUser();
+  const raw = onboardingAnswersOf(me.id).arrived_on?.value ?? "";
+  return TENURE_LABEL[raw] ?? null;
+}
+
 export function greeting(): string {
   const h = new Date().getHours();
   const part = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
@@ -3133,7 +3219,28 @@ export async function bookmarkRows(): Promise<BookmarkRow[]> {
     return newest.action === "unsave";
   };
 
-  const dbRows = await persist.fetchSavedPicksFromDb(currentUser().id);
+  /* PM 2026-12-24: the DB read is STRICT and retried - the swallowing
+     sbSelect used to answer [] on a transient failure and the bookmark
+     screen showed "No bookmarks yet" for a curation the person had just
+     bookmarked. Only a definitive empty answer (after retries) means
+     "no bookmarks"; total failure falls back to the in-memory rows above. */
+  let dbRows: Awaited<ReturnType<typeof persist.fetchSavedPicksFromDbStrict>> = [];
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      dbRows = await persist.fetchSavedPicksFromDbStrict(currentUser().id);
+      lastErr = null;
+      break;
+    } catch (e) {
+      lastErr = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (lastErr) {
+    console.error("bookmarkRows: saved_picks read failed 4x, using in-memory rows:",
+      lastErr instanceof Error ? lastErr.message : lastErr);
+    dbRows = await persist.fetchSavedPicksFromDb(currentUser().id);
+  }
   for (const d of dbRows) {
     if (unBookmarkedHere(d.pickId)) {
       /* Delete, not skip: an earlier loop may have added it from a stale

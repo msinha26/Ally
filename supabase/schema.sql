@@ -628,3 +628,19 @@ create policy "cities are publicly readable"
 -- A community question can name up to 5 areas ("Where should Ally
 -- look?" is multi-select); area_id stays the primary one.
 alter table requests add column if not exists area_ids text;
+
+-- A staged Find-Company draft (question + Ally's summary + prefs), so the
+-- agree screen (/chats/new?draft=...) survives a cold lambda. Without this
+-- row the draft lived only in one lambda's memory and the agree GET 404'd
+-- (PM 2026-12-25: clicking Ask on "Does anyone know a CA?" showed 404).
+create table if not exists chat_drafts (
+  id text primary key,
+  user_id uuid not null references users(id),
+  question text not null,
+  summary text not null default '',
+  prefs jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+alter table chat_drafts enable row level security;
+create policy "own drafts only"
+  on chat_drafts for all using (user_id = auth.uid()) with check (user_id = auth.uid());

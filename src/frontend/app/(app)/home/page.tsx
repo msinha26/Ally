@@ -29,7 +29,7 @@ import { ShowMore } from "@/components/ShowMore";
 import type { Area } from "@/lib/types";
 import Link from "next/link";
 import {
-  chatbotSession, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces,
+  chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces,
   onboardingAnswersOf,
   anchorAreaId, eventsForHome, isHomeListRequest, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
@@ -92,6 +92,9 @@ export default async function HomePage({
   const me = currentUser();
   const p = profile();
   const day = dayCount();
+  /* PM 2026-12-24: helpers who have lived here a while see their tenure
+     ("1-3 years in Mumbai"), never "Day 0". */
+  const tenure = cityTenureLabel();
   const plan = planView();
 
   /* The areas the person picked to stay in DURING ONBOARDING (the
@@ -196,7 +199,7 @@ export default async function HomePage({
         <div>
           <h1 className="h1">{greeting()}</h1>
           <p className="meta" style={{ margin: 0 }}>
-            Day {day} in {cityName} · {areaName}
+            {tenure ? `${tenure} in ${cityName}` : `Day ${day} in ${cityName}`} · {areaName}
           </p>
         </div>
 
@@ -699,7 +702,7 @@ export default async function HomePage({
               </Link>
             ) : (
               <span className="muted" style={{ fontSize: 13 }}>
-                Nothing yet. Ask Ally anything in the bar above.
+                Nothing yet. Ask Ally anything in the chatbot.
               </span>
             )}
           </div>

@@ -71,9 +71,9 @@ describe("unbookmark from the bookmarks screen (PM items 5-6)", () => {
 
 describe("reports shows the weekly rhythm report graphically again", () => {
   const page = read("app/(app)/reports/page.tsx");
-  test("RhythmProgress (week at a glance) and RhythmCharts (graphs) render in Reports", () => {
-    assert.match(page, /<RhythmProgress days=\{rhythmDays\(weeksBack\)\} weeksBack=\{weeksBack\} basePath="\/reports" \/>/);
+  test("Reports shows ONLY the graph card (RhythmCharts); the week-strip card (RhythmProgress) is removed (PM 2026-12-24)", () => {
     assert.match(page, /<RhythmCharts \{\.\.\.rhythmProgress\(\)\} \/>/);
+    assert.ok(!/<RhythmProgress/.test(page.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")), "the strip card is gone");
     assert.match(page, /Weekly rhythm/, "the section is labelled");
   });
 });

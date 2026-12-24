@@ -14,7 +14,7 @@ import { AreaMultiSelect } from "@/components/AreaMultiSelect";
 export default async function AskEntryPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string; area?: string; place?: string }>;
+  searchParams: Promise<{ mode?: string; area?: string; place?: string; error?: string; why?: string; q?: string }>;
 }) {
   /* Identity is established HERE, not only in the layout: a layout and
      its page render concurrently, so the page must not read the store before
@@ -22,7 +22,7 @@ export default async function AskEntryPage({
   await requireUser();
   await areas.getAreas();
 
-  const { mode, area, place } = await searchParams;
+  const { mode, area, place, error, why, q } = await searchParams;
   const p = profile();
   /* The map view on this screen: the area the question is about, with the
      person's own pin at its centre (Google Maps when a browser key is set,
@@ -50,12 +50,22 @@ export default async function AskEntryPage({
       <Link href="/home" className="back">← Home</Link>
       <h1 className="h1">{heading}</h1>
 
+      {/* PM 2026-12-24: the AI local-need gate sends the question back here
+          with ?error=public (answerable online - use the Home chat) or
+          ?error=inappropriate, plus ?why= and the question in ?q= so the
+          textbox keeps what they typed. */}
+      {error && (
+        <div role="alert" className={`notice notice-${error === "inappropriate" || error === "dating" ? "danger" : "warn"}`}>
+          {why ? decodeURIComponent(why) : "That question wasn't sent to locals."}
+        </div>
+      )}
+
       <form action={askAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <input type="hidden" name="mode" value={mode ?? ""} />
 
         <label className="field">
           What do you want?
-          <textarea name="question" className="textarea" placeholder={placeholder} required />
+          <textarea name="question" className="textarea" placeholder={placeholder} required defaultValue={q ? decodeURIComponent(q) : ""} />
           {place && (
             <span className="muted" style={{ fontSize: 12.5 }}>About {place} - people in this area will see your question.</span>
           )}

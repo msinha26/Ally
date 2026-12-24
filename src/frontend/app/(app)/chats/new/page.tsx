@@ -5,8 +5,8 @@
 
 import { requireUser } from "@/lib/session";
 import Link from "next/link";
-import { notFound } from "next/navigation";
-import { chatDraft, currentUser, requestById, searchAreaId } from "@/lib/store";
+import { notFound, redirect } from "next/navigation";
+import { chatDraft, chatDraftFor, currentUser, requestById, searchAreaId } from "@/lib/store";
 import { confirmChatAction } from "@/lib/actions";
 import * as areas from "@/lib/areas";
 import { CreateChatForm } from "./CreateChatForm";
@@ -26,8 +26,12 @@ export default async function NewChatPage({
      (read with their location and personality). The map of notified locals
      is shown ONLY after "Yes, I agree". */
   if (draftId) {
-    const draft = chatDraft();
-    if (!draft || draft.id !== draftId) notFound();
+    /* PM 2026-12-25: a missing draft must NEVER 404 - the agree GET can
+       hit a cold lambda where the in-memory draft is gone. Recover from
+       the persisted chat_drafts row; if even that is gone, send the person
+       back to the form with their question intact. */
+    const draft = await chatDraftFor(currentUser().id, draftId);
+    if (!draft || draft.id !== draftId) redirect(`/chats/new?q=${encodeURIComponent(chatDraft()?.question ?? "")}`);
     const area = areas.areaById(draft.prefs.areaId ?? searchAreaId());
     return (
       <div className="wrap mid">
