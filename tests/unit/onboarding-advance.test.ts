@@ -13,11 +13,11 @@ import { join } from "node:path";
 import { QUESTIONS, screenFlow, type Answers, type Question } from "../../src/frontend/lib/onboarding.ts";
 
 const PAGE = readFileSync(
-  join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"),
+  join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"),
   "utf8",
 );
 
-/** advance()'s decision, mirrored from app/onboarding/page.tsx. */
+/** advance()'s decision, mirrored from app/onboarding/OnboardingFlow.tsx. */
 function advance(
   ans: Answers, skip: Record<string, boolean>, fromKey: string,
   /* PM 2026-12-21: mandatory questions the AI review ANSWERED and the
@@ -182,7 +182,7 @@ describe("the draft survives a remount", () => {
     /* One read since 2026-12-20, shared by everything restored from it -
        the box in progress resumes from the same snapshot as the answers
        around it, so the two cannot disagree. */
-    assert.match(PAGE, /const \[boot\] = useState\(readDraft\);/);
+    assert.match(PAGE, /const \[boot\] = useState\(\(\) => readDraftFor\(userId\)\);/);
     assert.match(PAGE, /useState<Answers>\(boot\.answers\)/);
     assert.match(PAGE, /useState\(boot\.i\)/);
     assert.match(PAGE, /useState\(boot\.text/, "the uncommitted box resumes too");

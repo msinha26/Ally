@@ -19,6 +19,13 @@ import type { Answers } from "@/lib/onboarding";
 const DRAFT_KEY = "ally.onboarding.draft.v1";
 
 export type Draft = {
+  /* PM 2026-12-24: the tab draft is bound to the signed-in account. A
+     browser tab that signs up as a DIFFERENT email must never boot from
+     the previous account's draft (reported: signing up as
+     llmlearn2611@gmail.com showed test600@gmail.com's onboarding) - so
+     the userId travels with the draft and readDraftFor refuses a draft
+     that belongs to somebody else. */
+  userId?: string;
   answers: Answers;
   skipped: Record<string, boolean>;
   i: number;
@@ -64,6 +71,16 @@ export function readDraft(): Draft {
   } catch {
     return EMPTY_DRAFT;
   }
+}
+
+/** The draft as last saved in this tab, or an empty one - unless the
+ *  stored draft belongs to a DIFFERENT signed-in account, in which case
+ *  it is refused outright (never shown, never re-POSTed under the new
+ *  account). */
+export function readDraftFor(userId: string): Draft {
+  const d = readDraft();
+  if (d.userId && userId && d.userId !== userId) return { ...EMPTY_DRAFT };
+  return d;
 }
 
 export function writeDraft(d: Draft): void {
