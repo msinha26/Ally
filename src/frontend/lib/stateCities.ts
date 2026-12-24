@@ -317,12 +317,20 @@ export async function geocodeCity(
   state: string,
 ): Promise<{ lat: number; lng: number } | null> {
   const q = `${name}, ${state}, India`;
+  /* PM 2026-12-24: Google and Nominatim are now RACED, each with a short
+     timeout, instead of run one after the other at 10 s apiece. A live
+     city's geocode runs inside the /api/areas lambda, which Netlify kills
+     at 10 s total - sequential 10 s geocodes alone could eat the whole
+     budget before the area fetch even started (Margao's empty dropdown).
+     3.5 s each, raced, leaves room for one area-fetch pass. */
+  const GEOCODE_TIMEOUT_MS = 3_500;
   const key = process.env.GOOGLE_MAPS_SERVER_KEY?.trim();
-  if (key) {
+  const google = (async (): Promise<{ lat: number; lng: number } | null> => {
+    if (!key) return null;
     try {
       const res = await fetch(
         `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(q)}&region=in&key=${key}`,
-        { signal: AbortSignal.timeout(10_000) },
+        { signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS) },
       );
       if (res.ok) {
         const d = (await res.json()) as {
@@ -337,11 +345,15 @@ export async function geocodeCity(
         }
       }
     } catch {
-      /* Google unreachable: Nominatim below still answers. */
+      /* Google unreachable or slow: Nominatim races beside it. */
     }
-  }
-  const hit = await nominatimSearchFirst(q);
-  return hit ? { lat: hit.lat, lng: hit.lng } : null;
+    return null;
+  })();
+  const nomi = nominatimSearchFirst(q, GEOCODE_TIMEOUT_MS)
+    .then((hit) => (hit ? { lat: hit.lat, lng: hit.lng } : null))
+    .catch(() => null);
+  const [g, n] = await Promise.all([google, nomi]);
+  return g ?? n;
 }
 
 /* ----------------------------------------------------------------- fetch -- */

@@ -183,7 +183,10 @@ const OVERPASS_ENDPOINTS = [
  *  One pass over two mirrors is a coin toss; two passes with a pause
  *  between them is what makes a cold dropdown reliably populate. */
 const OVERPASS_PASSES = 2;
-const OVERPASS_RETRY_PAUSE_MS = 1_200;
+/* PM 2026-12-24: shorter pause - the second pass exists to ride out a
+   per-IP throttle that recovers in seconds, and within a serverless 10 s
+   budget every second counts (Margao's empty dropdown). */
+const OVERPASS_RETRY_PAUSE_MS = 800;
 
 /** Below this, a city's list is not credible as "the areas of a city" -
  *  it is one stray node or a handful of Text Search colonies. A thin list
@@ -208,8 +211,16 @@ const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
  *  TIME - 4 mirrors x 2 passes could then block a page for minutes (PM
  *  2026-12-16: "User Login takes > 30 seconds" - the post-login /home render
  *  waited on exactly this chain). Mirrors are now raced IN PARALLEL, so the
- *  wait is one timeout, not the sum: 10 s is generous for a city bbox. */
-const FETCH_TIMEOUT_MS = 10_000;
+ *  wait is one timeout, not the sum.
+ *
+ *  PM 2026-12-24 ("No areas found for Margao yet" in production): for a
+ *  live city with no committed baseline the whole chain - geocode +
+ *  Overpass + Google - ran on timeouts of 10 s each, so the Netlify lambda
+ *  (10 s limit) was killed mid-fetch and the route's deadline fallback had
+ *  nothing to serve. 4 s per call keeps one full attempt inside the route's
+ *  7 s answer deadline; a miss is covered by the Supabase-persisted list
+ *  (persist.fetchPersistedCityAreas), which any earlier warm lambda wrote. */
+const FETCH_TIMEOUT_MS = 4_000;
 
 /** What the live source returns for one area. `osmId` is null when the
  *  area came from the Google fallback, whose ids are minted from the name. */
@@ -580,7 +591,11 @@ async function googleFetch(cityId: string, quiet = false): Promise<RawCityArea[]
   ];
   for (const textQuery of queries) {
     let pageToken: string | undefined;
-    for (let page = 0; page < 3; page++) {
+    /* PM 2026-12-24: two pages, not three - each page is a billed request
+       under the 4 s timeout, and the first page already carries the
+       locality-typed results; the route's deadline and the persisted list
+       cover the rest. */
+    for (let page = 0; page < 2; page++) {
       try {
         const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
         method: "POST",
@@ -694,7 +709,13 @@ async function overpassFetch(cityId: string, quiet = false): Promise<RawCityArea
      all attempts is kept: a mirror that answers 12 areas beats one that
      answers 1, and a later pass never discards an earlier good answer. */
   let best: RawCityArea[] | null = null as RawCityArea[] | null;
-  for (let pass = 1; pass <= OVERPASS_PASSES; pass++) {
+  /* PM 2026-12-24: a city WITH a committed baseline is a background
+     enrichment, so it may take both passes. A city WITHOUT one (a live
+     city like Margao) is the one the person is staring at right now: give
+     it ONE fast pass, not a slow double - the deadline fallback has the
+     Supabase-persisted list, but the live answer is the better one. */
+  const passes = quiet ? OVERPASS_PASSES : 1;
+  for (let pass = 1; pass <= passes; pass++) {
     /* PM 2026-12-16: the mirrors are RACED, not walked - one slow mirror
        must not add its full timeout to the page. Worst case is now one
        timeout per pass, not mirrors x passes x timeout. */
@@ -709,7 +730,7 @@ async function overpassFetch(cityId: string, quiet = false): Promise<RawCityArea
       }
     });
     if (best && best.length >= MIN_CREDIBLE_AREAS) return best;
-    if (pass < OVERPASS_PASSES) {
+    if (pass < passes) {
       await new Promise((r) => setTimeout(r, OVERPASS_RETRY_PAUSE_MS));
     }
   }
