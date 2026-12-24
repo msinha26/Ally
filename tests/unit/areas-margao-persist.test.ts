@@ -89,3 +89,16 @@ describe("the /api/areas route uses the persisted list", () => {
     assert.match(fallback, /Response\.json\(\{ areas: \[\.\.\.knownAreas, \.\.\.persisted\] \}\)/);
   });
 });
+
+describe("PM 2026-12-24: a floorless city's live chain fits the budget", () => {
+  test("for a city with no baseline, OSM and Google race in parallel under one 6s cap", () => {
+    const fn = AREAS.slice(AREAS.indexOf("async function fetchCityAreas"));
+    assert.match(fn, /if \(!quiet\) \{[\s\S]*?Promise\.race\(\[p, new Promise<null>/);
+    assert.match(fn, /cap\(overpassFetch\(cityId, quiet\)[\s\S]*?6_000\)/);
+    assert.match(fn, /cap\(googleFetch\(cityId, quiet\)[\s\S]*?6_000\)/);
+  });
+
+  test("the route answers within 9s, leaving room under Netlify's 10s kill", () => {
+    assert.match(ROUTE, /setTimeout\(\(\) => reject\(new Error\("areas deadline"\)\), 9_000\)/);
+  });
+});
