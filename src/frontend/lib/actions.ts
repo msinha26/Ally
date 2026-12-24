@@ -54,13 +54,21 @@ export async function signupAction(formData: FormData) {
      the account is confirmed straight away (backend unchanged) and the
      person lands on the first onboarding screen. Development keeps the
      /signup/sent -> /dev/mail loop. */
-  if (process.env.NODE_ENV === "production" && "account" in result) {
-    auth.confirmAccount(result.token);
-    await setSessionCookie(auth.startSession(result.account.id));
-    /* The next request may hit a different lambda: wait for the account,
-       token and session rows to land in Supabase before redirecting. */
-    await persist.mirrorIdle();
-    redirect("/onboarding");
+  if (process.env.NODE_ENV === "production") {
+    /* No mail server in production, so the email-link screen is bypassed for
+       both a fresh account and an existing one ("taken"): confirm (if needed)
+       and sign straight in. Backend confirm path is reused, not removed. */
+    const account = "account" in result
+      ? (auth.confirmAccount(result.token), result.account)
+      : auth.accountByEmail(email);
+    if (account) {
+      if (!account.confirmedAt) auth.confirmAccountById(account.id);
+      await setSessionCookie(auth.startSession(account.id));
+      /* The next request may hit a different lambda: wait for the account,
+         token and session rows to land in Supabase before redirecting. */
+      await persist.mirrorIdle();
+      redirect("/onboarding");
+    }
   }
   redirect(`/signup/sent?to=${encodeURIComponent(email.trim().toLowerCase())}`);
 }
