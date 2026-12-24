@@ -7,8 +7,6 @@
 
 import { useState } from "react";
 
-const DOCS = ["Aadhaar card", "Passport", "Driving licence", "Voter ID", "PAN card"];
-
 export function WhyKycPopup() {
   const [open, setOpen] = useState(false);
 
@@ -56,28 +54,31 @@ export function WhyKycPopup() {
               </button>
             </div>
 
+            <strong className="h2">Why Ally asks for your ID</strong>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
-              Ally connects you with strangers nearby - locals who answer questions, people you
-              might meet. Everyone verifying a government photo ID is what makes that reasonable,
-              and the check also confirms you&apos;re 18 or over.
+              Ally connects you with people you don&apos;t know yet: locals who answer your
+              questions, and people you might meet. Checking everyone&apos;s government photo ID
+              helps keep that safe, and confirms you&apos;re 18 or over.
             </p>
 
+            <strong className="h2" style={{ marginTop: 6 }}>You have 14 days</strong>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
-              You verify within 14 days of signing up. Until then your profile shows an
-              unverified badge; nothing else is locked. After day 14 the account is removed.
+              Start using Ally right away. Your profile will show &quot;Unverified&quot; until your ID is
+              checked. If you haven&apos;t verified by the end of day 14, your account will be removed.
             </p>
 
-            <strong className="h2" style={{ marginTop: 6 }}>Which IDs work</strong>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {DOCS.map((d) => <span key={d} className="pill pill-neutral">{d}</span>)}
-            </div>
-
-            <strong className="h2" style={{ marginTop: 6 }}>How it&apos;s stored</strong>
+            <strong className="h2" style={{ marginTop: 6 }}>IDs you can use</strong>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
-              Encrypted, on servers in India, readable only by the verification check and, if a
-              check fails, by a moderator. You can&apos;t download it back, and no other member
-              ever sees it. It is deleted when your account is.
+              Aadhaar card · Passport · Driving licence · Voter ID · PAN card
             </p>
+
+            <strong className="h2" style={{ marginTop: 6 }}>How we protect it</strong>
+            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 14, lineHeight: 1.6 }} className="muted">
+              <li>Your ID is encrypted and stored on servers in India.</li>
+              <li>Only our verification check can read it. If that check fails, an Ally moderator may review it.</li>
+              <li>Other members never see it, and it can&apos;t be downloaded from the app.</li>
+              <li>If you delete your account, or it&apos;s removed, your ID is erased within 30 days.</li>
+            </ul>
           </div>
         </div>
       )}

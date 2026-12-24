@@ -50,6 +50,13 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
      not have, and nothing ever corrected it (PM 2026-12-20 review). */
   const [on, setOn] = useState(visible);
   useEffect(() => { setOn(visible); }, [visible]);
+  /* PM 2026-12-24: the AI-written summary is shown here by default, whatever
+     the visibility toggle says - the toggle only controls whether OTHERS
+     see it, and the pill says Shown/Hidden accordingly. The Save button
+     appears only when something was actually edited (text or toggle). */
+  const [text, setText] = useState(summary);
+  useEffect(() => { setText(summary); }, [summary]);
+  const dirty = text !== summary || on !== visible;
 
   return (
     /* PM 2026-12-21: the .st- scope from the two settings mockups. The
@@ -73,7 +80,8 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
       <textarea
         name="summary"
         className="st-textarea"
-        defaultValue={summary}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
         maxLength={300}
         rows={4}
         aria-label="Your public summary"
@@ -97,7 +105,8 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
           />
         </label>
 
-        <button type="submit" className="st-btn">Save</button>
+                {/* PM 2026-12-24: Save only when something changed - bottom right of the card, hidden while untouched. */}
+        {dirty && <button type="submit" className="st-btn">Save</button>}
       </div>
 
       <p className="st-foot">
@@ -218,6 +227,8 @@ export function HelperToggle({
           </fieldset>
         )}
 
+        {/* PM 2026-12-24: Save only when something changed - bottom right of
+            the card, hidden while the card is untouched. */}
         <button type="submit" className="st-btn">Save</button>
       </div>
 

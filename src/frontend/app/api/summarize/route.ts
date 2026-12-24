@@ -24,6 +24,8 @@
    --------------------------------------------------------------------------- */
 
 import { requireUser } from "@/lib/session";
+import * as persist from "@/lib/persist";
+import { currentAccount } from "@/lib/session";
 import { backfillFromBlob } from "@/lib/profileText";
 import { composeSystemPrompt, PROFILE_WRITER_PROMPT } from "@/lib/prompts/compose";
 import { rulesSummaries, sanitizeSummaries, type Summaries } from "@/lib/summarize";
@@ -154,9 +156,23 @@ export async function POST(request: Request) {
   if (typeof answers !== "object" || Array.isArray(answers))
     return Response.json({ error: "bad request" }, { status: 400 });
 
+  /* PM 2026-12-24: the generated summaries are persisted AS A DRAFT the
+     moment they exist (profile_history, source ai_draft) - the profiles row
+     stays unconfirmed until "Looks right", so an abandoned browser still
+     resumes at this review screen after login. Flushed with a short bound so
+     a cold lambda cannot lose it. */
+  const account = await currentAccount();
+  const answerWith = async (result: Summaries): Promise<Response> => {
+    if (account && result.summaryPrivate && result.summaryPublic) {
+      persist.mirror(() => persist.persistProfileDraft(account.userId, result.summaryPrivate, result.summaryPublic));
+      await persist.mirrorIdle(1500);
+    }
+    return Response.json(result);
+  };
+
   /* No key (the default, and the offline demo): the deterministic
      composition, exactly as the review screen always had it. */
-  if (!apiKey()) return Response.json(rulesSummaries(answers));
+  if (!apiKey()) return answerWith(rulesSummaries(answers));
 
   try {
     const raw = await callMistral(answers);
@@ -164,14 +180,24 @@ export async function POST(request: Request) {
        answers still compose deterministically if the app shows summaries at
        all — the model wrote nothing worth keeping in that moment. */
     if ((raw as Record<string, unknown>).distress === true) {
-      return Response.json({ ...rulesSummaries(answers), distress: true });
+      return answerWith({ ...rulesSummaries(answers), distress: true } as Summaries);
     }
     const sanitized = sanitizeSummaries(raw, answers);
     /* Off-spec: the deterministic composition answers instead. The person
        should never see a failure, and never see unjudged model text. */
     const result: Summaries = sanitized ?? rulesSummaries(answers);
-    return Response.json(result);
+    return answerWith(result);
   } catch {
-    return Response.json(rulesSummaries(answers));
+    return answerWith(rulesSummaries(answers));
   }
+}
+
+/** GET /api/summarize — the latest UNAPPROVED AI draft for this account, so
+ *  the review screen can re-open with the persisted words after a reload or
+ *  a cold lambda, without re-running the model. Null when there is none. */
+export async function GET() {
+  const account = await currentAccount();
+  if (!account) return Response.json({ draft: null });
+  const draft = await persist.fetchLatestProfileDraft(account.userId);
+  return Response.json({ draft });
 }

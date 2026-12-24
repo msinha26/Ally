@@ -43,6 +43,17 @@ export function ReviewForm() {
      not typed over it - their own fix beats any writing, model or code. */
   useEffect(() => {
     let alive = true;
+    /* PM 2026-12-24: hydrate from the PERSISTED ai_draft first - after a
+       reload or a cold lambda the review re-opens with the words that were
+       already generated and saved, before the live writer runs. */
+    fetch("/api/summarize")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { draft?: { summaryPrivate?: string; summaryPublic?: string } | null } | null) => {
+        if (!alive || dirty || !d?.draft?.summaryPrivate || !d?.draft?.summaryPublic) return;
+        setParagraphs(sentenceRows(d.draft.summaryPrivate).split(/\n{2,}/));
+        setPublicSummary(sentenceRows(d.draft.summaryPublic));
+      })
+      .catch(() => {});
     fetch("/api/summarize", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

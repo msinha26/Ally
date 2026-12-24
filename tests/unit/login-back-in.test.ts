@@ -359,3 +359,35 @@ describe("PM 2026-12-24: Ask button spacing and gating", () => {
     assert.ok(!/canAsk.*prefCount|prefCount.*canAsk/.test(C), "prefCount never enters the canAsk gate");
   });
 });
+
+describe("PM 2026-12-24: the generated profile/summary persists even if never approved", () => {
+  test("persist carries persistProfileDraft + fetchLatestProfileDraft (ai_draft rows only, profiles stays unconfirmed)", () => {
+    const P = F("lib", "persist.ts");
+    assert.match(P, /export async function persistProfileDraft\(/);
+    assert.match(P, /source: "ai_draft"/);
+    assert.match(P, /export async function fetchLatestProfileDraft\(/);
+    assert.ok(!/persistProfile\(/.test(P.slice(P.indexOf("export async function persistProfileDraft"), P.indexOf("export async function fetchLatestProfileDraft"))), "the draft write never touches the profiles row / confirmed_at");
+  });
+
+  test("the summarize route persists the draft on every answer path and flushes briefly; GET hydrates it", () => {
+    const R = F("app", "api", "summarize", "route.ts");
+    assert.match(R, /persist\.mirror\(\(\) => persist\.persistProfileDraft\(account\.userId/);
+    assert.match(R, /await persist\.mirrorIdle\(1500\);/);
+    assert.match(R, /export async function GET\(\)/);
+    assert.match(R, /fetchLatestProfileDraft\(account\.userId\)/);
+  });
+
+  test("the review form hydrates from the persisted draft before the live writer", () => {
+    const F2 = F("app", "onboarding", "review", "ReviewForm.tsx");
+    assert.match(F2, /fetch\("\/api\/summarize"\)\s*\n\s*\.then[\s\S]*?d\.draft\.summaryPrivate/);
+  });
+
+  test("Settings 'How others see you' shows the summary regardless of visibility, and Save only when edited", () => {
+    const C = F("app", "(app)", "me", "Controls.tsx");
+    const comp = C.slice(C.indexOf("export function PublicSummaryToggle"), C.indexOf("export function", C.indexOf("export function PublicSummaryToggle") + 10));
+    assert.match(comp, /value=\{text\}/, "the summary text is shown in Settings by default");
+    assert.match(comp, /const dirty = text !== summary \|\| on !== visible;/);
+    assert.match(comp, /\{dirty && <button type="submit" className="st-btn">Save<\/button>\}/, "Save appears only after an edit");
+    assert.match(comp, /on \? "Shown" : "Hidden"/, "the pill states the visibility status");
+  });
+});

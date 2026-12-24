@@ -104,10 +104,14 @@ describe("'Why KYC?' opens a popup that says why KYC is required", () => {
   test("the popup is a dialog with the explanation", () => {
     assert.match(POPUP, /role="dialog"/);
     assert.match(POPUP, /aria-modal="true"/);
-    assert.match(POPUP, /Why Ally requires KYC/);
+    assert.match(POPUP, /Why Ally asks for your ID/);
     assert.match(POPUP, /Why KYC[?]/);
     assert.match(POPUP, /government photo ID/);
-    assert.match(POPUP, /14 days/);
+    assert.match(POPUP, /You have 14 days/);
+    assert.match(POPUP, /end of day 14, your account will be removed/);
+    assert.match(POPUP, /Aadhaar card · Passport · Driving licence · Voter ID · PAN card/);
+    assert.match(POPUP, /encrypted and stored on servers in India/);
+    assert.match(POPUP, /erased within 30 days/);
   });
 
   test("the Settings KYC card renders the popup instead of a link", () => {

@@ -254,6 +254,48 @@ export async function persistProfileVersion(
   }]);
 }
 
+/* ---------- the AI profile draft, persisted BEFORE approval ----------------
+ * PM 2026-12-24: the generated summaries must survive an abandoned session.
+ * They are written to profile_history with source 'ai_draft' as soon as they
+ * are generated; the profiles row is still NOT confirmed (confirmed_at only
+ * at "Looks right"), so a re-login resumes at the review screen, and the
+ * approved version is written separately at /api/onboarding/complete. */
+export async function persistProfileDraft(
+  userId: string,
+  summaryPrivate: string,
+  summaryPublic: string,
+): Promise<void> {
+  if (!supabaseOn()) return;
+  const uid = mirrorUuid(userId);
+  const rows = await sbSelect(
+    "profile_history",
+    `select=version&user_id=eq.${encodeURIComponent(uid)}&order=version.desc&limit=1`,
+  );
+  const version = Number(rows[0]?.version ?? 0) + 1;
+  await sbInsert("profile_history", [{
+    user_id: uid,
+    version,
+    fields: {},
+    summary_private: summaryPrivate,
+    summary_public: summaryPublic,
+    source: "ai_draft",
+    changed_by: null,
+    changed_by_label: "ally",
+  }]);
+}
+
+export async function fetchLatestProfileDraft(
+  userId: string,
+): Promise<{ summaryPrivate: string; summaryPublic: string } | null> {
+  const rows = await sbSelect(
+    "profile_history",
+    `select=summary_private,summary_public&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&source=eq.ai_draft&order=version.desc&limit=1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return { summaryPrivate: String(r.summary_private ?? ""), summaryPublic: String(r.summary_public ?? "") };
+}
+
 /** The public summary is its own agreement (R-04). */
 export async function persistPublicSummary(
   userId: string,
