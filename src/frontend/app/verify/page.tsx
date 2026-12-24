@@ -35,7 +35,9 @@ export default async function VerifyPage({
             h1/h2 headings ride --font-head through their classes. The
             reference design's display font is deliberately NOT adopted. */}
         <div className="wrap narrow" style={{ gap: 16, fontFamily: "var(--font-body)" }}>
-          <Link href="/home" className="back">← Home</Link>
+          {/* PM 2026-12-24: the KYC screen is reached FROM Settings, so Back
+              returns to Settings, not Home. */}
+          <Link href="/settings" className="back">← Settings</Link>
           <h1 className="h1" style={{ fontSize: 26 }}>Verify your ID</h1>
 
           {/* The confirmation stays on this screen, where the upload happened

@@ -32,7 +32,7 @@ export function PrivateSummaryForm({ summary }: { summary: string }) {
           is shown to anyone.
         </span>
         {dirty && (
-          <button type="submit" className="btn2" style={{ minWidth: 100, flex: "0 0 auto" }}>
+          <button type="submit" className="btn2 btn-slim-dark" style={{ minWidth: 100, flex: "0 0 auto" }}>
             Save
           </button>
         )}

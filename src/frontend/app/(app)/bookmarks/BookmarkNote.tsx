@@ -3,9 +3,11 @@
 /* The bookmark card's note: a pin icon next to the word "Note". Clicking
    it opens a textbox with a Save option; closed, the saved note (if any)
    shows as plain text. Saving posts the same feedbackAction the curation
-   card's note used, so the note lands in the same place. */
+   card's note used, so the note lands in the same place. PM 2026-12-24:
+   after a successful save the textbox COLLAPSES and the saved note shows as
+   plain text; the Note pin stays as the collapse/expand toggle. */
 
-import { useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { feedbackAction } from "@/lib/actions";
 
 export function BookmarkNote({
@@ -16,6 +18,19 @@ export function BookmarkNote({
   back: string;
 }) {
   const [open, setOpen] = useState(false);
+  /* useActionState so the collapse happens only AFTER the server action
+     returned - not optimistically, which would hide the box even when
+     the save failed. */
+  const [saved, formAction] = useActionState(
+    async (_prev: string | null, formData: FormData) => {
+      await feedbackAction(formData);
+      return "saved";
+    },
+    null as string | null,
+  );
+  useEffect(() => {
+    if (saved === "saved") setOpen(false);
+  }, [saved]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -41,7 +56,7 @@ export function BookmarkNote({
         <span className="muted" style={{ fontSize: 12.5 }}>{note}</span>
       )}
       {open && (
-        <form action={feedbackAction} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <input type="hidden" name="pickId" value={pickId} />
           <input type="hidden" name="action" value="note" />
           <input type="hidden" name="back" value={back} />
@@ -56,7 +71,9 @@ export function BookmarkNote({
             style={{ resize: "vertical", width: "100%" }}
           />
           <div>
-            <button type="submit" className="btn2" style={{ fontSize: 12, minHeight: 30, padding: "0 12px" }}>
+            {/* Same look as the profile Edit/Save button: black with white
+                text, slim-dark (PM 2026-12-24). */}
+            <button type="submit" className="btn2 btn-slim-dark" style={{ fontSize: 12, minWidth: 100, padding: "0 12px" }}>
               Save
             </button>
           </div>

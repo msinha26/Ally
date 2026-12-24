@@ -16,11 +16,13 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import {
   IMPACT_MIN_COHORT, currentUser, impactView, planView, progressView,
-  satisfactionView,
+  rhythmDays, rhythmProgress, satisfactionView,
 } from "@/lib/store";
 import { ensureCheckinEmails, ensureRhythmFollowupEmails, ensureSatisfactionEmails } from "@/lib/mail";
 import { cityById } from "@/lib/cities";
 import { LanternIcon } from "@/components/Lantern";
+import { RhythmCharts } from "@/components/RhythmCharts";
+import { RhythmProgress } from "@/components/RhythmProgress";
 import { SettledCard, NpsCard } from "../me/progress/SurveyCards";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,7 @@ export default async function ReportsPage({
   ensureRhythmFollowupEmails();
 
   const { week } = await searchParams;
+  const weeksBack = Math.max(0, Math.min(520, Number(week) || 0));
 
   const v = progressView();
   const plan = planView();
@@ -170,8 +173,17 @@ export default async function ReportsPage({
 
       {v.npsDue && <NpsCard />}
 
-      {/* PM 2026-12-24: the rhythm "Your progress" section is REMOVED from
-          Reports - not useful there; the Rhythm tab owns it. */}
+      {/* ═══════════ weekly rhythm report (graphical) ═══════════
+          PM 2026-12-24: restored to Reports - the weekly rhythm report
+          belongs here in graphical form: the week at a glance (which days
+          have slots, which are done) plus the charts of how the rhythm is
+          standing. The Rhythm tab keeps its own inline copy. */}
+      <p className="label" style={{ textTransform: "uppercase", letterSpacing: "0.06em", fontSize: 11, margin: "12px 0 -8px" }}>
+        Weekly rhythm
+      </p>
+      <RhythmProgress days={rhythmDays(weeksBack)} weeksBack={weeksBack} basePath="/reports" />
+      <RhythmCharts {...rhythmProgress()} />
+
       <p className="muted" style={{ fontSize: 12, margin: 0 }}>
         Ally keeps helping past day 90, until you say you&apos;re settled. Then it asks whether
         you&apos;d like to help the next newcomers, and you can say no.
