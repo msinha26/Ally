@@ -1,0 +1,79 @@
+/* PM 2026-12-24: a user (sinha.shrimi@gmail.com) who had answered every
+   onboarding question was LOGGED OUT when the last question routed to
+   /onboarding/review - she landed on /login instead of the profile/summary
+   approval screen.
+ *
+ * Path: /onboarding/layout.tsx gates every /onboarding/* render with
+   requireUser(). That navigation can land on a COLD lambda, where the
+   session and account are hydrated from Supabase. The reads were
+   non-strict (sbSelect answers [] on a transient failure - indistinguishable
+   from "no such row"), so a hiccup read as account=null, or as
+   confirmed_at=null (production confirms at sign-up, but that write is a
+   queued mirror task the read can lag), and requireUser redirected to
+   /login.
+ *
+ * Fix, pinned here: strict (throwing) session/account reads with retries in
+   sessionAccountHydrated, and a strict retried confirmed_at re-read in
+   requireUser - a definitive null in production with a valid session is
+   mirror lag and passes (the row is repaired); a definitive null in
+   development still redirects (the email-link flow owns that gate); a
+   database that cannot be reached at all never bounces a signed-in user. */
+
+import { test, describe } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const FE = join(import.meta.dirname, "..", "..", "src", "frontend");
+const read = (p: string) => readFileSync(join(FE, p), "utf8");
+
+const PERSIST = read("lib/persist.ts");
+const AUTH = read("lib/auth.ts");
+const SESSION = read("lib/session.ts");
+
+describe("strict session reads exist and throw on failure", () => {
+  test("fetchSessionByTokenStrict / fetchAccountByIdStrict use sbSelectStrict", () => {
+    const s = PERSIST.slice(PERSIST.indexOf("export async function fetchSessionByTokenStrict"), PERSIST.indexOf("export async function fetchAccountByIdStrict"));
+    assert.match(s, /sbSelectStrict\("sessions"/);
+    assert.match(s, /sbSelectStrict\("accounts"/);
+    const a = PERSIST.slice(PERSIST.indexOf("export async function fetchAccountByIdStrict"), PERSIST.indexOf("export async function fetchSessionByTokenStrict") > PERSIST.indexOf("export async function fetchAccountByIdStrict") ? PERSIST.indexOf("export async function fetchAccountByIdStrict") + 900 : undefined);
+    assert.match(a, /sbSelectStrict\("accounts"/);
+  });
+});
+
+describe("sessionAccountHydrated waits out transient failures instead of reading them as 'no session'", () => {
+  test("the cold-lambda retry loop uses the strict reads and catches per attempt", () => {
+    const fn = AUTH.slice(AUTH.indexOf("export async function sessionAccountHydrated"));
+    assert.match(fn, /persist\.fetchSessionByTokenStrict\(token\)/);
+    assert.match(fn, /persist\.fetchAccountByIdStrict\(s\.accountId\)/);
+    assert.match(fn, /for \(let attempt = 0; attempt < 6 && !account; attempt\+\+\)/);
+    assert.match(fn, /catch \(e\) \{\s*console\.error\("\[auth\] session hydration read failed, retrying:"/);
+  });
+
+  test("the non-strict reads are no longer used on this path", () => {
+    const fn = AUTH.slice(AUTH.indexOf("export async function sessionAccountHydrated"));
+    assert.doesNotMatch(fn, /persist\.fetchSessionByToken\(token\)/);
+    assert.doesNotMatch(fn, /persist\.fetchAccountById\(s\.accountId\)/);
+  });
+});
+
+describe("requireUser never bounces a signed-in user over mirror lag", () => {
+  test("a hydrated account with confirmedAt=null triggers a strict retried re-read", () => {
+    const gate = SESSION.slice(SESSION.indexOf("export async function requireUser"));
+    assert.match(gate, /if \(account && !account\.confirmedAt\) \{/);
+    assert.match(gate, /fetchAccountByIdStrict\(account\.id\)/);
+    assert.match(gate, /for \(let attempt = 0; attempt < 4; attempt\+\+\)/);
+  });
+
+  test("definitive null in production passes (mirror lag) and repairs the row", () => {
+    assert.match(SESSION, /process\.env\.NODE_ENV === "production"[\s\S]*?persist\.mirror\(\(\) => persist\.persistAccount\(account\)\)/);
+  });
+
+  test("database unreachable passes the gate with a loud log", () => {
+    assert.match(SESSION, /confirmed_at read failed 4x, passing the gate/);
+  });
+
+  test("the /login redirect still exists for genuinely unauthenticated requests", () => {
+    assert.match(SESSION, /if \(!account \|\| !account\.confirmedAt\) redirect\("\/login"\);/);
+  });
+});

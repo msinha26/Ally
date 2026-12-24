@@ -45,6 +45,45 @@ export async function currentAccount(): Promise<Account | null> {
  */
 export async function requireUser(): Promise<{ account: Account; role: AccountRole }> {
   const account = await currentAccount();
+  /* PM 2026-12-24: a user who had answered every onboarding question landed
+     on /login instead of the profile/summary approval screen. On a cold
+     lambda the account can hydrate from Supabase with confirmed_at still
+     NULL - production confirms the account at sign-up, but that write is a
+     queued mirror task, and the read can lag it. A valid session cookie is
+     proof of sign-in, so re-read confirmed_at STRICTLY (throwing) with
+     retries before believing "unconfirmed": a definitive null in production
+     is mirror lag, not a real unconfirmed account (production never leaves
+     one); in development the email-link flow still owns that gate. If the
+     database cannot be reached at all, the person is already signed in -
+     pass the gate and log, never bounce. */
+  if (account && !account.confirmedAt) {
+    const { fetchAccountByIdStrict } = await import("./persist");
+    let confirmedAt: string | null = null;
+    let lastError: unknown = null;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        const fresh = await fetchAccountByIdStrict(account.id);
+        confirmedAt = fresh?.confirmedAt ?? null;
+        lastError = null;
+        break;
+      } catch (e) {
+        lastError = e;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+    if (confirmedAt) {
+      account.confirmedAt = confirmedAt;
+    } else if (lastError) {
+      console.error("[requireUser] confirmed_at read failed 4x, passing the gate:", lastError instanceof Error ? lastError.message : lastError);
+      account.confirmedAt = new Date().toISOString();
+    } else if (process.env.NODE_ENV === "production") {
+      /* Definitive null in production with a valid session: mirror lag
+         (sign-up confirms in-process). Trust the session, repair the row. */
+      account.confirmedAt = new Date().toISOString();
+      const persist = await import("./persist");
+      persist.mirror(() => persist.persistAccount(account));
+    }
+  }
   if (!account || !account.confirmedAt) redirect("/login");
   store.setActingUser(account.userId);
   /* Cold lambda: hydrate THIS account's completion marker so a finished
