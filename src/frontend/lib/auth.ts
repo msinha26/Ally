@@ -333,17 +333,27 @@ export async function sessionAccountHydrated(token: string | undefined): Promise
   let account = sessionAccount(token);
   if (!account && supabaseOn()) {
     /* Cold lambda: resolve just this session and its account with two targeted
-       reads, retrying briefly - the mirror writes may still be in flight. */
+       reads, retrying briefly - the mirror writes may still be in flight.
+
+       PM 2026-12-24: those reads are now STRICT (they throw on failure) and
+       retried, so a transient Supabase hiccup on a cold lambda is waited out
+       instead of reading as "no such session" - which made requireUser bounce
+       a fully signed-in user to /login the moment the review screen loaded
+       after the last onboarding question. */
     for (let attempt = 0; attempt < 6 && !account; attempt++) {
-      const s = await persist.fetchSessionByToken(token);
-      if (s) {
-        const d = db();
-        if (!d.sessions.find((x) => x.token === s.token)) d.sessions.push(s);
-        const a = await persist.fetchAccountById(s.accountId);
-        if (a && !d.accounts.find((x) => x.id === a.id)) {
-          d.accounts.push(a as Account);
-          if (!d.users.find((x) => x.id === a.userId)) newcomerFor(a.email);
+      try {
+        const s = await persist.fetchSessionByTokenStrict(token);
+        if (s) {
+          const d = db();
+          if (!d.sessions.find((x) => x.token === s.token)) d.sessions.push(s);
+          const a = await persist.fetchAccountByIdStrict(s.accountId);
+          if (a && !d.accounts.find((x) => x.id === a.id)) {
+            d.accounts.push(a as Account);
+            if (!d.users.find((x) => x.id === a.userId)) newcomerFor(a.email);
+          }
         }
+      } catch (e) {
+        console.error("[auth] session hydration read failed, retrying:", e instanceof Error ? e.message : e);
       }
       account = sessionAccount(token);
       if (!account) await new Promise((r) => setTimeout(r, 500));

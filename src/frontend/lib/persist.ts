@@ -757,6 +757,39 @@ export async function fetchAccountById(id: string): Promise<AccountRow | null> {
   };
 }
 
+/* PM 2026-12-24, STRICT variants of the two reads that gate navigation
+   (session resolution and confirmed_at). A user who had answered every
+   onboarding question was bounced to /login when the review navigation
+   landed on a cold lambda: the non-strict sbSelect answers [] on a
+   transient failure, which is indistinguishable from "no such row", and
+   requireUser then saw account=null / confirmedAt=null and redirected.
+   Strict reads THROW on failure so the caller can retry and can tell
+   "could not ask" apart from "definitively absent". */
+export async function fetchSessionByTokenStrict(token: string): Promise<{ token: string; accountId: string; createdAt: string } | null> {
+  const rows = await sbSelectStrict("sessions", `select=token,user_id,created_at&token=eq.${encodeURIComponent(token)}`);
+  const row = rows[0];
+  if (!row) return null;
+  const accounts = await sbSelectStrict("accounts", "select=id,user_id");
+  const account = accounts.find((a) => mirrorUuid(String(a.user_id)) === String(row.user_id));
+  if (!account) return null;
+  return { token: String(row.token), accountId: String(account.id), createdAt: String(row.created_at) };
+}
+
+export async function fetchAccountByIdStrict(id: string): Promise<AccountRow | null> {
+  const rows = await sbSelectStrict("accounts", `select=id,email,password_hash,via,confirmed_at,user_id,created_at&id=eq.${encodeURIComponent(id)}`);
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: String(r.id),
+    email: String(r.email),
+    passwordHash: r.password_hash == null ? null : String(r.password_hash),
+    via: String(r.via) === "google" ? "google" : "email",
+    confirmedAt: r.confirmed_at == null ? null : String(r.confirmed_at),
+    userId: String(r.user_id),
+    createdAt: String(r.created_at),
+  };
+}
+
 /** PM 2026-12-16 (constitutional audit): every "where" gesture is stored -
  *  dropdown area / landmark / shared position - with the moment, so the
  *  trace reads "user logged in, then searched this area". */
