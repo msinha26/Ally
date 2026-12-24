@@ -150,12 +150,14 @@ export function CreateChatForm({
         </span>
       </label>
 
-      {prefCount === 0 && (
-        <p className="fc-hint">
-          Optional: pick who should answer, what they&apos;re into, or where - with none picked,
-          the search is the whole city.
-        </p>
-      )}
+      {/* PM 2026-12-24: this line is ALWAYS shown - it used to render only
+          when no preference was picked, so selecting an interest made it
+          vanish and the Ask button jumped up. The Ask button must stay put
+          whether or not anything is selected. */}
+      <p className="fc-hint">
+        Optional: pick who should answer, what they&apos;re into, or where - with none picked,
+        the search is the whole city.
+      </p>
 
       <button type="submit" className="fc-ask" disabled={!canAsk}>
         Ask

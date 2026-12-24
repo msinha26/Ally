@@ -86,7 +86,11 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
     assert.match(FORM, /<select[\s\S]*?name="prefAreaId"/, "location preference is a dropdown, not chips");
     assert.ok(!/chip chip-on\? : "chip"\}\n              aria-pressed=\{prefAreaId/.test(FORM), "no location chips");
     assert.ok(FORM.indexOf("<MicButton") > FORM.indexOf('name="question"'), "mic is BELOW the textbox, not at its side");
-    assert.match(FORM, /prefCount === 0/, "optional-preference hint");
+    /* PM 2026-12-24: the optional-preference hint is ALWAYS rendered -
+       it used to be gated on prefCount === 0, so picking an interest made
+       the line vanish and the Ask button jump up. */
+    assert.doesNotMatch(FORM, /prefCount === 0/);
+    assert.match(FORM, /Optional: pick who should answer/);
     assert.match(FORM, /disabled=\{!canAsk\}/, "Ask gates on the question alone");
     assert.match(FORM, /const canAsk = question\.trim\(\)\.length > 0;/, "a typed or spoken question enables Ask; preferences are optional filters");
   });
@@ -351,4 +355,20 @@ test("the gender selector has Anyone / Women / Men and no Other (PM 2026-12-17)"
   assert.match(genders, /"women"/);
   assert.match(genders, /"men"/);
   assert.ok(!/"other"/.test(genders), "no Other option - Anyone covers it");
+});
+
+describe("PM 2026-12-24: the Ask button is unmistakably enabled", () => {
+  const CSS = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "globals.css"), "utf8");
+  test("enabled Ask is black (var(--accent)); only the disabled state is grey", () => {
+    const block = CSS.slice(CSS.indexOf(".fc-ask {"), CSS.indexOf(".fc-ask:disabled") + 200);
+    assert.match(block, /\.fc-ask \{[\s\S]*?background: var\(--accent\);/);
+    assert.match(block, /\.fc-ask:disabled \{ background: var\(--fc-rest\);/);
+  });
+
+  test("the button gates on the typed/spoken question alone, nothing else", () => {
+    assert.match(FORM, /const canAsk = question\.trim\(\)\.length > 0;/);
+    assert.match(FORM, /<button type="submit" className="fc-ask" disabled=\{!canAsk\}>/);
+    assert.match(FORM, /onChange=\{\(e\) => setQuestion\(e\.target\.value\)\}/);
+    assert.match(FORM, /onTranscript=\{\(t\) => setQuestion/);
+  });
 });

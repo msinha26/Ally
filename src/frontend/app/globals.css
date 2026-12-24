@@ -1537,12 +1537,15 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   /* PM 2026-12-24: the Where? group is the last .fc-group, so its
      margin-bottom is zeroed and the button touched the dropdown. */
   margin-top: 20px;
-  width: 100%; min-height: 38px; background: var(--fc-rest); color: #fff;
+  width: 100%; min-height: 38px; background: var(--accent); color: #fff;
   border: none; border-radius: 10px; font: inherit; font-size: 12px; font-weight: 500;
   cursor: pointer; transition: background-color 150ms ease;
 }
-.fc-ask:hover:not(:disabled) { background: #6e6e6e; }
-.fc-ask:disabled { opacity: .55; cursor: not-allowed; }
+/* PM 2026-12-24: ENABLED is black (the app's primary button), DISABLED is
+   the grey --fc-rest. It used to be grey in both states, so an enabled Ask
+   read as disabled and the person never tried it. */
+.fc-ask:hover:not(:disabled) { background: #26262c; }
+.fc-ask:disabled { background: var(--fc-rest); opacity: .55; cursor: not-allowed; }
 
 /* ===========================================================================
    S15 - Settings, the .st- scope (PM 2026-12-21).
