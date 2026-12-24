@@ -103,12 +103,12 @@ export function SideNav({ alerts }: { alerts: NavAlerts }) {
 
   return (
     <nav aria-label="Main" className="side">
-      <Link href="/home" style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 10px 24px", textDecoration: "none" }}>
+      <Link href="/home" prefetch={true} style={{ display: "flex", alignItems: "center", gap: 4, padding: "0 10px 24px", textDecoration: "none" }}>
         <Logo width={72} label="ally home" />
       </Link>
 
       {TABS.map((t) => (
-        <Link key={t.id} href={t.href} className="side-link" aria-current={active === t.id ? "page" : undefined}>
+        <Link key={t.id} href={t.href} prefetch={true} className="side-link" aria-current={active === t.id ? "page" : undefined}>
           <Icon id={t.id} />
           {t.label}
           {t.id === "settings" && alerts.count > 0 && <AlertDot count={alerts.count} />}
@@ -131,7 +131,7 @@ export function BottomNav({ alerts }: { alerts: NavAlerts }) {
   return (
     <nav aria-label="Main" className="bottom">
       {TABS.map((t) => (
-        <Link key={t.id} href={t.href} className="bottom-link" aria-current={active === t.id ? "page" : undefined}>
+        <Link key={t.id} href={t.href} prefetch={true} className="bottom-link" aria-current={active === t.id ? "page" : undefined}>
           <span className="tick" />
           <Icon id={t.id} />
           {t.label}

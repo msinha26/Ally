@@ -71,8 +71,12 @@ describe("the UI wires the drag", () => {
     assert.match(SECTION, /onDrop=\{drop\}/);
     assert.match(SECTION, /planMoveStepAction/);
     assert.match(SECTION, /e\.dataTransfer\.getData\("text\/plan-step"\)/);
-    assert.match(SECTION, /Nothing here yet - add an item here/,
-      "an empty section is still a visible drop target");
+    /* PM 2026-12-24: the "Nothing here yet" sentence is removed - an empty
+       section shows only its heading and ADD button. Comments are stripped
+       before the absence check. */
+    const sectionNoComments = SECTION.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
+    assert.doesNotMatch(sectionNoComments, /Nothing here yet/,
+      "an empty section no longer shows the helper sentence");
   });
 
   test("each row has a drag grip that carries the step id", () => {
