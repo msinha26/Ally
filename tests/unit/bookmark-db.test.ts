@@ -52,7 +52,7 @@ test("the bookmark screen reads bookmarks FROM the database, latest first", () =
 test("like, dislike AND bookmark all persist with the click's own time", () => {
   /* every feedback action rides to pick_feedback; save/unsave additionally
      ride to saved_picks. One mirror task, timestamped at the click. */
-  assert.match(STORE, /await persist\.persistPickFeedback\(uid, pickRow, action, reason, owning, at\)/);
+  assert.match(STORE, /await persist\.persistPickFeedback\(uid, pickRow, action, reason, effOwning, at\)/);
   /* One writer for every press since 2026-12-20, un-presses included. */
   assert.match(STORE, /if \(action === "save"\) await persist\.persistSavedPick\(/);
   assert.match(STORE, /if \(action === "unsave"\) await persist\.persistUnsavedPick\(/);

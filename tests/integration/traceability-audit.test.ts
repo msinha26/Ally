@@ -188,3 +188,23 @@ describe("2026-12-24: onboarding/profiles are per-email and never overlap (const
     assert.match(session, /fetchProfileConfirmedAt\(account\.userId\)/);
   });
 });
+
+describe("2026-12-24: production bypasses the email-link screen for Google sign-up too, and bookmarks persist on cold lambdas", () => {
+  test("google callback: production confirms via Google and redirects to /onboarding; dev keeps /signup/sent", () => {
+    const cb = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "auth", "google", "callback", "route.ts"), "utf8");
+    assert.match(cb, /await auth\.hydrateAuth\(true\)/, "callback hydrates auth like every entry point");
+    assert.match(cb, /process\.env\.NODE_ENV === "production"/);
+    assert.match(cb, /auth\.confirmViaGoogle\(created\.account\.id\)/);
+    assert.match(cb, /NextResponse\.redirect\(new URL\("\/onboarding", request\.url\)\)/);
+    assert.ok(cb.indexOf('`/signup/sent?to=') > cb.indexOf('"/onboarding"'), "dev still falls through to /signup/sent");
+  });
+  test("bookmarks pressed on a cold lambda still reach saved_picks (no owning-request gate)", () => {
+    const store = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
+    assert.ok(!/if \(!owning\) return;/.test(store), "the owning gate that dropped cold-lambda mirrors is gone");
+    assert.match(store, /const effOwning = owning \?\? null;/);
+    assert.match(store, /persistSavedPick\(uid, pickRow, effOwning, at\)/);
+    const persist = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"), "utf8");
+    assert.match(persist, /if \(request\) \{\n    await sbUpsert\("requests"/, "parent upserts skipped only when the request row is not in this process");
+    assert.match(persist, /await sbUpsert\("saved_picks"/, "the bookmark row itself is always written");
+  });
+});

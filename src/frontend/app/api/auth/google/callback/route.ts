@@ -34,6 +34,7 @@ import {
 } from "@/lib/google-oauth";
 
 export async function GET(request: Request) {
+  await auth.hydrateAuth(true);
   const fail = (to: string) =>
     NextResponse.redirect(new URL(`/login?error=google&${to}`, request.url));
 
@@ -76,11 +77,23 @@ export async function GET(request: Request) {
   }
 
   /* A brand-new address takes the same path as email sign-up: an account is
-     created and a confirmation email is sent (item 1). */
+     created and a confirmation email is sent (item 1). In PRODUCTION there
+     is no mail server, so - exactly like email sign-up - the Google-verified
+     address is confirmed straight away and the person lands on /onboarding;
+     the email-link screen is bypassed. Development keeps /signup/sent. */
   const created = auth.createAccount({ email: identity.email, via: "google" });
   if ("error" in created) {
     /* createAccount can only refuse what verifyIdToken already excluded. */
     return fail("stage=create");
+  }
+  if (process.env.NODE_ENV === "production") {
+    auth.confirmViaGoogle(created.account.id);
+    await setSessionCookie(auth.startSession(created.account.id));
+    /* The next request may hit a different lambda: wait for the account and
+       session rows to land in Supabase before the redirect is followed. */
+    const { mirrorIdle } = await import("@/lib/persist");
+    await mirrorIdle();
+    return NextResponse.redirect(new URL("/onboarding", request.url));
   }
   return NextResponse.redirect(
     new URL(`/signup/sent?to=${encodeURIComponent(identity.email)}`, request.url),

@@ -2744,10 +2744,15 @@ function mirrorFeedbackRow(
   const owning = db().requests.find((r) => r.picks.some((x) => x.id === effId))
     ?? (effPick ? db().requests.find((r) => r.picks.some((x) => x.id === effPick.id)) : undefined)
     ?? db().requests.find((r) => r.userId === uid);
-  if (!owning) return;
+  /* Cold lambda: db().requests is empty here even though the rows exist in
+     Supabase, so `owning` may be undefined - that must NOT drop the mirror
+     (2026-12-24: bookmarks pressed on a cold lambda never reached
+     saved_picks, so the bookmark screen showed nothing). The persist
+     functions treat a null request as "parent rows already in the DB". */
+  const effOwning = owning ?? null;
   const pickRow = {
     id: effId,
-    requestId: owning.id,
+    requestId: owning?.id ?? "",
     rank: effPick?.rank ?? 0,
     name: effPick?.name ?? placeId ?? pickId,
     reason: effPick?.reason ?? "",
@@ -2757,11 +2762,11 @@ function mirrorFeedbackRow(
      like is never recorded. */
   persist.mirror(async () => {
     await mirrorUserRow(uid);
-    await persist.persistPickFeedback(uid, pickRow, action, reason, owning, at);
+    await persist.persistPickFeedback(uid, pickRow, action, reason, effOwning, at);
     /* The bookmark also has a table of CURRENT state, one row per (user,
        pick): saved_picks answers "what is bookmarked now", while the
        ledger above keeps the history of both presses. */
-    if (action === "save") await persist.persistSavedPick(uid, pickRow, owning, at);
+    if (action === "save") await persist.persistSavedPick(uid, pickRow, effOwning, at);
     if (action === "unsave") await persist.persistUnsavedPick(uid, effId);
     /* The note has its own column on saved_picks. It is NOT a
        pick_feedback action - the enum has no "note" - which is why it

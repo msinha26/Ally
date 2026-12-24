@@ -111,7 +111,7 @@ test("the moment sent to the database is the CLICK, not the mirror's own clock",
   const src = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
   const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(bare, /action, reason, owning, at/, "the click time reaches the row");
+  assert.match(bare, /action, reason, effOwning, at/, "the click time reaches the row");
   assert.match(bare, /const at = nowIso\(\);/);
 });
 
