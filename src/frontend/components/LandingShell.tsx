@@ -16,6 +16,7 @@
    action while the rest of the page is one shared render. */
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { Logo } from "./Logo";
 
 function Check() {
@@ -349,6 +350,11 @@ export function LandingShell({
           <p className="lp-wordmark-big">ally</p>
           <p className="lp-footer-line">
             An app that makes moving cities feel as good as arriving home.
+          </p>
+          <p className="lp-footer-line">
+            <Link href="/privacy">Privacy policy</Link>
+            {" · "}
+            <Link href="/terms">Terms of service</Link>
           </p>
         </div>
       </footer>
