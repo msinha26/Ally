@@ -136,6 +136,19 @@ export default async function WelcomePage({
 }) {
   const { error } = await searchParams;
 
+  /* A signed-in person never sees the landing: after sign-up the server
+     action redirects to /onboarding, but on a cold lambda that RSC
+     navigation can be abandoned and the browser stays on "/" - so the
+     landing itself moves them on (2026-12-24). */
+  const { currentAccount } = await import("@/lib/session");
+  const account = await currentAccount();
+  if (account?.confirmedAt) {
+    const store = await import("@/lib/store");
+    store.setActingUser(account.userId);
+    const { redirect } = await import("next/navigation");
+    redirect(store.hasCompletedOnboarding() ? "/home" : "/onboarding");
+  }
+
   /* The landing body is shared with the login screen (LandingShell); this
      screen only supplies the sign-up card in the two card slots and the
      header's Log in link. */
