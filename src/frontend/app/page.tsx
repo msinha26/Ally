@@ -146,7 +146,41 @@ export default async function WelcomePage({
     const store = await import("@/lib/store");
     store.setActingUser(account.userId);
     const { redirect } = await import("next/navigation");
-    redirect(store.hasCompletedOnboarding() ? "/home" : "/onboarding");
+    /* PM 2026-12-24: decide /home vs /onboarding from the PERSISTED
+       completion marker, not the in-memory one - on a cold lambda the
+       in-memory marker is empty and a person who FINISHED onboarding was
+       sent to /onboarding ("launching itsmyally takes me to onboarding,
+       not the landing"). Strict read with retries, exactly like
+       requireUser: a definitive confirmed_at sends them to /home; a
+       definitive null means onboarding really is unfinished; a database
+       that cannot be reached must never bounce a signed-in user back
+       into onboarding, so that case goes to /home and is logged. */
+    let dest: "/home" | "/onboarding" = "/onboarding";
+    if (store.hasCompletedOnboarding()) {
+      dest = "/home";
+    } else {
+      const { fetchProfileConfirmedAtStrict } = await import("@/lib/persist");
+      let confirmedAt: string | null = null;
+      let lastError: unknown = null;
+      for (let attempt = 0; attempt < 4; attempt++) {
+        try {
+          confirmedAt = await fetchProfileConfirmedAtStrict(account.userId);
+          lastError = null;
+          break;
+        } catch (e) {
+          lastError = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      if (confirmedAt) {
+        store.markOnboardingCompleted(confirmedAt);
+        dest = "/home";
+      } else if (lastError) {
+        console.error("[landing] completion-marker read failed 4x, sending signed-in user to /home:", lastError instanceof Error ? lastError.message : lastError);
+        dest = "/home";
+      }
+    }
+    redirect(dest);
   }
 
   /* The landing body is shared with the login screen (LandingShell); this
