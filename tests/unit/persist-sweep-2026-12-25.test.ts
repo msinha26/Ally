@@ -75,3 +75,38 @@ describe("gating rows get strict, awaited, retried writes", () => {
     assert.match(b, /await persist\.persistMessageStrict\(sent\.message\)/);
   });
 });
+
+describe("PM 2026-12-25: Rhythm and Plan screens are persisted too", () => {
+  const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "schema.sql"), "utf8");
+  const STORE = readFileSync(join(ROOT, "lib", "store.ts"), "utf8");
+  const PERSIST2 = readFileSync(join(ROOT, "lib", "persist.ts"), "utf8");
+  const R = (n: string) => bodyOf(n);
+
+  test("rhythm marks have a table and persist/delete/fetch functions", () => {
+    assert.match(SCHEMA, /create table if not exists rhythm_marks \(/);
+    assert.match(PERSIST2, /export async function persistRhythmMark[\s\S]*?sbUpsert\("rhythm_marks"/);
+    assert.match(PERSIST2, /export async function deleteRhythmMark/);
+    assert.match(PERSIST2, /export async function fetchRhythmMarks/);
+  });
+  test("markRhythm/clearRhythmMark mirror the writes; hydrateUserContent merges marks", () => {
+    assert.match(STORE, /persist\.mirror\(\(\) => persist\.persistRhythmMark\(actingUserId\(\), slotId, date, outcome\)\)/);
+    assert.match(STORE, /persist\.mirror\(\(\) => persist\.deleteRhythmMark\(actingUserId\(\), slotId, date\)\)/);
+    assert.match(STORE, /persist\.fetchRhythmMarks\(userId\)/);
+    assert.match(STORE, /for \(const m of marks\) \{[\s\S]*?db\(\)\.rhythmMarks\.push/);
+  });
+  test("every rhythm/plan action awaits the mirror before responding", () => {
+    for (const n of ["addSlotAction","updateSlotAction","removeSlotAction","markRhythmAction",
+                     "rhythmEmailAnswerAction","planStepAction","planDeleteStepAction",
+                     "planAddCustomAction","planRenameStepAction","planTargetDateAction","planMoveStepAction"]) {
+      const b = R(n);
+      assert.ok(b.includes("await persist.mirrorIdle("), `${n} awaits the mirror`);
+      const iStore = b.indexOf("store.");
+      const iIdle = b.indexOf("await persist.mirrorIdle(");
+      assert.ok(iStore !== -1 && iStore < iIdle, `${n}: mirrorIdle after the mutation`);
+    }
+  });
+  test("plan steps and rhythm slots persist (remove included) via the mirror", () => {
+    assert.match(STORE, /export function removePlanStep[\s\S]*?persist\.mirror\(\(\) => persist\.persistPlanStep\(s\)\)/);
+    assert.match(STORE, /export function removeSlot[\s\S]*?persist\.mirror\(\(\) => persist\.persistRhythmSlot\(s\)\)/);
+  });
+});

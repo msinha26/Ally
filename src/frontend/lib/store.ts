@@ -379,7 +379,7 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -389,6 +389,7 @@ export async function hydrateUserContent(userId: string): Promise<void> {
        confirm but never read back, so a cold lambda rebuilt the user with
        cityId=null and every area snapshot came back empty. */
     persist.fetchUserCityId(userId),
+    persist.fetchRhythmMarks(userId),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -403,6 +404,13 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       }
     }
     if (u?.cityId && cities.cityById(u.cityId)) areas.setActiveCity(u.cityId);
+  }
+  /* PM 2026-12-25: rhythm day marks hydrate too - a cold lambda must not
+     lose the week's done/missed record. */
+  for (const m of marks) {
+    if (!db().rhythmMarks.some((x) => x.slotId === m.slotId && x.date === m.date)) {
+      db().rhythmMarks.push({ slotId: m.slotId, date: m.date, outcome: m.outcome });
+    }
   }
   for (const s of slots) {
     const slot = { ...s, companionUserId: null, companionConsentAt: null, calendarEventId: null, calendarConsentAt: null } as never;
@@ -5209,7 +5217,12 @@ export function updateSlot(
 
 export function removeSlot(slotId: string): void {
   const s = db().rhythmSlots.find((x) => x.id === slotId);
-  if (s) { s.active = false; s.calendarEventId = null; }
+  if (s) {
+    s.active = false; s.calendarEventId = null;
+    /* PM 2026-12-25: persist the deactivation too - a removed slot must not
+       come back on a cold lambda (awaited by removeSlotAction's mirrorIdle). */
+    persist.mirror(() => persist.persistRhythmSlot(s));
+  }
 }
 
 /* -------------------------------------------------- the rhythm, day by day -- */
@@ -5228,12 +5241,15 @@ function dateKey(d: Date): string {
  */
 export function markRhythm(slotId: string, date: string, outcome: "done" | "missed"): void {
   const existing = db().rhythmMarks.find((m) => m.slotId === slotId && m.date === date);
-  if (existing) { existing.outcome = outcome; return; }
-  db().rhythmMarks.push({ slotId, date, outcome });
+  if (existing) { existing.outcome = outcome; } else { db().rhythmMarks.push({ slotId, date, outcome }); }
+  /* PM 2026-12-25: the mark is the Rhythm screen's whole record - persist
+     it (awaited by the calling action's mirrorIdle). */
+  persist.mirror(() => persist.persistRhythmMark(actingUserId(), slotId, date, outcome));
 }
 
 export function clearRhythmMark(slotId: string, date: string): void {
   db().rhythmMarks = db().rhythmMarks.filter((m) => !(m.slotId === slotId && m.date === date));
+  persist.mirror(() => persist.deleteRhythmMark(actingUserId(), slotId, date));
 }
 
 export interface RhythmDay {

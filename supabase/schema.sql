@@ -644,3 +644,18 @@ create table if not exists chat_drafts (
 alter table chat_drafts enable row level security;
 create policy "own drafts only"
   on chat_drafts for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- A person's own done/missed mark for one rhythm slot on one day (the
+-- "did you make it?" email answer). PM 2026-12-25: these were in-memory
+-- only, so a cold lambda lost the whole week's marks.
+create table if not exists rhythm_marks (
+  user_id uuid not null references users(id),
+  slot_id text not null,
+  date date not null,
+  outcome text not null check (outcome in ('done','missed')),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, slot_id, date)
+);
+alter table rhythm_marks enable row level security;
+create policy "own marks only"
+  on rhythm_marks for all using (user_id = auth.uid()) with check (user_id = auth.uid());

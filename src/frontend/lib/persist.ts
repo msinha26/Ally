@@ -615,6 +615,37 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
     .filter((r) => r.pickId !== "");
 }
 
+/** Rhythm day marks (done/missed). PM 2026-12-25: these were in-memory
+ *  only; the Rhythm screen's whole point is this record, so it now has a
+ *  table and these writes. */
+export async function persistRhythmMark(
+  userId: string, slotId: string, date: string, outcome: "done" | "missed",
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("rhythm_marks", [{
+    user_id: mirrorUuid(userId), slot_id: slotId, date, outcome, updated_at: new Date().toISOString(),
+  }], "user_id,slot_id,date");
+}
+
+export async function deleteRhythmMark(userId: string, slotId: string, date: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbDelete("rhythm_marks",
+    `user_id=eq.${mirrorUuid(userId)}&slot_id=eq.${encodeURIComponent(slotId)}&date=eq.${date}`);
+}
+
+export async function fetchRhythmMarks(userId: string): Promise<Array<{ slotId: string; date: string; outcome: "done" | "missed" }>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelect(
+    "rhythm_marks",
+    `select=slot_id,date,outcome&user_id=eq.${mirrorUuid(userId)}`,
+  );
+  return rows.map((r) => ({
+    slotId: String(r.slot_id ?? ""),
+    date: String(r.date ?? ""),
+    outcome: r.outcome === "done" ? "done" : "missed",
+  }));
+}
+
 /** STRICT write of a staged Find-Company draft, awaited by stageChatDraft -
  *  PM 2026-12-25: the draft used to live only in one lambda's memory, so
  *  the agree GET on another lambda called notFound() and the person saw
