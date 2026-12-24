@@ -870,7 +870,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   margin: 0; font-family: var(--lp-serif); font-weight: 400;
   font-size: 56px; line-height: 64px; letter-spacing: -2.5px; color: var(--lp-ink);
 }
-.lp-lead { margin: 16px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); max-width: 480px; }
+/* PM 2026-12-24: the hero lead is JUSTIFIED and spans the full width of the
+   container below it (the checklist column) - the 480px cap that made the
+   sentence stop short of the right edge is removed. */
+.lp-lead { margin: 16px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); text-align: justify; }
 
 .lp-checklist {
   margin: 28px 0 0; padding: 0; list-style: none;

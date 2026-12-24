@@ -68,3 +68,13 @@ describe("plan Done-section empty message", () => {
     assert.doesNotMatch(noComments, /stays at the bottom either way/);
   });
 });
+
+describe("landing hero lead is justified to the container width", () => {
+  test("PM 2026-12-24: .lp-lead has text-align justify and no max-width cap", () => {
+    const CSS = read("app/globals.css");
+    const rule = CSS.match(/\.lp-lead \{[^}]+\}/);
+    assert.ok(rule, ".lp-lead rule exists");
+    assert.match(rule[0], /text-align:\s*justify/);
+    assert.doesNotMatch(rule[0], /max-width/);
+  });
+});
