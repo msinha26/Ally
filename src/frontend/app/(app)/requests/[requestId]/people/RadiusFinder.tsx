@@ -31,8 +31,6 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { mapPinFor } from "@/lib/map";
-import { AreaMap } from "./AreaMap";
 import { VerifyBadge } from "@/components/VerifyBadge";
 
 export interface NearbyLocal {
@@ -70,41 +68,10 @@ export function RadiusFinder({
     return beyond.length ? Math.ceil(beyond[0].distanceKm * 10) / 10 : null;
   }, [candidates, radiusKm]);
 
-  const pins = [
-    mapPinFor({
-      id: "you",
-      area: { id: "", cityId: "", name: areaName, centroid: areaCentroid, plot },
-      replied: false,
-      you: true,
-    }),
-    ...found.map((c) =>
-      mapPinFor({
-        id: c.person.id,
-        area: { id: "", cityId: "", name: c.areaName, centroid: c.centroid, plot: c.plot },
-        replied: false,
-        you: false,
-      }),
-    ),
-  ];
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <AreaMap
-        pins={pins}
-        centre={areaCentroid}
-        radiusKm={radiusKm}
-        schematic={
-          <SchematicRadius
-            areaName={areaName}
-            landmarkName={landmarkName}
-            plot={plot}
-            radiusKm={radiusKm}
-            maxKm={maxKm}
-            found={found}
-          />
-        }
-      />
-
+      {/* PM 2026-12-24: the map view is removed from the UI; the radius
+          slider and the found list below stay. The map backend stays intact. */}
       <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label htmlFor="radius" style={{ fontSize: 14, fontWeight: 600 }}>
           How far from your pin should Ally look?

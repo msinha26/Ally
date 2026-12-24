@@ -10,7 +10,6 @@ import { askAction } from "@/lib/actions";
 import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
 import { AreaMultiSelect } from "@/components/AreaMultiSelect";
-import { YourPinMap } from "../requests/[requestId]/people/YourPinMap";
 
 export default async function AskEntryPage({
   searchParams,
@@ -107,14 +106,9 @@ export default async function AskEntryPage({
         </label>
         )}
 
-        {mapArea && (
-          <YourPinMap
-            areaName={mapArea.name}
-            landmarkName={currentUser().searchLandmark}
-            plot={mapArea.plot}
-            areaCentroid={mapArea.centroid}
-          />
-        )}
+        {/* PM 2026-12-24: the map view is removed from the UI; the
+            geocoding/area backend (lib/areas, lib/map, /api endpoints and the
+            YourPinMap component) stays intact. */}
 
         {/* PM 2026-12-07: "Why is budget by default populated here? There
             could be so many questions for which budget is not required ...
