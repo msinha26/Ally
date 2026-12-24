@@ -27,7 +27,7 @@ import {
   ABOUT_YOU_HELP_SPOKEN, guidedAnsweredCount,
   GROUP_LABEL, MOVE_FROM_STATES, MOVE_FROM_STATES_ONLY, MOVE_FROM_UNION_TERRITORIES,
   MULTI_SEP, aboutYouChipsInOrder, aboutYouSeed,
-  applicableFor, citiesInState, pinnedMandatory, questionByKey, screenFlow, storedAsOption,
+  applicableFor, citiesInState, cityOfPlace, pinnedMandatory, questionByKey, samePlaceCity, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
 import { LIST_QUESTIONS, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
@@ -838,6 +838,14 @@ export default function OnboardingPage() {
      place) shows its own message and keeps Next disabled. Only judged once
      there is something to judge, so an empty field is not "wrong". */
   const ruleError = current.trim() !== "" && q.validate ? q.validate(current) : null;
+  /* PM 2026-12-24: "a user can't move from Lucknow to settle in Lucknow" -
+     the move-from city must not equal the settle-in city. The settle-in
+     city is asked on its own screen before this one, so it is known here;
+     a clash blocks Next and says why. */
+  const cityClash =
+    q.key === "moved_from" && answers.city && samePlaceCity(current, answers.city)
+      ? `Oh - ${cityOfPlace(answers.city)} is where you're settling in, so you can't have moved from there. Pick the city you lived in before.`
+      : null;
   /* The question riding this screen, if there is one and it still needs
      an answer: the destination city on the move-from screen. Already
      answered (the reading pinned it, say) or skipped by the reading, it
@@ -850,7 +858,7 @@ export default function OnboardingPage() {
   const pairQ = pairKey ? questionByKey(pairKey) : undefined;
   const side = sideDraft !== "" ? sideDraft : (pairKey ? answers[pairKey] ?? "" : "");
   const canContinue =
-    current.trim() !== "" && !ruleError && (!needsDetail || detail.trim() !== "") &&
+    current.trim() !== "" && !ruleError && !cityClash && (!needsDetail || detail.trim() !== "") &&
     (pairKey === null || side.trim() !== "") &&
     /* On the guided screen every sentence must be answered first. */
     (!guided || guidedComplete);
@@ -864,7 +872,7 @@ export default function OnboardingPage() {
      until it is answered: there was never a Skip on those, and there is
      no silent way around them either. */
   const canPassEmpty =
-    !q.mandatory && !ruleError && !needsDetail && (pairKey === null || side.trim() !== "")
+    !q.mandatory && !ruleError && !cityClash && !needsDetail && (pairKey === null || side.trim() !== "")
     && !guided;
   const isLast = index + 1 >= applicable.length;
 
@@ -1851,9 +1859,15 @@ export default function OnboardingPage() {
                     aria-label={`${prompt} - city`}
                   >
                     <option value="">Select a city in {placeStateOf(current)}</option>
-                    {citiesInState(placeStateOf(current)!).map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
+                    {/* PM 2026-12-24: the settle-in city is NOT offered as a
+                        move-from city - a user can't move from Lucknow to
+                        settle in Lucknow. Excluded by city name whenever the
+                        destination is known. */}
+                    {citiesInState(placeStateOf(current)!)
+                      .filter((c) => !(q.key === "moved_from" && answers.city && c.toLowerCase() === cityOfPlace(answers.city).toLowerCase()))
+                      .map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
                   </select>
                 )}
                 {/* The free-text "City not listed? Type it here" box that
@@ -1889,6 +1903,11 @@ export default function OnboardingPage() {
             {ruleError && (
               <span className="notice notice-warn" role="alert" style={{ padding: "8px 12px", fontSize: 13 }}>
                 {ruleError}
+              </span>
+            )}
+            {cityClash && (
+              <span className="notice notice-warn" role="alert" style={{ padding: "8px 12px", fontSize: 13 }}>
+                {cityClash}
               </span>
             )}
 

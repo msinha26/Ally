@@ -18,6 +18,7 @@ import {
   resolveLandmark, setAnchorAreaIfUnset, setHomeAreaIfUnset,
 } from "@/lib/store";
 import * as areas from "@/lib/areas";
+import { samePlaceCity } from "@/lib/onboarding";
 
 /** A cap on the summary, for the same reason every text field has one: a
     profile is a page, not a book. */
@@ -39,6 +40,17 @@ export async function POST(request: NextRequest) {
   const summaryPublic = (body as { summaryPublic?: string })?.summaryPublic;
   if (!answers || typeof answers !== "object" || Array.isArray(answers))
     return NextResponse.json({ ok: false, error: "no answers" }, { status: 400 });
+
+  /* PM 2026-12-24, enforced server-side (the browser is not trusted): the
+     move-from city must not be the settle-in city - nobody moves from
+     Lucknow to settle in Lucknow. The client blocks it and hides the
+     option; this refuses to persist a clashing pair anyway. */
+  if (samePlaceCity(answers.moved_from, answers.city)) {
+    return NextResponse.json(
+      { ok: false, error: "moved_from_same_as_city", message: "You can't move from the city you're settling in." },
+      { status: 400 },
+    );
+  }
 
   /* THE CITY FIRST, THEN ITS AREAS, THEN THE ANSWERS (2026-12-13).
      This used to warm the areas before reading the body at all, which

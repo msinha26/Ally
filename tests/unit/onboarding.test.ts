@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 
 import {
   ABOUT_YOU_CHIPS, IS_NEW_NO, IS_NEW_YES, isRealPlace, MANDATORY_KEYS, MOVE_FROM_OPTIONS, MOVE_FROM_STATES, NOT_ARRIVED_YET, PERSONALITY_TYPES,
-  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, joinedMulti, questionByKey, screenFlow,
+  MULTI_SEP, QUESTIONS, applicableFor, citiesInState, cityOfPlace, joinedMulti, questionByKey, samePlaceCity, screenFlow,
   LOOKING_FOR_THEMES,
   type Answers,
 } from "../../src/frontend/lib/onboarding.ts";
@@ -1095,4 +1095,35 @@ test("the professional office question names the settle-in city (PM 2026-12-18)"
   const q = questionByKey("anchor_address")!;
   const out = q.promptFor!({ occupation: "Working professional", city: "Bengaluru" } as Answers);
   assert.equal(out, "Since you are a professional, what is your office name and address in Bengaluru?");
+});
+
+describe("PM 2026-12-24: move-from city must differ from the settle-in city", () => {
+  test("samePlaceCity compares the city half, case-insensitively, never on empty", () => {
+    assert.equal(samePlaceCity("Lucknow, Uttar Pradesh", "Lucknow"), true);
+    assert.equal(samePlaceCity("lucknow, Uttar Pradesh", "LUCKNOW"), true);
+    assert.equal(samePlaceCity("Patna, Bihar", "Lucknow"), false);
+    assert.equal(samePlaceCity("", "Lucknow"), false);
+    assert.equal(samePlaceCity(undefined, "Lucknow"), false);
+    assert.equal(cityOfPlace("Lucknow, Uttar Pradesh"), "Lucknow");
+  });
+
+  test("the move-from dropdown never offers the settle-in city", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    assert.match(PAGE, /citiesInState\(placeStateOf\(current\)!\)\s*\n?\s*\.filter\(\(c\) => !\(q\.key === "moved_from" && answers\.city && c\.toLowerCase\(\) === cityOfPlace\(answers\.city\)\.toLowerCase\(\)\)\)/,
+      "the settle-in city is filtered out of the move-from city list");
+  });
+
+  test("a clash blocks Next and says why", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    assert.match(PAGE, /q\.key === "moved_from" && answers\.city && samePlaceCity\(current, answers\.city\)/);
+    assert.match(PAGE, /!ruleError && !cityClash &&/);
+    assert.match(PAGE, /\{cityClash && \(/);
+    assert.match(PAGE, /is where you're settling in, so you can't have moved from there/i);
+  });
+
+  test("the complete route refuses to persist a clashing pair", () => {
+    const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "onboarding", "complete", "route.ts"), "utf8");
+    assert.match(ROUTE, /if \(samePlaceCity\(answers\.moved_from, answers\.city\)\)/);
+    assert.match(ROUTE, /error: "moved_from_same_as_city"/);
+  });
 });

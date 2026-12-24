@@ -59,8 +59,8 @@ describe("no Skip button on any question (PM rule 2026-12-09)", () => {
   });
 
   test("an optional question never traps: empty passes; mandatory still requires an answer", () => {
-    assert.match(PAGE, /const canPassEmpty =\n\s*!q\.mandatory && !ruleError && !needsDetail/,
-      "canPassEmpty is exactly the non-mandatory, coherent-control case");
+    assert.match(PAGE, /const canPassEmpty =\n\s*!q\.mandatory && !ruleError && !cityClash && !needsDetail/,
+      "canPassEmpty is exactly the non-mandatory, coherent-control case (a move-from/settle-in city clash blocks even an optional pass, PM 2026-12-24)");
     assert.ok(PAGE.includes("A MANDATORY question keeps its disabled Next"),
       "mandatory questions are called out: no silent way around them");
   });

@@ -704,6 +704,19 @@ export const isRealPlace = (v: string): boolean => {
   );
 };
 
+/** The city half of a "City, State" answer, trimmed. */
+export const cityOfPlace = (v: string | undefined): string =>
+  (v ?? "").split(",")[0]?.trim() ?? "";
+
+/** PM 2026-12-24: "a user can't move from Lucknow to settle in Lucknow" -
+ *  the move-from city must differ from the settle-in city. Compared on the
+ *  city name alone, case-insensitively; an empty side never clashes. */
+export const samePlaceCity = (a: string | undefined, b: string | undefined): boolean => {
+  const x = cityOfPlace(a).toLowerCase();
+  const y = cityOfPlace(b).toLowerCase();
+  return x !== "" && x === y;
+};
+
 /* ------------------------------------- the topic chips on question three --- */
 
 /** What "tell us something about yourself" wants covered, as tappable
