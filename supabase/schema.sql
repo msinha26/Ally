@@ -607,3 +607,24 @@ create table if not exists city_areas (
 alter table city_areas enable row level security;
 create policy "city areas are publicly readable"
   on city_areas for select using (true);
+
+-- Live cities registered at onboarding (name + state + position), so a
+-- cold lambda can put the city back into the registry and serve its
+-- areas - users.city_id is the id, this row is the record behind it
+-- (PM 2026-12-24, the ask-page dropdown showed "No areas loaded yet" on
+-- a cold lambda because nothing read city_id back).
+create table if not exists cities (
+  id text primary key,
+  name text not null,
+  state text not null default '',
+  lat double precision not null,
+  lng double precision not null,
+  updated_at timestamptz not null default now()
+);
+alter table cities enable row level security;
+create policy "cities are publicly readable"
+  on cities for select using (true);
+
+-- A community question can name up to 5 areas ("Where should Ally
+-- look?" is multi-select); area_id stays the primary one.
+alter table requests add column if not exists area_ids text;

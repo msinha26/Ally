@@ -59,3 +59,12 @@ describe("plan screen: empty category shows no helper sentence", () => {
     assert.match(SECTION, /className="pl-add"/);
   });
 });
+
+describe("plan Done-section empty message", () => {
+  test("PM 2026-12-24: the 'Getting around stays at the bottom either way' clause is removed", () => {
+    const PLAN = read("app/(app)/plan/page.tsx");
+    const noComments = PLAN.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
+    assert.match(noComments, /No planned task is done yet\. When you slide a task to Done, it lands here under its category\./);
+    assert.doesNotMatch(noComments, /stays at the bottom either way/);
+  });
+});

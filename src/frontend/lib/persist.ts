@@ -323,6 +323,9 @@ export async function persistPublicSummary(
 export function requestRow(req: {
   id: string; userId: string; kind: string; questionText: string;
   areaId: string | null; status: string; createdAt?: string;
+  /** PM 2026-12-24: up to 5 areas a question is about (multi-select
+      "Where should Ally look?"); area_id stays the primary one. */
+  areaIds?: string[];
 }): Record<string, unknown> {
   return {
     id: mirrorUuid(req.id),
@@ -330,6 +333,7 @@ export function requestRow(req: {
     kind: req.kind,
     question_text: req.questionText,
     area_id: req.areaId,
+    area_ids: req.areaIds && req.areaIds.length > 1 ? JSON.stringify(req.areaIds) : null,
     status: req.status,
     updated_at: nowIso(),
     /* The question's own creation date-time (constitutional audit 2026-12-16:
@@ -345,9 +349,53 @@ export function requestRow(req: {
 export async function persistRequest(req: {
   id: string; userId: string; kind: string; questionText: string;
   areaId: string | null; status: string; createdAt?: string;
+  areaIds?: string[];
 }): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsert("requests", [requestRow(req)], "id");
+}
+
+/* ---- the acting user's city and the live-city record behind it (PM
+   2026-12-24) ----
+   users.city_id was written at onboarding confirm but never read back, so
+   on a cold lambda the user was rebuilt with cityId=null, the areas
+   registry had no active city, and every area dropdown answered "No areas
+   loaded yet". These reads put the city back: city_id from the users row,
+   then the cities row (name/state/position) to re-register the live city
+   under the SAME deterministic id. */
+
+export async function fetchUserCityId(userId: string): Promise<string | null> {
+  if (!supabaseOn()) return null;
+  const rows = await sbSelect("users", `select=city_id&id=eq.${encodeURIComponent(mirrorUuid(userId))}`);
+  const r = rows[0];
+  return r && r.city_id != null ? String(r.city_id) : null;
+}
+
+export async function persistCity(c: {
+  id: string; name: string; state: string; lat: number; lng: number;
+}): Promise<void> {
+  if (!supabaseOn() || !c.id) return;
+  try {
+    await sbUpsert("cities", [{
+      id: c.id, name: c.name, state: c.state, lat: c.lat, lng: c.lng,
+      updated_at: new Date().toISOString(),
+    }], "id");
+  } catch (e) {
+    console.error("supabase cities upsert failed", e instanceof Error ? e.message : e);
+  }
+}
+
+export async function fetchCityById(id: string): Promise<{
+  id: string; name: string; state: string; lat: number; lng: number;
+} | null> {
+  if (!supabaseOn() || !id) return null;
+  const rows = await sbSelect("cities", `select=id,name,state,lat,lng&id=eq.${encodeURIComponent(id)}`);
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    id: String(r.id), name: String(r.name), state: String(r.state ?? ""),
+    lat: Number(r.lat), lng: Number(r.lng),
+  };
 }
 
 /** The home chatbot's session: when the chat with Ally was initiated. */

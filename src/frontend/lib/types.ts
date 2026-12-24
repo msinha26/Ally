@@ -440,6 +440,9 @@ export interface AllyRequest {
   kind: RequestKind;
   questionText: string;
   areaId: string | null;
+  /** PM 2026-12-24: "Where should Ally look?" is multi-select, max 5 areas.
+      areaId stays the primary; areaIds carries all of them. */
+  areaIds?: string[];
   radiusKm: number;
   /** PM 2026-12-16: a HOUSING ask from an area row notifies only locals OF
       that exact area (Ashok Nagar), not a radius - unlike an ask from a

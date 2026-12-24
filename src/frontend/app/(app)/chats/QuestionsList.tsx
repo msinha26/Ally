@@ -261,6 +261,27 @@ function QuestionCard({
               : <> · Not updated yet</>}
           </span>
           )}
+          {/* PM 2026-12-24: one pin per area the question was posted to -
+              a multi-select ask (max 5) shows every selected area, not
+              just the primary one. */}
+          {!q.isChatbot && q.areaNames.length > 0 && (
+            <span style={{ display: "inline-flex", gap: 8, flexWrap: "wrap" }} aria-label="Areas this was posted to">
+              {q.areaNames.map((n) => (
+                <span
+                  key={n}
+                  className="pill pill-neutral"
+                  style={{ display: "inline-flex", gap: 6, alignItems: "center", fontSize: 12.5 }}
+                >
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  {n}
+                </span>
+              ))}
+            </span>
+          )}
 
           {q.isChatbot ? (
             <>

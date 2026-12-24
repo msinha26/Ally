@@ -9,6 +9,7 @@ import Link from "next/link";
 import { askAction } from "@/lib/actions";
 import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
+import { AreaMultiSelect } from "@/components/AreaMultiSelect";
 import { YourPinMap } from "../requests/[requestId]/people/YourPinMap";
 
 export default async function AskEntryPage({
@@ -89,28 +90,14 @@ export default async function AskEntryPage({
         <label className="field">
           Where should Ally look?
           {/* The person's chosen area - the one Home curates for - is
-              what the question is about. Never a hard-coded default. */}
-          {/* PM report 2026-12-14: this dropdown was EMPTY, and asking
-              anyway threw "createRequest: no area chosen" at the person
-              as an unhandled runtime error. The dropdown is empty for a
-              real reason - a small city whose areas have not loaded yet
-              (Amini, Mamit) - and the honest answer is to say so and not
-              take the question, never a crash and never a borrowed area
-              from somewhere else. */}
-          <select
-            name="areaId"
-            className="select"
-            defaultValue={area ?? searchAreaId()}
+              what the question is about. Never a hard-coded default.
+              PM 2026-12-24: MULTI-SELECT, max 5 areas (AreaMultiSelect
+              enforces the cap; askAction caps it again server-side). */}
+          <AreaMultiSelect
+            options={areas.areasSnapshot().map((a) => ({ id: a.id, name: a.name }))}
+            defaultSelected={area ?? searchAreaId() ?? undefined}
             disabled={areas.areasSnapshot().length === 0}
-          >
-            {areas.areasSnapshot().length === 0 ? (
-              <option value="">No areas loaded yet</option>
-            ) : (
-              areas.areasSnapshot().map((a) => (
-                <option key={a.id} value={a.id}>{a.name}</option>
-              ))
-            )}
-          </select>
+          />
           {areas.areasSnapshot().length === 0 && (
             <span className="muted" style={{ fontSize: 12.5, lineHeight: 1.5 }}>
               Ally couldn&apos;t load this city&apos;s areas just now, so it has nowhere to look

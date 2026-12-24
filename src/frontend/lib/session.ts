@@ -121,7 +121,10 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
     }
   }
   /* Cold lambda: pull this account's rhythm slots and plan steps (per-account
-     hydration, merged by id inside store.hydrateUserContent). */
+     hydration, merged by id inside store.hydrateUserContent). hydrateUserContent
+     also restores the city - re-point the acting user so the active city
+     (and with it every area snapshot) is the person's own again. */
   await store.hydrateUserContent(account.userId);
+  store.setActingUser(account.userId);
   return { account, role: rules.roleForEmail(account.email) };
 }

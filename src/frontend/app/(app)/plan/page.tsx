@@ -80,8 +80,7 @@ export default async function PlanPage() {
           "No planned task is done yet..." - and Getting around still shows
           below, as always. */}
       <p className="pl-done-empty muted" style={{ fontSize: 14, lineHeight: 1.55, margin: "8px 0" }}>
-        No planned task is done yet. When you slide a task to Done, it lands here under its
-        category - Getting around stays at the bottom either way.
+        No planned task is done yet. When you slide a task to Done, it lands here under its category.
       </p>
       {GROUP_ORDER.map((g) => (
         <PlanSection

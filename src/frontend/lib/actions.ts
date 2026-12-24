@@ -151,6 +151,14 @@ export async function askAction(formData: FormData) {
     modeRaw === "company" ? "company" : modeRaw === "housing" ? "housing" : undefined;
 
   const areaId = String(formData.get("areaId") ?? "") || undefined;
+  /* PM 2026-12-24: "Where should Ally look?" is multi-select, MAX 5 areas.
+     A multi-select posts one areaId value per chosen option; the cap is
+     enforced here too, not only in the UI - a hand-built form must not
+     smuggle in fifty. */
+  const areaIds = formData.getAll("areaId")
+    .map((v) => String(v))
+    .filter((v) => v !== "")
+    .slice(0, 5);
   /* Rupees on the form, paise in the store (PM 2026-12-07: the box asked
      for paise and showed 500000 for Rs 5,000). Money is an integer of
      minor units everywhere below this line, never a float. */
@@ -179,6 +187,7 @@ export async function askAction(formData: FormData) {
       questionText,
       kindOverride,
       areaId,
+      areaIds,
       radiusKm,
       areaOnly,
       budgetMinor: budgetRaw ? Number(budgetRaw) : undefined,
@@ -205,10 +214,16 @@ export async function askAction(formData: FormData) {
      distinguished by the request's own status, not by the form's mode:
      the router decides whether something needs local judgement, so that
      is what decides where the person lands. */
-  /* PM 2026-12-18: the ask-result screen (/ask/[id]) is redundant and is
-     never called - after "Ask" the person lands on the chat list, which
-     carries the Company CTA, with the just-asked question on top
-     (myQuestions sorts newest first). */
+  /* PM 2026-12-24: a question that went TO LOCALS (housing, company,
+     ask-locals - anything needing local judgement) lands on a
+     confirmation screen first - animated tick, "locals have been
+     notified", and a link straight to My Queries where the question
+     appears on top with its area pins, posted date-time and the reply
+     thread. A question Ally answered itself still goes straight to
+     /chats (PM 2026-12-18: the /ask/[id] result screen stays retired). */
+  if (request.needsLocalJudgement || request.status === "routing") {
+    redirect(`/ask/sent?id=${encodeURIComponent(request.id)}`);
+  }
   redirect("/chats");
 }
 
