@@ -111,3 +111,31 @@ describe("the prompt is versioned for the rule (profile-writer.v7.md)", () => {
     assert.match(route, /every sentence on its own line/, "the schema still asks for run-on paragraphs");
   });
 });
+
+describe("PM 2026-12-24: the profile header reads YOUR ALLY PROFILE / area+state / Newcomer-or-Helper", () => {
+  const FE = join(import.meta.dirname, "..", "..", "src", "frontend");
+  const PAGE = readFileSync(join(FE, "app", "(app)", "profile", "page.tsx"), "utf8");
+  const head = PAGE.slice(PAGE.indexOf("page-head"));
+
+  test("the heading 'Your Ally Profile' sits above the name in the shared label style", () => {
+    assert.match(PAGE, /<span className="label"[^>]*>Your Ally Profile<\/span>/);
+    assert.ok(PAGE.indexOf("Your Ally Profile") < PAGE.indexOf("{m.displayName}"), "label is above the name");
+  });
+
+  test("left of the lanterns: the area with its state code (Koramangla, KN)", () => {
+    assert.match(PAGE, /stateCode\(cityById\(me\.cityId \?\? ""\)\?\.state \?\? null\)/);
+    assert.match(PAGE, /, \$\{code\}/);
+    assert.ok(head.indexOf("m.basics.areaName") > -1 && head.indexOf("m.basics.areaName") < head.indexOf("<LanternIcon"), "area+code is left of the lanterns");
+  });
+
+  test("right of the lanterns: Newcomer or Helper from the onboarding answer", () => {
+    assert.match(PAGE, /me\.memberKind === "newcomer" \? "Newcomer" : "Helper"/);
+    assert.ok(head.indexOf('"Newcomer"') > head.indexOf("m.lanterns"), "the pill is right of the lanterns");
+  });
+
+  test("the state codes cover the registry's states (KN for Karnataka)", () => {
+    const cities = readFileSync(join(FE, "lib", "cities.ts"), "utf8");
+    assert.match(cities, /"Karnataka": "KN"/);
+    assert.match(cities, /export const stateCode/);
+  });
+});

@@ -18,6 +18,7 @@ import { LanternIcon } from "@/components/Lantern";
 import { LearningsList } from "./LearningsList";
 import { VerifyBadge } from "@/components/VerifyBadge";
 import { languageLine } from "@/lib/format";
+import { cityById, stateCode } from "@/lib/cities";
 import { PrivateSummaryForm } from "./PrivateSummaryForm";
 
 /* PM rule 2026-12-09, verbatim: "Language data is incorrect: remove
@@ -70,6 +71,10 @@ export default async function ProfilePage({
         <div style={{ display: "flex", gap: 14, alignItems: "center", flexDirection: "row" }}>
           <Avatar initials={m.initials} size={56} />
           <div style={{ minWidth: 0 }}>
+            {/* PM 2026-12-24: the heading says whose profile this is -
+                "YOUR ALLY PROFILE" above the name, in the shared label
+                style (small caps). */}
+            <span className="label" style={{ display: "block", margin: "0 0 2px" }}>Your Ally Profile</span>
             {/* PM rule 2026-12-09, verbatim: "Verified profile icon - blue,
                 unverified profile icon- gray. Place the icons next to the
                 user's name". The badge sits beside the NAME itself now,
@@ -88,11 +93,26 @@ export default async function ProfilePage({
               className="meta"
               style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 2 }}
             >
-              {m.basics.areaName && <span>{m.basics.areaName}</span>}
+              {/* PM 2026-12-24: left of the lanterns, the settle-in area with
+                  its state code - "Koramangla, KN". Right of the lanterns,
+                  Newcomer when onboarding said they are new to the city,
+                  Helper when they said they have been living here. */}
+              {m.basics.areaName && (
+                <span>
+                  {m.basics.areaName}
+                  {(() => {
+                    const code = stateCode(cityById(me.cityId ?? "")?.state ?? null);
+                    return code ? `, ${code}` : "";
+                  })()}
+                </span>
+              )}
               {m.basics.areaName && <span aria-hidden="true">·</span>}
               <LanternIcon size={15} />
               <span>{m.lanterns} {m.lanterns === 1 ? "Lantern" : "Lanterns"}</span>
               {m.badge && <span className="pill pill-accent">{m.badge}</span>}
+              <span className="pill pill-neutral">
+                {me.memberKind === "newcomer" ? "Newcomer" : "Helper"}
+              </span>
             </span>
           </div>
         </div>

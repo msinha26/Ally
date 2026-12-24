@@ -321,8 +321,9 @@ test("a clear gap separates the last text character from the thumbs, on cards an
   assert.match(trust, /<span className="row" style=\{\{ marginTop: 12 \}\}>/, "card actions row sits well below the text");
   assert.match(trust, /gap: 16, flexWrap: "wrap"/, "wider gap between bookmark and thumbs");
   assert.ok(!/marginTop: 2 \}\}>/.test(trust), "the cramped marginTop 2 is gone");
-  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 8, marginTop: 10 \}\}/, "chat thumbs row below the response");
-  assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 10 \}\}/, "voted thumb keeps the same gap");
+  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 8, marginTop: 2 \}\}/, "chat thumbs row sits tight under the response - no line gap (PM 2026-12-24)");
+  assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/, "voted thumb keeps the same tight gap");
+  assert.match(CHATBOT, /m\.text\.replace\(\/\\n\+\$\/, ""\)/, "trailing newlines are trimmed so pre-wrap cannot paint a phantom line");
 });
 
 test("sign-up works in production: /signup/sent reads the live confirm link from Supabase; dev keeps the mailbox card", () => {

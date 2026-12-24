@@ -129,6 +129,27 @@ export const CITY_OPTIONS = CITIES.map((c) => c.name);
 export const cityById = (id: string) =>
   CITIES.find((c) => c.id === id) ?? [...liveMap().values()].find((c) => c.id === id);
 
+/** The two-letter code of an Indian state or UT, for compact display next
+ *  to a city or area ("Koramangla, KN"). Unknown names fall back to the
+ *  first two letters uppercased, never to a guess at a different state. */
+const STATE_CODES: Record<string, string> = {
+  "Andhra Pradesh": "AP", "Arunachal Pradesh": "AR", "Assam": "AS", "Bihar": "BR",
+  "Chhattisgarh": "CG", "Goa": "GA", "Gujarat": "GJ", "Haryana": "HR", "Himachal Pradesh": "HP",
+  "Jharkhand": "JH", "Karnataka": "KN", "Kerala": "KL", "Madhya Pradesh": "MP", "Maharashtra": "MH",
+  "Manipur": "MN", "Meghalaya": "ML", "Mizoram": "MZ", "Nagaland": "NL", "Odisha": "OD",
+  "Punjab": "PB", "Rajasthan": "RJ", "Sikkim": "SK", "Tamil Nadu": "TN", "Telangana": "TG",
+  "Tripura": "TR", "Uttar Pradesh": "UP", "Uttarakhand": "UK", "West Bengal": "WB",
+  "Andaman and Nicobar Islands": "AN", "Chandigarh": "CH",
+  "Dadra and Nagar Haveli and Daman and Diu": "DH", "Delhi": "DL", "Jammu and Kashmir": "JK",
+  "Ladakh": "LA", "Lakshadweep": "LD", "Puducherry": "PY",
+};
+export const stateCode = (state: string | null | undefined): string | null => {
+  const s = (state ?? "").trim();
+  if (!s) return null;
+  const hit = STATE_CODES[s] ?? STATE_CODES[Object.keys(STATE_CODES).find((k) => k.toLowerCase() === s.toLowerCase()) ?? ""];
+  return hit ?? (s.length >= 2 ? s.slice(0, 2).toUpperCase() : null);
+};
+
 /* The state → city cascade the onboarding question walks (PM request
    2026-12-03): the states the registry actually covers, in registry
    order, deduplicated - the list is data, so a new city's state appears

@@ -48,7 +48,7 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
   /* Voted: only the voted thumb stays, filled, and locked (no form, no toggle). */
   if (vote) {
     return (
-      <span className="hover-reveal is-answered" style={{ display: "inline-flex", marginTop: 10 }}>
+      <span className="hover-reveal is-answered" style={{ display: "inline-flex", marginTop: 2 }}>
         <span
           aria-label={vote === "like" ? "You liked this answer" : "You disliked this answer"}
           title={vote === "like" ? "Liked" : "Not helpful"}
@@ -65,7 +65,7 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
     );
   }
   return (
-    <span className="hover-reveal" style={{ display: "inline-flex", gap: 8, marginTop: 10 }}>
+    <span className="hover-reveal" style={{ display: "inline-flex", gap: 8, marginTop: 2 }}>
       <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
         <input type="hidden" name="messageId" value={messageId} />
         <input type="hidden" name="action" value="like" />
@@ -266,7 +266,7 @@ export function HomeChatbot({
               whiteSpace: "pre-wrap",
             }}
           >
-            {m.text}
+            {m.text.replace(/\n+$/, "")}
             {m.sources && m.sources.length > 0 && (
               <span style={{ display: "block", marginTop: 4, fontSize: 11.5 }}>
                 {m.sources.map((s) => (

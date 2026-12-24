@@ -190,3 +190,19 @@ describe("PM 2026-12-24: a gibberish landmark never produces an error screen", (
     assert.match(E, /sessionStorage\.getItem\("ally-reloaded-for-action"\)/, "reloads at most once");
   });
 });
+
+describe("PM 2026-12-24 URGENT: Home must not render empty on a cold lambda", () => {
+  test("the home page bounds the areas fetch at 5s instead of awaiting the whole live chain", () => {
+    const H = F("app", "(app)", "home", "page.tsx");
+    assert.match(H, /await Promise\.race\(\[\s*\n\s*areas\.getAreas\(\)\.catch\(\(\) => \[\]\),\s*\n\s*new Promise\(\(r\) => setTimeout\(r, 5_000\)\),\s*\n\s*\]\);/,
+      "a slow/failed cold-lambda fetch loses the race; rails read the snapshot");
+    assert.ok(!/await areas\.getAreas\(\);/.test(H), "the unbounded await is gone");
+  });
+
+  test("the chat bubble trims trailing newlines and the thumbs row sits tight (no line gap)", () => {
+    const C = F("components", "HomeChatbot.tsx");
+    assert.match(C, /m\.text\.replace\(\/\\n\+\$\/, ""\)/);
+    assert.match(C, /gap: 8, marginTop: 2 \}\}/);
+    assert.match(C, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/);
+  });
+});

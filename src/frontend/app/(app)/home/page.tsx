@@ -65,8 +65,20 @@ export default async function HomePage({
      it has said who it is reading for. */
   await requireUser();
   /* The city's areas, fetched at run time - this also warms the lookup
-     every later line on this page does. */
-  await areas.getAreas();
+     every later line on this page does.
+
+     PM 2026-12-24 URGENT: Home came back EMPTY after visiting Profile -
+     the page render landed on a cold lambda where the live area fetch
+     outlasted Netlify's 10s function limit (or failed transiently), so
+     getAreas answered empty and every rail rendered its empty state.
+     The page now waits at most 5s: the committed baseline is served
+     instantly when it has the city, a warm lambda answers from cache,
+     and a slow cold fetch simply loses the race - the rails read the
+     snapshot below, and the background refresh fills it for next time. */
+  await Promise.race([
+    areas.getAreas().catch(() => []),
+    new Promise((r) => setTimeout(r, 5_000)),
+  ]);
   const { location } = await searchParams;
   /* The city the person is setting up in (any city, 2026-12-03). */
   /* cityById, NOT the seed list (2026-12-13). A city the registry never
