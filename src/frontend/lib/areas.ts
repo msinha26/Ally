@@ -495,6 +495,27 @@ async function fetchCityAreas(cityId: string): Promise<RawCityArea[] | null> {
      not print errors on every page load. Warn only when there is NO
      baseline - that is the one case where a failure is user-visible. */
   const quiet = baselineRaw(cityId).length > 0;
+  /* PM 2026-12-24 ("No areas found for New Delhi yet"): a city with NO
+     baseline floor depends entirely on this chain succeeding once (the
+     success is persisted to city_areas and every later lambda serves it).
+     Sequential OSM-then-Google could not fit the serverless budget, so for
+     floorless cities the two sources now run IN PARALLEL under one 6 s
+     cap - one timeout covers both, instead of 4 s + up to 24 s. */
+  if (!quiet) {
+    const cap = <T>(p: Promise<T>, ms: number) =>
+      Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))]);
+    const [osm, g] = await Promise.all([
+      cap(overpassFetch(cityId, quiet).catch(() => null), 6_000),
+      cap(googleFetch(cityId, quiet).catch(() => null), 6_000),
+    ]);
+    if (osm && osm.length >= MIN_CREDIBLE_AREAS) return osm;
+    if (osm && osm.length > 0) {
+      if (!g) return osm;
+      const seen = new Set(osm.map((a) => nameKey(a.name)));
+      return [...osm, ...g.filter((a) => !seen.has(nameKey(a.name)))];
+    }
+    return g;
+  }
   const osm = await overpassFetch(cityId, quiet);
   if (osm && osm.length >= MIN_CREDIBLE_AREAS) return osm;
   /* OpenStreetMap first, Google second (PM, 2026-12-03) - but a THIN

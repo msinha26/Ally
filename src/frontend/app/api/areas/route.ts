@@ -62,8 +62,15 @@ export async function GET(request: Request) {
   try {
     return await Promise.race([
       serve(city),
+      /* PM 2026-12-24: 9 s, not 7 s - the live chain for a floorless city
+         is geocode (3.5 s raced) + OSM/Google in parallel (6 s cap) =
+         ~9 s worst, and Netlify hard-kills at 10 s. At 7 s a floorless city
+         could NEVER succeed inside the deadline, so "No areas found for New
+         Delhi yet" persisted until a warm lambda got lucky. The fallback
+         below (persisted city_areas + snapshot + baseline) still answers
+         at 9 s if the chain is slow. */
       new Promise<Response>((_, reject) =>
-        setTimeout(() => reject(new Error("areas deadline")), 7_000)),
+        setTimeout(() => reject(new Error("areas deadline")), 9_000)),
     ]);
   } catch (e) {
     console.error("[api/areas] answering with what is known:", e instanceof Error ? e.message : e);

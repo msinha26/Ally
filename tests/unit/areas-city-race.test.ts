@@ -72,9 +72,9 @@ describe("PM 2026-12-24: the area dropdown appears in production too", () => {
   const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "areas", "route.ts"), "utf8");
   const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
 
-  test("the route answers within a 7s deadline and never 500s - on timeout/error it serves the known list", () => {
+  test("the route answers within a 9s deadline (Netlify kills at 10s) and never 500s - on timeout/error it serves the known list", () => {
     assert.match(ROUTE, /Promise\.race\(\[\s*\n\s*serve\(city\),/);
-    assert.match(ROUTE, /setTimeout\(\(\) => reject\(new Error\("areas deadline"\)\), 7_000\)/);
+    assert.match(ROUTE, /setTimeout\(\(\) => reject\(new Error\("areas deadline"\)\), 9_000\)/);
     assert.match(ROUTE, /catch \(e\) \{[\s\S]*?areas\.areasSnapshot\(id\)[\s\S]*?areas\.committedBaseline\(id\)/,
       "the deadline/error path serves whatever cache + committed baseline hold for the asked city");
   });
