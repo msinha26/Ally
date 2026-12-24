@@ -21,7 +21,7 @@ import { join } from "node:path";
 import { firstOpenIndex, LIST_QUESTIONS } from "../../src/frontend/lib/clarify.ts";
 
 const PAGE = readFileSync(
-  join(import.meta.dirname, "..", "..", "src/frontend", "app", "onboarding", "page.tsx"), "utf8",
+  join(import.meta.dirname, "..", "..", "src/frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8",
 );
 
 const flow = (...keys: string[]) => keys.map((key) => ({ key }));
@@ -96,7 +96,7 @@ describe("PM 2026-12-24: 'I've been living here' makes the member settled (Helpe
 
 describe("PM 2026-12-24: Next is disabled until the shown question is answered", () => {
   test("canPassEmpty is gone - the gate is canContinue alone, and commit never receives null", () => {
-    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
     assert.match(PAGE, /const canPassEmpty = false;/);
     assert.match(PAGE, /disabled=\{!canContinue \|\| thinking\}/);
     assert.match(PAGE, /commit\(current\.trim\(\)\);/);
@@ -108,7 +108,7 @@ describe("PM 2026-12-24: Next is disabled until the shown question is answered",
 
 describe("PM 2026-12-24: Back/Next walk the shown-question history", () => {
   test("a history stack exists; advance pushes through goTo", () => {
-    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
     assert.match(PAGE, /const \[hist, setHist\] = useState<number\[\]>\(\[boot\.i\]\)/);
     assert.match(PAGE, /const \[pos, setPos\] = useState\(0\)/);
     assert.match(PAGE, /const goTo = \(n: number\) => \{/);
@@ -116,7 +116,7 @@ describe("PM 2026-12-24: Back/Next walk the shown-question history", () => {
   });
 
   test("Back pops to the previous shown question; Next-after-Back returns forward", () => {
-    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
     const back = PAGE.slice(PAGE.indexOf("function goBack"));
     assert.match(back, /if \(pos > 0\) \{\s*\n\s*setPos\(pos - 1\);\s*\n\s*setI\(hist\[pos - 1\]\);/);
     const btn = PAGE.slice(PAGE.indexOf('disabled={!canContinue || thinking}'));
@@ -124,7 +124,26 @@ describe("PM 2026-12-24: Back/Next walk the shown-question history", () => {
   });
 
   test("hydrate resets the history to the restored position", () => {
-    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
     assert.match(PAGE, /setHist\(\[restored\]\);\s*\n\s*setPos\(0\);/);
+  });
+});
+
+describe("PM 2026-12-24: the tab draft is bound to the signed-in account", () => {
+  test("readDraftFor refuses a draft owned by another account", async () => {
+    const od = await import("../../src/frontend/lib/onboardingDraft.ts");
+    assert.equal(typeof od.readDraftFor, "function");
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "onboardingDraft.ts"), "utf8");
+    assert.match(src, /if \(d\.userId && userId && d\.userId !== userId\) return \{ \.\.\.EMPTY_DRAFT \};/);
+    assert.match(src, /userId\?: string;/);
+  });
+
+  test("the onboarding page is a server wrapper passing account.userId; the flow boots via readDraftFor", () => {
+    const page = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    assert.match(page, /const \{ account \} = await requireUser\(\);/);
+    assert.match(page, /<OnboardingFlow userId=\{account\.userId\} \/>/);
+    const flow = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
+    assert.match(flow, /useState\(\(\) => readDraftFor\(userId\)\)/);
+    assert.match(flow, /const now = \{ userId, answers, skipped, i, text: draft/);
   });
 });
