@@ -86,5 +86,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, kept: true });
   }
   store.saveOnboardingDraft(account.userId, { answers, skipped, i, text, textFor, revealed });
+  /* PM 2026-12-24: EVERY piece of entered data must be persisted. The save
+     above queues the Supabase write on the fire-and-forget mirror; Netlify
+     freezes the lambda right after the response, so a queue that has not
+     run yet is LOST. Wait for it (bounded) before answering. */
+  const { mirrorIdle } = await import("@/lib/persist");
+  await mirrorIdle(8_000);
   return NextResponse.json({ ok: true });
 }
