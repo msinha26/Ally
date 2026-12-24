@@ -55,21 +55,33 @@ export default async function ChatsPage() {
           )}
         </div>
         {/* PM 2026-12-17: renamed to "Find Company" - this flow is only for
-            finding company for local errands. */}
-        <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company →</Link>
+            finding company for local errands. PM 2026-12-24: the button
+            lives in the header only when there are queries; on the empty
+            screen it sits BELOW the empty container instead (see below). */}
+        {questions.length > 0 && (
+          <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company →</Link>
+        )}
       </div>
 
       {questions.length === 0 ? (
-        /* NO SECOND BUTTON FOR THE SAME ACTION (PM 2026-12-21). The empty
-           state carried "Find company for an errand" straight under the
-           "+ Find Company" in the header, both going to /chats/new - two
-           calls to action for one thing, and the longer one read like a
-           different feature. The header's button stays; it is on this
-           screen whether or not the list is empty. */
-        <Empty
-          title="You haven't asked anything yet"
-          body="Ask locals a question, or chat with Ally from Home - the question and every reply, from locals or from Ally, live here."
-        />
+        /* NO SECOND BUTTON FOR THE SAME ACTION (PM 2026-12-21): there is
+           exactly one "+ Find Company" on this screen whether or not the
+           list is empty. PM 2026-12-24: when the list IS empty, that one
+           button moves BELOW the "You haven't asked anything yet"
+           container - not in the header, not duplicated under it. */
+        <>
+          <Empty
+            title="You haven't asked anything yet"
+            body="Ask locals a question, or chat with Ally from Home - the question and every reply, from locals or from Ally, live here."
+          />
+          <Link
+            href="/chats/new"
+            className="btn"
+            style={{ minHeight: 42, alignSelf: "flex-start" }}
+          >
+            + Find Company →
+          </Link>
+        </>
       ) : (
         <QuestionsList questions={questions} />
       )}

@@ -68,8 +68,13 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
        screen should not send the person away from it. */
     assert.ok(!/action=\{\{ label: "Find company for an errand"/.test(CHATS_PAGE),
       "the empty state must not repeat the header's button");
-    assert.equal((CHATS_PAGE.match(/href="\/chats\/new"/g) ?? []).length, 1,
-      "exactly one way to start one, on this screen");
+    /* PM 2026-12-24: the CTA appears twice in source but in mutually
+       exclusive branches - header when the list is non-empty, below the
+       empty container when it is empty - so exactly one renders at a time. */
+    assert.equal((CHATS_PAGE.match(/href="\/chats\/new"/g) ?? []).length, 2,
+      "one CTA per branch, never two rendered at once");
+    assert.match(CHATS_PAGE, /\{questions\.length > 0 && \(\s*<Link href="\/chats\/new"/,
+      "header CTA only when queries exist");
   });
 
   test("the new screen has a mic that fills the question box, and preference chips", () => {

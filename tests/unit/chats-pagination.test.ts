@@ -81,6 +81,21 @@ describe("the header matches the reference: count badge + arrow CTA", () => {
     assert.match(PAGE, /questions\.length === 0 \? \(/);
     assert.match(PAGE, /You haven&#x27;t asked anything yet|You haven't asked anything yet/);
   });
+
+  test("PM 2026-12-24: exactly one Find Company button, and on the empty screen it sits BELOW the empty container", () => {
+    /* The CTA text appears twice in source but in mutually exclusive
+       branches: header only when the list is non-empty... */
+    assert.match(PAGE, /\{questions\.length > 0 && \(\s*<Link href="\/chats\/new"/);
+    /* ...and on the empty branch the CTA comes after the <Empty .../> block
+       (comments stripped first, so a comment mentioning the CTA cannot
+       confuse the order check). */
+    const code = PAGE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
+    const emptyBranch = code.slice(code.indexOf("questions.length === 0 ? ("));
+    const emptyAt = emptyBranch.indexOf("<Empty");
+    const ctaAt = emptyBranch.indexOf("+ Find Company");
+    assert.ok(emptyAt !== -1 && ctaAt !== -1 && ctaAt > emptyAt,
+      "the CTA renders after the empty-state container");
+  });
 });
 
 describe("the posted/response counts follow the selected tab and count actual responses", () => {
