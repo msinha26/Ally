@@ -1110,7 +1110,7 @@ export function noFixedPlace(a: Answers): boolean {
        apart. */
     key: "native_place", group: "you",
     prompt: "What is your native place?",
-    help: "Home, before here. Pick the state, then the city.",
+    help: "The city and state you're originally from - pick the state first, then the city.",
     type: "place",
     validate: (v) => (isRealPlace(v) ? null : ""),  /* PM 2026-12-23: error message display removed; isRealPlace enforced server-side (actions.ts) */
   },

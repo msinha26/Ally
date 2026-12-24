@@ -1137,3 +1137,13 @@ describe("PM 2026-12-24: the 'Ally noted a few things' notice is removed", () =>
     assert.ok(!/notedLines/.test(bare), "the import is gone with it");
   });
 });
+
+describe("PM 2026-12-24: native-place help text", () => {
+  test("the help line reads the new sentence, not 'Home, before here'", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "onboarding.ts"), "utf8");
+    assert.ok(src.includes("The city and state you're originally from - pick the state first, then the city."));
+    assert.ok(!src.includes("Home, before here"));
+  });
+});
