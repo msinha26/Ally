@@ -1053,6 +1053,33 @@ export async function persistThread(
 }
 
 /** Every message, persisted with its status (persist-before-deliver). */
+/** STRICT variants of the rows that gate what the person sees next: a
+ *  question asked (requests) and a chat message sent (messages) must land
+ *  before the action responds, or a lambda freeze loses them and the next
+ *  screen (My Queries / the thread) shows nothing. PM 2026-12-25 sweep. */
+export async function persistRequestStrict(req: {
+  id: string; userId: string; kind: string; questionText: string;
+  areaId: string | null; status: string; createdAt?: string;
+  areaIds?: string[];
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsertStrict("requests", [requestRow(req)], "id");
+}
+
+export async function persistMessageStrict(
+  msg: { id: string; threadId: string; senderId: string; body: string; status: string; createdAt: string }
+): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsertStrict("messages", [{
+    id: mirrorUuid(msg.id),
+    thread_id: mirrorUuid(msg.threadId),
+    sender_id: mirrorUuid(msg.senderId),
+    body: msg.body,
+    status: msg.status,
+    created_at: msg.createdAt,
+  }], "id");
+}
+
 export async function persistMessage(
   msg: { id: string; threadId: string; senderId: string; body: string; status: string; createdAt: string }
 ): Promise<void> {

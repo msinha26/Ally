@@ -249,9 +249,22 @@ export async function askAction(formData: FormData) {
       audience,
       includeBrokers: formData.get("includeBrokers") === "on",
     }));
+    /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+    await persist.mirrorIdle(8_000);
   } catch (e) {
     console.warn(`ask: ${e instanceof Error ? e.message : String(e)}`);
     redirect("/ask?noarea=1");
+  }
+  /* PM 2026-12-25 sweep: the requests row is what My Queries and /ask/sent
+     read next - write it STRICTLY, awaited, retried, so a lambda freeze
+     cannot make an asked question vanish. */
+  {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistRequestStrict(request); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("askAction: requests strict write failed 3x:", err instanceof Error ? err.message : err);
   }
 
   revalidatePath("/home");
@@ -294,6 +307,8 @@ export async function setModeAction(requestId: string, mode: RequestKind) {
     audience: req.audience,
     includeBrokers: req.includeBrokers,
   });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   redirect("/chats");
 }
 
@@ -312,6 +327,8 @@ export async function askLocalsAction(requestId: string, formData?: FormData) {
   }
 
   const outcome = store.matchHelpers(req);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   req.status = outcome.notified.length > 0 ? "notifying" : "no_match";
 
   revalidatePath(`/requests/${requestId}/people`);
@@ -334,6 +351,8 @@ export async function askLocalsAboutListAction(formData: FormData) {
     areaId: store.searchAreaId(),
   });
   const outcome = store.matchHelpers(request);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   request.status = outcome.notified.length > 0 ? "notifying" : "no_match";
 
   revalidatePath(`/requests/${request.id}/people`);
@@ -350,6 +369,8 @@ export async function setAskingFromAction(formData: FormData) {
   const landmarkName = String(formData.get("landmarkName") ?? "") || null;
   if (!requestId || !areaId) return;
   store.setAskingFrom(requestId, { areaId, landmarkName });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath(`/requests/${requestId}/people`);
 }
 
@@ -369,12 +390,16 @@ export async function shareNearestAreaAction(requestId: string, lat: number, lng
     redirect(`/requests/${requestId}/people?location=outside`);
   }
   store.setAskingFrom(requestId, { areaId, landmarkName: null });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath(`/requests/${requestId}/people`);
 }
 
 export async function widenAction(requestId: string, radiusKm: number) {
   await requireUser();
   const req = store.requestById(requestId);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   if (!req) return;
   // Only places may widen. Anything else is a rule violation (R-09).
   const { assertRadius } = await import("./rules");
@@ -396,6 +421,8 @@ export async function setSearchAreaAction(formData: FormData) {
   const seqRaw = Number(formData.get("seq"));
   const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
   store.setSearchArea(areaId === "home" || areaId === "" ? null : areaId, seq);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
 }
 
@@ -428,6 +455,8 @@ export async function setSearchAreaFromPositionAction(lat: number, lng: number, 
      under the scope key this tap just created - and nowhere else: never on
      the user record, never on a request, never mirrored (PRD 10.3, R-08). */
   store.holdSearchOriginPoint({ lat, lng });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
 }
 
@@ -473,6 +502,8 @@ export async function setSearchLandmarkAction(formData: FormData) {
     console.warn("landmark resolve failed:", e instanceof Error ? e.message : e);
   }
   store.setSearchFromLandmark(text, areaId, seq);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
 }
 
@@ -485,6 +516,8 @@ export async function likeAction(formData: FormData) {
   const pickId = String(formData.get("pickId") ?? "");
   if (!pickId) return;
   store.recordFeedback(pickId, "like", null);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
   revalidatePath("/settings");
   const back = String(formData.get("back") ?? "");
@@ -498,6 +531,8 @@ export async function hidePlaceAction(formData: FormData) {
   const pickId = String(formData.get("pickId") ?? "");
   if (!placeId) return;
   store.hidePlace(placeId, pickId || undefined);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
   revalidatePath("/rhythm");
   const back = String(formData.get("back") ?? "");
@@ -554,6 +589,8 @@ export async function openThreadAction(requestId: string, participantId: string)
   let threadId: string;
   try {
     threadId = store.openThread(requestId, participantId).id;
+    /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+    await persist.mirrorIdle(8_000);
   } catch {
     return;
   }
@@ -569,10 +606,22 @@ export async function sendMessageAction(formData: FormData) {
 
   try {
     const sent = store.sendMessage(threadId, body);
+    /* PM 2026-12-25 sweep: the message row is what the thread screen reads
+       next - strict, awaited, retried. */
+    {
+      let ok = false, err: unknown = null;
+      for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+        try { await persist.persistMessageStrict(sent.message); ok = true; }
+        catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+      }
+      if (!ok) console.error("sendMessageAction: messages strict write failed 3x:", err instanceof Error ? err.message : err);
+    }
     /* The reply-assessment call: a helper's meaningful reply earns its
        Lantern (the PM's rule). Fire-and-forget - the message is already
        delivered; the judgement lands when it lands. */
-    if (!sent.blocked) void store.judgeReply(threadId, sent.message.id);
+    if (!sent.blocked)
+    /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+    await persist.mirrorIdle(8_000); void store.judgeReply(threadId, sent.message.id);
   } catch {
     return;
   }
@@ -584,6 +633,8 @@ export async function sendMessageAction(formData: FormData) {
 export async function collapseThreadAction(threadId: string) {
   await requireUser();
   store.collapseThread(threadId);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/chats");
 }
 
@@ -594,6 +645,8 @@ export async function outcomeAction(formData: FormData) {
   const helped = String(formData.get("helped") ?? "") === "yes";
   if (!threadId) return;
   store.recordOutcome(threadId, helped);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/chats");
   revalidatePath("/me/progress");
 }
@@ -610,6 +663,8 @@ export async function blockAction(formData: FormData) {
   const userId = String(formData.get("userId") ?? "");
   if (!userId) return;
   store.blockUser(userId);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/chats");
   const back = String(formData.get("back") ?? "");
   if (back) revalidatePath(back);
@@ -646,6 +701,8 @@ export async function reportAction(formData: FormData) {
     blockToo: formData.get("blockToo") === "on",
     attachments,
   });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
 
   revalidatePath("/me/reports");
   revalidatePath("/moderator");
@@ -661,6 +718,8 @@ export async function responseFeedbackAction(formData: FormData) {
   const action = String(formData.get("action") ?? "");
   if (!messageId || (action !== "like" && action !== "dislike")) return;
   store.recordResponseFeedback(messageId, action);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/chats");
   revalidatePath("/home");
   revalidatePath("/profile");
@@ -711,6 +770,8 @@ export async function planTargetDateAction(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   if (title) store.renamePlanStep(stepId, title);
   store.setPlanTargetDate(stepId, String(formData.get("targetDate") ?? "") || null);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/plan");
   revalidatePath("/reports");
 }
@@ -723,6 +784,8 @@ export async function planRenameStepAction(formData: FormData) {
   const title = String(formData.get("title") ?? "");
   if (!stepId) return;
   store.renamePlanStep(stepId, title);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/plan");
   revalidatePath("/reports");
 }
@@ -740,6 +803,8 @@ export async function planMoveStepAction(formData: FormData) {
   const beforeStepId = String(formData.get("beforeStepId") ?? "") || null;
   if (!stepId || !group) return;
   store.movePlanStepToGroup(stepId, group, beforeStepId);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/plan");
   revalidatePath("/home");
   revalidatePath("/reports");
@@ -856,6 +921,8 @@ export async function markRhythmAction(formData: FormData) {
   const current = store.db().rhythmMarks.find((m) => m.slotId === slotId && m.date === date);
   if (current?.outcome === outcome) store.clearRhythmMark(slotId, date);
   else store.markRhythm(slotId, date, outcome);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
 
   revalidatePath("/rhythm");
   revalidatePath("/reports");
@@ -871,6 +938,8 @@ export async function rhythmEmailAnswerAction(formData: FormData) {
   const outcome = String(formData.get("outcome") ?? "");
   if (!slotId || !date || (outcome !== "done" && outcome !== "missed")) return;
   store.markRhythm(slotId, date, outcome);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/rhythm");
   revalidatePath("/reports");
   redirect("/reports");
@@ -887,6 +956,8 @@ export async function updateSlotAction(formData: FormData) {
     startTime: String(formData.get("startTime") ?? ""),
     endTime: String(formData.get("endTime") ?? ""),
   });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/rhythm");
   revalidatePath("/me/progress");
 }
@@ -896,6 +967,8 @@ export async function removeSlotAction(formData: FormData) {
   const slotId = String(formData.get("slotId") ?? "");
   if (!slotId) return;
   store.removeSlot(slotId);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/rhythm");
   revalidatePath("/me/progress");
 }
@@ -915,6 +988,8 @@ export async function surveyAction(formData: FormData) {
     dayIndex: dayIndexRaw ? (Number(dayIndexRaw) as 30 | 60 | 90) : null,
     score,
   });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/me/progress");
   /* The satisfaction score on Reports is read from the same surveys. */
   revalidatePath("/reports");
@@ -1014,6 +1089,8 @@ export async function createChatAction(formData: FormData) {
   const draft = await store.stageChatDraft(questionText, {
     gender: gender === "any" ? null : gender, tags, areaId: prefAreaId,
   });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/chats");
   redirect(`/chats/new?draft=${draft.id}`);
 }
@@ -1033,10 +1110,21 @@ export async function confirmChatAction(formData: FormData) {
   let request = null;
   try {
     request = await store.confirmChatDraft();
+    /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+    await persist.mirrorIdle(8_000);
   } catch (e) {
     console.warn(`confirmChat: ${e instanceof Error ? e.message : String(e)}`);
   }
   if (!request) redirect("/chats/new");
+  /* PM 2026-12-25 sweep: strict awaited requests write - /ask/sent reads it. */
+  {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistRequestStrict(request); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("confirmChatAction: requests strict write failed 3x:", err instanceof Error ? err.message : err);
+  }
   revalidatePath("/chats");
   redirect(`/ask/sent?id=${encodeURIComponent(request!.id)}`);
 }
@@ -1047,6 +1135,8 @@ export async function chatbotAskAction(formData: FormData) {
   const question = String(formData.get("question") ?? "").trim();
   if (!question) return;
   await store.chatbotAsk(question);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
   revalidatePath("/chats");
 }
@@ -1059,6 +1149,8 @@ export async function chatbotFeedbackAction(formData: FormData) {
   const action = String(formData.get("action") ?? "");
   if (!messageId || (action !== "like" && action !== "dislike")) return;
   store.recordChatbotFeedback(messageId, action);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
 }
 
@@ -1067,6 +1159,8 @@ export async function chatbotFeedbackAction(formData: FormData) {
 export async function chatbotToggleAction(formData: FormData) {
   await requireUser();
   store.setChatbotOpen(formData.get("open") === "1");
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/home");
 }
 
@@ -1077,6 +1171,8 @@ export async function removeLearningAction(formData: FormData) {
   const id = String(formData.get("learningId") ?? "");
   if (!id) return;
   store.removeLearning(id);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/me");
   revalidatePath("/home");
 }
@@ -1123,6 +1219,8 @@ export async function helperOpenAction(formData: FormData) {
     company && questions ? "both" : questions ? "answer" : "company";
   const open = checked("open") && (company || questions);
   store.setHelperOpen(open, undefined, role, companyFor);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/settings");
 }
 
@@ -1135,6 +1233,8 @@ export async function checkinsAction(formData: FormData) {
     preferredDay: String(formData.get("preferredDay") ?? "") || null,
     channels: (formData.getAll("channels").map(String) as Array<"app" | "whatsapp" | "email">).filter((c) => c !== "whatsapp"),
   });
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/settings");
 }
 
@@ -1158,6 +1258,8 @@ export async function connectChannelAction(formData: FormData) {
 
   try {
     store.connectChannel(key, value);
+    /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+    await persist.mirrorIdle(8_000);
   } catch {
     return; // invalid number or address; the form re-renders unchanged
   }
@@ -1171,6 +1273,8 @@ export async function disconnectChannelAction(formData: FormData) {
   const key = String(formData.get("key") ?? "") as "whatsapp" | "email" | "googleCalendar";
   if (!key) return;
   store.disconnectChannel(key);
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  await persist.mirrorIdle(8_000);
   revalidatePath("/me");
   revalidatePath("/home");
   revalidatePath("/rhythm");
