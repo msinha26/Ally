@@ -47,7 +47,7 @@ export function AddSlot({
           <span className="pill pill-safe" style={{ marginLeft: "auto" }}>In your rhythm</span>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setEditing(true)}>
+          <button type="button" className="btn2 btn-slim-dark" style={{ flex: 1 }} onClick={() => setEditing(true)}>
             Edit
           </button>
           <form action={removeSlotAction} style={{ flex: 1 }}>
@@ -76,7 +76,7 @@ export function AddSlot({
         />
         <div style={{ display: "flex", gap: 8 }}>
           <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setEditing(false)}>Cancel</button>
-          <button type="submit" className="btn" style={{ flex: 1.4 }}>Save</button>
+          <button type="submit" className="btn btn-slim-dark" style={{ flex: 1.4 }}>Save</button>
         </div>
       </form>
     );

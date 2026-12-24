@@ -142,7 +142,7 @@ export default async function ProfileEditPage() {
           </span>
         </label>
 
-        <button type="submit" className="btn">Save</button>
+        <button type="submit" className="btn btn-slim-dark">Save</button>
 
         <span className="muted" style={{ fontSize: 12 }}>
           Your name and gender are not on this screen. Your name is what your ID says: verify your

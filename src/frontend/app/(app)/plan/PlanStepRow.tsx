@@ -428,7 +428,7 @@ export function PlanStepRow({ step }: { step: Step }) {
                 style={{ display: "block", width: "100%", marginTop: 4, fontSize: 13, padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)" }}
               />
             </label>
-            <button type="submit" className="btn2" style={{ minHeight: 38, fontSize: 12.5 }}>
+            <button type="submit" className="btn2 btn-slim-dark" style={{ fontSize: 12.5 }}>
               Save
             </button>
           </form>

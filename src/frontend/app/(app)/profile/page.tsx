@@ -131,7 +131,7 @@ export default async function ProfilePage({
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <strong className="h2">Summary at a glance</strong>
-          <Link href="/profile/edit" className="btn2" style={{ minWidth: 100 }}>Edit</Link>
+          <Link href="/profile/edit" className="btn2 btn-slim-dark" style={{ minWidth: 100 }}>Edit</Link>
         </div>
         {/* The profession question is free text and can be skipped while the
             occupation question ("professional / student / homemaker") is
@@ -206,7 +206,7 @@ export default async function ProfilePage({
             rows below (Likes, Never suggest), not the whole profile. */}
         <div className="row" style={{ justifyContent: "space-between", alignItems: "center" }}>
           <strong className="h2">Likes and dislikes</strong>
-          <Link href="/profile/edit/likes" className="btn2" style={{ minWidth: 100 }}>Edit</Link>
+          <Link href="/profile/edit/likes" className="btn2 btn-slim-dark" style={{ minWidth: 100 }}>Edit</Link>
         </div>
         <Row label="Likes" value={m.interests.join(", ") || "not set yet"} />
         {/* A hard filter on suggestions, never a ranking penalty (R-13). */}
