@@ -65,7 +65,7 @@ export const PICKS_WRITER_PROMPT = "picks-writer.v5.md";
    Pointed at from one place like the rest, so a bump is one edit and a
    test can read the live file (it was hard-coded in companyVet.ts, and
    v1.md's own header already said v2). */
-export const COMPANY_NEED_PROMPT = "company-need.v3.md";
+export const COMPANY_NEED_PROMPT = "company-need.v4.md";
 /* The helper-reply assessment call's live version. */
 export const REPLY_ASSESSOR_PROMPT = "helper-reply-assessor.v2.md";
 /* The voice interview's live version (PM design 2026-12-08: the spoken
