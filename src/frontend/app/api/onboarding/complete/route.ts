@@ -121,5 +121,10 @@ export async function POST(request: NextRequest) {
     if (resolved.areaId) setAnchorAreaIfUnset(resolved.areaId);
   }
 
+  /* PM 2026-12-24: the answers, summaries, profile and completion marker
+     are queued on the mirror by the store calls above - wait for them to
+     land before answering, or a freeze right after the response loses them. */
+  const { mirrorIdle } = await import("@/lib/persist");
+  await mirrorIdle(8_000);
   return NextResponse.json({ ok: true });
 }
