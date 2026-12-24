@@ -1026,6 +1026,13 @@ export async function persistAccountDeletion(userId: string, deletedAt: string):
     "chatbot_sessions", "chatbot_messages", "chatbot_feedback",
     "pick_feedback", "profile_history", "lantern_events"];
   for (const t of tables) await sbDelete(t, `user_id=eq.${uid}`);
+  /* PM 2026-12-24: the account row itself goes too (accounts.user_id
+     holds the demo id) - otherwise a deleted account could sign back
+     in with its password and "return", which R-29 forbids. confirm_tokens
+     die with it. */
+  await sbDelete("accounts", `user_id=eq.${encodeURIComponent(userId)}`);
+  /* confirm_tokens need no delete: confirmAccount answers "invalid" for an
+     account that no longer exists, so a leftover token is inert. */
 }
 
 /* ---------- onboarding drafts (per-account resume) -------------------------

@@ -696,7 +696,18 @@ export async function deleteAccountAction(formData: FormData) {
      posted without ever rendering. */
   if (String(formData.get("confirm") ?? "") !== "yes") return;
   const at = store.deleteAccount(account.userId);
-  persist.mirror(() => persist.persistAccountDeletion(account.userId, at));
+  /* PM 2026-12-24: the deletion must be DURABLE before the person is
+     logged out - it used to go through persist.mirror (a fire-and-forget
+     queue), and on Netlify the lambda is frozen right after the redirect
+     response, so the account_deletions row / users.deleted_at write could
+     be killed and the account silently NOT deleted in the database. Await
+     it here; on failure, queue a background retry and log loudly. */
+  try {
+    await persist.persistAccountDeletion(account.userId, at);
+  } catch (e) {
+    console.error("account deletion write failed, queuing retry:", e instanceof Error ? e.message : e);
+    persist.mirror(() => persist.persistAccountDeletion(account.userId, at));
+  }
   await clearSessionCookie();
   redirect("/login");
 }
