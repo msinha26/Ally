@@ -182,8 +182,29 @@ let fetcherForTests: ((state: string) => Promise<RawStateCity[] | null>) | null 
     wins collisions (its entries carry real coordinates and population;
     a baseline city has none), and baseline names the live source never
     returned are appended with null positions. Pure, so tests pin it. */
+/* PM 2026-12-24: the Delhi dropdown used to list the LGD administrative
+   entries (Delhi, East Delhi, New Delhi, North Delhi, South Delhi).
+   Delhi's own tourism ministry lists the EIGHT CITIES of Delhi
+   (delhitourism.gov.in/aboutus/eight_cities_delhi.html): the oldest city
+   near the Qutab Minar (Qila Rai Pithora), Siri, Tughlaqabad, Jahanpanah,
+   Firozabad, the city around Purana Qila, Shahjahanabad, and New Delhi.
+   The override replaces the baseline list for Delhi only; coordinates
+   stay null and the picked city is geocoded on demand, as for any
+   baseline city. Applied wherever the baseline is read. */
+const BASELINE_OVERRIDES: Record<string, RawStateCity[]> = {
+  delhi: [
+    "Qila Rai Pithora", "Siri", "Tughlaqabad", "Jahanpanah",
+    "Firozabad", "Purana Qila", "Shahjahanabad", "New Delhi",
+  ].map((name) => ({ name, lat: null, lng: null, population: null })),
+};
+
+function baselineWithOverrides(stateKey: string): RawStateCity[] {
+  const ov = BASELINE_OVERRIDES[stateKey];
+  return ov ?? baselineStateCities(stateKey);
+}
+
 export function mergeBaselineInto(state: string, live: RawStateCity[]): RawStateCity[] {
-  const base = baselineStateCities(stateNameKey(state));
+  const base = baselineWithOverrides(stateNameKey(state));
   const out = [...live];
   const seen = new Set(out.map((c) => stateNameKey(c.name)));
   for (const c of base) {
@@ -264,6 +285,13 @@ export function baselineCoordsFor(
     for (const [n, lat, lng] of rows) if (stateNameKey(n) === key) return { name: n, state, lat, lng };
     return null;
   };
+  /* PM 2026-12-24: the Delhi override (the ministry's eight cities) is part
+     of the baseline read too, so picking one of them resolves a row with
+     null coordinates and the on-demand geocode places it. */
+  if (wanted && BASELINE_OVERRIDES[wanted]) {
+    const hit = BASELINE_OVERRIDES[wanted].find((c) => stateNameKey(c.name) === key);
+    if (hit) return { name: hit.name, state: inState!, lat: hit.lat, lng: hit.lng };
+  }
   /* THEIR state first, in full, before any other is looked at. */
   if (wanted) {
     for (const [state, rows] of Object.entries(BASELINE_STATE_CITIES)) {
