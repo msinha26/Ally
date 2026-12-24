@@ -1168,3 +1168,52 @@ export async function fetchPlanSteps(userId: string): Promise<{
     createdAt: String(r.created_at),
   }));
 }
+
+/* ---- city areas, persisted across lambdas (PM 2026-12-24) ----
+   A city's fetched area list used to live only in the lambda's process
+   cache, which dies with the process: every cold Netlify lambda started
+   empty, and for a live (non-registry) city like Margao the live chain
+   could exceed the 10 s function limit, so the dropdown answered empty
+   ("No areas found for Margao yet"). The first lambda that DOES get a
+   list writes it here; every later lambda - cold or warm - reads it
+   first and answers instantly. Reads never break the route: sbSelect
+   answers [] when the mirror is off or the table is missing. */
+
+export interface PersistedCityArea { id: string; name: string }
+
+export async function fetchPersistedCityAreas(cityName: string): Promise<PersistedCityArea[]> {
+  if (!supabaseOn() || !cityName.trim()) return [];
+  const rows = await sbSelect(
+    "city_areas",
+    `select=id,name&city_name=eq.${encodeURIComponent(cityName)}&order=name.asc`,
+  );
+  return rows
+    .filter((r) => r.name != null)
+    .map((r) => ({
+      id: r.id != null ? String(r.id) : `area-g-${String(r.name)}`,
+      name: String(r.name),
+    }));
+}
+
+export async function persistCityAreas(
+  cityName: string,
+  areas: Array<{ name: string; lat: number; lng: number; osmId?: number | null }>,
+): Promise<void> {
+  if (!supabaseOn() || !cityName.trim() || areas.length === 0) return;
+  try {
+    await sbUpsert(
+      "city_areas",
+      areas.map((a) => ({
+        city_name: cityName,
+        name: a.name,
+        lat: a.lat,
+        lng: a.lng,
+        osm_id: a.osmId ?? null,
+        updated_at: new Date().toISOString(),
+      })),
+      "city_name,name",
+    );
+  } catch (e) {
+    console.error("supabase city_areas upsert failed", e instanceof Error ? e.message : e);
+  }
+}

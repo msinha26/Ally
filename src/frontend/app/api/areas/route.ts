@@ -25,6 +25,7 @@ import { requireUser } from "@/lib/session";
 import * as areas from "@/lib/areas";
 import * as cities from "@/lib/cities";
 import * as stateCities from "@/lib/stateCities";
+import { fetchPersistedCityAreas, persistCityAreas } from "@/lib/persist";
 
 export async function GET(request: Request) {
   /* Signed in first. PM 2026-12-08, found in an end-to-end sweep: this
@@ -77,12 +78,16 @@ export async function GET(request: Request) {
     const base = id
       ? areas.committedBaseline(id).filter((b) => !snap.some((s) => s.name === b.name))
       : [];
-    return Response.json({
-      areas: [...snap, ...base].map((a) => ({
-        id: "id" in a ? String(a.id) : `area-g-${a.name}`,
-        name: a.name,
-      })),
-    });
+    /* PM 2026-12-24: the deadline fired, but an earlier lambda may have
+       already fetched this city's areas and persisted them - serve those
+       too, so a slow live chain never means an empty dropdown twice. */
+    const knownAreas = [...snap, ...base].map((a) => ({
+      id: "id" in a ? String(a.id) : `area-g-${a.name}`,
+      name: a.name,
+    }));
+    const seen = new Set(knownAreas.map((a) => a.name));
+    const persisted = (await fetchPersistedCityAreas(city)).filter((p) => !seen.has(p.name));
+    return Response.json({ areas: [...knownAreas, ...persisted] });
   }
 }
 
@@ -117,6 +122,13 @@ async function serve(city: string) {
        before its state's cache was warmed (PM report 2026-12-15). */
     const live = stateCities.liveCoordsFor(city) ?? stateCities.baselineCoordsFor(city);
     if (!live) return Response.json({ areas: [] });
+    /* PM 2026-12-24 ("No areas found for Margao yet" in production): a
+       previous lambda may already have fetched this live city's areas -
+       answer from Supabase instantly instead of re-running the geocode +
+       Overpass chain, which on a cold lambda can outlast the 10 s
+       function limit. */
+    const persisted = await fetchPersistedCityAreas(city);
+    if (persisted.length > 0) return Response.json({ areas: persisted });
     /* The bundled LGD list gives every city in the country by NAME, with
        no position - registerLiveCity needs one to build a bounding box.
        So the ONE city the person actually picked is geocoded here, once,
@@ -138,6 +150,15 @@ async function serve(city: string) {
     }
     const registered = cities.registerLiveCity({ name: live.name, state: live.state, lat, lng });
     const list = await areas.getAreas(registered.id);
+    /* PM 2026-12-24: a successful live fetch is written to Supabase so
+       every later cold lambda serves it instantly (fire-and-forget: the
+       answer goes out now, the write must never delay or fail it). */
+    if (list.length > 0) {
+      void persistCityAreas(
+        city,
+        list.map((a) => ({ name: a.name, lat: a.centroid.lat, lng: a.centroid.lng })),
+      );
+    }
     if (list.length > 0 || fromGeocoder) return json(list);
 
     /* NO AREAS, and the position came from the BUNDLED BASELINE rather
@@ -158,7 +179,14 @@ async function serve(city: string) {
     cities.relocateLiveCity({ name: live.name, state: live.state, lat: at.lat, lng: at.lng });
     /* The cached list was found around the OLD place, empty or not. */
     areas.forgetCityAreas(registered.id);
-    return json(await areas.getAreas(registered.id));
+    const relocated = await areas.getAreas(registered.id);
+    if (relocated.length > 0) {
+      void persistCityAreas(
+        city,
+        relocated.map((a) => ({ name: a.name, lat: a.centroid.lat, lng: a.centroid.lng })),
+      );
+    }
+    return json(relocated);
   }
 }
 

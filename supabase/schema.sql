@@ -589,3 +589,21 @@ create table if not exists kyc_uploads (
   updated_at timestamptz not null default now()
 );
 alter table kyc_uploads enable row level security;
+
+-- City area lists fetched live (geocode + Overpass/Google), one row per
+-- area per city. Written by the service key from /api/areas the first
+-- time a lambda succeeds, read first by every later request, so a
+-- live city's dropdown is never empty on a cold lambda
+-- (PM 2026-12-24, "No areas found for Margao yet").
+create table if not exists city_areas (
+  city_name text not null,
+  name text not null,
+  lat double precision,
+  lng double precision,
+  osm_id bigint,
+  updated_at timestamptz not null default now(),
+  primary key (city_name, name)
+);
+alter table city_areas enable row level security;
+create policy "city areas are publicly readable"
+  on city_areas for select using (true);

@@ -1062,3 +1062,34 @@ export function notedLines(extracted: Partial<Answers>): string[] {
     .sort((a, b) => a.at - b.at || a.i - b.i)
     .map((o) => o.line);
 }
+
+/** PM 2026-12-24: "User had answered these questions. User is still being
+ *  asked." A resumed draft stores the position in the flow AS IT WAS when
+ *  it was saved; the restored answers can make the flow shorter or reorder
+ *  it (conditional questions come and go), so that stored position can
+ *  land on a question the person already answered - the screenshots showed
+ *  "question 10 of 25" and "question 10 of 26" for questions already given.
+ *
+ *  The render must never show a settled question: walk forward from the
+ *  stored position to the first one still open. Two deliberate exceptions,
+ *  matching advance(): list questions are re-shown so the person can ADD
+ *  to them, and mandatory keys the review filled are shown once with the
+ *  pinned value already selected. If everything is settled, the position
+ *  is kept as-is (advancing to the review is a decision, not a render). */
+export function firstOpenIndex(
+  applicable: ReadonlyArray<{ key: string }>,
+  from: number,
+  answers: Record<string, string>,
+  skipped: Record<string, boolean>,
+  mustAsk: readonly string[] = [],
+): number {
+  if (applicable.length === 0) return Math.max(0, from);
+  const settled = (x: { key: string }) =>
+    (answers[x.key] !== undefined || skipped[x.key])
+    && !mustAsk.includes(x.key)
+    && !LIST_QUESTIONS.includes(x.key);
+  const clamped = Math.max(0, Math.min(from, applicable.length - 1));
+  if (!settled(applicable[clamped])) return clamped;
+  const first = applicable.findIndex((x) => !settled(x));
+  return first === -1 ? clamped : first;
+}

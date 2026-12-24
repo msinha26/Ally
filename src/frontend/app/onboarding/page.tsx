@@ -30,7 +30,7 @@ import {
   applicableFor, citiesInState, cityOfPlace, pinnedMandatory, questionByKey, samePlaceCity, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
-import { LIST_QUESTIONS, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import { LIST_QUESTIONS, firstOpenIndex, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import * as rules from "@/lib/rules";
 import { STATES_ONLY, UNION_TERRITORIES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
@@ -594,7 +594,10 @@ export default function OnboardingPage() {
   }, []);
 
   const applicable = useMemo(() => flow(answers, skipped), [answers, skipped]);
-  const index = Math.min(i, applicable.length - 1);
+  /* PM 2026-12-24: never render a settled question. The stored `i` is a
+     position in the flow AS IT WAS; restored answers can shrink or reorder
+     it, so the clamp alone can land on a question already answered. */
+  const index = firstOpenIndex(applicable, i, answers, skipped, mustAsk);
   const q = applicable[index];
 
   /* The tab's own copy, on every change including each keystroke in the box:
