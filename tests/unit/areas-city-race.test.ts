@@ -70,7 +70,7 @@ test("no hand-written Bengaluru area seed reaches any city's list", () => {
 
 describe("PM 2026-12-24: the area dropdown appears in production too", () => {
   const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "areas", "route.ts"), "utf8");
-  const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+  const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"), "utf8");
 
   test("the route answers within a 9s deadline (Netlify kills at 10s) and never 500s - on timeout/error it serves the known list", () => {
     assert.match(ROUTE, /Promise\.race\(\[\s*\n\s*serve\(city\),/);
@@ -90,6 +90,7 @@ describe("PM 2026-12-24: the area dropdown appears in production too", () => {
 
   test("the mandatory-questions footnote counts the flow, not a hardcoded 'Six'", () => {
     assert.ok(!/Six questions are\s*\n?\s*mandatory/.test(PAGE), "the hardcoded count is gone");
-    assert.match(PAGE, /\{applicable\.filter\(\(x\) => x\.mandatory\)\.length\} questions are\s*\n?\s*mandatory/);
+    assert.match(PAGE, /All \{applicable\.length\} questions\s*\n?\s*are\s*\n?\s*mandatory/,
+      "PM 2026-12-24: every shown question is mandatory, so the subtext counts all of them");
   });
 });

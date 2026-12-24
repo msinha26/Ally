@@ -30,7 +30,7 @@ import { notedLines, sanitizeExtracted, validSkips } from "../../src/frontend/li
 import { QUESTIONS, chipsOf, pinnedMandatory, type Answers } from "../../src/frontend/lib/onboarding.ts";
 
 const PAGE = readFileSync(join(import.meta.dirname, "..", "..",
-  "src/frontend/app/onboarding/page.tsx"), "utf8");
+  "src/frontend/app/onboarding/OnboardingFlow.tsx"), "utf8");
 
 /** The six chip answers the review is allowed to fill. */
 const FILLABLE = ["is_new", "has_place", "stay_length", "anchor_nearer",
@@ -139,4 +139,16 @@ describe("the question itself is unchanged", () => {
       "Have you found a long term place to stay in Bomdila yet?");
     assert.deepEqual(q.options, ["Yes", "Not yet", "Staying somewhere temporary"]);
   });
+});
+
+test("the Mandatory pill renders on every question, not only catalogue-flagged ones (PM 2026-12-24)", () => {
+  const PAGE = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"),
+    "utf8",
+  );
+  const stripped = PAGE.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.ok(!/\{q\.mandatory && <span className="pill pill-accent">Mandatory<\/span>\}/.test(stripped),
+    "the pill is no longer gated on q.mandatory");
+  assert.match(stripped, /<span className="pill pill-accent">Mandatory<\/span>/,
+    "the Mandatory pill renders unconditionally on the question card");
 });
