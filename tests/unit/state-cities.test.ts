@@ -457,3 +457,13 @@ describe("PM 2026-12-24: the city dropdown never degrades to one city in product
       "Karnataka's bundled list is the floor that fixes the production dropdown");
   });
 });
+
+describe("PM 2026-12-24: the destination-city dropdown has no typed fallback", () => {
+  test("StateCityPicker renders no 'Or type your city' input", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const picker = PAGE.slice(PAGE.indexOf("function StateCityPicker"), PAGE.indexOf("/* The guided answer box"))
+      .replace(/\/\*[\s\S]*?\*\//g, ""); /* comments may name the removed box */
+    assert.ok(!/Or type your city/.test(picker), "the typed-city box is gone - the dropdown is always populated");
+    assert.ok(!/liveFailed/.test(picker), "the liveFailed escape hatch is gone with it");
+  });
+});

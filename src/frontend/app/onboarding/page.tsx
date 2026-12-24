@@ -90,8 +90,11 @@ function StateCityPicker({ value, onValue, state, onState }: {
      SELECTED STATE AND POPULATED"): when every live source failed the
      person can still name their city, so the typed box is shown even
      when the bundled list kept the dropdown non-empty. */
-  const liveFailed = liveCities !== null && liveCities.length === 0;
-  const nothingLoaded = liveFailed && citiesHere.length === 0;
+  /* PM 2026-12-24: the "Or type your city" escape hatch is GONE - the
+     bundled baseline now floors the dropdown, so the list is never empty
+     for a known state and a typed box would only invite a spelling the
+     list already carries. */
+  const nothingLoaded = liveCities !== null && liveCities.length === 0 && citiesHere.length === 0;
   return (
     /* Two dropdowns, in order (PM request 2026-12-03): the state select
        first; the city select appears only once a state is chosen and is
@@ -143,18 +146,6 @@ function StateCityPicker({ value, onValue, state, onState }: {
             {!loading && !nothingLoaded && <option value="" disabled>Select your city</option>}
             {citiesHere.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          {/* The honest fallback when the live sources failed: type the
-              city, the same escape hatch the area question has. */}
-          {liveFailed && (
-            <input
-              className="input"
-              style={{ marginTop: 6 }}
-              placeholder="Or type your city"
-              value={value}
-              maxLength={80}
-              onChange={(e) => onValue(e.target.value)}
-            />
-          )}
         </label>
       )}
     </div>
