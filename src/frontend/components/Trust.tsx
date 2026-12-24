@@ -59,11 +59,16 @@ export function SourceLink({ source }: { source: Source }) {
       const r = wrap.getBoundingClientRect();
       const spaceAbove = r.top - 8;
       const spaceBelow = window.innerHeight - r.bottom - 8;
-      /* Open on the side with more room; if neither fits the popup's
-         minimum, open downward and let it scroll - never off-screen. */
-      const up = spaceAbove >= 220 || spaceAbove >= spaceBelow;
+      /* Open on the side with MORE room, and cap the popup at that side's
+         real height - never a fixed floor larger than the side. The old
+         "up if spaceAbove >= 220 OR spaceAbove >= spaceBelow" opened upward
+         for a near-top card whose above-space was still larger than below
+         but smaller than 160px, so a 160px-tall popup was pushed past the
+         viewport edge and its top was cut off (PM 2026-12-24). */
+      const up = spaceAbove >= spaceBelow;
       setDir(up ? "up" : "down");
-      setMaxH(Math.max(160, up ? spaceAbove : spaceBelow));
+      const side = up ? spaceAbove : spaceBelow;
+      setMaxH(Math.max(80, Math.min(side, window.innerHeight - 16)));
     }
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     const onDown = (e: MouseEvent) => {

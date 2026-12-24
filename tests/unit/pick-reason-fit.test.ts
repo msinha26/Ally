@@ -192,7 +192,9 @@ describe("PM 2026-12-23: the source popup is never truncated off-screen", () => 
     assert.ok(!/maxHeight:\s*"70vh"/.test(src), "a fixed 70vh cap can still overflow the viewport edge");
     assert.match(src, /const spaceAbove = r\.top - 8;/);
     assert.match(src, /const spaceBelow = window\.innerHeight - r\.bottom - 8;/);
-    assert.match(src, /setMaxH\(Math\.max\(160, up \? spaceAbove : spaceBelow\)\)/);
+    assert.match(src, /const up = spaceAbove >= spaceBelow;/, "the side with MORE room wins - a near-top card must not open upward into less space than 160px");
+    assert.ok(!/spaceAbove >= 220 \|\|/.test(src), "the old OR-clause opened upward with a fixed 160px floor and cut the popup top off");
+    assert.match(src, /setMaxH\(Math\.max\(80, Math\.min\(side, window\.innerHeight - 16\)\)\)/, "maxH never exceeds the opening side's real space");
     assert.match(src, /maxHeight: maxH, overflowY: "auto"/);
   });
 });
