@@ -95,7 +95,7 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
         {/* PM 2026-12-16: the toggle sits at the RIGHT edge of its row, label
             on the left - the settings pattern, not a box before the words. */}
         <label className="st-row">
-          <span className="st-check-label">Show this summary to others</span>
+          <span className="st-check-label" style={{ fontFamily: "var(--font-body)" }}>Show this summary to others</span>
           <input
             type="checkbox"
             name="visible"
