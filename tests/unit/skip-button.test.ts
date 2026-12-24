@@ -23,7 +23,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PAGE = readFileSync(
-  join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"),
+  join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "OnboardingFlow.tsx"),
   "utf8",
 );
 
@@ -49,8 +49,11 @@ describe("no Skip button on any question (PM rule 2026-12-09)", () => {
     assert.ok(!/onClick=\{\(\) => saveFollowUp\(null\)\}/.test(stripped), "the follow-up card's Skip onClick is gone");
   });
 
-  test("the main question row is Back and Next, nothing between", () => {
-    assert.match(PAGE, /\{index > 0 && \(/, "Back stays, first question aside");
+  test("the main question row is Next only - the Back button is removed from the UI (PM 2026-12-24)", () => {
+    assert.ok(!/>Back</.test(PAGE.replace(/\/\*[\s\S]*?\*\//g, "")), "no >Back< button renders");
+    assert.ok(!/\{index > 0 && \(/.test(PAGE), "the index-gated Back button JSX is gone");
+    assert.match(PAGE, /function goBack\(\)/, "the goBack navigation logic stays (backend kept)");
+    assert.match(PAGE, /const goTo = \(n: number\) =>/, "the hist/pos/goTo history stays");
     assert.match(PAGE, /\{isLast \? "Finish" : "Next"\}/, "Next stays (Finish on the last question)");
     /* PM 2026-12-24: every shown question is mandatory - the gate is
        canContinue alone and there is no empty pass. */

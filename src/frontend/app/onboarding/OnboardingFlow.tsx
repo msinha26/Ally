@@ -1688,7 +1688,10 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 14, padding: 20 }}>
             <div className="row" style={{ alignItems: "flex-start", gap: 10 }}>
               <h1 className="h1" style={{ fontSize: 22 }}>{prompt}</h1>
-              {q.mandatory && <span className="pill pill-accent">Mandatory</span>}
+              {/* PM 2026-12-24: every question shown is mandatory (the gate
+                  is canContinue alone), so the Mandatory pill shows on
+                  every question, not only the catalogue-flagged ones. */}
+              <span className="pill pill-accent">Mandatory</span>
             </div>
 
             {/* The question riding this screen (the destination city on
@@ -2502,9 +2505,10 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
             )}
 
             <div className="row" style={{ marginTop: 4, gap: 8 }}>
-              {index > 0 && (
-                <button type="button" className="btn2" style={{ flex: 1 }} onClick={goBack} disabled={thinking}>Back</button>
-              )}
+              {/* PM 2026-12-24: the Back BUTTON is removed from the UI. The
+                  navigation history underneath (hist/pos/goTo/goBack) is
+                  untouched - it still drives resume-after-login and any
+                  internal call - but no screen offers a button called Back. */}
               {/* PM rule 2026-12-09, verbatim: "SKIP button MUST NEVER BE
                   SHOWN FOR ANY QUESTION." There is no Skip on this row.
                   The skip machinery underneath is untouched - commit(null)
@@ -2518,7 +2522,7 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
               <button
                 type="button"
                 className="btn"
-                style={{ flex: 1.4 }}
+                style={{ flex: 1 }}
                 disabled={!canContinue || thinking}
                 onClick={() => {
                   /* PM 2026-12-24: Next after a Back returns to the question
@@ -2536,12 +2540,9 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
               </button>
             </div>
 
-            {q.mandatory && (
-              <span className="muted" style={{ fontSize: 12 }}>
-                Mandatory: Ally can&apos;t be useful without this one. You can still save and finish
-                later.
-              </span>
-            )}
+            <span className="muted" style={{ fontSize: 12 }}>
+              Mandatory: every question on this journey is one Ally can&apos;t be useful without.
+            </span>
           </div>
           )}
 
@@ -2551,8 +2552,8 @@ export default function OnboardingFlow({ userId }: { userId: string }) {
             {/* PM 2026-12-24: the count was hardcoded ("Six") and drifted
                 from the real flow as questions were added. It is now the
                 number of mandatory questions in THIS person's flow. */}
-            Ally asks up front because more answers mean better suggestions. {applicable.filter((x) => x.mandatory).length} questions are
-            mandatory; answer the rest in your own words, and you can change any answer later in How Ally sees you.
+            Ally asks up front because more answers mean better suggestions. All {applicable.length} questions
+            are mandatory, and you can change any answer later in How Ally sees you.
           </p>
         </div>
       </main>
