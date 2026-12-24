@@ -143,6 +143,8 @@ describe("the whole sequence the PM described, end to end", () => {
   });
 });
 
+const F = (...parts: string[]) => readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", ...parts), "utf8");
+
 describe("PM 2026-12-24 URGENT: a transient marker-read failure must not bounce a signed-in user to /onboarding", () => {
   const SESSION = F("lib", "session.ts");
   const SUPABASE = F("lib", "supabase.ts");
@@ -170,5 +172,21 @@ describe("PM 2026-12-24 URGENT: a transient marker-read failure must not bounce 
     const P = F("lib", "persist.ts");
     assert.match(P, /export async function fetchProfileConfirmedAtStrict\(userId: string\)/);
     assert.match(P, /sbSelectStrict\(\s*\n?\s*"profiles"/);
+  });
+});
+
+describe("PM 2026-12-24: a gibberish landmark never produces an error screen", () => {
+  test("setSearchLandmarkAction catches a failed resolve - 'abx' just means not placed", () => {
+    const A = F("lib", "actions.ts");
+    const fn = A.slice(A.indexOf("export async function setSearchLandmarkAction"), A.indexOf("/* -------------------------------------------------------------- feedback"));
+    assert.match(fn, /try \{\s*\n\s*\(\{ areaId \} = await store\.resolveLandmark\(text\)\);\s*\n\s*\} catch/);
+    assert.match(fn, /store\.setSearchFromLandmark\(text, areaId, seq\)/, "still stores the text with areaId null");
+  });
+
+  test("the error boundary reloads once on a stale Server Action id (deploy skew), resets otherwise", () => {
+    const E = F("app", "error.tsx");
+    assert.match(E, /was not found on the server\|Failed to find Server Action/i);
+    assert.match(E, /window\.location\.reload\(\)/);
+    assert.match(E, /sessionStorage\.getItem\("ally-reloaded-for-action"\)/, "reloads at most once");
   });
 });

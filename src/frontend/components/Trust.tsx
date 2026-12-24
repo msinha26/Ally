@@ -13,6 +13,7 @@
    =========================================================================== */
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { feedbackAction, hidePlaceAction, likeAction } from "@/lib/actions";
 import { LanternIcon } from "./Lantern";
@@ -47,11 +48,23 @@ export function SourceLink({ source }: { source: Source }) {
      viewport edge and truncate the content. Whatever fits is what shows;
      the rest scrolls inside the popup. */
   const [maxH, setMaxH] = useState<number>(window.innerHeight * 0.7);
+  /* PM 2026-12-24: the popup is rendered through a PORTAL into document.body
+     with position:fixed. It used to be absolutely positioned inside the
+     card, and the "You might like to explore these" rail is a horizontal
+     scroller (.hm-rail { overflow-x:auto; overflow-y:hidden }) - that
+     clips anything extending above or below the card, so the popup was
+     truncated no matter what max-height it was given. A fixed-position
+     portal escapes every overflow context. */
+  const [geo, setGeo] = useState<{ left: number; top: number; bottom: number } | null>(null);
   const wrapRef = useRef<HTMLSpanElement>(null);
+  /* The popup lives in a portal now, outside wrapRef - taps inside it must
+     not count as "outside". */
+  const popupRef = useRef<HTMLSpanElement>(null);
 
   /* Three ways out of the popup: the cross, Escape, and a tap outside it
      (item 7). Before this it could only be closed by tapping Source again,
-     which nobody finds. */
+     which nobody finds. A fixed popup also closes on scroll/resize, since
+     its anchor has moved. */
   useEffect(() => {
     if (!open) return;
     const wrap = wrapRef.current;
@@ -69,16 +82,30 @@ export function SourceLink({ source }: { source: Source }) {
       setDir(up ? "up" : "down");
       const side = up ? spaceAbove : spaceBelow;
       setMaxH(Math.max(80, Math.min(side, window.innerHeight - 16)));
+      /* Keep the popup inside the viewport horizontally too. */
+      const width = Math.min(320, window.innerWidth * 0.78);
+      setGeo({
+        left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
+        top: r.top,
+        bottom: r.bottom,
+      });
     }
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (wrapRef.current?.contains(t) || popupRef.current?.contains(t)) return;
+      setOpen(false);
     };
+    const onMove = () => setOpen(false);
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onDown);
+    window.addEventListener("scroll", onMove, true);
+    window.addEventListener("resize", onMove);
     return () => {
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("mousedown", onDown);
+      window.removeEventListener("scroll", onMove, true);
+      window.removeEventListener("resize", onMove);
     };
   }, [open]);
 
@@ -97,13 +124,16 @@ export function SourceLink({ source }: { source: Source }) {
         Source
       </button>
 
-      {open && (
+      {open && geo && createPortal(
         <span
+          ref={popupRef}
           role="dialog"
           aria-label="Where this came from"
           style={{
-            position: "absolute", zIndex: 5, left: 0,
-            ...(dir === "up" ? { bottom: "100%", marginBottom: 8 } : { top: "100%", marginTop: 8 }),
+            position: "fixed", zIndex: 60, left: geo.left,
+            ...(dir === "up"
+              ? { bottom: window.innerHeight - geo.top + 8 }
+              : { top: geo.bottom + 8 }),
             width: "min(320px, 78vw)", background: "var(--surface)",
             border: "1px solid var(--border)", borderRadius: 16,
             boxShadow: "var(--shadow-pop)", padding: 14,
@@ -190,7 +220,8 @@ export function SourceLink({ source }: { source: Source }) {
               <MapLink href={source.openUrl} standalone />
             </span>
           )}
-        </span>
+        </span>,
+        document.body,
       )}
     </span>
   );

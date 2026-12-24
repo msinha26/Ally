@@ -198,3 +198,27 @@ describe("PM 2026-12-23: the source popup is never truncated off-screen", () => 
     assert.match(src, /maxHeight: maxH, overflowY: "auto"/);
   });
 });
+
+describe("PM 2026-12-24: the Source popup is never clipped by the rail's overflow", () => {
+  test("the popup renders through a portal with position:fixed, so .hm-rail's overflow-y:hidden cannot cut it", () => {
+    const src = readFileSync(join(root, "..", "components", "Trust.tsx"), "utf8");
+    assert.match(src, /import \{ createPortal \} from "react-dom"/);
+    assert.match(src, /open && geo && createPortal\(/);
+    assert.match(src, /position: "fixed", zIndex: 60, left: geo\.left/);
+    assert.match(src, /document\.body,\s*\n\s*\)\}/, "portal target is document.body");
+    assert.ok(!/position: "absolute", zIndex: 5, left: 0/.test(src), "no absolutely-positioned popup inside the card remains");
+  });
+
+  test("the popup closes on scroll/resize and taps inside the portal do not close it", () => {
+    const src = readFileSync(join(root, "..", "components", "Trust.tsx"), "utf8");
+    assert.match(src, /window\.addEventListener\("scroll", onMove, true\)/);
+    assert.match(src, /window\.addEventListener\("resize", onMove\)/);
+    assert.match(src, /popupRef\.current\?\.contains\(t\)/);
+  });
+
+  test("the horizontal rail still clips only its own scroll, the popup is outside it", () => {
+    const css = readFileSync(join(root, "..", "app", "globals.css"), "utf8");
+    assert.match(css, /\.hm-rail \{\s*\n\s*display: flex; gap: 12px; overflow-x: auto; overflow-y: hidden;/,
+      "the rail keeps its horizontal scroll (unchanged); the popup no longer lives inside it");
+  });
+});

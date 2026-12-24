@@ -20,7 +20,8 @@ describe("graceful runtime errors", () => {
     const src = readFileSync(ERROR_BOUNDARY, "utf8");
     assert.match(src, /export default function ErrorBoundary/);
     assert.match(src, /reset: \(\) => void/);
-    assert.match(src, /onClick=\{reset\}/);
+    assert.match(src, /reset\(\);/, "the retry path still exists");
+    assert.match(src, /window\.location\.reload\(\)/, "a stale Server Action id reloads once instead of looping (PM 2026-12-24)");
     assert.match(src, /Something went wrong/);
   });
 

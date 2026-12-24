@@ -393,7 +393,15 @@ export async function setSearchLandmarkAction(formData: FormData) {
   }
   const seqRaw = Number(formData.get("seq"));
   const seq = Number.isFinite(seqRaw) && seqRaw > 0 ? seqRaw : undefined;
-  const { areaId } = await store.resolveLandmark(text);
+  /* PM 2026-12-24: a gibberish landmark ("abx") or a geocoder outage must
+     not raise an error screen - resolveLandmark failing just means the
+     text could not be placed, which the UI already reports as not-found. */
+  let areaId: string | null = null;
+  try {
+    ({ areaId } = await store.resolveLandmark(text));
+  } catch (e) {
+    console.warn("landmark resolve failed:", e instanceof Error ? e.message : e);
+  }
   store.setSearchFromLandmark(text, areaId, seq);
   revalidatePath("/home");
 }
