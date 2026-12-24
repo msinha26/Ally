@@ -255,12 +255,10 @@ describe("PM 2026-12-24: lanterns are earned, never seeded; reports shows the ac
     assert.match(ROUTE, /rhythmDays\(weeksBack\)/, "the week is computed from the DB-hydrated rhythm slots");
   });
 
-  test("the weekly rhythm report is BACK in Reports, graphical (PM 2026-12-24 reversal)", () => {
+  test("the weekly rhythm GRAPH stays in Reports; the week-strip card is removed (PM 2026-12-24)", () => {
     const REP = F("app", "(app)", "reports", "page.tsx");
-    assert.match(REP, /<RhythmProgress days=\{rhythmDays\(weeksBack\)\} weeksBack=\{weeksBack\} basePath="\/reports" \/>/,
-      "the week-at-a-glance renders in Reports");
-    assert.match(REP, /<RhythmCharts \{\.\.\.rhythmProgress\(\)\} \/>/,
-      "the charts render in Reports");
+    assert.match(REP, /<RhythmCharts \{\.\.\.rhythmProgress\(\)\} \/>/, "the graph card renders");
+    assert.ok(!/<RhythmProgress/.test(REP.replace(/\{\/\*[\s\S]*?\*\/\}/g, "")), "the strip card is gone");
   });
 
   test("the add button reads 'Add to Rhythm' - no 'Rythm' label is user-facing", () => {
