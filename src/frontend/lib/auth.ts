@@ -181,6 +181,13 @@ function newcomerFor(email: string): User {
   /* A User on its own is not a usable account: every screen reads a profile,
      connections, check-in settings and a plan. */
   store.provisionUser(u.id, email);
+  /* The users row must land in Supabase BEFORE any session row: sessions.user_id
+     has a foreign key into users(id), so without this the login session insert
+     400s and a cold lambda can never resolve the session. The mirror queue is
+     ordered, so this runs before the session write queued later at sign-in. */
+  persist.mirror(() => persist.persistUser({
+    id: u.id, email: u.email, name: u.displayName, isNew: true,
+  }));
   return u;
 }
 
