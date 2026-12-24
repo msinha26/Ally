@@ -401,7 +401,7 @@ export async function persistPickFeedback(
   pick: { id: string; requestId: string; rank: number; name: string; reason: string },
   action: string,
   reason: string | null,
-  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
+  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
   /** WHEN THEY PRESSED IT. PM 2026-12-14: "Ensure that likes and
    *  dislikes to recommendation are saved in database with date time
    *  for the user." created_at defaults to now() in the schema, but the
@@ -423,14 +423,21 @@ export async function persistPickFeedback(
      merge-duplicates updates every column the request names). rank is
      NOT NULL in the schema: without it the picks upsert is a 400 (found
      while auditing every payload against the schema, 2026-12-03). */
-  await sbUpsert("requests", [requestRow(request)], "id");
-  await sbUpsert("picks", [{
-    id: mirrorUuid(pick.id),
-    request_id: mirrorUuid(pick.requestId),
-    rank: pick.rank,
-    name: pick.name,
-    reason: pick.reason,
-  }], "id");
+  /* request === null happens on a cold lambda, where the in-process request
+     list is empty but the requests/picks rows already exist in the database
+     (mirrored when the rail was curated). The ledger row's foreign keys
+     (user_id -> users, pick_id -> picks) still hold, so only the parent
+     upserts are skipped - never the feedback itself. */
+  if (request) {
+    await sbUpsert("requests", [requestRow(request)], "id");
+    await sbUpsert("picks", [{
+      id: mirrorUuid(pick.id),
+      request_id: mirrorUuid(pick.requestId),
+      rank: pick.rank,
+      name: pick.name,
+      reason: pick.reason,
+    }], "id");
+  }
   await sbInsert("pick_feedback", [{
     pick_id: mirrorUuid(pick.id),
     user_id: mirrorUuid(userId),
@@ -448,18 +455,23 @@ export async function persistPickFeedback(
 export async function persistSavedPick(
   userId: string,
   pick: { id: string; requestId: string; rank: number; name: string; reason: string },
-  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
+  request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
   at: string,
 ): Promise<void> {
   if (!supabaseOn()) return;
-  await sbUpsert("requests", [requestRow(request)], "id");
-  await sbUpsert("picks", [{
-    id: mirrorUuid(pick.id),
-    request_id: mirrorUuid(pick.requestId),
-    rank: pick.rank,
-    name: pick.name,
-    reason: pick.reason,
-  }], "id");
+  /* Same cold-lambda rule as persistPickFeedback: when the request is not
+     in this process, its row already exists in the database - write the
+     bookmark itself, skip the parent upserts. */
+  if (request) {
+    await sbUpsert("requests", [requestRow(request)], "id");
+    await sbUpsert("picks", [{
+      id: mirrorUuid(pick.id),
+      request_id: mirrorUuid(pick.requestId),
+      rank: pick.rank,
+      name: pick.name,
+      reason: pick.reason,
+    }], "id");
+  }
   /* Upsert, not insert: saved_picks is keyed (user_id, pick_id), so a
      second bookmark of the same pick - a double press, or the optimistic
      toggle landing twice - was a 409 the mirror quietly swallowed. The
