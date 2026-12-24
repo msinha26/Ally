@@ -63,9 +63,22 @@ export async function signupAction(formData: FormData) {
       : auth.accountByEmail(email);
     if (account) {
       if (!account.confirmedAt) auth.confirmAccountById(account.id);
-      await setSessionCookie(auth.startSession(account.id));
+      const token = auth.startSession(account.id);
+      await setSessionCookie(token);
       /* The next request may hit a different lambda: wait for the account,
-         token and session rows to land in Supabase before redirecting. */
+         token and session rows to land in Supabase before redirecting.
+         PM 2026-12-24: mirrorIdle's 6s wait is not enough on a busy queue -
+         Netlify froze the lambda mid-queue, the session row never landed,
+         and every later cold lambda failed to resolve the session and
+         bounced the signed-in user to /login (reported right after the last
+         onboarding question). The session and account rows are therefore
+         written AWAITED here, not just queued. */
+      try {
+        await persist.persistSession(account.userId, token, new Date().toISOString(), account.id);
+        await persist.persistAccount(account);
+      } catch (e) {
+        console.error("signup: session/account write failed:", e instanceof Error ? e.message : e);
+      }
       await persist.mirrorIdle();
       redirect("/onboarding");
     }
@@ -101,7 +114,16 @@ export async function loginAction(formData: FormData) {
     }
     redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
   }
-  await setSessionCookie(auth.startSession(result.account.id));
+  /* PM 2026-12-24: the session row is written AWAITED, not only queued -
+     a cold lambda that cannot find the session bounces the person to
+     /login (reported after the last onboarding question). */
+  const token = auth.startSession(result.account.id);
+  await setSessionCookie(token);
+  try {
+    await persist.persistSession(result.account.userId, token, new Date().toISOString(), result.account.id);
+  } catch (e) {
+    console.error("login: session write failed:", e instanceof Error ? e.message : e);
+  }
   await persist.mirrorIdle();
   redirect(postLoginPath(result.account));
 }
@@ -115,7 +137,16 @@ export async function loginGoogleAction(formData: FormData) {
   if ("error" in result) {
     redirect(`/login?error=${result.error}&email=${encodeURIComponent(email.trim().toLowerCase())}`);
   }
-  await setSessionCookie(auth.startSession(result.account.id));
+  /* PM 2026-12-24: the session row is written AWAITED, not only queued -
+     a cold lambda that cannot find the session bounces the person to
+     /login (reported after the last onboarding question). */
+  const token = auth.startSession(result.account.id);
+  await setSessionCookie(token);
+  try {
+    await persist.persistSession(result.account.userId, token, new Date().toISOString(), result.account.id);
+  } catch (e) {
+    console.error("login: session write failed:", e instanceof Error ? e.message : e);
+  }
   await persist.mirrorIdle();
   redirect(postLoginPath(result.account));
 }
