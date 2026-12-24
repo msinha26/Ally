@@ -95,9 +95,13 @@ describe("no backend functionality is broken by the restyle", () => {
     }
   });
 
-  test("KYC still goes to /verify, and 'Why KYC?' lands on a real anchor", () => {
+  test("KYC still goes to /verify, and 'Why KYC?' opens a popup, not a jump", () => {
     assert.match(SETTINGS, /<Link href="\/verify" className="st-btn st-btn-dark"/);
-    assert.match(SETTINGS, /<Link href="\/verify#why"/);
+    /* PM 2026-12-24: the "Why KYC?" button opens an in-place popup; the
+       /verify#why anchor stays for direct links but is no longer the
+       button's target. */
+    assert.match(SETTINGS, /<WhyKycPopup \/>/);
+    assert.ok(!/<Link href="\/verify#why"/.test(SETTINGS), "the Why KYC button is a popup now");
     assert.match(read("app/verify/page.tsx"), /<div id="why" className="card"/);
   });
 

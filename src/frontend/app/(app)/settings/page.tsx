@@ -29,6 +29,7 @@ import { deleteAccountAction } from "@/lib/actions";
 import { Avatar } from "@/components/Trust";
 import { PublicSummaryToggle, CheckinSettingsForm, HelperToggle } from "../me/Controls";
 import { ConnectionsSection } from "@/components/Connections";
+import { WhyKycPopup } from "@/components/WhyKycPopup";
 
 export const dynamic = "force-dynamic";
 
@@ -116,9 +117,9 @@ export default async function SettingsPage({
           <Link href="/verify" className="st-btn st-btn-dark" style={{ textDecoration: "none" }}>
             {m.verification.state === "verified" ? "View KYC" : "Start KYC"}
           </Link>
-          <Link href="/verify#why" className="st-btn" style={{ textDecoration: "none" }}>
-            Why KYC?
-          </Link>
+          {/* PM 2026-12-24: "Why KYC?" opens a POPUP that explains why KYC
+              is required - not a jump to /verify#why. */}
+          <WhyKycPopup />
         </div>
       </div>
 

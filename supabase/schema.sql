@@ -573,3 +573,19 @@ create table if not exists plan_steps (
   created_at timestamptz not null default now()
 );
 alter table plan_steps enable row level security;
+
+-- KYC submissions, one row per user (the latest submission decides the
+-- state). The document bytes are never stored; the record carries the
+-- document type/size, the name printed on the ID, and the age band only -
+-- never the exact date of birth.
+create table if not exists kyc_uploads (
+  user_id uuid primary key references users(id),
+  state text not null default 'submitted',
+  doc_type text,
+  doc_size_bytes integer,
+  name_on_id text,
+  age_band text,
+  submitted_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table kyc_uploads enable row level security;

@@ -956,6 +956,106 @@ export async function fetchProfileConfirmedAt(userId: string): Promise<string | 
   return r && r.confirmed_at != null ? String(r.confirmed_at) : null;
 }
 
+/* ---------- profile and public summary hydration (per-account) -------------
+ * The write side is persistProfile / persistPublicSummary (queued at confirm
+ * and at every edit). The read side: a cold lambda starts with an empty
+ * profile, so on sign-in the persisted row is pulled back and merged over it -
+ * the database is the source of truth for what was confirmed. */
+export interface DbProfile {
+  summaryPrivate: string;
+  profession: string | null; movedFrom: string | null; nativePlace: string | null;
+  weekends: string | null; passion: string | null; goals: string | null;
+  eatingPreferences: string | null; drinks: string | null; absoluteNos: string[];
+  spendRupees: number | null; homeArea: string | null; anchorArea: string | null;
+  confirmedAt: string;
+}
+
+export async function fetchProfile(userId: string): Promise<DbProfile | null> {
+  const rows = await sbSelect(
+    "profiles",
+    `select=*&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    summaryPrivate: String(r.summary_private ?? ""),
+    profession: r.profession == null ? null : String(r.profession),
+    movedFrom: r.moved_from == null ? null : String(r.moved_from),
+    nativePlace: r.native_place == null ? null : String(r.native_place),
+    weekends: r.weekends == null ? null : String(r.weekends),
+    passion: r.passion == null ? null : String(r.passion),
+    goals: r.goals == null ? null : String(r.goals),
+    eatingPreferences: r.eating_preferences == null ? null : String(r.eating_preferences),
+    drinks: r.drinks == null ? null : String(r.drinks),
+    absoluteNos: Array.isArray(r.absolute_nos) ? r.absolute_nos.map(String) : [],
+    spendRupees: r.spend_rupees == null ? null : Number(r.spend_rupees),
+    homeArea: r.home_area == null ? null : String(r.home_area),
+    anchorArea: r.anchor_area == null ? null : String(r.anchor_area),
+    confirmedAt: String(r.confirmed_at ?? ""),
+  };
+}
+
+export async function fetchPublicSummary(userId: string): Promise<{ summary: string; visible: boolean; agreedAt: string | null } | null> {
+  const rows = await sbSelect(
+    "profile_public_summaries",
+    `select=summary,visible,agreed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    summary: String(r.summary ?? ""),
+    visible: Boolean(r.visible),
+    agreedAt: r.agreed_at == null ? null : String(r.agreed_at),
+  };
+}
+
+/* ---------- KYC uploads (per-account) ---------------------------------------
+ * One row per user, upserted: the latest submission decides the state. The
+ * document BYTES are never persisted (see store.submitVerification - this
+ * build cannot honour the encrypted-storage promise, so it keeps the bytes
+ * nowhere). What is persisted is the submission record: state, document type
+ * and size, the name printed on the ID, and the AGE BAND - never the exact
+ * date of birth, which the app promises never leaves the check. */
+export interface KycRecord {
+  state: string;
+  docType: string | null;
+  docSizeBytes: number | null;
+  nameOnId: string | null;
+  ageBand: string | null;
+  submittedAt: string;
+}
+
+export async function persistKycUpload(userId: string, k: KycRecord): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("kyc_uploads", [{
+    user_id: mirrorUuid(userId),
+    state: k.state,
+    doc_type: k.docType,
+    doc_size_bytes: k.docSizeBytes,
+    name_on_id: k.nameOnId,
+    age_band: k.ageBand,
+    submitted_at: k.submittedAt,
+    updated_at: nowIso(),
+  }], "user_id");
+}
+
+export async function fetchKycUpload(userId: string): Promise<KycRecord | null> {
+  const rows = await sbSelect(
+    "kyc_uploads",
+    `select=state,doc_type,doc_size_bytes,name_on_id,age_band,submitted_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    state: String(r.state ?? ""),
+    docType: r.doc_type == null ? null : String(r.doc_type),
+    docSizeBytes: r.doc_size_bytes == null ? null : Number(r.doc_size_bytes),
+    nameOnId: r.name_on_id == null ? null : String(r.name_on_id),
+    ageBand: r.age_band == null ? null : String(r.age_band),
+    submittedAt: String(r.submitted_at ?? ""),
+  };
+}
+
 /* ---------- rhythm slots and plan steps (per-account) ---------------------- */
 export async function persistRhythmSlot(s: {
   id: string; userId: string; placeId: string | null; title: string;

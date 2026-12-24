@@ -378,9 +378,12 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
+    persist.fetchProfile(userId),
+    persist.fetchPublicSummary(userId),
+    persist.fetchKycUpload(userId),
   ]);
   for (const s of slots) {
     const slot = { ...s, companionUserId: null, companionConsentAt: null, calendarEventId: null, calendarConsentAt: null } as never;
@@ -388,6 +391,49 @@ export async function hydrateUserContent(userId: string): Promise<void> {
   }
   for (const s of steps) {
     if (!d.planSteps.find((x) => x.id === s.id)) d.planSteps.push(s as never);
+  }
+  /* The confirmed profile and both summaries are the database's to hand
+     back: a cold lambda starts with an empty in-memory profile, so the
+     persisted row is merged over it (per-account, keyed by userId). In a
+     warm process the row was already mirrored on write, and merging the
+     same values again is a no-op. */
+  if (profileRow && profileRow.confirmedAt) {
+    let p = d.profiles.find((x) => x.userId === userId);
+    if (!p) {
+      p = { userId, summaryPrivate: "", personality: { initiative: "medium", socialEnergy: "ambivert", pace: "steady" }, budgetDefaultMinor: null, currency: "INR", movedReason: null, stayLength: null, movedWith: null, fromAbroad: false, hasPlace: false, openToPeople: false, food: { vegetarian: null, drinks: "" }, absoluteNos: [], confirmedAt: null } as never;
+      d.profiles.push(p);
+    }
+    p.summaryPrivate = profileRow.summaryPrivate;
+    p.profession = profileRow.profession ?? undefined;
+    p.movedFrom = profileRow.movedFrom ?? undefined;
+    p.nativePlace = profileRow.nativePlace ?? undefined;
+    p.weekends = profileRow.weekends ?? undefined;
+    p.passion = profileRow.passion ?? undefined;
+    p.goals = profileRow.goals ?? undefined;
+    p.eatingPreferences = profileRow.eatingPreferences ?? undefined;
+    if (profileRow.drinks) p.food.drinks = profileRow.drinks;
+    if (profileRow.absoluteNos.length) p.absoluteNos = profileRow.absoluteNos;
+    if (profileRow.spendRupees != null) p.budgetDefaultMinor = profileRow.spendRupees;
+    p.confirmedAt = profileRow.confirmedAt;
+  }
+  if (publicSummary && publicSummary.summary) {
+    const me = d.users.find((x) => x.id === userId);
+    if (me) {
+      me.publicSummary.summary = publicSummary.summary;
+      me.publicSummary.visible = publicSummary.visible;
+      me.publicSummary.agreedAt = publicSummary.agreedAt;
+    }
+  }
+  /* KYC state survives a cold lambda too: a submitted or verified ID keeps
+     its state on the next sign-in instead of resetting to "pending". */
+  if (kyc && (kyc.state === "submitted" || kyc.state === "verified")) {
+    const me = d.users.find((x) => x.id === userId);
+    if (me) {
+      me.verificationState = kyc.state as never;
+      if (kyc.docType != null && !d.idUploads.some((x) => x.type === kyc.docType)) {
+        d.idUploads.push({ type: kyc.docType, size: kyc.docSizeBytes ?? 0, at: kyc.submittedAt });
+      }
+    }
   }
 }
 
@@ -4387,10 +4433,28 @@ export function decideCase(cid: string, action: string, rationale: string): void
         const priv = db().privateAttributes.find((x) => x.userId === subject.id);
         if (band && priv) priv.ageBand = band;
       }
+      /* The decision is persisted too, so a verified badge survives a cold
+         lambda; only the band is kept, never the exact date of birth. */
+      persist.mirror(() => persist.persistKycUpload(subject.id, {
+        state: "verified",
+        docType: null,
+        docSizeBytes: null,
+        nameOnId: read?.name ?? null,
+        ageBand: read ? rules.ageBandFromDob(read.dob) : null,
+        submittedAt: nowIso(),
+      }));
     }
     if (action === "reject_id") {
       subject.verificationState = "unverified";
       subject.idDetails = null;
+      persist.mirror(() => persist.persistKycUpload(subject.id, {
+        state: "unverified",
+        docType: null,
+        docSizeBytes: null,
+        nameOnId: null,
+        ageBand: null,
+        submittedAt: nowIso(),
+      }));
     }
   }
 
@@ -6090,6 +6154,20 @@ export function submitVerification(
       : "ID submitted, awaiting review.",
     slaDueAt: rules.slaDueAt(new Date()).toISOString(), state: "open", createdAt: nowIso(),
   });
+
+  /* Persisted per-account (PM 2026-12-24: KYC details must survive a cold
+     lambda). The document bytes stay nowhere; the record carries type, size,
+     the name on the ID and the AGE BAND only - never the exact date of
+     birth, which the screen promises never leaves the check. */
+  const submittedAt = nowIso();
+  persist.mirror(() => persist.persistKycUpload(me.id, {
+    state: "submitted",
+    docType: meta?.type ?? null,
+    docSizeBytes: meta?.size ?? null,
+    nameOnId: idRead?.name ?? null,
+    ageBand: idRead ? rules.ageBandFromDob(idRead.dob) : null,
+    submittedAt,
+  }));
 }
 
 export { seed };

@@ -1101,6 +1101,8 @@ export async function uploadIdAction(formData: FormData) {
   revalidatePath("/verify");
   revalidatePath("/settings");
   revalidatePath("/home");
+  /* Flush the KYC submission record before the lambda can be frozen. */
+  await persist.mirrorIdle();
   redirect("/verify?uploaded=1");
 }
 
@@ -1146,6 +1148,8 @@ export async function saveProfileDetailsAction(formData: FormData) {
 
   revalidatePath("/profile");
   revalidatePath("/home");
+  /* Flush the mirrored profile row + history before the lambda can be frozen. */
+  await persist.mirrorIdle();
   redirect("/profile?saved=1");
 }
 
@@ -1168,6 +1172,7 @@ export async function saveLikesAction(formData: FormData) {
 
   revalidatePath("/profile");
   revalidatePath("/home");
+  await persist.mirrorIdle();
   redirect("/profile?saved=1");
 }
 
@@ -1179,6 +1184,7 @@ export async function savePrivateSummaryAction(formData: FormData) {
   store.setPrivateSummary(text);
   revalidatePath("/profile");
   revalidatePath("/home");
+  await persist.mirrorIdle();
   redirect("/profile?saved=1");
 }
 
@@ -1189,6 +1195,7 @@ export async function submitVerificationAction() {
   revalidatePath("/me");
   revalidatePath("/home");
   revalidatePath("/moderator");
+  await persist.mirrorIdle();
 }
 
 /* -------------------------------------------------------------- moderator -- */
@@ -1207,6 +1214,8 @@ export async function decideCaseAction(formData: FormData) {
   store.decideCase(caseId, action, rationale);
   revalidatePath("/moderator");
   revalidatePath("/me/reports");
+  /* Flush a KYC decision (verify_id / reject_id) before the lambda freezes. */
+  await persist.mirrorIdle();
   redirect("/moderator");
 }
 
