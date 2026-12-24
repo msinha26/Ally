@@ -1125,6 +1125,53 @@ export async function hasOnboardingAnswersStrict(userId: string): Promise<boolea
   return rows.length > 0;
 }
 
+/** Strict read of the persisted onboarding draft (the one row that is written
+ *  on EVERY answered question, so it survives even a fully lost
+ *  complete-queue). */
+export async function fetchOnboardingDraftStrict(userId: string): Promise<OnboardingDraft | null> {
+  const rows = await sbSelectStrict(
+    "onboarding_drafts",
+    `select=answers,skipped,i&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&limit=1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    answers: (r.answers ?? {}) as Record<string, string>,
+    skipped: (r.skipped ?? {}) as Record<string, boolean>,
+    i: Number(r.i ?? 0),
+  };
+}
+
+/** Did the review screen's AI draft ever land? profile_history rows with
+ *  source 'ai_draft' are written when the review screen generates the
+ *  summaries - i.e. only at the END of the journey. */
+export async function hasAiDraftStrict(userId: string): Promise<boolean> {
+  const rows = await sbSelectStrict(
+    "profile_history",
+    `select=version&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&source=eq.ai_draft&limit=1`,
+  );
+  return rows.length > 0;
+}
+
+/** Any durable proof that this user FINISHED onboarding, for repairing a lost
+ *  confirmed_at marker. Three signals, strictest first: the raw answers (only
+ *  written by the complete path), the AI draft (only written at the review
+ *  screen), and a persisted onboarding draft with no applicable question
+ *  left unanswered (written on every question, so it survives a freeze that
+ *  killed the whole complete queue). */
+export async function hasCompletionEvidenceStrict(userId: string): Promise<boolean> {
+  if (await hasOnboardingAnswersStrict(userId)) return true;
+  if (await hasAiDraftStrict(userId)) return true;
+  try {
+    const draft = await fetchOnboardingDraftStrict(userId);
+    if (!draft) return false;
+    const { unansweredQuestions } = await import("./onboarding");
+    return unansweredQuestions(draft.answers).length === 0;
+  } catch {
+    return false;
+  }
+}
+
 /* ---------- profile and public summary hydration (per-account) -------------
  * The write side is persistProfile / persistPublicSummary (queued at confirm
  * and at every edit). The read side: a cold lambda starts with an empty

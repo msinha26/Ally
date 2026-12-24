@@ -160,10 +160,28 @@ test("requireUser repairs a lost completion marker via persisted answers instead
     join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "session.ts"),
     "utf8",
   );
-  assert.ok(sess.includes("hasOnboardingAnswersStrict"),
-    "requireUser probes onboarding_answers when the marker reads null");
+  assert.ok(sess.includes("hasCompletionEvidenceStrict"),
+    "requireUser probes completion evidence when the marker reads null");
   assert.match(sess, /if \(answered\) \{[\s\S]*?store\.markOnboardingCompleted\(repairedAt\)/,
     "a finished-but-unmarked user is marked completed (gate passes)");
   assert.match(sess, /await persistConfirmedAtStrict\(account\.userId, repairedAt\)/,
     "and the marker is repaired in the database");
+});
+
+test("the lost-marker repair accepts stacked completion evidence (PM 2026-12-24 housing-ask bounce)", () => {
+  const persist = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"),
+    "utf8",
+  );
+  assert.ok(persist.includes("hasCompletionEvidenceStrict"), "evidence probe exists");
+  assert.match(persist, /if \(await hasOnboardingAnswersStrict\(userId\)\) return true;/);
+  assert.match(persist, /if \(await hasAiDraftStrict\(userId\)\) return true;/);
+  assert.match(persist, /unansweredQuestions\(draft\.answers\)\.length === 0/,
+    "a fully-answered persisted draft also counts as finished");
+  const sess = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "session.ts"),
+    "utf8",
+  );
+  assert.ok(sess.includes("hasCompletionEvidenceStrict(account.userId)"),
+    "requireUser repairs via the stacked evidence probe");
 });
