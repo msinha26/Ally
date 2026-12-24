@@ -3994,6 +3994,16 @@ export function myQuestions() {
       const areaNames = areaIds
         .map((aid) => areas.areaById(aid)?.name)
         .filter((n): n is string => !!n);
+      /* PM 2026-12-24: the Find-Company preferences as pins too - gender
+         as its label, each interest as #tag - shown under the question
+         in My Queries next to the area pins. */
+      const prefLabels: string[] = [];
+      if (r.prefs) {
+        if (r.prefs.gender && r.prefs.gender !== "any") {
+          prefLabels.push(r.prefs.gender === "women" ? "Women" : r.prefs.gender === "men" ? "Men" : r.prefs.gender);
+        }
+        for (const t of r.prefs.tags ?? []) prefLabels.push(`#${t}`);
+      }
       return {
         request: r,
         questionText: r.questionText,
@@ -4001,6 +4011,7 @@ export function myQuestions() {
         updatedAt,
         postedTo,
         areaNames,
+        prefLabels,
         postedToKind: (single ? "person" : "area") as "person" | "area",
         isChatbot: r.sessionId != null,
         chatbotMessages: cbSession

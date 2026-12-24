@@ -104,7 +104,9 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
     assert.match(body, /redirect\(`\/chats\/new\?draft=\$\{draft\.id\}`\)/, "Ask stages a draft; the map waits for the agree");
     assert.match(ACTIONS, /export async function confirmChatAction/);
     const confirmBody = ACTIONS.split("export async function confirmChatAction")[1] ?? "";
-    assert.match(confirmBody, /redirect\(`\/requests\/\$\{request!\.id\}\/people\?from=chats`\)/, "agree → map with red pins");
+    /* PM 2026-12-24: agree → the SAME confirmation screen a housing ask
+       lands on (/ask/sent), not the map. */
+    assert.match(confirmBody, /redirect\(`\/ask\/sent\?id=\$\{encodeURIComponent\(request!\.id\)\}`\)/, "agree → /ask/sent confirmation");
     assert.match(confirmBody, /redirect\("\/chats\/new"\)/, "disagree → back to the mic screen");
   });
 

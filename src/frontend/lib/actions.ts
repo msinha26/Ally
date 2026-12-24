@@ -929,9 +929,10 @@ export async function createChatAction(formData: FormData) {
   redirect(`/chats/new?draft=${draft.id}`);
 }
 
-/** The agree step on /chats/new?draft=… : "Yes, I agree" sends the question
- *  and lands on the map (red pins of the notified locals); "No" goes back
- *  to the mic screen to type or speak it again. */
+/** The agree step on /chats/new?draft=… : "Yes, I agree" sends the question.
+ *  PM 2026-12-24: it lands on the SAME confirmation screen a housing ask
+ *  lands on - /ask/sent ("Locals have been notified" + link to My
+ *  Queries) - not on the map. "No" still goes back to the mic screen. */
 export async function confirmChatAction(formData: FormData) {
   await requireUser();
   const agree = formData.get("agree") === "1";
@@ -948,7 +949,7 @@ export async function confirmChatAction(formData: FormData) {
   }
   if (!request) redirect("/chats/new");
   revalidatePath("/chats");
-  redirect(`/requests/${request!.id}/people?from=chats`);
+  redirect(`/ask/sent?id=${encodeURIComponent(request!.id)}`);
 }
 
 /** Home-page chatbot: one exchange. Vetted and answered in the store. */
