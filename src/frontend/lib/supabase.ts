@@ -200,6 +200,34 @@ export async function sbSelectStrict(
   return Array.isArray(data) ? data : [];
 }
 
+/** Like sbUpsert, but a failure THROWS. For the writes that gate navigation
+ *  (the onboarding-completion marker): the mirror logs and swallows errors,
+ *  so a queued write can die silently and a cold lambda then reads "no row"
+ *  - which is exactly how a finished onboarding got restarted (PM
+ *  2026-12-24, bookmark tab bounced to /onboarding). */
+export async function sbUpsertStrict(
+  table: string,
+  rows: Record<string, unknown>[],
+  onConflict: string
+): Promise<void> {
+  if (!supabaseOn() || rows.length === 0) return;
+  const res = await fetch(`${URL}/rest/v1/${table}?on_conflict=${encodeURIComponent(onConflict)}`, {
+    method: "POST",
+    headers: {
+      "apikey": KEY,
+      "Authorization": `Bearer ${KEY}`,
+      "Content-Type": "application/json",
+      "Prefer": preferHeader(true),
+    },
+    body: JSON.stringify(rows),
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!res.ok) {
+    const why = await res.text().catch(() => "");
+    throw new Error(`supabase ${table} UPSERT ${res.status}: ${why.slice(0, 200)}`);
+  }
+}
+
 /** Upsert rows on their natural key (on conflict do update). */
 export async function sbUpsert(
   table: string,

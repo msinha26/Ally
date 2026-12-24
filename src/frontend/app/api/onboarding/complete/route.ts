@@ -126,5 +126,28 @@ export async function POST(request: NextRequest) {
      land before answering, or a freeze right after the response loses them. */
   const { mirrorIdle } = await import("@/lib/persist");
   await mirrorIdle(8_000);
+  /* PM 2026-12-24 URGENT: the completion marker is the ONE write that gates
+     navigation - a cold lambda reading profiles.confirmed_at = null bounces a
+     FINISHED user back to /onboarding (bookmark tab -> "Anything you dislike"
+     for a user who had approved the profile). The mirror queue only waits
+     for its attempts, and the mirror swallows errors, so await the marker
+     itself, strictly, with retries. */
+  const { persistConfirmedAtStrict } = await import("@/lib/persist");
+  const { profile } = await import("@/lib/store");
+  const confirmedAt = profile().confirmedAt;
+  let marked = false;
+  let markError: unknown = null;
+  for (let attempt = 0; attempt < 3 && !marked; attempt++) {
+    try {
+      await persistConfirmedAtStrict(currentUser().id, confirmedAt ?? new Date().toISOString());
+      marked = true;
+    } catch (e) {
+      markError = e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  if (!marked)
+    console.error("[onboarding/complete] confirmed_at strict write failed 3x:",
+      markError instanceof Error ? markError.message : markError);
   return NextResponse.json({ ok: true });
 }

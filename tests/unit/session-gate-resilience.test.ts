@@ -129,3 +129,41 @@ describe("PM 2026-12-24: the session row is written AWAITED at every sign-in", (
     assert.ok(sign.indexOf("await persist.persistSession") < sign.indexOf('redirect("/onboarding")'));
   });
 });
+
+test("the completion marker is written STRICTLY (awaited, retried) at complete (PM 2026-12-24 bookmark bounce)", () => {
+  const route = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "onboarding", "complete", "route.ts"),
+    "utf8",
+  );
+  assert.ok(route.includes("persistConfirmedAtStrict"),
+    "complete route calls persistConfirmedAtStrict");
+  assert.ok(/for \(let attempt = 0; attempt < 3 && !marked; attempt\+\+\)/.test(route),
+    "the marker write is retried");
+  const iIdle = route.indexOf("await mirrorIdle(8_000)");
+  const iMark = route.indexOf("persistConfirmedAtStrict(currentUser().id");
+  const iOk = route.indexOf("NextResponse.json({ ok: true })");
+  assert.ok(iIdle !== -1 && iMark !== -1 && iOk !== -1 && iIdle < iMark && iMark < iOk,
+    "mirror drained, then the marker is strictly written, THEN the ok response");
+});
+
+test("sbUpsertStrict throws on failure, unlike the swallowing mirror request", () => {
+  const sup = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "supabase.ts"),
+    "utf8",
+  );
+  const strict = sup.slice(sup.indexOf("export async function sbUpsertStrict"));
+  assert.match(strict, /if \(!res\.ok\) \{[\s\S]*?throw new Error\(/, "sbUpsertStrict throws on HTTP error");
+});
+
+test("requireUser repairs a lost completion marker via persisted answers instead of bouncing", () => {
+  const sess = readFileSync(
+    join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "session.ts"),
+    "utf8",
+  );
+  assert.ok(sess.includes("hasOnboardingAnswersStrict"),
+    "requireUser probes onboarding_answers when the marker reads null");
+  assert.match(sess, /if \(answered\) \{[\s\S]*?store\.markOnboardingCompleted\(repairedAt\)/,
+    "a finished-but-unmarked user is marked completed (gate passes)");
+  assert.match(sess, /await persistConfirmedAtStrict\(account\.userId, repairedAt\)/,
+    "and the marker is repaired in the database");
+});
