@@ -467,3 +467,27 @@ describe("PM 2026-12-24: the destination-city dropdown has no typed fallback", (
     assert.ok(!/liveFailed/.test(picker), "the liveFailed escape hatch is gone with it");
   });
 });
+
+describe("PM 2026-12-24: Delhi dropdown lists the ministry's eight cities", () => {
+  test("the Delhi baseline is overridden with the 8 cities of Delhi", async () => {
+    const sc = await import("../../src/frontend/lib/stateCities.ts");
+    const list = sc.mergeBaselineInto("Delhi", []).map((c) => c.name);
+    assert.deepEqual(list, [
+      "Qila Rai Pithora", "Siri", "Tughlaqabad", "Jahanpanah",
+      "Firozabad", "Purana Qila", "Shahjahanabad", "New Delhi",
+    ]);
+  });
+
+  test("picking one of them resolves a row (null coords, geocoded on demand)", async () => {
+    const sc = await import("../../src/frontend/lib/stateCities.ts");
+    const hit = sc.baselineCoordsFor("Siri", "Delhi");
+    assert.ok(hit && hit.name === "Siri" && hit.lat === null && hit.lng === null);
+  });
+
+  test("other states are untouched by the override", async () => {
+    const sc = await import("../../src/frontend/lib/stateCities.ts");
+    const goa = sc.mergeBaselineInto("Goa", []).map((c) => c.name);
+    assert.ok(!goa.includes("Siri") && !goa.includes("Shahjahanabad"));
+    assert.ok(goa.includes("Margao"), "Goa still has its own cities");
+  });
+});
