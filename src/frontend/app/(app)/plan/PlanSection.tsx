@@ -101,11 +101,8 @@ export function PlanSection({
         ))}
       </div>
 
-      {steps.length === 0 && added.length === 0 && info.length === 0 && (
-        <p className="pl-helper" style={{ marginTop: 12 }}>
-          Nothing here yet - add an item here to file it under this section.
-        </p>
-      )}
+      {/* PM 2026-12-24: an empty section shows NO "Nothing here yet" line -
+          just its heading and its ADD button; the sentence is removed. */}
 
       {/* PM 2026-12-17: an ADD button after the LAST to-do item of every
           category - one click and a new task appears within this section,
