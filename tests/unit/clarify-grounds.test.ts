@@ -120,8 +120,10 @@ describe("a vague or silent answer holds the screen", () => {
        optional box; Next on an empty follow-up box) run the same commit /
        saveFollowUp null the buttons did. The gate itself is unaffected. */
     assert.ok(!/>Skip</.test(PAGE), "no Skip button renders on any question");
-    assert.match(PAGE, /commit\(current\.trim\(\) === "" && !q\.mandatory \? null : current\.trim\(\)\)/,
-      "Next on an empty optional question commits the null Skip used to commit");
+    /* PM 2026-12-24: every shown question is mandatory - the empty-pass is
+       gone, so Next commits current.trim() and is disabled while empty. */
+    assert.match(PAGE, /commit\(current\.trim\(\)\);/,
+      "Next commits the current answer; no null commit remains");
     assert.match(PAGE, /saveFollowUp\(followReply\.trim\(\) \|\| null\)/,
       "Next on an empty follow-up box saves nothing and moves on");
   });

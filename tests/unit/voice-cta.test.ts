@@ -76,9 +76,11 @@ test("the analysis runs at Next, not live: the answer is judged only when the pe
      reads commit(current.trim() === "" && !q.mandatory ? null : current.trim()).
      What must never change is that Next, and nothing live, hands the trimmed
      answer to commit. */
-  const next = bare(page).match(/onClick=\{\(\) => commit\(([^\n]*)\)\}/);
-  if (!next || !next[1].includes("current.trim()"))
-    throw new Error("the Next button must commit the answer for analysis");
+  /* PM 2026-12-24: the handler is now a block (history-aware Next) - what
+     must not change is that it commits the trimmed answer, never null. */
+  const btn = bare(page).slice(bare(page).indexOf('disabled={!canContinue'));
+  if (!/commit\(current\.trim\(\)\)/.test(btn) || /commit\(null\)|commit\(current\.trim\(\) === ""/.test(btn))
+    throw new Error("the Next button must commit the trimmed answer for analysis, never null");
   if (/onChange=\{[^}]*commit\(/.test(bare(page)))
     throw new Error("the answer must be judged at Next only, never live as the person types");
   if (!bare(page).includes("clarifyAnswer"))
