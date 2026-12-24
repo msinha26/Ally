@@ -525,3 +525,19 @@ alter table confirm_tokens enable row level security;
 
 -- lets a session row resolve to its account without a uuid round-trip
 alter table sessions add column if not exists account_id text;
+
+-- ---------- onboarding drafts, per account (2026-12-24) ------------------------
+-- An abandoned onboarding journey must resume where it stopped when the same
+-- email signs in again, and never leak into another account's journey: the
+-- draft is keyed by the user's uuid only.
+create table if not exists onboarding_drafts (
+  user_id uuid primary key references users(id),
+  answers jsonb not null default '{}'::jsonb,
+  skipped jsonb not null default '{}'::jsonb,
+  i integer not null default 0,
+  text text not null default '',
+  text_for text not null default '',
+  revealed integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table onboarding_drafts enable row level security;
