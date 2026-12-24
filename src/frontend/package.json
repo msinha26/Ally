@@ -1,6 +1,6 @@
 {
   "name": "ally-frontend",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Ally — an AI companion for a newcomer's first 90 days. Responsive web app for phone, tablet and laptop.",
