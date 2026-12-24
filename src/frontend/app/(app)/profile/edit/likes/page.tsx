@@ -48,7 +48,7 @@ export default async function ProfileEditLikesPage() {
           </span>
         </label>
 
-        <button type="submit" className="btn">Save</button>
+        <button type="submit" className="btn btn-slim-dark">Save</button>
       </form>
     </div>
   );

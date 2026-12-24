@@ -310,6 +310,26 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .danger:hover { background: var(--danger-bg); color: var(--danger-ink); }
 
+/* EDIT/SAVE buttons on the profile, settings, plan and rhythm screens are
+   black like the KYC "Start KYC" button and slightly slimmer. Compound
+   selectors beat the single-class base rules and hovers below (.st-btn
+   included) no matter where those are defined; width is untouched - it
+   still comes from the base class or the inline style. */
+.btn-slim-dark,
+.btn.btn-slim-dark,
+.btn2.btn-slim-dark,
+.st-btn.btn-slim-dark {
+  min-height: 38px;
+  height: 38px;
+  background: var(--st-ink);
+  border: 1px solid var(--st-ink);
+  color: #ffffff;
+}
+.btn-slim-dark:hover,
+.btn.btn-slim-dark:hover,
+.btn2.btn-slim-dark:hover,
+.st-btn.btn-slim-dark:hover { background: #26262c; border-color: #26262c; color: #ffffff; }
+
 /* PM 2026-12-23: the pager is ONE control everywhere (housing card, profile
    lists, bookmarks, questions). It wraps inside its container instead of
    extending past the card edge when a list has many pages. */

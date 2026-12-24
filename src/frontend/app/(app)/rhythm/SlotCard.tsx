@@ -61,7 +61,7 @@ export function SlotCard({ slot, existing, busy, configured }: {
         />
         <div style={{ display: "flex", gap: 8 }}>
           <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setEditing(false)}>Cancel</button>
-          <button type="submit" className="btn" style={{ flex: 1.4 }}>Save</button>
+          <button type="submit" className="btn btn-slim-dark" style={{ flex: 1.4 }}>Save</button>
         </div>
       </form>
     );
@@ -115,7 +115,7 @@ export function SlotCard({ slot, existing, busy, configured }: {
       {/* "Once it is added to Rhythm, the only buttons that can show is
           Edit or Delete" (PM 2026-12-08). */}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button type="button" className="btn2" style={{ flex: 1, minWidth: 120 }} onClick={() => setEditing(true)}>
+        <button type="button" className="btn2 btn-slim-dark" style={{ flex: 1, minWidth: 120 }} onClick={() => setEditing(true)}>
           Edit
         </button>
         <form action={removeSlotAction} style={{ flex: 1, minWidth: 120 }}>

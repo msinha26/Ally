@@ -387,7 +387,7 @@ describe("PM 2026-12-24: the generated profile/summary persists even if never ap
     const comp = C.slice(C.indexOf("export function PublicSummaryToggle"), C.indexOf("export function", C.indexOf("export function PublicSummaryToggle") + 10));
     assert.match(comp, /value=\{text\}/, "the summary text is shown in Settings by default");
     assert.match(comp, /const dirty = text !== summary \|\| on !== visible;/);
-    assert.match(comp, /\{dirty && <button type="submit" className="st-btn">Save<\/button>\}/, "Save appears only after an edit");
+    assert.match(comp, /\{dirty && <button type="submit" className="st-btn btn-slim-dark">Save<\/button>\}/, "Save appears only after an edit");
     assert.match(comp, /on \? "Shown" : "Hidden"/, "the pill states the visibility status");
   });
 });

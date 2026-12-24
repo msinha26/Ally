@@ -106,7 +106,7 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
         </label>
 
                 {/* PM 2026-12-24: Save only when something changed - bottom right of the card, hidden while untouched. */}
-        {dirty && <button type="submit" className="st-btn">Save</button>}
+        {dirty && <button type="submit" className="st-btn btn-slim-dark">Save</button>}
       </div>
 
       <p className="st-foot">
@@ -229,7 +229,7 @@ export function HelperToggle({
 
         {/* PM 2026-12-24: Save only when something changed - bottom right of
             the card, hidden while the card is untouched. */}
-        <button type="submit" className="st-btn">Save</button>
+        <button type="submit" className="st-btn btn-slim-dark">Save</button>
       </div>
 
       <p className="st-foot">
@@ -325,7 +325,7 @@ export function CheckinSettingsForm({
           ))}
         </fieldset>
 
-        <button type="submit" className="st-btn">Save</button>
+        <button type="submit" className="st-btn btn-slim-dark">Save</button>
       </div>
 
       <p className="st-foot">
