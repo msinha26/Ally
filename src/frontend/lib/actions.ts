@@ -434,6 +434,11 @@ export async function feedbackAction(formData: FormData) {
   if (!pickId || !action) return;
 
   store.recordFeedback(pickId, action, reason);
+  /* The mirror is fire-and-forget and a lambda can freeze the moment the
+     response is sent, losing the queued writes - so a bookmark/like pressed
+     on a cold lambda never reached saved_picks/pick_feedback. Wait for the
+     queue before answering (2026-12-24). */
+  await persist.mirrorIdle();
 
   revalidatePath("/home");
   revalidatePath("/me");

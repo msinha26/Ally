@@ -59,9 +59,17 @@ export function mirror(task: () => Promise<void>): void {
   });
 }
 
-/** Tests and probes: resolve once every queued mirror task has run. */
-export function mirrorIdle(): Promise<void> {
-  return tail;
+/** Tests and probes: resolve once every queued mirror task has run. With a
+ *  timeout (default 6s): on Netlify a function is frozen/inactivity-killed
+ *  shortly after the response, and the free plan kills at 10s - awaiting an
+ *  unbounded queue in a request handler is what produced "Inactivity Timeout"
+ *  on the Google callback (2026-12-24). The timeout only stops WAITING; the
+ *  tasks themselves still run. */
+export function mirrorIdle(timeoutMs = 6000): Promise<void> {
+  return Promise.race([
+    tail,
+    new Promise<void>((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
 }
 
 /** A minimal user row, mirrored so every other table's foreign key holds. */
