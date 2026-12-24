@@ -77,16 +77,21 @@ function StateCityPicker({ value, onValue, state, onState }: {
     return () => { alive = false; };
   }, [activeState]);
   const registryHere = activeState ? registryCitiesInState(activeState) : [];
-  /* The live list when it answered, the registry's names otherwise: a
-     failed fetch is a SHORT list, never an empty dropdown. */
-  const citiesHere = liveCities !== null && liveCities.length > 0 ? liveCities : registryHere;
+  /* PM report 2026-12-24: in PRODUCTION the /api/cities call failed on cold
+     lambdas, and the old floor was the registry's shortlist - Karnataka
+     offered exactly "Bengaluru". The floor is now the BUNDLED LGD baseline
+     (registry names + every baseline city of the state, via citiesInState,
+     already in this bundle), so a failed fetch is never a one-city
+     dropdown. The live list still wins when it answers. */
+  const bundledHere = activeState ? citiesInState(activeState) : [];
+  const citiesHere = liveCities !== null && liveCities.length > 0 ? liveCities : bundledHere;
   const loading = !!activeState && liveCities === null;
   /* PM rule 2026-12-04 ("ALL THE CITIES MUST ALWAYS BE FETCHED FOR THE
      SELECTED STATE AND POPULATED"): when every live source failed the
      person can still name their city, so the typed box is shown even
-     when the registry's shortlist kept the dropdown non-empty. */
+     when the bundled list kept the dropdown non-empty. */
   const liveFailed = liveCities !== null && liveCities.length === 0;
-  const nothingLoaded = liveFailed && registryHere.length === 0;
+  const nothingLoaded = liveFailed && citiesHere.length === 0;
   return (
     /* Two dropdowns, in order (PM request 2026-12-03): the state select
        first; the city select appears only once a state is chosen and is
@@ -2492,7 +2497,9 @@ export default function OnboardingPage() {
           </div>
           )}
 
-          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+          {/* PM 2026-12-24: the helper footnote reads in the heading face,
+              non-bold, at the same 12px muted gray as before. */}
+          <p className="muted" style={{ fontFamily: "var(--font-head)", fontWeight: 400, fontSize: 12, margin: 0 }}>
             Ally asks up front because more answers mean better suggestions. Six questions are
             mandatory; answer the rest in your own words, and you can change any answer later in How Ally sees you.
           </p>

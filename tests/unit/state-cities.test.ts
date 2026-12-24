@@ -12,6 +12,8 @@
  */
 
 import { test, describe, beforeEach } from "node:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 
 import * as stateCities from "../../src/frontend/lib/stateCities.ts";
@@ -429,5 +431,29 @@ describe("the bundled baseline by name, and a keyless geocode (PM 2026-12-15, Al
       setNominatimFetcherForTests(null);
       if (hadKey !== undefined) process.env.GOOGLE_MAPS_SERVER_KEY = hadKey;
     }
+  });
+});
+
+describe("PM 2026-12-24: the city dropdown never degrades to one city in production", () => {
+  test("the picker's floor on a failed /api/cities is the bundled baseline, not the registry shortlist", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const picker = PAGE.slice(PAGE.indexOf("function StateCityPicker"), PAGE.indexOf("/* The guided answer box"));
+    assert.match(picker, /const bundledHere = activeState \? citiesInState\(activeState\) : \[\]/,
+      "the bundled LGD list (registry + baseline) is the floor");
+    assert.match(picker, /const citiesHere = liveCities !== null && liveCities\.length > 0 \? liveCities : bundledHere/,
+      "a failed or empty live answer falls to the bundled list, never to registryHere alone");
+    assert.ok(!/liveCities : registryHere/.test(picker), "the old registry-only floor is gone");
+  });
+
+  test("the route answers the bundled baseline when the live chain or the request throws", () => {
+    const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "cities", "route.ts"), "utf8");
+    assert.match(ROUTE, /try \{\s*\n\s*const live = await stateCities\.getStateCities\(state\);/);
+    assert.match(ROUTE, /catch \(e\) \{[\s\S]*?const base = stateCities\.baselineStateCities\(state\);[\s\S]*?mergeStateCities\(state, base\)/,
+      "any error still returns the state's full bundled list, never a 500 or []");
+  });
+
+  test("the bundled baseline really carries Karnataka's full list (336 cities, not one)", () => {
+    assert.ok(stateCities.baselineStateCities("Karnataka").length > 300,
+      "Karnataka's bundled list is the floor that fixes the production dropdown");
   });
 });

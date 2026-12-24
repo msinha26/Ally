@@ -27,6 +27,18 @@ export async function GET(request: Request) {
   await requireUser();
   const state = new URL(request.url).searchParams.get("state") ?? "";
   if (!state.trim()) return Response.json({ cities: [] });
-  const live = await stateCities.getStateCities(state);
-  return Response.json({ cities: stateCities.mergeStateCities(state, live) });
+  /* PM report 2026-12-24: the dropdown degraded to the registry's one city
+     in PRODUCTION while working in dev - the route never returned a list
+     there (cold-lambda hiccup: session read or live-source chain). A route
+     whose job is "the state's cities" must never answer empty when the
+     bundled LGD baseline ships the whole list: on ANY error, serve the
+     baseline merged the same way a good answer is. */
+  try {
+    const live = await stateCities.getStateCities(state);
+    return Response.json({ cities: stateCities.mergeStateCities(state, live) });
+  } catch (e) {
+    console.error("[api/cities] falling back to the bundled baseline:", e instanceof Error ? e.message : e);
+    const base = stateCities.baselineStateCities(state);
+    return Response.json({ cities: stateCities.mergeStateCities(state, base) });
+  }
 }
