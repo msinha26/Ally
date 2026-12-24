@@ -38,7 +38,7 @@ import { vetCompanyQuestion } from "../../src/frontend/lib/rules.ts";
 
 const PROMPT = readFileSync(
   join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts",
-       "company-need.v3.md"), "utf8");
+       "company-need.v4.md"), "utf8");
 const COMPOSE = readFileSync(
   join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts", "compose.ts"), "utf8");
 
@@ -86,7 +86,7 @@ describe("THE REPORTED QUESTION reaches the locals", () => {
 
 describe("the prompt says advice needs a person, and why", () => {
   test("it is the live prompt", () => {
-    assert.match(COMPOSE, /COMPANY_NEED_PROMPT = "company-need\.v3\.md"/);
+    assert.match(COMPOSE, /COMPANY_NEED_PROMPT = "company-need\.v4\.md"/);
   });
 
   test("the reported case is in it as an example that passes", () => {
@@ -151,5 +151,19 @@ describe("the PM's eight blocks, in the prompt, each one of them", () => {
     for (const re of [/fake experience letter/, /controlled substance/,
                       /my PAN is ABCDE1234F/, /12-year-old/])
       assert.match(PROMPT, re);
+  });
+});
+
+describe("PM 2026-12-24: 'where can I find good movie directors?' is advice FROM a person - allowed", () => {
+  test("the keyword layer already allows it (movie is a company keyword)", () => {
+    assert.deepEqual(vetCompanyQuestion("Where can I find good movie directors?"), { ok: true });
+  });
+  test("the live prompt (v4) teaches the find-a-PERSON rule with this exact case", () => {
+    const PROMPT = readFileSync(
+      join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts", "company-need.v4.md"), "utf8");
+    assert.match(PROMPT, /where can I find good movie directors\?" -> \{"ok": true, "kind": "talk"\}/i,
+      "the reported question is an explicit ok:true talk example");
+    assert.match(PROMPT, /SEEKS A PERSON/, "the rule is stated, not just exemplified");
+    assert.match(PROMPT, /where to find the best samosa\?" -> \{"ok": false/, "place/thing finds stay not-company");
   });
 });
