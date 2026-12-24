@@ -1127,3 +1127,13 @@ describe("PM 2026-12-24: move-from city must differ from the settle-in city", ()
     assert.match(ROUTE, /error: "moved_from_same_as_city"/);
   });
 });
+
+describe("PM 2026-12-24: the 'Ally noted a few things' notice is removed", () => {
+  test("the onboarding page no longer renders or tracks the noted-lines notice", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const bare = PAGE.replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/noted a few things/.test(bare), "the section text is gone (comments excepted)");
+    assert.ok(!/justNoted/.test(bare), "its state is gone too");
+    assert.ok(!/notedLines/.test(bare), "the import is gone with it");
+  });
+});

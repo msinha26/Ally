@@ -30,7 +30,7 @@ import {
   applicableFor, citiesInState, cityOfPlace, pinnedMandatory, questionByKey, samePlaceCity, screenFlow, storedAsOption,
   type Answers, type Question,
 } from "@/lib/onboarding";
-import { LIST_QUESTIONS, notedLines, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
+import { LIST_QUESTIONS, type ClarifyResult, type FollowUp, type UpcomingQuestion } from "@/lib/clarify";
 import * as rules from "@/lib/rules";
 import { STATES_ONLY, UNION_TERRITORIES, registryCitiesInState, stateOfCity } from "@/lib/cities";
 
@@ -245,9 +245,6 @@ export default function OnboardingPage() {
      effect if the stored text belongs to a different question. */
   const [draft, setDraft] = useState(boot.text ?? "");
   const [detail, setDetail] = useState("");
-  /* What extraction pulled out of a free-text answer, as one-line notices
-     ("You're staying in Koramangala"), shown on the next screen. */
-  const [justNoted, setJustNoted] = useState<string[]>([]);
   /* MANDATORY QUESTIONS THE REVIEW ANSWERED FOR THE PERSON (PM 2026-12-21).
      The flow steps over any question that has an answer, so a mandatory
      question the review filled from Tell Me About Yourself disappeared
@@ -1157,7 +1154,6 @@ export default function OnboardingPage() {
       nextSkipped[pairKey] = false;
     }
 
-    if (justNoted.length > 0) setJustNoted([]);
     setDistress(false);
     /* A fresh attempt clears the last one's verdict before it is judged. */
     setRetry(null); setRetryTitle(null); setRetryTone("warn");
@@ -1248,12 +1244,10 @@ export default function OnboardingPage() {
       setThinking(false);
 
       if (r.distress) setDistress(true);
-      const noted = notedLines(r.extracted);
       /* Read BEFORE the merge: pinnedMandatory compares what the review
          filled against what was there before it ran. */
       pinned = pinnedMandatory(r.extracted, nextAnswers);
       Object.assign(nextAnswers, r.extracted);
-      if (noted.length > 0) setJustNoted(noted);
 
       /* The review's verdict: wired questions it says were already
          answered are skipped before they are shown, each by its key
@@ -1490,10 +1484,8 @@ export default function OnboardingPage() {
         return;
       }
       if (r.distress) setDistress(true);
-      const noted = notedLines(r.extracted);
       pinned = pinnedMandatory(r.extracted, nextAnswers);
       Object.assign(nextAnswers, r.extracted);
-      if (noted.length > 0) setJustNoted(noted);
       applySkips(r.skip, nextSkipped, nextAnswers);
       setAnswers(nextAnswers);
     }
@@ -1513,7 +1505,6 @@ export default function OnboardingPage() {
     setDetail("");
     setSideDraft("");
     setCityState("");
-    setJustNoted([]);
     setDistress(false);
     setFollowUp(null);
     setFollowReply("");
@@ -1555,27 +1546,10 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {followUp === null && justNoted.length > 0 && (
-            <div className="notice notice-info" role="status">
-              <strong>Ally noted a few things from what you said.</strong>
-              <span style={{ display: "block", marginTop: 4 }}>
-                {/* PM 2026-12-14: "Make the 1st character of every sence
-                    bold here so that user can easily read and know where
-                    the next stentence starts." Seventeen sentences run
-                    together as one block of prose, so the eye has no
-                    landmark for where one ends and the next begins. The
-                    sentences stay in one flowing paragraph - a list
-                    would change what this notice is - and the first
-                    letter of each is the landmark. */}
-                {justNoted.map((l, i) => (
-                  <Fragment key={l}>
-                    {i > 0 && " "}
-                    <strong>{l.slice(0, 1)}</strong>{l.slice(1)}
-                  </Fragment>
-                ))}
-              </span>
-            </div>
-          )}
+          {/* PM 2026-12-24: the "Ally noted..." notice that appeared on one
+              screen only is REMOVED - it read as inconsistent; the pinned
+              fields are stored silently and show on the review screen
+              anyway. */}
 
           {/* PM 2026-12-09, verbatim: "Remove this CTA that I have
               attached from all the screens. Only in Tell Me About
