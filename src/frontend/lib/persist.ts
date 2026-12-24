@@ -17,7 +17,7 @@
    the database is logged and skipped. The functions are fire-and-forget
    (void-returned promises), because the app never waits on its ledger. */
 
-import { mirrorUuid, sbDelete, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, sbUpsertStrict, supabaseOn } from "./supabase.ts";
+import { mirrorUuid, sbDelete, sbDeleteStrict, sbInsert, sbSelect, sbSelectStrict, sbUpdate, sbUpsert, sbUpsertStrict, supabaseOn } from "./supabase.ts";
 import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
@@ -613,6 +613,52 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
       };
     })
     .filter((r) => r.pickId !== "");
+}
+
+/** STRICT read of the saved_picks rows for the bookmark screen. PM
+ *  2026-12-24: a bookmarked curation went missing from the bookmark screen
+ *  because this read used the swallowing sbSelect - on a cold lambda a
+ *  transient failure answered [] and the screen showed "No bookmarks yet".
+ *  The bookmark screen retries this; only a definitive empty answer means
+ *  "no bookmarks". */
+export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSavedPick[]> {
+  const rows = await sbSelectStrict(
+    "saved_picks",
+    `select=created_at,app_key,picks(name,reason)` +
+    `&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
+  );
+  return rows
+    .map((r) => {
+      const pick = r.picks as { name?: unknown } | null;
+      const appKey = typeof r.app_key === "string" ? r.app_key : "";
+      return {
+        pickId: appKey,
+        name: pick && typeof pick.name === "string" ? pick.name : appKey,
+        at: typeof r.created_at === "string" ? r.created_at : "",
+      };
+    })
+    .filter((r) => r.pickId !== "");
+}
+
+/** STRICT upsert of the one saved_picks row a bookmark press owns, awaited
+ *  (with retries by the caller) in feedbackAction - the mirror's swallowing
+ *  write can be lost to a lambda freeze, and then the next lambda's bookmark
+ *  screen never sees the bookmark. */
+export async function persistSavedPickRowStrict(userId: string, pickId: string, at: string): Promise<void> {
+  await sbUpsertStrict("saved_picks", [{
+    user_id: mirrorUuid(userId),
+    pick_id: mirrorUuid(pickId),
+    app_key: pickId,
+    created_at: at,
+  }], "user_id,pick_id");
+}
+
+/** STRICT delete of a saved_picks row (unsave), same durability rule. */
+export async function deleteSavedPickRowStrict(userId: string, pickId: string): Promise<void> {
+  await sbDeleteStrict(
+    "saved_picks",
+    `user_id=eq.${mirrorUuid(userId)}&pick_id=eq.${mirrorUuid(pickId)}`,
+  );
 }
 
 /** Removing a bookmark deletes ONLY that (user, pick) row - every other

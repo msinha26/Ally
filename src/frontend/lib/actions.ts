@@ -16,6 +16,7 @@ import * as store from "./store";
 import * as auth from "./auth";
 import * as rules from "./rules";
 import * as companyVetAI from "./companyVet";
+import * as localNeedVet from "@/lib/localNeedVet";
 import * as persist from "./persist";
 import { isRealPlace } from "./onboarding";
 import { clearSessionCookie, requireUser, setSessionCookie } from "./session";
@@ -204,6 +205,29 @@ export async function askAction(formData: FormData) {
   const radiusKm = Number.isFinite(radiusRaw) && radiusRaw > 0 && radiusRaw <= 20 ? radiusRaw : undefined;
   /* Housing ask from an area row: only locals OF that area are notified. */
   const areaOnly = formData.get("areaOnly") === "1";
+
+  /* PM 2026-12-24: SAFETY FIRST, offline, for ask-locals too - a harmful
+     question must never reach locals and must never be told "use the
+     Home chat". The AI gate below fails open by design, so this code layer
+     is the one net that may never fail open. */
+  const safetyAsk = rules.vetAddition(questionText);
+  if (safetyAsk.ok === false && (safetyAsk.reason === "harm" || safetyAsk.reason === "details")) {
+    redirect(`/ask?error=inappropriate&why=${encodeURIComponent(safetyAsk.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+  }
+
+  /* PM 2026-12-24: for a GENERAL ask (not housing, not company - those have
+     their own gates), the AI reads the question and decides whether a
+     LOCAL can add anything the public internet cannot. Publicly
+     answerable (weather, "who is the PM of India", fares) -> NOT sent to
+     locals; the person is pointed to the Home chat. Contacts, unlisted
+     skills, local lived experience -> sent. When the model cannot be
+     asked, fail open to the existing keyword router. */
+  if (!kindOverride) {
+    const localVet = await localNeedVet.vetLocalNeedWithAI(questionText);
+    if (!localVet.ok) {
+      redirect(`/ask?error=${localVet.reason}&why=${encodeURIComponent(localVet.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+    }
+  }
 
   /* PM report 2026-12-14: with no area loaded, this threw "createRequest:
      no area chosen" straight at the person as an unhandled runtime error.
@@ -493,6 +517,29 @@ export async function feedbackAction(formData: FormData) {
      on a cold lambda never reached saved_picks/pick_feedback. Wait for the
      queue before answering (2026-12-24). */
   await persist.mirrorIdle();
+  /* PM 2026-12-24: the saved_picks row itself is then written STRICTLY and
+     awaited (retried) - a bookmark whose row was lost to a freeze made the
+     curation vanish from the bookmark screen on the next lambda. Unsaving
+     deletes the row the same way. */
+  if (action === "save" || action === "unsave") {
+    const { persistSavedPickRowStrict, deleteSavedPickRowStrict } = persist;
+    const at = new Date().toISOString();
+    let done = false;
+    let err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !done; attempt++) {
+      try {
+        if (action === "save") await persistSavedPickRowStrict(store.currentUser().id, pickId, at);
+        else await deleteSavedPickRowStrict(store.currentUser().id, pickId);
+        done = true;
+      } catch (e) {
+        err = e;
+        await new Promise((r) => setTimeout(r, 400));
+      }
+    }
+    if (!done)
+      console.error(`feedbackAction: saved_picks ${action} strict write failed 3x:`,
+        err instanceof Error ? err.message : err);
+  }
 
   revalidatePath("/home");
   revalidatePath("/me");
