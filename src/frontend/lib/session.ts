@@ -55,5 +55,8 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
     const confirmedAt = await fetchProfileConfirmedAt(account.userId);
     if (confirmedAt) store.markOnboardingCompleted(confirmedAt);
   }
+  /* Cold lambda: pull this account's rhythm slots and plan steps (per-account
+     hydration, merged by id inside store.hydrateUserContent). */
+  await store.hydrateUserContent(account.userId);
   return { account, role: rules.roleForEmail(account.email) };
 }
