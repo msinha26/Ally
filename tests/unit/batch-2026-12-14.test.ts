@@ -37,7 +37,11 @@ describe("a skip is only honoured when the answer is actually there", () => {
 
 describe("a city whose areas have not loaded", () => {
   test("the ask form says so and will not send", () => {
-    assert.ok(ASK.includes("No areas loaded yet"));
+    /* PM 2026-12-24: the select moved into AreaMultiSelect, which carries
+       the "No areas loaded yet" option; the ask page still passes the
+       empty snapshot and the disabled flag. */
+    const MULTI = read("components/AreaMultiSelect.tsx");
+    assert.ok(MULTI.includes("No areas loaded yet"));
     assert.ok(ASK.includes("disabled={areas.areasSnapshot().length === 0}"));
     assert.match(ASK, /couldn&apos;t load this city&apos;s areas/);
   });

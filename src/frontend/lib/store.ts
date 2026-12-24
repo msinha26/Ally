@@ -378,13 +378,31 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
     persist.fetchPublicSummary(userId),
     persist.fetchKycUpload(userId),
+    /* PM 2026-12-24: the city too. users.city_id was written at onboarding
+       confirm but never read back, so a cold lambda rebuilt the user with
+       cityId=null and every area snapshot came back empty. */
+    persist.fetchUserCityId(userId),
   ]);
+  if (cityId) {
+    const u = d.users.find((x) => x.id === userId);
+    if (u && !u.cityId) u.cityId = cityId;
+    /* A live city lives only in this process's registry - put it back from
+       the persisted cities row (same deterministic id), then make it the
+       active city so the area dropdowns have something to show. */
+    if (u?.cityId && !cities.cityById(u.cityId)) {
+      const row = await persist.fetchCityById(u.cityId);
+      if (row && Number.isFinite(row.lat) && Number.isFinite(row.lng)) {
+        cities.registerLiveCity({ name: row.name, state: row.state, lat: row.lat, lng: row.lng });
+      }
+    }
+    if (u?.cityId && cities.cityById(u.cityId)) areas.setActiveCity(u.cityId);
+  }
   for (const s of slots) {
     const slot = { ...s, companionUserId: null, companionConsentAt: null, calendarEventId: null, calendarConsentAt: null } as never;
     if (!d.rhythmSlots.find((x) => x.id === s.id)) d.rhythmSlots.push(slot);
@@ -1005,6 +1023,8 @@ export async function createRequest(input: {
   kindOverride?: RequestKind;
   sessionId?: string | null;
   areaId?: string | null;
+  /** PM 2026-12-24: up to 5 areas the question is about. */
+  areaIds?: string[];
   budgetMinor?: number | null;
   audience?: AllyRequest["audience"];
   audienceText?: string | null;
@@ -1048,12 +1068,19 @@ export async function createRequest(input: {
 
   const routed = routeRequest(input.questionText);
 
+  /* PM 2026-12-24: a question can be about up to 5 areas (the ask form's
+     "Where should Ally look?" is multi-select). All must be known areas;
+     the first stays the primary areaId, the rest ride along. */
+  const areaIds = (input.areaIds ?? []).map((x) => known(x)).filter((x): x is string => !!x)
+    .slice(0, 5);
+  if (areaIds.length > 0 && !areaIds.includes(areaId)) areaIds.unshift(areaId);
   const req: AllyRequest = {
     id: id("r"),
     userId: me.id,
     kind: input.kindOverride ?? routed.label,
     questionText: input.questionText.trim(),
     areaId,
+    areaIds: areaIds.length > 1 ? areaIds : undefined,
     radiusKm: input.radiusKm ?? 20,
     areaOnly: input.areaOnly ?? false,
     budgetMinor: input.budgetMinor ?? p.budgetDefaultMinor,
@@ -3960,12 +3987,20 @@ export function myQuestions() {
          locals of ...". The thread's Q&A comes from the session itself -
          the last question and answer in it being the entry's question. */
       const cbSession = r.sessionId ? chatbotSessionById(r.sessionId) : undefined;
+      /* PM 2026-12-24: every area the question was posted to (multi-select
+         "Where should Ally look?", max 5) - the My Queries card shows one
+         pin per area. */
+      const areaIds = (r.areaIds && r.areaIds.length > 0 ? r.areaIds : r.areaId ? [r.areaId] : []);
+      const areaNames = areaIds
+        .map((aid) => areas.areaById(aid)?.name)
+        .filter((n): n is string => !!n);
       return {
         request: r,
         questionText: r.questionText,
         postedAt: r.createdAt,
         updatedAt,
         postedTo,
+        areaNames,
         postedToKind: (single ? "person" : "area") as "person" | "area",
         isChatbot: r.sessionId != null,
         chatbotMessages: cbSession
@@ -5611,6 +5646,20 @@ export async function establishCity(
     areas.setActiveCity(c.id);
     /* Remembered, so it survives a restart. */
     if (c.live && !db().liveCities.some((x) => x.id === c!.id)) db().liveCities.push(c);
+    /* PM 2026-12-24: and mirrored to Supabase, so a COLD lambda can put the
+       city back into the registry from the cities table (users.city_id is
+       the id; this row is the name/state/position behind it). Without this
+       the ask-page area dropdown answered "No areas loaded yet" whenever
+       the request landed on a fresh lambda. */
+    if (c.live) {
+      persist.mirror(() => persist.persistCity({
+        id: c.id,
+        name: c.name,
+        state: c.state ?? "",
+        lat: (c.bbox.north + c.bbox.south) / 2,
+        lng: (c.bbox.east + c.bbox.west) / 2,
+      }));
+    }
   }
   return c;
 }

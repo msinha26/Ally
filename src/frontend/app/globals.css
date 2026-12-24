@@ -552,6 +552,29 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    reduced motion it becomes a static high-contrast badge instead, which is
    the accessibility alternative docs/specs/frontend-implementation.md
    section 6 requires. */
+/* PM 2026-12-24: the ask-confirmation tick (/ask/sent). A circle that
+   draws itself, then a check that draws itself - stroke-dashoffset
+   animation, in the app's own ink/safe colors, no images. */
+@keyframes ally-tick-circle {
+  from { stroke-dashoffset: 166; }
+  to   { stroke-dashoffset: 0; }
+}
+@keyframes ally-tick-check {
+  from { stroke-dashoffset: 48; }
+  to   { stroke-dashoffset: 0; }
+}
+.ally-tick { width: 72px; height: 72px; }
+.ally-tick .ring {
+  fill: none; stroke: var(--safe-ink); stroke-width: 3;
+  stroke-dasharray: 166; stroke-dashoffset: 166;
+  animation: ally-tick-circle 600ms cubic-bezier(0.65, 0, 0.45, 1) forwards;
+}
+.ally-tick .check {
+  fill: none; stroke: var(--safe-ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 48; stroke-dashoffset: 48;
+  animation: ally-tick-check 350ms ease-out 450ms forwards;
+}
+
 @keyframes ally-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 .blink { animation: ally-blink 1.6s ease-in-out infinite; }
 
@@ -1988,3 +2011,4 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   line-height: 18px;
   color: var(--st-ink);
 }
+
