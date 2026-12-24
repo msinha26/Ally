@@ -54,7 +54,6 @@ export function WhyKycPopup() {
               </button>
             </div>
 
-            <strong className="h2">Why Ally asks for your ID</strong>
             <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }} className="muted">
               Ally connects you with people you don&apos;t know yet: locals who answer your
               questions, and people you might meet. Checking everyone&apos;s government photo ID

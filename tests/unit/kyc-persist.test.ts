@@ -104,7 +104,8 @@ describe("'Why KYC?' opens a popup that says why KYC is required", () => {
   test("the popup is a dialog with the explanation", () => {
     assert.match(POPUP, /role="dialog"/);
     assert.match(POPUP, /aria-modal="true"/);
-    assert.match(POPUP, /Why Ally asks for your ID/);
+    assert.match(POPUP, /Why Ally requires KYC/, "the single heading (PM 2026-12-24: the duplicate 'Why Ally asks for your ID' heading is removed)");
+    assert.ok(!/Why Ally asks for your ID/.test(POPUP));
     assert.match(POPUP, /Why KYC[?]/);
     assert.match(POPUP, /government photo ID/);
     assert.match(POPUP, /You have 14 days/);
