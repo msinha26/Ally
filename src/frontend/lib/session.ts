@@ -129,10 +129,14 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
          journey finished: repair the marker and pass the gate instead of
          bouncing. A genuinely unfinished user has no answers rows and is
          still sent to /onboarding to resume. */
-      const { hasOnboardingAnswersStrict, persistConfirmedAtStrict } = await import("./persist");
+      const { hasCompletionEvidenceStrict, persistConfirmedAtStrict } = await import("./persist");
       let answered = false;
       try {
-        answered = await hasOnboardingAnswersStrict(account.userId);
+        /* Stacked proof of a finished journey: raw answers (complete path),
+           the review screen's AI draft, or a persisted draft with no
+           applicable question left unanswered - the last one survives even
+           a freeze that killed the whole complete-time queue. */
+        answered = await hasCompletionEvidenceStrict(account.userId);
       } catch {
         answered = false;
       }
