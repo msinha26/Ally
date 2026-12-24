@@ -121,12 +121,31 @@ describe("My Queries shows one pin per selected area", () => {
   });
 
   test("the question card renders a pin pill per area name", () => {
-    assert.match(QL, /!q\.isChatbot && q\.areaNames\.length > 0/);
+    assert.match(QL, /!q\.isChatbot && \(q\.areaNames\.length > 0 \|\| q\.prefLabels\.length > 0\)/);
     assert.match(QL, /q\.areaNames\.map\(\(n\) =>/);
   });
 
   test("posted date-time and the like/dislike reply thread were already there", () => {
     assert.match(QL, /Posted \{stamp\(q\.postedAt\)\}/);
     assert.match(QL, /<ResponseVote messageId=\{m\.id\} threadId=\{g\.threadId\} initial=\{m\.vote \?\? null\} \/>/);
+  });
+});
+
+describe("PM 2026-12-24: Find Company's Proceed uses the same confirmation screen", () => {
+  test("confirmChatAction redirects to /ask/sent, not the people map", () => {
+    const ACTIONS = read("lib/actions.ts");
+    const body = ACTIONS.slice(ACTIONS.indexOf("export async function confirmChatAction"));
+    assert.match(body, /redirect\(`\/ask\/sent\?id=\$\{encodeURIComponent\(request!\.id\)\}`\)/);
+    assert.doesNotMatch(body.slice(0, body.indexOf("}")), /requests\/\$\{request!\.id\}\/people/);
+  });
+
+  test("My Queries shows preference pins (gender label, #tags) next to the area pins", () => {
+    const STORE = read("lib/store.ts");
+    const mq = STORE.slice(STORE.indexOf("const prefLabels"));
+    assert.match(mq, /r\.prefs\.gender === "women" \? "Women" : r\.prefs\.gender === "men" \? "Men"/);
+    assert.match(mq, /prefLabels\.push\(`#\$\{t\}`\)/);
+    const QL = read("app/(app)/chats/QuestionsList.tsx");
+    assert.match(QL, /q\.prefLabels\.map\(\(n\) =>/);
+    assert.match(QL, /q\.areaNames\.length > 0 \|\| q\.prefLabels\.length > 0/);
   });
 });
