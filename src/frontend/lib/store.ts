@@ -367,6 +367,12 @@ export function hasCompletedOnboarding(): boolean {
   return profile().confirmedAt !== null;
 }
 
+/** Hydration hook: a cold lambda learns the acting account finished onboarding
+ *  at this moment (from Supabase), without re-running any answers. */
+export function markOnboardingCompleted(confirmedAt: string): void {
+  profile().confirmedAt = confirmedAt;
+}
+
 export function saveOnboardingDraft(
   userId: string,
   draft: {
@@ -377,6 +383,10 @@ export function saveOnboardingDraft(
   },
 ): void {
   db().onboardingDrafts[userId] = draft;
+  /* Persist per-account (keyed by userId) so an abandoned journey resumes
+     on the next sign-in even on a different lambda, and never overlaps
+     another account's. */
+  persist.mirror(() => persist.persistOnboardingDraft(userId, draft));
 }
 
 export function onboardingDraftOf(

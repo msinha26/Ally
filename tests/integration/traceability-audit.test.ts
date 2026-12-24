@@ -169,3 +169,22 @@ describe("2026-12-23: production sign-up bypasses the email-link screen", () => 
     assert.ok(sentPage.includes("Check your email"), "the email-link screen itself is not removed");
   });
 });
+
+describe("2026-12-24: onboarding/profiles are per-email and never overlap (constitutional)", () => {
+  test("drafts are keyed by user_id in Supabase and hydrated only for the acting account", () => {
+    const schema = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "schema.sql"), "utf8");
+    assert.match(schema, /create table if not exists onboarding_drafts \(\n  user_id uuid primary key references users\(id\)/);
+    const persist = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"), "utf8");
+    assert.match(persist, /export async function persistOnboardingDraft\(userId: string/);
+    assert.match(persist, /user_id: mirrorUuid\(userId\)/, "draft row keyed by this user's uuid only");
+    assert.match(persist, /export async function fetchOnboardingDraft\(userId: string\)/);
+    assert.match(persist, /user_id=eq\.\$\{encodeURIComponent\(mirrorUuid\(userId\)\)\}/, "read scoped to the same user");
+    const route = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "onboarding", "draft", "route.ts"), "utf8");
+    assert.match(route, /fetchOnboardingDraft\(account\.userId\)/, "GET hydrates only the signed-in account's draft");
+    const store = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
+    assert.match(store, /db\(\)\.onboardingDrafts\[userId\] = draft/, "in-process drafts are per-userId");
+    const session = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "session.ts"), "utf8");
+    assert.match(session, /store\.setActingUser\(account\.userId\)/, "every request points the store at the session's own account");
+    assert.match(session, /fetchProfileConfirmedAt\(account\.userId\)/);
+  });
+});

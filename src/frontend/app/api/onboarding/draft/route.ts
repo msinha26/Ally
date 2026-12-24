@@ -16,7 +16,17 @@ import { worthSaving } from "@/lib/onboardingDraft";
 
 export async function GET() {
   const { account } = await requireUser();
-  const draft = store.onboardingDraftOf(account.userId);
+  let draft = store.onboardingDraftOf(account.userId);
+  /* Cold lambda: the in-process draft is empty, so pull THIS account's draft
+     from Supabase (keyed by user_id - never another account's). */
+  if (draft === null) {
+    const { fetchOnboardingDraft } = await import("@/lib/persist");
+    const row = await fetchOnboardingDraft(account.userId);
+    if (row) {
+      store.saveOnboardingDraft(account.userId, row);
+      draft = store.onboardingDraftOf(account.userId);
+    }
+  }
   return NextResponse.json({ ok: true, draft });
 }
 

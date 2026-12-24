@@ -47,5 +47,13 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
   const account = await currentAccount();
   if (!account || !account.confirmedAt) redirect("/login");
   store.setActingUser(account.userId);
+  /* Cold lambda: hydrate THIS account's completion marker so a finished
+     onboarding is not restarted and an abandoned one resumes via its draft.
+     All reads are keyed by the acting user - accounts never overlap. */
+  if (!store.hasCompletedOnboarding()) {
+    const { fetchProfileConfirmedAt } = await import("./persist");
+    const confirmedAt = await fetchProfileConfirmedAt(account.userId);
+    if (confirmedAt) store.markOnboardingCompleted(confirmedAt);
+  }
   return { account, role: rules.roleForEmail(account.email) };
 }

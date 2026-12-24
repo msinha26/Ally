@@ -884,3 +884,54 @@ export async function persistAccountDeletion(userId: string, deletedAt: string):
     "pick_feedback", "profile_history", "lantern_events"];
   for (const t of tables) await sbDelete(t, `user_id=eq.${uid}`);
 }
+
+/* ---------- onboarding drafts (per-account resume) -------------------------
+ * Keyed by the user's mirrored uuid only, so one email's journey can never
+ * overlap another's. */
+export interface OnboardingDraft {
+  answers: Record<string, string>; skipped: Record<string, boolean>; i: number;
+  text?: string; textFor?: string; revealed?: number;
+}
+
+export async function persistOnboardingDraft(userId: string, draft: OnboardingDraft): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("onboarding_drafts", [{
+    user_id: mirrorUuid(userId),
+    answers: draft.answers,
+    skipped: draft.skipped,
+    i: draft.i,
+    text: draft.text ?? "",
+    text_for: draft.textFor ?? "",
+    revealed: draft.revealed ?? 0,
+    updated_at: new Date().toISOString(),
+  }], "user_id");
+}
+
+export async function fetchOnboardingDraft(userId: string): Promise<OnboardingDraft | null> {
+  const rows = await sbSelect(
+    "onboarding_drafts",
+    `select=answers,skipped,i,text,text_for,revealed&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    answers: (r.answers ?? {}) as Record<string, string>,
+    skipped: (r.skipped ?? {}) as Record<string, boolean>,
+    i: Number(r.i ?? 0),
+    text: String(r.text ?? ""),
+    textFor: String(r.text_for ?? ""),
+    revealed: Number(r.revealed ?? 0),
+  };
+}
+
+/** Whether the user's profile was confirmed at the review ("Looks right") - the
+ *  completion marker, hydrated so a cold lambda does not send a finished person
+ *  back to question 1. */
+export async function fetchProfileConfirmedAt(userId: string): Promise<string | null> {
+  const rows = await sbSelect(
+    "profiles",
+    `select=confirmed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+  );
+  const r = rows[0];
+  return r && r.confirmed_at != null ? String(r.confirmed_at) : null;
+}
