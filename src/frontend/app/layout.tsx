@@ -31,14 +31,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          /* TWO FAMILIES, EVERY SCREEN (PM 2026-12-21: "ensure that the
-             font style is consistent across all the screens" - the Home
-             look). Arimo for what is read, Tinos for every heading, both
-             named once in globals.css as --font-body and --font-head.
+          /* ONE FAMILY, EVERY SCREEN (PM 2026-12-24: "Tinos serif for all
+             the text across all the screens in Ally"). Tinos 400/700 is
+             named once in globals.css as both --font-body and --font-head.
              Plus Jakarta Sans stays loaded for ONE thing: the "ally"
              wordmark in components/Logo.tsx, which is a brand mark rather
-             than text. Inter and DM Sans are gone. */
-          href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&family=Tinos:wght@400;700&family=Plus+Jakarta+Sans:wght@800&display=swap"
+             than text. Arimo, Inter and DM Sans are gone. */
+          href="https://fonts.googleapis.com/css2?family=Tinos:wght@400;700&family=Plus+Jakarta+Sans:wght@800&display=swap"
           rel="stylesheet"
         />
       </head>

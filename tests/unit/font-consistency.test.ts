@@ -1,12 +1,9 @@
 /* PM 2026-12-21: "ensure that the font style is consistent across all the
-   screens", answered the same day: the Home look - Arimo for what is read,
-   Tinos for every heading.
-
-   Five families were loaded before this: Inter and Plus Jakarta Sans on the
-   signed-in screens, Arimo and Tinos on Home, DM Sans and Tinos on the
-   landing page - because each mockup was drawn in its own pair. One pair
-   now, named once, so a screen that wants to look different changes colour,
-   weight or size and never the family. */
+   screens". PM 2026-12-24: "Keep the same font family - Tinos serif for all
+   the text across all the screens in Ally" - so --font-body and --font-head
+   now BOTH name Tinos, and Arimo/Inter/DM Sans are no longer fetched. One
+   family, named once: a screen that wants to look different changes colour,
+   weight or size, never the family. */
 
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
@@ -27,9 +24,9 @@ function tsxFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe("one pair, named once", () => {
-  test("the two families are declared on :root and nowhere else", () => {
-    assert.match(CSS, /--font-body: "Arimo"/);
+describe("one family, named once (PM 2026-12-24: Tinos serif for ALL text)", () => {
+  test("body and head both name Tinos on :root, and nowhere else", () => {
+    assert.match(CSS, /--font-body: "Tinos", Georgia, serif;/);
     assert.match(CSS, /--font-head: "Tinos", Georgia, serif;/);
     const declared = (CSS.match(/font-family: [^;]+;/g) ?? [])
       .filter((d) => !/var\(--font-(body|head)\)/.test(d))
@@ -68,13 +65,25 @@ describe("no screen keeps a family of its own", () => {
     assert.deepEqual(offenders, [], "every inline family is a variable");
   });
 
-  test("only the two faces are loaded - and Plus Jakarta Sans for the wordmark alone", () => {
-    assert.match(LAYOUT, /family=Arimo:wght@400;500;600;700/);
+  test("only Tinos is loaded for text - and Plus Jakarta Sans for the wordmark alone", () => {
     assert.match(LAYOUT, /family=Tinos:wght@400;700/);
+    assert.ok(!/family=Arimo/.test(LAYOUT), "Arimo is no longer fetched - every screen reads Tinos (PM 2026-12-24)");
     assert.ok(!/family=Inter/.test(LAYOUT), "Inter is no longer fetched");
     assert.ok(!/family=DM\+Sans/.test(LAYOUT), "DM Sans is no longer fetched");
     assert.match(LAYOUT, /family=Plus\+Jakarta\+Sans:wght@800/);
     assert.match(read("components/Logo.tsx"), /fontFamily="Plus Jakarta Sans, sans-serif"/,
       "and it is read by the wordmark only");
+  });
+});
+
+describe("the onboarding helper footnote (PM 2026-12-24)", () => {
+  test("reads in the heading face, non-bold, 12px muted", () => {
+    const PAGE = read("app/onboarding/page.tsx");
+    const m = PAGE.match(/<p className="muted" style=\{\{([^}]*)\}\}>\s*\n?\s*Ally asks up front/);
+    assert.ok(m, "the helper footnote is the muted 12px paragraph under the question");
+    assert.match(m![1], /fontFamily: "var\(--font-head\)"/, "Tinos serif via the variable");
+    assert.match(m![1], /fontWeight: 400/, "non-bold");
+    assert.match(m![1], /fontSize: 12/);
+    assert.match(PAGE, /<p className="muted" style=\{\{[^}]*\}\}>\s*\n?\s*Ally asks up front/, "still .muted = --ink-muted gray");
   });
 });

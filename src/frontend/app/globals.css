@@ -86,13 +86,13 @@
 
 html, body { padding: 0; margin: 0; }
 
-/* ONE PAIR FOR EVERY SCREEN (PM 2026-12-21: "ensure that the font style is
-   consistent across all the screens", answered: the Home look). Arimo for
-   everything that is read, Tinos for every heading. Declared here, named
-   everywhere else - a screen that wants to look different changes colour,
-   weight or size, never the family. */
+/* ONE FAMILY FOR EVERY SCREEN (PM 2026-12-24: "Keep the same font family -
+   Tinos serif for all the text across all the screens in Ally"). Tinos for
+   everything that is read AND every heading; both variables name it, so no
+   screen can drift into another family - a screen that wants to look
+   different changes colour, weight or size, never the family. */
 :root {
-  --font-body: "Arimo", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-body: "Tinos", Georgia, serif;
   --font-head: "Tinos", Georgia, serif;
 }
 
