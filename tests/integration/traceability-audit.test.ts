@@ -160,7 +160,8 @@ describe("2026-12-23: production sign-up bypasses the email-link screen", () => 
   test("signupAction confirms directly and redirects to /onboarding in production; dev keeps /signup/sent", () => {
     const actions = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "actions.ts"), "utf8");
     const signup = actions.slice(actions.indexOf("export async function signupAction"));
-    assert.match(signup, /process\.env\.NODE_ENV === "production" && "account" in result/);
+    assert.match(signup, /process\.env\.NODE_ENV === "production"/, "production bypass present");
+    assert.match(signup, /auth\.confirmAccountById\(account\.id\)/, "existing (taken) accounts are confirmed directly too");
     assert.match(signup, /auth\.confirmAccount\(result\.token\)/, "backend confirm path is reused, not removed");
     assert.match(signup, /redirect\("\/onboarding"\)/, "lands on the first onboarding screen");
     assert.ok(signup.indexOf('redirect(`/signup/sent?to=') > signup.indexOf('redirect("/onboarding")'), "dev still falls through to /signup/sent");

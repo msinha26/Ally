@@ -226,6 +226,17 @@ export function confirmAccount(token: string):
   return { account };
 }
 
+/** Confirm an account directly (no token): used in production sign-up,
+ *  where no mail server exists so the emailed link would never arrive. */
+export function confirmAccountById(accountId: string): Account | null {
+  const account = accountById(accountId);
+  if (!account) return null;
+  if (account.confirmedAt) return account;
+  account.confirmedAt = new Date().toISOString();
+  persist.mirror(() => persist.persistAccount(account));
+  return account;
+}
+
 export function resendConfirmation(email: string): void {
   const account = accountByEmail(email);
   /* Silent when there is nothing to send. Saying "no such account" here would
