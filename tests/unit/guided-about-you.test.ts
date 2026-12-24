@@ -75,7 +75,7 @@ describe("Tell Me About Yourself is guided, one starter at a time", () => {
     assert.ok(PAGE.includes("const guidedComplete ="), "the screen knows when it is finished");
     assert.ok(PAGE.includes("guidedAnswered >= starters.length"), "every sentence, not just the last");
     assert.ok(PAGE.includes("(!guided || guidedComplete)"), "and Next is gated on it");
-    assert.ok(PAGE.includes("&& !guided;"), "the empty-pass route is closed here too");
+    assert.ok(PAGE.includes("const canPassEmpty = false;"), "PM 2026-12-24: the empty-pass route is closed for every question, guided screen included");
   });
 
   test("the progress moves with the sentences, not the wired question", () => {

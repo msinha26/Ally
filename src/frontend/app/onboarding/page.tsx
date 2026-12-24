@@ -226,6 +226,19 @@ export default function OnboardingPage() {
   const [answers, setAnswers] = useState<Answers>(boot.answers);
   const [skipped, setSkipped] = useState<Record<string, boolean>>(boot.skipped);
   const [i, setI] = useState(boot.i);
+  /* PM 2026-12-24: a navigation HISTORY, not just an index. Back from
+     question X lands on the just-previous SHOWN question (X-1), and Next
+     from X-1 lands back on X - for newcomer and helper alike. `hist` is
+     the stack of shown positions, `pos` the cursor in it. */
+  const [hist, setHist] = useState<number[]>([boot.i]);
+  const [pos, setPos] = useState(0);
+  /* Push a forward move, truncating anything ahead (a fresh Next after
+     Back starts a new branch). */
+  const goTo = (n: number) => {
+    setHist((h) => [...h.slice(0, pos + 1), n]);
+    setPos((p) => p + 1);
+    setI(n);
+  };
   /* The question whose restored box must survive the reset effect below.
      Null once it has been honoured, or when nothing was restored. */
   const resumedFor = useRef<string | null>(
@@ -584,7 +597,10 @@ export default function OnboardingPage() {
         resumedFor.current = text !== "" ? (d.draft!.textFor ?? "") : null;
         setAnswers(d.draft!.answers ?? {});
         setSkipped(d.draft!.skipped ?? {});
-        setI(typeof d.draft!.i === "number" ? d.draft!.i : 0);
+        const restored = typeof d.draft!.i === "number" ? d.draft!.i : 0;
+        setI(restored);
+        setHist([restored]);
+        setPos(0);
         setDraft(text);
         setRevealed(typeof d.draft!.revealed === "number" ? d.draft!.revealed : 0);
       })
@@ -884,9 +900,13 @@ export default function OnboardingPage() {
      called Skip anywhere. A MANDATORY question keeps its disabled Next
      until it is answered: there was never a Skip on those, and there is
      no silent way around them either. */
-  const canPassEmpty =
-    !q.mandatory && !ruleError && !cityClash && !needsDetail && (pairKey === null || side.trim() !== "")
-    && !guided;
+  /* PM 2026-12-24: EVERY question shown is mandatory - Next stays disabled
+     until the current question is answered. The old canPassEmpty let a
+     non-mandatory question be stepped past with an empty box; that is
+     gone. (Choice/multi questions fill `current` on tap, the guided
+     screen still requires all its sentences, and a paired question still
+     requires both sides - canContinue already covers all of those.) */
+  const canPassEmpty = false;
   const isLast = index + 1 >= applicable.length;
 
   /* The conversational voice round's helpers (recapDone,
@@ -1449,7 +1469,7 @@ export default function OnboardingPage() {
       next = nextApplicable.findIndex((x) => !settled(x));
     }
     if (next < 0) { toReview(); return; }
-    setI(next);
+    goTo(next);
   }
 
 /* Saving the follow-up: the reply is appended to the answer it
@@ -1511,7 +1531,16 @@ export default function OnboardingPage() {
     setDistress(false);
     setFollowUp(null);
     setFollowReply("");
-    setI(Math.max(0, index - 1));
+    /* PM 2026-12-24: Back lands on the just-previous SHOWN question (the
+       history top), not on index-1 arithmetic - which could skip over a
+       question the flow had stepped around. Forward entries stay on the
+       stack, so Next from here returns to exactly where Back was pressed. */
+    if (pos > 0) {
+      setPos(pos - 1);
+      setI(hist[pos - 1]);
+    } else {
+      setI(Math.max(0, index - 1));
+    }
   }
 
   return (
@@ -2490,8 +2519,18 @@ export default function OnboardingPage() {
                 type="button"
                 className="btn"
                 style={{ flex: 1.4 }}
-                disabled={(!canContinue && !canPassEmpty) || thinking}
-                onClick={() => commit(current.trim() === "" && !q.mandatory ? null : current.trim())}
+                disabled={!canContinue || thinking}
+                onClick={() => {
+                  /* PM 2026-12-24: Next after a Back returns to the question
+                     the person came from (the forward entry on the history
+                     stack) - no re-commit needed, it was already answered. */
+                  if (pos < hist.length - 1) {
+                    setPos(pos + 1);
+                    setI(hist[pos + 1]);
+                    return;
+                  }
+                  commit(current.trim());
+                }}
               >
                 {isLast ? "Finish" : "Next"}
               </button>

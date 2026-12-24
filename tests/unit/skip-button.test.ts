@@ -52,15 +52,17 @@ describe("no Skip button on any question (PM rule 2026-12-09)", () => {
   test("the main question row is Back and Next, nothing between", () => {
     assert.match(PAGE, /\{index > 0 && \(/, "Back stays, first question aside");
     assert.match(PAGE, /\{isLast \? "Finish" : "Next"\}/, "Next stays (Finish on the last question)");
-    assert.match(PAGE, /disabled=\{\(!canContinue && !canPassEmpty\) \|\| thinking\}/,
-      "Next is enabled for an empty optional question (canPassEmpty) and gated as before otherwise");
-    assert.match(PAGE, /commit\(current\.trim\(\) === "" && !q\.mandatory \? null : current\.trim\(\)\)/,
-      "Next on an empty optional question commits null - the skip Skip used to perform");
+    /* PM 2026-12-24: every shown question is mandatory - the gate is
+       canContinue alone and there is no empty pass. */
+    assert.match(PAGE, /disabled=\{!canContinue \|\| thinking\}/,
+      "Next is enabled only when the current question is answered");
+    assert.match(PAGE, /commit\(current\.trim\(\)\);/,
+      "Next commits the current answer, never null");
   });
 
-  test("an optional question never traps: empty passes; mandatory still requires an answer", () => {
-    assert.match(PAGE, /const canPassEmpty =\n\s*!q\.mandatory && !ruleError && !cityClash && !needsDetail/,
-      "canPassEmpty is exactly the non-mandatory, coherent-control case (a move-from/settle-in city clash blocks even an optional pass, PM 2026-12-24)");
+  test("no question can be passed empty any more (PM 2026-12-24)", () => {
+    assert.match(PAGE, /const canPassEmpty = false;/,
+      "PM 2026-12-24: canPassEmpty is gone - every shown question is mandatory");
     assert.ok(PAGE.includes("A MANDATORY question keeps its disabled Next"),
       "mandatory questions are called out: no silent way around them");
   });

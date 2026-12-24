@@ -340,7 +340,11 @@ export async function sessionAccountHydrated(token: string | undefined): Promise
        instead of reading as "no such session" - which made requireUser bounce
        a fully signed-in user to /login the moment the review screen loaded
        after the last onboarding question. */
-    for (let attempt = 0; attempt < 6 && !account; attempt++) {
+    /* PM 2026-12-24: 8 attempts x 600 ms (~5 s) - a signed-in user finishing
+       onboarding was still bounced to /login when the review navigation hit
+       a cold lambda and Supabase was merely SLOW (not down): 6 x 500 ms gave
+       up too early and read the lag as "no session". */
+    for (let attempt = 0; attempt < 8 && !account; attempt++) {
       try {
         const s = await persist.fetchSessionByTokenStrict(token);
         if (s) {
@@ -356,7 +360,7 @@ export async function sessionAccountHydrated(token: string | undefined): Promise
         console.error("[auth] session hydration read failed, retrying:", e instanceof Error ? e.message : e);
       }
       account = sessionAccount(token);
-      if (!account) await new Promise((r) => setTimeout(r, 500));
+      if (!account) await new Promise((r) => setTimeout(r, 600));
     }
     if (!account) await hydrateAuth(true);
     account = sessionAccount(token);

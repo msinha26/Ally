@@ -46,7 +46,8 @@ describe("sessionAccountHydrated waits out transient failures instead of reading
     const fn = AUTH.slice(AUTH.indexOf("export async function sessionAccountHydrated"));
     assert.match(fn, /persist\.fetchSessionByTokenStrict\(token\)/);
     assert.match(fn, /persist\.fetchAccountByIdStrict\(s\.accountId\)/);
-    assert.match(fn, /for \(let attempt = 0; attempt < 6 && !account; attempt\+\+\)/);
+    assert.match(fn, /for \(let attempt = 0; attempt < 8 && !account; attempt\+\+\)/);
+    assert.match(fn, /setTimeout\(r, 600\)/);
     assert.match(fn, /catch \(e\) \{\s*console\.error\("\[auth\] session hydration read failed, retrying:"/);
   });
 

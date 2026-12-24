@@ -48,6 +48,7 @@ import type {
   Source, SourceFetch, SupportResourcesResult, SurveyResponse, Thread, User,
 } from "./types";
 import * as planContent from "./planContent.ts";
+import { IS_NEW_NO } from "./onboarding.ts";
 import { summarizeQuestion } from "./questionSummary.ts";
 import { vetChatbotQuestion } from "./chatbot.ts";
 import { FALLBACK as chatbotFallback } from "./chatbot.ts";
@@ -5693,6 +5694,13 @@ export function applyOnboardingAnswers(
   summaryPublic?: string,
 ): void {
   const p = profile();
+  /* PM 2026-12-24: "Are you new to the city?" decides the member kind - and
+     it was never read: memberKind stayed "newcomer" from account creation,
+     so somebody who answered "No, I've been living here a while" still wore
+     the Newcomer pill on their profile (it must read Helper). */
+  if (answers.is_new === IS_NEW_NO) {
+    currentUser().memberKind = "settled";
+  }
   if (summaryPublic !== undefined) {
     const me = currentUser();
     me.publicSummary.summary = summaryPublic.trim().slice(0, 300);

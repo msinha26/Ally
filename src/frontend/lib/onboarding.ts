@@ -1873,6 +1873,13 @@ export function noFixedPlace(a: Answers): boolean {
 
 ];
 
+/* PM 2026-12-24: the ANSWER GATE lives in the page, not in these flags - every
+   question SHOWN is mandatory there (Next stays disabled until the current
+   question is answered; canPassEmpty is gone). The flags below still mark
+   the originally-mandatory questions, because the review's mustAsk logic
+   reads them: a review-filled MANDATORY question is shown once with its
+   pinned value, while any other answered question is simply stepped over. */
+
 /** The questions that apply, in order. PM rule 2026-12-04 ("REMOVE ALL DETERMINISTIC RULE IN ANALYSING USER INPUT AND IN DECIDING WHICH QUESTION TO SHOW TO THE USER"): NOTHING about the answers
     decides which question shows - every question applies to everyone.
     Only the AI review's skip list (screenFlow's second argument) removes

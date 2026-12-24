@@ -73,3 +73,58 @@ describe("the onboarding page render uses firstOpenIndex, not the raw clamp", ()
     assert.doesNotMatch(PAGE, /const index = Math\.min\(i, applicable\.length - 1\);/);
   });
 });
+
+describe("PM 2026-12-24: 'I've been living here' makes the member settled (Helper pill)", () => {
+  test("applyOnboardingAnswers maps is_new=NO to memberKind 'settled'", async () => {
+    const store = await import("../../src/frontend/lib/store.ts");
+    const auth = await import("../../src/frontend/lib/auth.ts");
+    store.resetStore();
+    const r = auth.createAccount({ email: "settled@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r.token);
+    store.setActingUser(r.account.userId);
+    assert.equal(store.currentUser().memberKind, "newcomer", "starts as newcomer");
+    store.applyOnboardingAnswers({ is_new: "No, I've been living here a while" } as never, "s");
+    assert.equal(store.currentUser().memberKind, "settled", "living-here answer settles the member");
+    store.resetStore();
+    const r2 = auth.createAccount({ email: "newbie2@example.in", password: "ally-demo-password", via: "email" });
+    auth.confirmAccount(r2.token);
+    store.setActingUser(r2.account.userId);
+    store.applyOnboardingAnswers({ is_new: "Yes, I'm new here" } as never, "s");
+    assert.equal(store.currentUser().memberKind, "newcomer", "new-here answer keeps newcomer");
+  });
+});
+
+describe("PM 2026-12-24: Next is disabled until the shown question is answered", () => {
+  test("canPassEmpty is gone - the gate is canContinue alone, and commit never receives null", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    assert.match(PAGE, /const canPassEmpty = false;/);
+    assert.match(PAGE, /disabled=\{!canContinue \|\| thinking\}/);
+    assert.match(PAGE, /commit\(current\.trim\(\)\);/);
+    assert.doesNotMatch(PAGE, /commit\(current\.trim\(\) === ""/);
+    /* canContinue itself requires a non-empty current answer */
+    assert.match(PAGE, /const canContinue =\s*\n?\s*current\.trim\(\) !== ""/);
+  });
+});
+
+describe("PM 2026-12-24: Back/Next walk the shown-question history", () => {
+  test("a history stack exists; advance pushes through goTo", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    assert.match(PAGE, /const \[hist, setHist\] = useState<number\[\]>\(\[boot\.i\]\)/);
+    assert.match(PAGE, /const \[pos, setPos\] = useState\(0\)/);
+    assert.match(PAGE, /const goTo = \(n: number\) => \{/);
+    assert.match(PAGE, /if \(next < 0\) \{ toReview\(\); return; \}\s*\n\s*goTo\(next\);/);
+  });
+
+  test("Back pops to the previous shown question; Next-after-Back returns forward", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    const back = PAGE.slice(PAGE.indexOf("function goBack"));
+    assert.match(back, /if \(pos > 0\) \{\s*\n\s*setPos\(pos - 1\);\s*\n\s*setI\(hist\[pos - 1\]\);/);
+    const btn = PAGE.slice(PAGE.indexOf('disabled={!canContinue || thinking}'));
+    assert.match(btn, /if \(pos < hist\.length - 1\) \{\s*\n\s*setPos\(pos \+ 1\);\s*\n\s*setI\(hist\[pos \+ 1\]\);\s*\n\s*return;\s*\n\s*\}/);
+  });
+
+  test("hydrate resets the history to the restored position", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+    assert.match(PAGE, /setHist\(\[restored\]\);\s*\n\s*setPos\(0\);/);
+  });
+});
