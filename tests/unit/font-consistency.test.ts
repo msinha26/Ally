@@ -79,11 +79,11 @@ describe("no screen keeps a family of its own", () => {
 describe("the onboarding helper footnote (PM 2026-12-24)", () => {
   test("reads in the heading face, non-bold, 12px muted", () => {
     const PAGE = read("app/onboarding/page.tsx");
-    const m = PAGE.match(/<p className="muted" style=\{\{([^}]*)\}\}>\s*\n?\s*Ally asks up front/);
+    const m = PAGE.match(/<p className="muted" style=\{\{([^}]*)\}\}>[\s\S]*?Ally asks up front/);
     assert.ok(m, "the helper footnote is the muted 12px paragraph under the question");
     assert.match(m![1], /fontFamily: "var\(--font-head\)"/, "Tinos serif via the variable");
     assert.match(m![1], /fontWeight: 400/, "non-bold");
     assert.match(m![1], /fontSize: 12/);
-    assert.match(PAGE, /<p className="muted" style=\{\{[^}]*\}\}>\s*\n?\s*Ally asks up front/, "still .muted = --ink-muted gray");
+    assert.match(PAGE, /<p className="muted" style=\{\{[^}]*\}\}>[\s\S]*?Ally asks up front/, "still .muted = --ink-muted gray");
   });
 });

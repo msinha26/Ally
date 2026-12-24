@@ -415,12 +415,34 @@ export default function OnboardingPage() {
     if (!city) return;
     let alive = true;
     setRuntimeAreas(null);
-    fetch(`/api/areas?city=${encodeURIComponent(city)}`)
-      .then((r) => (r.ok ? r.json() : { areas: [] }))
-      .then((d: { areas: Array<{ name: string }> }) => {
-        if (alive) setRuntimeAreas(d.areas.map((a) => a.name));
-      })
-      .catch(() => { if (alive) setRuntimeAreas([]); });
+    /* PM report 2026-12-24: the area dropdown never appeared in
+       PRODUCTION for a live (non-registry) city - the /api/areas lambda
+       could be killed mid-fetch (Netlify's 10s limit) and the client
+       took the failure as a final empty list. The route now answers
+       within a deadline and its in-flight fetch warms the cache on a
+       warm lambda, so a failed OR empty answer is retried a few times
+       before the honest empty state is shown. A redirect-to-login HTML
+       page (r.ok true, json throws) lands in the same retry path. */
+    let tries = 0;
+    const load = () => {
+      fetch(`/api/areas?city=${encodeURIComponent(city)}`)
+        .then((r) => {
+          if (!r.ok) throw new Error(`http ${r.status}`);
+          return r.json();
+        })
+        .then((d: { areas?: Array<{ name: string }> }) => {
+          const names = (d.areas ?? []).map((a) => a.name);
+          if (alive && names.length > 0) setRuntimeAreas(names);
+          else if (alive && tries < 3) { tries += 1; setTimeout(load, 2000); }
+          else if (alive) setRuntimeAreas(names);
+        })
+        .catch(() => {
+          if (!alive) return;
+          if (tries < 3) { tries += 1; setTimeout(load, 2000); }
+          else setRuntimeAreas([]);
+        });
+    };
+    load();
     return () => { alive = false; };
   }, [answers.city]);
 
@@ -2510,7 +2532,10 @@ export default function OnboardingPage() {
           {/* PM 2026-12-24: the helper footnote reads in the heading face,
               non-bold, at the same 12px muted gray as before. */}
           <p className="muted" style={{ fontFamily: "var(--font-head)", fontWeight: 400, fontSize: 12, margin: 0 }}>
-            Ally asks up front because more answers mean better suggestions. Six questions are
+            {/* PM 2026-12-24: the count was hardcoded ("Six") and drifted
+                from the real flow as questions were added. It is now the
+                number of mandatory questions in THIS person's flow. */}
+            Ally asks up front because more answers mean better suggestions. {applicable.filter((x) => x.mandatory).length} questions are
             mandatory; answer the rest in your own words, and you can change any answer later in How Ally sees you.
           </p>
         </div>

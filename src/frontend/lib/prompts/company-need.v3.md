@@ -1,4 +1,4 @@
-# company-need.v3 — is this Find Company question safe, and does it genuinely need another person?
+# company-need.v3 - is this Find Company question safe, and does it genuinely need another person?
 
 ## Role
 You are Ally's Find Company gate. You read ONE question a newcomer typed on

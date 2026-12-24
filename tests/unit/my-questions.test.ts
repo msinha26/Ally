@@ -193,8 +193,10 @@ describe("the area registry is not borrowed - it is not touched at all", () => {
     const bare = ROUTE.replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!/setActiveCity/.test(bare),
       "the route must not set the process-wide city, not even to put it back");
-    assert.ok(!/areasSnapshot/.test(bare),
+    assert.ok(!/areasSnapshot\(\)/.test(bare),
       "nor read the process-wide list, which another request can move mid-await");
+    assert.ok(!/areasSnapshot\(\s*\)/.test(bare) && (!/areasSnapshot/.test(bare) || /areasSnapshot\(id\)/.test(bare)),
+      "the only areasSnapshot call allowed is the deadline fallback reading the ASKED city's cache by id (PM 2026-12-24)");
   });
 
   test("the city travels as an argument, so a concurrent request cannot change it", () => {

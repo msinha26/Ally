@@ -48,7 +48,42 @@ export async function GET(request: Request) {
      it became a cause of the same class of defect it was meant to stop
      (PM 2026-12-14, Uri served Bengaluru's areas). Nothing is borrowed
      because nothing is shared: the city is passed down as an argument. */
-  return serve(city);
+
+  /* PM report 2026-12-24: the area dropdown never appeared in PRODUCTION
+     for a non-registry city (Bordumsa) while working in dev. The live
+     chain (geocode + Overpass mirrors, each allowed 10s, then Google)
+     can outlast Netlify's 10s function limit, so the lambda was killed
+     mid-fetch and the client got no answer at all. The route now answers
+     within a deadline, whatever is already known: on timeout or error it
+     serves the cached/baseline list for the city (the in-flight fetch
+     keeps running on a warm lambda and warms the cache for the client's
+     retry), and it never returns a 500. */
+  try {
+    return await Promise.race([
+      serve(city),
+      new Promise<Response>((_, reject) =>
+        setTimeout(() => reject(new Error("areas deadline")), 7_000)),
+    ]);
+  } catch (e) {
+    console.error("[api/areas] answering with what is known:", e instanceof Error ? e.message : e);
+    const known = cities.cityByName(city);
+    const id = known?.id
+      ?? (() => {
+        const live = stateCities.liveCoordsFor(city) ?? stateCities.baselineCoordsFor(city);
+        if (!live || live.lat == null || live.lng == null) return null;
+        return cities.registerLiveCity({ name: live.name, state: live.state, lat: live.lat, lng: live.lng }).id;
+      })();
+    const snap = id ? areas.areasSnapshot(id) : [];
+    const base = id
+      ? areas.committedBaseline(id).filter((b) => !snap.some((s) => s.name === b.name))
+      : [];
+    return Response.json({
+      areas: [...snap, ...base].map((a) => ({
+        id: "id" in a ? String(a.id) : `area-g-${a.name}`,
+        name: a.name,
+      })),
+    });
+  }
 }
 
 async function serve(city: string) {

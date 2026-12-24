@@ -761,3 +761,20 @@ test("every AI prompt carries the shared guardrails incl. the polite refusal (PM
     assert.ok(body.includes("{{_guardrails.md}}"), `${f} composes the shared guardrails`);
   }
 });
+
+describe("PM 2026-12-24: no em dash in anything Ally writes", () => {
+  test("the shared voice block (composed into every prompt) forbids — and –, asks for -", () => {
+    const voice = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts", "_voice.md"), "utf8");
+    assert.match(voice, /Never use the em dash \(—\) or en dash \(–\)/);
+    assert.match(voice, /plain hyphen "-"/);
+  });
+
+  test("no prompt file carries an em dash outside the rule that forbids it", () => {
+    const dir = join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "prompts");
+    for (const f of readdirSync(dir)) {
+      if (!f.endsWith(".md") || f === "_voice.md") continue;
+      const body = readFileSync(join(dir, f), "utf8");
+      assert.ok(!/—|–/.test(body), `${f} still contains an em/en dash`);
+    }
+  });
+});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { test } from "node:test";
+import { test, describe } from "node:test";
 import * as areas from "../../src/frontend/lib/areas.ts";
 import * as cities from "../../src/frontend/lib/cities.ts";
 
@@ -54,7 +54,8 @@ test("the area route never mutates the process-wide city", () => {
   );
   const bare = route.replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/setActiveCity/.test(bare), "the route must pass the city as an argument, not set a global");
-  assert.ok(!/areasSnapshot/.test(bare), "the route must use the list returned for the city it asked about");
+  assert.ok(!/areasSnapshot\(\)/.test(bare), "the route must not read the process-wide active city's list");
+  assert.ok(/areasSnapshot\(id\)/.test(bare), "the deadline fallback reads the ASKED city's cache by id (PM 2026-12-24), never the ambient one");
   assert.ok(/getAreas\(cityId\)/.test(bare), "the city is named explicitly");
 });
 
@@ -65,4 +66,30 @@ test("no hand-written Bengaluru area seed reaches any city's list", () => {
   assert.ok(!/activeCityId = CITY_ID/.test(bare), "there is no default city");
   /* The committed baseline is real OpenStreetMap data per city and stays. */
   assert.ok(/committedBaseline/.test(bare), "the real per-city baseline is not what was removed");
+});
+
+describe("PM 2026-12-24: the area dropdown appears in production too", () => {
+  const ROUTE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "api", "areas", "route.ts"), "utf8");
+  const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "onboarding", "page.tsx"), "utf8");
+
+  test("the route answers within a 7s deadline and never 500s - on timeout/error it serves the known list", () => {
+    assert.match(ROUTE, /Promise\.race\(\[\s*\n\s*serve\(city\),/);
+    assert.match(ROUTE, /setTimeout\(\(\) => reject\(new Error\("areas deadline"\)\), 7_000\)/);
+    assert.match(ROUTE, /catch \(e\) \{[\s\S]*?areas\.areasSnapshot\(id\)[\s\S]*?areas\.committedBaseline\(id\)/,
+      "the deadline/error path serves whatever cache + committed baseline hold for the asked city");
+  });
+
+  test("the client retries a failed or empty areas answer before showing the empty state", () => {
+    const effect = PAGE.slice(PAGE.indexOf("const [runtimeAreas, setRuntimeAreas]"), PAGE.indexOf("/* PM 2026-12-08"));
+    assert.match(effect, /let tries = 0;/);
+    assert.match(effect, /if \(tries < 3\) \{ tries \+= 1; setTimeout\(load, 2000\); \}/,
+      "up to 3 retries, 2s apart, on failure OR empty");
+    assert.match(effect, /if \(!r\.ok\) throw new Error\(`http \$\{r\.status\}`\);\s*\n\s*return r\.json\(\);/,
+      "a redirect-to-login HTML page (ok but not JSON) is a failure and is retried too");
+  });
+
+  test("the mandatory-questions footnote counts the flow, not a hardcoded 'Six'", () => {
+    assert.ok(!/Six questions are\s*\n?\s*mandatory/.test(PAGE), "the hardcoded count is gone");
+    assert.match(PAGE, /\{applicable\.filter\(\(x\) => x\.mandatory\)\.length\} questions are\s*\n?\s*mandatory/);
+  });
 });
