@@ -90,3 +90,18 @@ test("the KYC screen's back link returns to Settings (PM 2026-12-24: KYC is reac
   assert.match(f, /<Link href="\/settings" className="back">← Settings<\/Link>/);
   assert.ok(!/href="\/home" className="back"/.test(f), "no back-to-Home on the KYC screen");
 });
+
+test("the map view is removed from the UI, backend intact (PM 2026-12-24)", () => {
+  const ask = read("app/(app)/ask/page.tsx");
+  const board = read("app/(app)/requests/[requestId]/people/PeopleBoard.tsx");
+  const finder = read("app/(app)/requests/[requestId]/people/RadiusFinder.tsx");
+  const stripped = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
+  assert.ok(!/<YourPinMap/.test(stripped(ask)), "no YourPinMap on the ask screen");
+  assert.ok(!/<AreaMap/.test(stripped(board)), "no AreaMap on the people board");
+  assert.ok(!/<AreaMap/.test(stripped(finder)), "no AreaMap on the radius finder");
+  /* backend intact */
+  assert.ok(read("components/GoogleAreaMap.tsx").length > 100, "GoogleAreaMap component kept");
+  assert.ok(read("app/(app)/requests/[requestId]/people/AreaMap.tsx").length > 100, "AreaMap component kept");
+  assert.ok(read("app/(app)/requests/[requestId]/people/YourPinMap.tsx").length > 100, "YourPinMap component kept");
+  assert.ok(read("lib/map.ts").includes("export function mapPinFor"), "lib/map.ts backend kept");
+});

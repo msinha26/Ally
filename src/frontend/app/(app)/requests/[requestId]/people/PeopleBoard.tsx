@@ -4,8 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { PersonSheet, SafetyMenu, type PublicPersonView } from "@/components/Trust";
 import { blockAction, openThreadAction } from "@/lib/actions";
-import { mapPinFor, nearestPinIndex } from "@/lib/map";
-import { AreaMap } from "./AreaMap";
+import { nearestPinIndex } from "@/lib/map";
 
 interface Entry {
   person: PublicPersonView;
@@ -67,94 +66,10 @@ export function PeopleBoard({
   return (
     <div className="cols">
       <div className="col">
-        {/* Google when a browser key is set, the schematic otherwise. Both
-            are given the same MapPin objects, so what is disclosed cannot
-            change with the surface (PRD 8.3). */}
-        <AreaMap
-          pins={people.map((e) =>
-            mapPinFor({
-              id: e.person.id,
-              area: { id: "", cityId: "", name: e.areaName, centroid: e.areaCentroid, plot: e.plot },
-              replied: e.replied,
-              chatting: !!e.chat,
-              label: e.person.displayName,
-            }),
-          )}
-          centre={centre}
-          selectedId={current.person.id}
-          onSelect={(id) => {
-            const i = people.findIndex((e) => e.person.id === id);
-            if (i >= 0) { setSel(i); setSheetOpen(true); }
-          }}
-          schematic={
-            <div className="map">
-              {/* A schematic stand-in for the Maps JavaScript API. The real
-                  map gets the same payload: an area centroid and nothing else. */}
-              <div className="map-road-h" style={{ top: "28%", height: 10 }} />
-              <div className="map-road-h" style={{ top: "62%", height: 6 }} />
-              <div className="map-road-v" style={{ left: "45%", width: 10 }} />
-              <span style={{ position: "absolute", left: "48%", top: "22%", fontSize: 12, color: "var(--ink-muted)" }}>
-                {centreName}
-              </span>
-
-              {people.map((e, i) => (
-                <button
-                  key={e.person.id}
-                  type="button"
-                  className="pin"
-                  style={{ left: `${e.plot.x}%`, top: `${e.plot.y}%` }}
-                  aria-label={`Open ${e.person.displayName}, ${e.areaName}${e.chat ? ", chat started" : ""}`}
-                  title={`${e.person.displayName} - ${e.areaName}`}
-                  aria-pressed={i === sel}
-                  onClick={() => { setSel(i); setSheetOpen(true); }}
-                >
-                  {/* Three states, one look each, matching the Google map:
-                      chatting (deep, white core) > replied (deep, plain) >
-                      just notified (mid). Size still follows the selection. */}
-                  <span
-                    style={{
-                      width: i === sel ? 26 : 16,
-                      height: i === sel ? 26 : 16,
-                      background: e.replied || e.chat ? "var(--accent-deep)" : "var(--accent-mid)",
-                      border: e.chat ? "3px solid var(--surface)" : undefined,
-                      boxSizing: "border-box",
-                    }}
-                  />
-                </button>
-              ))}
-
-              {/* The legend, because three pin states are only obvious when
-                  named. One line, under the map, before anything else. */}
-              <span
-                style={{
-                  position: "absolute", left: 12, bottom: 12, display: "flex", gap: 12,
-                  alignItems: "center", fontSize: 11, color: "var(--ink-muted)",
-                  background: "var(--surface)", borderRadius: 999, padding: "4px 12px",
-                  border: "1px solid var(--border)",
-                }}
-              >
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--accent-mid)" }} />
-                  notified
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--accent-deep)" }} />
-                  replied
-                </span>
-                <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <span style={{ width: 10, height: 10, borderRadius: 999, background: "var(--accent-deep)", border: "2px solid var(--surface)", boxSizing: "border-box" }} />
-                  chat started
-                </span>
-              </span>
-            </div>
-          }
-        />
-
-        <p style={{ margin: 0, fontSize: 11 }} className="muted">
-          Tap any pin to see and contact other people in the area. Pins show neighbourhoods only,
-          never exact locations, and people in the same area share a pin.
-        </p>
-
+        {/* PM 2026-12-24: the map view is removed from the UI - the people
+            list below carries the same information as chips; the map backend
+            (lib/map.ts, AreaMap/GoogleAreaMap components, geocoding) stays
+            intact. */}
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           {people.map((e, i) => (
             <button
