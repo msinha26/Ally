@@ -75,6 +75,30 @@
   --r-control: 12px;
   --r-pill: 999px;
 
+  /* type scale. Six steps, so four near-identical sizes (12/13/14/15 were
+     all in use) cannot keep drifting a card out of alignment with its
+     neighbour. A screen that wants to look different changes colour or
+     weight, never a half-step of size. Display sizes above 40px (the
+     landing hero, the loader mark) are deliberately NOT on this scale:
+     they are art, not text. */
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+
+  /* spacing scale, on a 4px grid. Gaps had reached twelve values including
+     3, 5, 7 and 9px, which is why rows of cards never quite shared a
+     rhythm. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
   /* elevation */
   --shadow: 0 1px 2px rgba(18, 26, 43, 0.04), 0 10px 28px rgba(18, 26, 43, 0.05);
   --shadow-pop: 0 10px 28px rgba(18, 26, 43, 0.12);
@@ -198,7 +222,7 @@ a:hover { color: #3a3a40; }
 .cols-even { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; align-items: start; }
 .split     { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 56px; align-items: center; max-width: 1040px; margin: 0 auto; }
 
-.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.col { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 
 /* ---------------------------------------------------------------- cards --- */
 
@@ -220,7 +244,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   a.card, button.card { transition: none; }
 }
 
-.row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); }
 
 /* ------------------------------------------------------- page header ----- */
 
@@ -235,11 +259,11 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   gap: 12px 20px;
   padding-bottom: 4px;
 }
-.page-head > div { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.page-head > div { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .page-head .meta { margin: 0; }
 
 /* A labelled group of cards. The label sits tight to what it labels. */
-.section { display: flex; flex-direction: column; gap: 12px; }
+.section { display: flex; flex-direction: column; gap: var(--space-3); }
 .section > .label { margin: 0; text-transform: uppercase; letter-spacing: 0.06em; font-size: 11px; }
 
 /* ------------------------------------------------------------ type ------- */
@@ -262,7 +286,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   letter-spacing: -0.02em;
 }
 
-.label { margin: 6px 0 0; font-size: 12px; font-weight: 500; color: var(--ink-muted); }
+.label { margin: 6px 0 0; font-size: var(--text-xs); font-weight: 500; color: var(--ink-muted); }
 .muted { color: var(--ink-muted); }
 .meta  { font-size: 13px; color: var(--ink-muted); }
 
@@ -308,7 +332,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   background: var(--surface);
   border: 1px solid var(--danger);
   color: var(--danger);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 .danger:hover { background: var(--danger-bg); color: var(--danger-ink); }
 
@@ -350,7 +374,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: var(--r-pill);
   background: var(--surface);
@@ -364,7 +388,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .chip-on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-deep); }
 
 .back {
-  font-size: 14px;
+  font-size: var(--text-sm);
   text-decoration: none;
   min-height: 44px;
   display: inline-flex;
@@ -451,7 +475,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   font-family: inherit;
   position: sticky;
   top: 0;
@@ -461,7 +485,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .side-link {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 44px;
   padding: 0 12px;
   border-radius: var(--r-control);
@@ -608,14 +632,14 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    loading layout. Only AreaSelect's FetchingNote uses this class. */
 .working-card {
   display: flex; flex-direction: column; align-items: center;
-  gap: 8px; text-align: center;
+  gap: var(--space-2); text-align: center;
   background: var(--surface); color: var(--ink);
   border: 1px solid var(--border); border-radius: 18px;
   padding: 22px 30px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
-.working-card .ally-loader-h { font-size: 20px; }
-.working-card .ally-loader-p { margin: 0; font-size: 14px; color: var(--muted); }
+.working-card .ally-loader-h { font-size: var(--text-lg); }
+.working-card .ally-loader-p { margin: 0; font-size: var(--text-sm); color: var(--muted); }
 .working-dots i { font-style: normal; animation: ally-dot 1.2s ease-in-out infinite; }
 .working-dots i:nth-child(2) { animation-delay: 0.2s; }
 .working-dots i:nth-child(3) { animation-delay: 0.4s; }
@@ -854,7 +878,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   background: #ffffff;
   color: var(--lp-ink);
   font-family: var(--lp-sans);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 
@@ -868,7 +892,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 /* --- header --- */
 .lp-header { height: 64px; display: flex; align-items: center; }
 .lp-header-inner { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-.lp-login { font-size: 14px; color: #222; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+.lp-login { font-size: var(--text-sm); color: #222; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
 .lp-underline { position: relative; display: inline-block; }
 .lp-underline::after {
   content: ""; position: absolute; left: 0; bottom: -2px; width: 100%; height: 1px;
@@ -904,7 +928,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   margin-top: 36px; width: 100%; border-radius: 22px; overflow: hidden;
   background: var(--lantern-soft);
 }
-.lp-caption { margin: 10px 0 0; font-size: 16px; line-height: 23px; color: var(--lp-ink-3); }
+.lp-caption { margin: 10px 0 0; font-size: var(--text-md); line-height: 23px; color: var(--lp-ink-3); }
 
 .lp-safety {
   margin-top: 15px; background: #fff; border: 1px solid var(--lp-hair);
@@ -918,12 +942,12 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   background: var(--lp-signup); border: 1px solid var(--lp-signup-border);
   border-radius: 28px; padding: 38px 37px 34px; width: 100%;
 }
-.lp-signup-title { margin: 0; font-size: 20px; line-height: 26px; font-weight: 500; letter-spacing: -0.6px; }
-.lp-signup-sub { margin: 10px 0 0; font-size: 14px; line-height: 20px; color: var(--lp-ink-3); }
-.lp-divider { margin: 17px 0; display: flex; align-items: center; gap: 12px; font-size: 13px; color: #aaa; }
+.lp-signup-title { margin: 0; font-size: var(--text-lg); line-height: 26px; font-weight: 500; letter-spacing: -0.6px; }
+.lp-signup-sub { margin: 10px 0 0; font-size: var(--text-sm); line-height: 20px; color: var(--lp-ink-3); }
+.lp-divider { margin: 17px 0; display: flex; align-items: center; gap: var(--space-3); font-size: 13px; color: #aaa; }
 .lp-divider::before, .lp-divider::after { content: ""; flex: 1; height: 1px; background: var(--lp-hair); }
 
-.lp-field { display: flex; flex-direction: column; font-size: 14px; color: #555; }
+.lp-field { display: flex; flex-direction: column; font-size: var(--text-sm); color: #555; }
 .lp-field + .lp-field { margin-top: 13px; }
 .lp-field > span { margin-bottom: 10px; }
 .lp-input {
@@ -948,7 +972,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .lp-btn {
   margin-top: 22px; width: 100%; min-height: 48px; background: #050505; color: #fff;
   border: none; border-radius: 13px; padding: 0 20px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
   font-family: inherit; font-size: 15px; letter-spacing: -0.15px; cursor: pointer;
   transition: background-color 160ms ease, transform 100ms ease;
 }
@@ -957,9 +981,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .lp-arrow { width: 18px; height: 18px; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1); }
 .lp-btn:hover .lp-arrow { transform: translateX(4px); }
 
-.lp-confirm { margin: 14px 0 0; text-align: center; font-size: 14px; color: var(--lp-ink-3); }
+.lp-confirm { margin: 14px 0 0; text-align: center; font-size: var(--text-sm); color: var(--lp-ink-3); }
 .lp-account { margin-top: 7px; text-align: center; }
-.lp-account a { font-size: 14px; color: var(--lp-ink); border-bottom: 1px solid rgba(23, 23, 23, 0.35); }
+.lp-account a { font-size: var(--text-sm); color: var(--lp-ink); border-bottom: 1px solid rgba(23, 23, 23, 0.35); }
 
 /* --- editorial sections --- */
 .lp-section { padding-top: 120px; }
@@ -971,8 +995,8 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .lp-section-lead { margin: 20px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); }
 
-.lp-mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
-.lp-col { display: flex; flex-direction: column; gap: 16px; }
+.lp-mosaic { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+.lp-col { display: flex; flex-direction: column; gap: var(--space-4); }
 .lp-col-72 { margin-top: 72px; }
 .lp-col-100 { margin-top: 100px; }
 
@@ -992,9 +1016,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .lp-card-title {
   margin: 16px 0 0; font-family: var(--lp-serif); font-weight: 400;
-  font-size: 28px; line-height: 32px; letter-spacing: -0.8px;
+  font-size: var(--text-xl); line-height: 32px; letter-spacing: -0.8px;
 }
-.lp-card-copy { margin: 12px 0 0; font-size: 16px; line-height: 23px; letter-spacing: -0.15px; color: var(--lp-ink-2); }
+.lp-card-copy { margin: 12px 0 0; font-size: var(--text-md); line-height: 23px; letter-spacing: -0.15px; color: var(--lp-ink-2); }
 .lp-card-media {
   margin-top: 24px; width: 100%; aspect-ratio: 1 / 1; border-radius: 16px;
   overflow: hidden; background: #f1f3f5; position: relative;
@@ -1002,8 +1026,8 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .lp-belief { min-height: 220px; }
 .lp-belief-copy { margin: 16px 0 0; font-size: 18px; line-height: 27px; color: var(--lp-ink-2); }
-.lp-pill-new { background: #eef0f1; border-radius: 20px; padding: 3px 10px; font-size: 12px; line-height: 16px; }
-.lp-belief-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lp-pill-new { background: #eef0f1; border-radius: 20px; padding: 3px 10px; font-size: var(--text-xs); line-height: 16px; }
+.lp-belief-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 
 .lp-appline { text-align: center; padding: 70px 0 90px; font-size: 18px; line-height: 27px; color: var(--lp-ink-3); }
 .lp-closing-section { padding: 85px 0 120px; }
@@ -1037,7 +1061,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .lp-phone-status { display: flex; justify-content: space-between; align-items: center; font-size: 9px; color: rgba(255,255,255,.72); padding: 0 4px; }
 .lp-phone-notch { width: 34%; height: 7px; background: #080c14; border-radius: 99px; }
-.lp-phone-greet { margin: 10px 0 6px; font-family: var(--lp-serif); font-size: 16px; line-height: 1.15; }
+.lp-phone-greet { margin: 10px 0 6px; font-family: var(--lp-serif); font-size: var(--text-md); line-height: 1.15; }
 .lp-phone-sub { font-size: 9px; color: rgba(255,255,255,.65); margin: 0 0 10px; }
 .lp-phone-list { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.1); border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 7px; flex: 1; }
 .lp-phone-row { background: rgba(255,255,255,.06); border-radius: 8px; padding: 6px 7px; display: flex; justify-content: space-between; align-items: center; }
@@ -1075,7 +1099,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   align-items: center; justify-content: center; font-weight: 700; font-size: 18px;
   background: #fff; border: 1px solid var(--lp-hair-strong); color: var(--lp-ink-2);
 }
-.lp-stage-belong { background: #f7f2ea; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 26px; }
+.lp-stage-belong { background: #f7f2ea; flex-direction: column; align-items: stretch; justify-content: center; gap: var(--space-2); padding: 26px; }
 
 @media (max-width: 900px) {
   .lp-container { padding: 0 20px; }
@@ -1083,7 +1107,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   .lp-hero-grid { grid-template-columns: 1fr; gap: 36px; }
   .lp-h1 { font-size: 44px; line-height: 50px; letter-spacing: -1.8px; }
   .lp-section { padding-top: 70px; }
-  .lp-split, .lp-split-belief { grid-template-columns: 1fr; gap: 32px; }
+  .lp-split, .lp-split-belief { grid-template-columns: 1fr; gap: var(--space-8); }
   .lp-h2 { font-size: 38px; line-height: 43px; letter-spacing: -1.5px; }
   .lp-col-72, .lp-col-100 { margin-top: 0; }
   .lp-closing-section { padding: 70px 0; }
@@ -1159,7 +1183,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   font-weight: 400;
   letter-spacing: -0.5px;
 }
-.hm .h1 { font-size: 40px; line-height: 1.08; letter-spacing: -1.5px; }
+.hm .h1 { font-size: var(--text-2xl); line-height: 1.08; letter-spacing: -1.5px; }
 
 /* The greeting on the left, the WHERE controls on the right (PM
    2026-12-21: "the curation drop down and where am I now, that will be
@@ -1167,7 +1191,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    "Curated for you" heading, halfway down the column. */
 .hm-topbar {
   display: flex; align-items: flex-end; justify-content: space-between;
-  gap: 24px; flex-wrap: wrap;
+  gap: var(--space-6); flex-wrap: wrap;
   padding-bottom: 20px; margin-bottom: 8px;
   border-bottom: 1px solid var(--border);
 }
@@ -1204,11 +1228,11 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .hm-ask-btn {
   display: inline-flex; align-items: center; justify-content: center;
   padding: 10px 18px; border: none; border-radius: 12px;
-  background: #000; color: #fff; font: inherit; font-size: 14px;
+  background: #000; color: #fff; font: inherit; font-size: var(--text-sm);
   text-decoration: none; cursor: pointer; transition: opacity 150ms ease;
 }
 .hm-ask-btn:hover { opacity: 0.88; }
-.hm-sites { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 12px; }
+.hm-sites { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: var(--text-xs); }
 .hm-sites a { color: var(--ink-muted); text-decoration: underline; text-underline-offset: 3px; }
 .hm-sites a:hover { color: var(--ink); }
 
@@ -1240,7 +1264,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    it with a Dismiss. Presentation only - the form still posts
    chatbotAskAction and the close still posts chatbotToggleAction. */
 .hm-cap {
-  display: flex; align-items: center; gap: 12px;
+  display: flex; align-items: center; gap: var(--space-3);
   min-height: 58px; padding: 0 10px 0 16px;
   background: #fff; border: 1px solid var(--border); border-radius: 40px;
   box-shadow: 0 3px 8px rgba(164, 157, 129, .10), 0 8px 24px rgba(164, 157, 129, .08);
@@ -1252,10 +1276,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   width: 28px; height: 28px; border-radius: 50%; background: #111;
   display: grid; place-items: center; color: #fff;
 }
-.hm-cap-name { font-family: var(--font-head); font-size: 14px; }
+.hm-cap-name { font-family: var(--font-head); font-size: var(--text-sm); }
 .hm-cap-input {
   flex: 1; min-width: 0; border: none; background: transparent;
-  font: inherit; font-size: 14px; color: var(--ink); outline: none;
+  font: inherit; font-size: var(--text-sm); color: var(--ink); outline: none;
   resize: none; padding: 18px 0; line-height: 1.45; max-height: 96px;
 }
 .hm-cap-input::placeholder { color: #999; }
@@ -1274,7 +1298,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .hm-reply-head {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; margin-bottom: 8px; font-size: 13px; color: var(--ink-muted);
+  gap: var(--space-3); margin-bottom: 8px; font-size: 13px; color: var(--ink-muted);
 }
 .hm-reply-dismiss {
   background: none; border: none; padding: 0; font: inherit; font-size: 13px;
@@ -1291,7 +1315,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .hm-violet {
   color: #7451ff; font-weight: 700; font-size: 13px;
-  display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+  display: inline-flex; align-items: center; gap: var(--space-1); text-decoration: none;
 }
 .hm-violet:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -1322,11 +1346,11 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 /* --- the header: centred, with the count, the filter and the bar --- */
 .pl-head { text-align: center; margin-bottom: 40px; }
 .pl-title { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.55px; margin: 0; }
-.pl-meta { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.pl-meta { margin-top: 14px; display: flex; align-items: center; justify-content: center; gap: var(--space-3); flex-wrap: wrap; }
 .pl-count { font-size: 11px; line-height: 14px; color: var(--pl-muted); }
 
 .pl-pills {
-  display: inline-flex; align-items: center; gap: 4px;
+  display: inline-flex; align-items: center; gap: var(--space-1);
   background: var(--pl-rail); padding: 2px; border-radius: 999px; border: 1px solid var(--pl-line);
 }
 .pl-pill {
@@ -1367,7 +1391,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 /* --- sections --- */
 .pl-sections { display: flex; flex-direction: column; gap: 42px; }
-.pl-section-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
+.pl-section-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); margin-bottom: 14px; }
 .pl-section-label {
   font-size: 11px; line-height: 14px; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.55px; color: var(--pl-section); margin: 0;
@@ -1385,8 +1409,8 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   color: var(--accent-ink); cursor: pointer;
 }
 .pl-add:hover { background: #26262c; color: var(--accent-ink); }
-.pl-stack { display: flex; flex-direction: column; gap: 12px; }
-.pl-helper { font-size: 12px; color: var(--pl-muted); margin: 0; }
+.pl-stack { display: flex; flex-direction: column; gap: var(--space-3); }
+.pl-helper { font-size: var(--text-xs); color: var(--pl-muted); margin: 0; }
 
 /* --- a card. THE SAME SURFACE AS THE GETTING-AROUND CARD (PM 2026-12-21:
        "Include colors the way it is in getting around card, in the to do
@@ -1398,16 +1422,16 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   transition: box-shadow 180ms ease, border-color 180ms ease;
 }
 .pl-card:hover { box-shadow: 0 4px 12px rgba(235, 228, 220, .55); }
-.pl-task { padding: 15px 16px 14px 32px; position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pl-task { padding: 15px 16px 14px 32px; position: relative; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
 .pl-guide { padding: 16px 18px; }
 .pl-guide-title { font-size: 13.5px; font-weight: 600; margin: 0 0 8px; }
-.pl-guide-copy { font-size: 12px; line-height: 18px; color: var(--pl-ink-2); }
+.pl-guide-copy { font-size: var(--text-xs); line-height: 18px; color: var(--pl-ink-2); }
 
 .pl-grip { position: absolute; left: 10px; top: 17px; width: 12px; color: var(--pl-ink-2); opacity: .65; cursor: grab; }
 .pl-task:hover .pl-grip { color: var(--pl-ink); opacity: 1; }
 .pl-task-title { font-size: 13.5px; line-height: 19px; font-weight: 500; }
 .pl-task.is-done .pl-task-title { text-decoration: line-through; color: var(--pl-muted); }
-.pl-task-note { margin-top: 6px; font-size: 12px; line-height: 18px; color: #81837d; }
+.pl-task-note { margin-top: 6px; font-size: var(--text-xs); line-height: 18px; color: #81837d; }
 .pl-task-date { margin-top: 7px; font-size: 10.5px; line-height: 14px; color: var(--pl-muted); }
 
 .pl-controls { display: flex; align-items: flex-start; gap: 10px; flex-shrink: 0; }
@@ -1433,7 +1457,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .pl-dismiss:hover { color: var(--pl-ink); background: rgba(0,0,0,.04); }
 
 /* --- the inline editor --- */
-.pl-edit-wrap { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid #262824; border-radius: 10px; padding: 6px 10px; }
+.pl-edit-wrap { display: flex; align-items: center; gap: var(--space-2); background: #fff; border: 2px solid #262824; border-radius: 10px; padding: 6px 10px; }
 .pl-edit { border: none; background: transparent; font: inherit; font-size: 13.5px; color: #252723; outline: none; width: 100%; }
 .pl-date {
   background: var(--pl-date); border: 1px solid var(--pl-muted); border-radius: 6px;
@@ -1486,7 +1510,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .fc-back {
   display: inline-flex; align-items: center; gap: 6px;
-  font-size: 12px; line-height: 16px; font-weight: 500;
+  font-size: var(--text-xs); line-height: 16px; font-weight: 500;
   color: var(--fc-ink); text-decoration: none; margin-bottom: 20px;
 }
 .fc-title { font-size: 38px; line-height: 44px; font-weight: 500; letter-spacing: -0.9px; margin: 0; }
@@ -1506,7 +1530,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .fc-group { margin-bottom: 20px; display: flex; flex-direction: column; }
 .fc-group:last-of-type { margin-bottom: 0; }
 .fc-label {
-  display: block; font-size: 12px; line-height: 16px; font-weight: 500;
+  display: block; font-size: var(--text-xs); line-height: 16px; font-weight: 500;
   color: var(--fc-body); margin-bottom: 12px;
 }
 .fc-label-opt { font-weight: 400; color: var(--fc-2); }
@@ -1523,10 +1547,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 /* The mic reads as a full-width bar under the box, as the reference has
    it - the transcript still lands in the box above and is editable. */
 .fc-mic .btn2 {
-  margin-top: 12px; width: 100%; min-height: 40px;
-  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 12px; width: 100%; min-height: 44px;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-2);
   background: #fff; border: 1px solid var(--fc-field); border-radius: 8px;
-  font-size: 12px; line-height: 16px; font-weight: 500; color: var(--fc-ink);
+  font-size: var(--text-xs); line-height: 16px; font-weight: 500; color: var(--fc-ink);
 }
 
 .fc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -1534,7 +1558,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: inline-flex; align-items: center; justify-content: center;
   min-height: 30px; padding: 0 12px;
   background: #fff; border: 1px solid var(--fc-field); border-radius: 9999px;
-  font: inherit; font-size: 12px; line-height: 16px; font-weight: 500;
+  font: inherit; font-size: var(--text-xs); line-height: 16px; font-weight: 500;
   color: var(--fc-chip); cursor: pointer; user-select: none;
   transition: border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
@@ -1546,10 +1570,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .fc-select-wrap { position: relative; display: block; max-width: 420px; }
 .fc-select {
-  width: 100%; min-height: 42px; padding: 0 36px 0 14px;
+  width: 100%; min-height: 44px; padding: 0 36px 0 14px;
   background: #fff; border: 1px solid var(--fc-field); border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0,0,0,.02);
-  font: inherit; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--fc-ink);
+  font: inherit; font-size: var(--text-xs); line-height: 16px; font-weight: 500; color: var(--fc-ink);
   appearance: none; -webkit-appearance: none; cursor: pointer;
 }
 .fc-select:focus { outline: none; border-color: var(--fc-ink); }
@@ -1560,7 +1584,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   /* PM 2026-12-24: the Where? group is the last .fc-group, so its
      margin-bottom is zeroed and the button touched the dropdown. */
   margin-top: 20px;
-  width: 100%; min-height: 38px; background: var(--accent); color: #fff;
+  width: 100%; min-height: 44px; background: var(--accent); color: #fff;
   border: none; border-radius: 10px; font: inherit; font-size: 12px; font-weight: 500;
   cursor: pointer; transition: background-color 150ms ease;
 }
@@ -1615,7 +1639,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   .ally-loader-bar { animation: none; }
 }
 .ally-loader-h { margin: 0; font-size: 24px; font-weight: 700; }
-.ally-loader-p { margin: 0; font-size: 16px; line-height: 1.5; color: #5d5560; }
+.ally-loader-p { margin: 0; font-size: var(--text-md); line-height: 1.5; color: #5d5560; }
 
 /* ===========================================================================
    S15 - Settings, the .st- scope (PM 2026-12-21).
@@ -1670,11 +1694,11 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .st-title {
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 20px;
   font-weight: 500;
   color: var(--st-ink);
@@ -1683,7 +1707,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .st-sub,
 .st-meta {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   color: var(--st-muted);
 }
@@ -1738,10 +1762,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   cursor: pointer;
   user-select: none;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   color: var(--st-ink);
 }
@@ -1760,7 +1784,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .st-row-muted {
   color: var(--st-muted);
   margin-left: 4px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 /* A NATIVE checkbox, painted. Keeping the real input - rather than a
@@ -1820,7 +1844,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 
 .st-label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   font-weight: 500;
   color: var(--st-ink);
@@ -1849,7 +1873,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   background: #ffffff;
   color: var(--st-ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   appearance: none;
   -webkit-appearance: none;
@@ -1896,13 +1920,13 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: var(--space-2);
   background: #ffffff;
   border: 1px solid var(--st-border);
   border-radius: 12px;
   color: var(--st-ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   font-weight: 500;
   cursor: pointer;
@@ -1922,7 +1946,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 
 .st-btn-row {
   display: flex;
-  gap: 12px;
+  gap: var(--space-3);
   margin-top: 18px;
 }
 
@@ -1965,25 +1989,25 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   margin-bottom: 10px;
 }
 
 .st-channel-names {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .st-channel-copy {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   color: var(--st-ink-2);
   margin-bottom: 8px;
 }
 
 .st-channel-account {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   color: var(--st-ink);
   font-weight: 500;
@@ -1994,7 +2018,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .st-sub-options {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   padding-left: 28px;
 }
 
@@ -2013,7 +2037,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   background: #ffffff;
   color: var(--st-ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   appearance: none;
   -webkit-appearance: none;
@@ -2049,7 +2073,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 
 .st-danger-copy {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   color: var(--st-ink-2);
   margin-bottom: 16px;
@@ -2068,7 +2092,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   border-radius: 12px;
   color: var(--st-danger-ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   font-weight: 500;
   cursor: pointer;
@@ -2083,7 +2107,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 
 .st-check-label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 18px;
   color: var(--st-ink);
 }
