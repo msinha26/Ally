@@ -425,3 +425,19 @@ test("PM 2026-12-27: 'Updated: {date time}' pin sits LEFT of the Shown/Hidden pi
   const phead = P.slice(P.indexOf('className="row"'), P.indexOf("Private to you"));
   assert.ok(phead.indexOf("Updated: {stamp(savedAt)}") !== -1, "Profile header carries the pin too");
 });
+
+test("PM 2026-12-27: the error screen is the loader-shaped card - ally wordmark, heading, message, Try Again", () => {
+  const E = F("app", "error.tsx");
+  assert.match(E, /className="working-overlay" role="alert"/);
+  assert.match(E, /ally-loader-logo ally-loader-logo-sm/);
+  assert.match(E, /<strong className="ally-loader-h">Something went wrong<\/strong>/);
+  assert.match(E, /Ally hit an unexpected error while drawing this screen\. Nothing you did was lost - your answers, likes and bookmarks are already saved\./);
+  assert.match(E, /\{staleAction \? "Reload Ally" : "Try again"\}/);
+  assert.match(E, /onClick=\{\(\) => \{/);
+});
+
+test("PM 2026-12-27: the Something-went-wrong screen never shows raw internal error text (e.g. the PRD 8.1 PickCard line)", () => {
+  const E = F("app", "error.tsx");
+  assert.ok(!/error\.message\}/.test(E), "error.message is never rendered on the error screen");
+  assert.match(E, /was not found on the server/); // stale-action detection still uses the message internally
+});
