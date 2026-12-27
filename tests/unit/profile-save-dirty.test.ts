@@ -21,7 +21,11 @@ test("the private summary form tracks edits and gates Save on them", () => {
 test("the profile page uses the gated form, not an always-on Save", () => {
   const page = readFileSync(
     join(import.meta.dirname, "..", "..", "src/frontend/app/(app)/profile/page.tsx"), "utf8");
-  assert.match(page, /<PrivateSummaryForm summary=\{p\.summaryPrivate\} \/>/);
+    /* 2026-12-28: the form is also handed savedAt, for the "Updated:
+       {date time}" pill beside "Private to you". What this test is about
+       is unchanged - the page renders the GATED client form and does not
+       wire the action itself. */
+  assert.match(page, /<PrivateSummaryForm summary=\{p\.summaryPrivate\} savedAt=\{[^}]+\} \/>/);
   assert.doesNotMatch(page, /savePrivateSummaryAction/,
     "the page itself no longer wires the action - the client form owns it");
 });

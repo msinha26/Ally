@@ -86,7 +86,7 @@ export default async function SettingsPage({
           screen, where it covers all of them at once. */}
 
       {/* ---------- how others see you (editable) ---------- */}
-      <PublicSummaryToggle summary={m.publicSummary.summary} visible={m.publicSummary.visible} />
+      <PublicSummaryToggle summary={m.publicSummary.summary} visible={m.publicSummary.visible} savedAt={m.publicSummary.updatedAt ?? null} />
 
       {/* ---------- KYC (renamed from Verification, PM 2026-12-08:
           "Rename verification to KYC") ---------- */}

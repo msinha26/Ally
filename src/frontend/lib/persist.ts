@@ -2124,6 +2124,8 @@ export interface DbProfile {
   eatingPreferences: string | null; drinks: string | null; absoluteNos: string[];
   spendRupees: number | null; homeArea: string | null; anchorArea: string | null;
   confirmedAt: string;
+  /** When the profile row was last written - the "Updated:" pill. */
+  updatedAt: string | null;
 }
 
 export async function fetchProfile(userId: string): Promise<DbProfile | null> {
@@ -2148,6 +2150,11 @@ export async function fetchProfile(userId: string): Promise<DbProfile | null> {
     homeArea: r.home_area == null ? null : String(r.home_area),
     anchorArea: r.anchor_area == null ? null : String(r.anchor_area),
     confirmedAt: String(r.confirmed_at ?? ""),
+    /* PM 2026-12-28: "the moment user presses save after doing an update
+       ... updated date and time must be shown next to the label". The
+       column has always been written on every upsert; it was simply never
+       read back, so the "Updated:" pill had nothing to show. */
+    updatedAt: r.updated_at == null ? null : String(r.updated_at),
   };
 }
 
@@ -2157,10 +2164,10 @@ export async function fetchProfile(userId: string): Promise<DbProfile | null> {
  *  though the person approved it at onboarding (PM 2026-12-25). Throws on
  *  failure so the caller can retry; only a definitive empty answer means
  *  "no row". */
-export async function fetchPublicSummaryStrict(userId: string): Promise<{ summary: string; visible: boolean; agreedAt: string | null } | null> {
+export async function fetchPublicSummaryStrict(userId: string): Promise<{ summary: string; visible: boolean; agreedAt: string | null; updatedAt: string | null } | null> {
   const rows = await sbSelectStrict(
     "profile_public_summaries",
-    `select=summary,visible,agreed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+    `select=summary,visible,agreed_at,updated_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
   );
   const r = rows[0];
   if (!r) return null;
@@ -2168,13 +2175,16 @@ export async function fetchPublicSummaryStrict(userId: string): Promise<{ summar
     summary: String(r.summary ?? ""),
     visible: Boolean(r.visible),
     agreedAt: r.agreed_at == null ? null : String(r.agreed_at),
+    /* PM 2026-12-28: the moment of the last save, for the "Updated:" pill
+       beside the Shown/Hidden label. Written since the table existed. */
+    updatedAt: r.updated_at == null ? null : String(r.updated_at),
   };
 }
 
-export async function fetchPublicSummary(userId: string): Promise<{ summary: string; visible: boolean; agreedAt: string | null } | null> {
+export async function fetchPublicSummary(userId: string): Promise<{ summary: string; visible: boolean; agreedAt: string | null; updatedAt: string | null } | null> {
   const rows = await sbSelect(
     "profile_public_summaries",
-    `select=summary,visible,agreed_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
+    `select=summary,visible,agreed_at,updated_at&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}`,
   );
   const r = rows[0];
   if (!r) return null;
@@ -2182,6 +2192,9 @@ export async function fetchPublicSummary(userId: string): Promise<{ summary: str
     summary: String(r.summary ?? ""),
     visible: Boolean(r.visible),
     agreedAt: r.agreed_at == null ? null : String(r.agreed_at),
+    /* PM 2026-12-28: the moment of the last save, for the "Updated:" pill
+       beside the Shown/Hidden label. Written since the table existed. */
+    updatedAt: r.updated_at == null ? null : String(r.updated_at),
   };
 }
 

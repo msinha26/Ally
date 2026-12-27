@@ -125,7 +125,7 @@ export default async function ProfilePage({
       {/* ---------- how Ally sees you, EDITED IN PLACE ----------
           PM 2026-12-16: Save shows only once the textbox has been edited -
           the client component tracks that and renders the button on dirty. */}
-      <PrivateSummaryForm summary={p.summaryPrivate} />
+      <PrivateSummaryForm summary={p.summaryPrivate} savedAt={p.summaryUpdatedAt ?? null} />
 
       {/* ---------- summary at a glance, and the edit that changes it ---------- */}
       <div className="card flat" style={{ display: "flex", flexDirection: "column", gap: 10 }}>

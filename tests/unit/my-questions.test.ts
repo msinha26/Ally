@@ -23,7 +23,15 @@ describe("myQuestions", () => {
   test("updatedAt is DERIVED, never a stored column", () => {
     /* A stored column has to be written everywhere a reply can arrive and
        is wrong the first time one of those paths forgets. */
-    assert.ok(!/updatedAt[?]?:\s*string/.test(F("lib", "types.ts")),
+    /* Scoped to AllyRequest, which is what this rule is about. It used to
+       scan the whole of types.ts, so it also forbade an updatedAt on any
+       OTHER entity - and the summary cards legitimately have one (the
+       "Updated: {date time}" pill is read from profiles.updated_at, a
+       column written on every save, not derived from anything). */
+    const types = F("lib", "types.ts");
+    const req = types.slice(types.indexOf("export interface AllyRequest"));
+    const reqBody = req.slice(0, req.indexOf("\n}"));
+    assert.ok(!/updatedAt[?]?:\s*string/.test(reqBody),
       "AllyRequest must not grow an updatedAt field");
     assert.match(STORE, /const updatedAt = responses\.length/);
   });

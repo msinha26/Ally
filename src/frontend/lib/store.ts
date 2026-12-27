@@ -843,6 +843,8 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       d.profiles.push(p);
     }
     p.summaryPrivate = profileRow.summaryPrivate;
+    /* PM 2026-12-28: when it was last saved, for the "Updated:" pill. */
+    p.summaryUpdatedAt = profileRow.updatedAt;
     p.profession = profileRow.profession ?? undefined;
     p.movedFrom = profileRow.movedFrom ?? undefined;
     p.nativePlace = profileRow.nativePlace ?? undefined;
@@ -861,6 +863,8 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       me.publicSummary.summary = publicSummary.summary;
       me.publicSummary.visible = publicSummary.visible;
       me.publicSummary.agreedAt = publicSummary.agreedAt;
+      /* PM 2026-12-28: the last-saved moment, for the "Updated:" pill. */
+      me.publicSummary.updatedAt = publicSummary.updatedAt;
     }
   } else {
     /* PM 2026-12-26: no profile_public_summaries row (account approved before
@@ -6510,6 +6514,10 @@ import { PUBLIC_SUMMARY_MAX, PRIVATE_SUMMARY_MAX } from "./summaryLimits.ts";
 export function setPublicSummaryText(text: string): void {
   const me = currentUser();
   me.publicSummary.summary = text.trim().slice(0, PUBLIC_SUMMARY_MAX);
+  /* PM 2026-12-28: and WHEN, for the "Updated: {date time}" pill beside
+     the Shown/Hidden label. Stamped here as well as persisted, so it is
+     right the moment the loader clears. */
+  me.publicSummary.updatedAt = nowIso();
 }
 
 /** Onboarding is confirmed: the answers become the Profile the person
@@ -7113,9 +7121,13 @@ export interface ProfileDetailsInput {
     Profile tab the same way the review screen saves it. Capped, because a
     private profile is a note, not a book. */
 export function setPrivateSummary(text: string): void {
+  /* PM 2026-12-28: stamp the save, so the "Updated: {date time}" pill is
+     right the moment the loader clears rather than only after the next
+     hydration reads profiles.updated_at back. */
   const t = text.trim();
   if (t) {
     profile().summaryPrivate = t.slice(0, PRIVATE_SUMMARY_MAX);
+    profile().summaryUpdatedAt = nowIso();
     recordProfileVersion("user_edit", actingUserId(), "you");
   }
 }

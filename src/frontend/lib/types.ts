@@ -163,7 +163,9 @@ export interface User {
   yearsInCity: number;
   languages: Array<{ code: string; level: "basic" | "conversational" | "fluent" }>;
   interests: string[];
-  publicSummary: { summary: string; visible: boolean; agreedAt: string | null };
+  /** updatedAt: the moment of the last save, for the "Updated: {date time}"
+      pill beside the Shown/Hidden label on Settings (PM 2026-12-28). */
+  publicSummary: { summary: string; visible: boolean; agreedAt: string | null; updatedAt?: string | null };
   /** What the submitted ID says, as typed from the document at upload:
       the name printed on it and the date of birth printed on it. Kept
       until the check decides, then applied or dropped. The exact date of
@@ -241,6 +243,9 @@ export interface BusyBlock {
 export interface Profile {
   userId: string;
   summaryPrivate: string;
+  /** When "How Ally sees you" was last saved, for the "Updated:" pill
+      beside the "Private to you" label (PM 2026-12-28). */
+  summaryUpdatedAt?: string | null;
   personality: { initiative: "low" | "medium" | "high"; socialEnergy: "introvert" | "ambivert" | "extrovert"; pace: "slow" | "steady" | "fast" };
   budgetDefaultMinor: number | null;
   currency: string;

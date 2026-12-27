@@ -13,6 +13,7 @@
 
 import { useState } from "react";
 import { uploadIdAction } from "@/lib/actions";
+import { SavingNote } from "@/components/SavingNote";
 import { ID_UPLOAD_FORMATS, ID_UPLOAD_MAX_BYTES, idUploadRejection } from "@/lib/rules";
 
 export function IdUpload() {
@@ -91,6 +92,19 @@ export function IdUpload() {
         </span>
       )}
 
+      {/* PM 2026-12-28: "when the user submits the button to upload my ID,
+          the button does nothing, the screen does nothing. User waits a few
+          seconds, and then the user is navigated to a confirmation screen."
+
+          The action reads the file, checks it and writes the row before it
+          redirects, which is seconds - and nothing on screen said so. The
+          SAME card every other wait in Ally uses: row 1 the animated ally
+          wordmark, row 2 what is happening. Inside the <form>, because
+          useFormStatus is what knows the action is in flight. */}
+      <SavingNote
+        heading="Please wait, we are uploading your details."
+        sub={null}
+      />
       <button type="submit" className="btn" disabled={problem !== null} style={{ width: "100%" }}>
         Upload my ID
       </button>
