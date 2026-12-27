@@ -227,4 +227,25 @@ describe("PM 2026-12-27: a bookmarked item stays visible in the home rails after
     const B = read("src/frontend/app/(app)/bookmarks/page.tsx");
     assert.match(B, /export const dynamic = "force-dynamic";/);
   });
+
+  /* PM 2026-12-27: "bookmark a curation item, tap the Bookmarks tab - it is
+     not there. Refresh the browser and it appears."
+
+     force-dynamic above is NOT enough, and that is the trap: it governs the
+     SERVER render only. The CLIENT router cache is a separate thing, and
+     next.config sets staleTimes.dynamic = 30 on purpose (PM 2026-12-24, so
+     tab taps paint immediately from the nav link's prefetch). So tapping the
+     tab within 30s replays the payload prefetched BEFORE the bookmark was
+     pressed. A browser refresh bypasses that cache entirely, which is
+     exactly why refreshing "fixed" it.
+
+     The write must therefore invalidate /bookmarks explicitly - revalidatePath
+     is what drops the client cache entry for a route. */
+  test("pressing bookmark invalidates the Bookmarks route, not just Home", () => {
+    const A = read("src/frontend/lib/actions.ts");
+    const fn = A.slice(A.indexOf("export async function feedbackAction"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /revalidatePath\("\/bookmarks"\)/,
+      "a saved pick must invalidate /bookmarks or the tab serves its prefetched payload");
+  });
 });

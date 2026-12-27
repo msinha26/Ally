@@ -643,6 +643,18 @@ export async function feedbackAction(formData: FormData) {
 
   revalidatePath("/home");
   revalidatePath("/me");
+  /* PM 2026-12-27: "bookmark a curation item, tap the Bookmarks tab - it is
+     not there; refresh the browser and it appears."
+
+     /bookmarks is force-dynamic, but that is the SERVER render only. The
+     client router cache is separate, and next.config sets
+     staleTimes.dynamic = 30 deliberately (PM 2026-12-24) so a tab tap paints
+     instantly from the nav link's prefetch - a payload fetched BEFORE this
+     bookmark was pressed. Without this line the tab replays that stale
+     payload for 30s, and only a browser refresh (which bypasses the client
+     cache) showed the new row. The pick page's own bookmark passes
+     back="/picks/<id>", so "back" never covers this. */
+  revalidatePath("/bookmarks");
   const back = String(formData.get("back") ?? "");
   if (back) revalidatePath(back);
 }
