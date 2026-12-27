@@ -224,6 +224,10 @@ export default async function HomePage({
                was chosen in this control, and showing one here would
                claim it was (PM 2026-12-14). */
             current={selectedAreaId()}
+            /* PM 2026-12-27: the area curation is fetched for (landmark
+               included - the area the landmark resolved to), so the loading
+               card says "Preparing a recommendation for {that area} ...". */
+            curationAreaName={areas.areaById(searchAreaId())?.name ?? cityName ?? ""}
             landmark={me.searchLandmark}
             landmarkPlaced={!me.searchLandmark || !!me.searchAreaId}
             cityName={cityName}

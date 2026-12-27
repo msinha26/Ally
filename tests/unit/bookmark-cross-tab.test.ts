@@ -163,13 +163,16 @@ describe("PM 2026-12-26: source popup keeps its fields on hydrated (legacy) pick
     assert.match(block, /query_place_id=\$\{p\.placeId\}/);
     assert.ok(!/name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: ""/.test(block));
   });
-  test("PM 2026-12-26: the plan ADD button has the standard button shape at the KYC 44px height", () => {
+  test("PM 2026-12-27: the plan ADD button is BLACK (accent bg, white text), no '+', at the KYC 44px height", () => {
     const CSS = read("src/frontend/app/globals.css");
     const block = CSS.slice(CSS.indexOf(".pl-add {"));
-    assert.match(block, /min-height: 44px;[^}]*border: 1px solid var\(--border-strong\);/);
+    assert.match(block, /min-height: 44px;[^}]*background: var\(--accent\);/);
+    assert.match(block, /color: var\(--accent-ink\);/);
+    assert.match(block, /border: none;/);
     assert.match(block, /border-radius: var\(--r-control\);/);
-    assert.match(block, /background: var\(--surface\);/);
-    assert.match(block, /font-size: 15px;/);
+    const SEC = read("src/frontend/app/(app)/plan/PlanSection.tsx");
+    assert.match(SEC, /className="pl-add" aria-label=\{`Add a task to \$\{label\}`\}>\s*ADD\s*<\/button>/);
+    assert.ok(!/<span aria-hidden="true">\+<\/span>/.test(SEC), "the '+' sign is gone");
   });
 });
 

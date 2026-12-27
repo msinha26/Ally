@@ -144,8 +144,9 @@ export function PlanSection({
         >
           <input type="hidden" name="title" value="New task" />
           <input type="hidden" name="group" value={group} />
+          {/* PM 2026-12-27: no "+" sign on the ADD button. */}
           <button type="submit" className="pl-add" aria-label={`Add a task to ${label}`}>
-            <span aria-hidden="true">+</span> ADD
+            ADD
           </button>
         </form>
       )}

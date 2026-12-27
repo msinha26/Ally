@@ -602,13 +602,20 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   backdrop-filter: blur(1px);
   pointer-events: none; /* the controls underneath stay usable */
 }
+/* PM 2026-12-27: the curation-wait card stacks its THREE lines in separate
+   rows - line 1 the animated "ally" wordmark, line 2 "Just a moment",
+   line 3 "Preparing a recommendation for {area} ..." - like the agreed
+   loading layout. Only AreaSelect's FetchingNote uses this class. */
 .working-card {
-  display: inline-flex; align-items: center; gap: 2px;
+  display: flex; flex-direction: column; align-items: center;
+  gap: 8px; text-align: center;
   background: var(--surface); color: var(--ink);
-  border: 1px solid var(--border); border-radius: 999px;
-  padding: 10px 18px; font-size: 13px;
+  border: 1px solid var(--border); border-radius: 18px;
+  padding: 22px 30px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
+.working-card .ally-loader-h { font-size: 20px; }
+.working-card .ally-loader-p { margin: 0; font-size: 14px; color: var(--muted); }
 .working-dots i { font-style: normal; animation: ally-dot 1.2s ease-in-out infinite; }
 .working-dots i:nth-child(2) { animation-delay: 0.2s; }
 .working-dots i:nth-child(3) { animation-delay: 0.4s; }
@@ -1365,20 +1372,19 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   font-size: 11px; line-height: 14px; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.55px; color: var(--pl-section); margin: 0;
 }
-/* PM 2026-12-26: the plan ADD button has the SAME SHAPE as every other
-   button in Ally - the standard .btn2 outline control (white surface, hairline
-   border, 12px radius, 15px text) - and the SAME 44px vertical height as the
-   KYC button (.st-btn). */
+/* PM 2026-12-26/27: the plan ADD button is the standard BLACK button
+   (.btn look: accent background, white text, 12px radius, 15px text) at the
+   SAME 44px vertical height as the KYC button (.st-btn). */
 .pl-add {
-  display: inline-flex; align-items: center; gap: 5px;
+  display: inline-flex; align-items: center; justify-content: center;
   min-height: 44px; padding: 0 18px;
   border-radius: var(--r-control);
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  border: none;
+  background: var(--accent);
   font-family: inherit; font-size: 15px; font-weight: 500;
-  color: var(--ink); cursor: pointer;
+  color: var(--accent-ink); cursor: pointer;
 }
-.pl-add:hover { background: #fafafb; color: var(--ink); }
+.pl-add:hover { background: #26262c; color: var(--accent-ink); }
 .pl-stack { display: flex; flex-direction: column; gap: 12px; }
 .pl-helper { font-size: 12px; color: var(--pl-muted); margin: 0; }
 

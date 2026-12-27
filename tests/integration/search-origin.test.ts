@@ -413,6 +413,13 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
     assert.match(SRC, /ally-loader-logo ally-loader-logo-sm/);
     assert.match(SRC, /ally-loader-h">Just a moment</);
     assert.match(SRC, /Preparing a recommendation for \{name\} …/);
+    // PM 2026-12-27: the wait card stacks 3 rows - wordmark / "Just a moment" /
+    // area line - via flex-direction: column on .working-card.
+    const CSS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/globals.css"), "utf8");
+    const card = CSS.slice(CSS.indexOf(".working-card {"), CSS.indexOf(".working-dots"));
+    assert.match(card, /flex-direction:\s*column;/);
+    assert.match(card, /align-items:\s*center;/);
+    assert.match(card, /text-align:\s*center;/);
     /* PM 2026-12-16: NOT inline next to the dropdown (it shifted the row's
        layout) - a blurred overlay instead. */
     assert.match(SRC, /className="working-overlay"/);
@@ -637,4 +644,20 @@ test("a dropdown pick is retained even when a re-render lands on an empty server
   /* component-level: an empty server value falls back to the stored pick */
   const src = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "AreaSelect.tsx"), "utf8");
   assert.match(src, /return storedPick\(\)\?\.id \?\? "";/, "empty current restores the sessionStorage pick");
+});
+
+describe("PM 2026-12-27: the landmark submit shows the same loading card, labelled with the RESOLVED area", () => {
+  test("the landmark form carries a FetchingNote labelled with the curation area, not the landmark text", () => {
+    const SRC2 = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "AreaSelect.tsx"), "utf8");
+    const forms = SRC2.split(/<form/).slice(1);
+    const landmarkForm = forms.find((f) => f.includes("setSearchLandmarkAction"))!;
+    assert.ok(landmarkForm, "landmark form exists");
+    assert.match(landmarkForm, /<FetchingNote areas=\{areas\} chosen=\{chosen\} label=\{curationAreaName\} \/>/);
+    assert.match(SRC2, /const name = label \?\? areas\.find\(\(a\) => a\.id === chosen\)\?\.name \?\? "this area";/);
+    assert.match(SRC2, /curationAreaName\?: string;/);
+  });
+  test("home passes the resolved curation area (searchAreaId) as curationAreaName", () => {
+    const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "home", "page.tsx"), "utf8");
+    assert.match(PAGE, /curationAreaName=\{areas\.areaById\(searchAreaId\(\)\)\?\.name \?\? cityName \?\? ""\}/);
+  });
 });

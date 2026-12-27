@@ -36,14 +36,19 @@ import {
  *  wait reads as progress without moving anything. pointer-events: none,
  *  so the controls underneath stay usable while the fetch runs. */
 function FetchingNote({
-  areas, chosen,
+  areas, chosen, label,
 }: {
   areas: Array<{ id: string; name: string }>;
   chosen: string;
+  /** PM 2026-12-27: the {area name} in the subline is the area CURATION IS
+     BEING FETCHED FOR - the resolved search area (a landmark like "MG Road"
+     resolves to its containing area, e.g. "Anand Vihar"), never the raw
+     landmark text. Defaults to the dropdown's pick. */
+  label?: string;
 }) {
   const { pending } = useFormStatus();
   if (!pending) return null;
-  const name = areas.find((a) => a.id === chosen)?.name ?? "this area";
+  const name = label ?? areas.find((a) => a.id === chosen)?.name ?? "this area";
   return (
     <span className="working-overlay" role="status" aria-live="polite">
       <span className="working-card">
@@ -104,6 +109,10 @@ function forgetPick(): void {
 
 export function AreaSelect({
   areas, current, landmark, landmarkPlaced = true, cityName,
+  /** The area curation is currently fetched for (the resolved search area -
+      after a landmark, the area the landmark landed in). Used as the
+      {area name} in the loading card. */
+  curationAreaName = "",
 }: {
   areas: Array<{ id: string; name: string }>;
   current: string;
@@ -113,6 +122,7 @@ export function AreaSelect({
    *  the two happened - "nothing nearby fits" and "we could not find
    *  that place" are different answers (PM 2026-12-14). */
   landmarkPlaced?: boolean;
+  curationAreaName?: string;
   /** The active city, so an empty area list can be named, not hidden. */
   cityName?: string;
 }) {
@@ -348,6 +358,10 @@ export function AreaSelect({
           style={{ display: "inline-flex", alignItems: "center" }}
         >
           <input type="hidden" name="seq" ref={landmarkSeqRef} defaultValue="" />
+          {/* PM 2026-12-27: the landmark form shows the SAME loading card while
+              its submit refetches curation - labelled with the resolved
+              curation area (curationAreaName), not the landmark text. */}
+          <FetchingNote areas={areas} chosen={chosen} label={curationAreaName} />
           <label className="sr-only" htmlFor="search-landmark">Nearest landmark</label>
           <input
             id="search-landmark"
