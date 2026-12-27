@@ -8,7 +8,7 @@
 
 import { useEffect, useOptimistic, useRef } from "react";
 import { chatbotAskAction, chatbotFeedbackAction, chatbotToggleAction } from "@/lib/actions";
-import { LANGUAGE_NOTICE } from "@/lib/chatbot";
+import { asksNothing, COULD_NOT_UNDERSTAND, LANGUAGE_NOTICE } from "@/lib/chatbot";
 
 interface Msg {
   id: string;
@@ -20,6 +20,9 @@ interface Msg {
   /** PM 2026-12-27: why Ally suggested something, when the person asks -
      the personalised reason is always the first line. */
   whySuggested?: string[] | null;
+  /** Shown before the server has confirmed it. No thumbs on one of these:
+     the vote forms post a messageId, and this message has none yet. */
+  optimistic?: boolean;
 }
 
 /* Thumbs up/down below ALLY's response, looking exactly like the curation
@@ -142,11 +145,38 @@ export function HomeChatbot({
      never came. */
   const [shown, echoQuestion] = useOptimistic(
     messages,
-    (current: Msg[], text: string): Msg[] =>
-      [...current, { id: `asking-${current.length}`, role: "user", text }],
+    (current: Msg[], text: string): Msg[] => {
+      const asked: Msg = { id: `asking-${current.length}`, role: "user", text, optimistic: true };
+      /* PM 2026-12-27: "there is no message shown to user saying that AI
+         could not understand what the user types. All user saw is 'AI is
+         thinking'."
+
+         It WAS shown - eventually. Deciding it costs no network and takes
+         about 3ms (vetChatbotQuestion refuses "JGDJDGW" outright), but the
+         decision was reached only on the server, so the refusal could not
+         reach the screen until the whole round trip had finished: the
+         awaited chatbot_messages writes, then /home re-rendering every
+         rail. For those seconds the person watched "Ally is finding an
+         answer" for a question Ally had already decided it could not read.
+
+         So the answer is echoed with the question. asksNothing() is the
+         SAME function the server vets with - imported, not copied, so the
+         rule still has one definition - and the server still writes the
+         authoritative message, which replaces this one when it lands. */
+      if (asksNothing(text)) {
+        return [...current, asked, {
+          id: `unreadable-${current.length}`, role: "ally",
+          text: COULD_NOT_UNDERSTAND, optimistic: true,
+        }];
+      }
+      return [...current, asked];
+    },
   );
-  /* Ally is thinking exactly while an echoed question has no answer yet. */
-  const thinking = shown.length > messages.length;
+  /* Ally is thinking exactly while an echoed question has no answer yet -
+     so NOT when the refusal above has already answered it. The last shown
+     message being the person's own is precisely "no answer yet". */
+  const thinking = shown.length > messages.length
+    && shown[shown.length - 1]?.role === "user";
   /* A new question must be in view, not below the fold of a 320px box. */
   const endRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => { endRef.current?.scrollIntoView({ block: "end" }); }, [shown.length, thinking]);
@@ -219,12 +249,26 @@ export function HomeChatbot({
     </form>
   );
 
-  /* Shut and nothing in flight: the capsule alone. But the moment a
-     question is sent from the collapsed capsule, the panel must open AT
-     ONCE with the echoed question and the thinking dots - otherwise the
-     person stares at the collapsed bar for the whole 2-3 s round trip and
-     only then sees question and answer land together. */
-  if (!open && shown.length === 0) return capsule;
+  /* Shut means SHUT. The one exception is a question in flight: sent from
+     the collapsed capsule, the panel must open AT ONCE with the echoed
+     question and the thinking dots - otherwise the person stares at the
+     collapsed bar for the whole 2-3 s round trip and only then sees
+     question and answer land together.
+
+     PM 2026-12-27, the second report of this: "when user clicks dismiss
+     the chatbot does not collapse, it remains open". The test used to be
+     `shown.length === 0`, which is the SERVER'S message list, not the
+     echo - so the panel stayed open whenever that list came back
+     non-empty, no matter what `open` said. Dismiss sets open=false and
+     clears the session, but a render served from a cold lambda rebuilds
+     the messages from chatbot_messages (open:false, messages present),
+     and the old test reopened the panel on its own.
+
+     `thinking` is the echo and only the echo - an optimistic question the
+     server has not answered yet - so it cannot be revived by hydration.
+     chatbotAsk() sets open=true on every question, so the panel stays up
+     once the real answer lands. */
+  if (!open && !thinking) return capsule;
 
   return (
     <>
@@ -306,7 +350,7 @@ export function HomeChatbot({
             )}
             {/* PM 2026-12-16: thumbs below ALLY's response only, revealed on
                 hover; once voted, only the voted thumb remains, locked. */}
-            {m.role === "ally" && <ChatbotVote messageId={m.id} vote={m.vote ?? null} />}
+            {m.role === "ally" && !m.optimistic && <ChatbotVote messageId={m.id} vote={m.vote ?? null} />}
           </div>
         ))}
         {thinking && (

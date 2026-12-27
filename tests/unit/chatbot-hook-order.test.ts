@@ -104,9 +104,16 @@ describe("the live code is clean, and stays clean", () => {
        the bar the PM's screenshot docks at the foot of Home. Still an
        early return, and still below every hook. */
     const text = read("components", "HomeChatbot.tsx");
-    assert.match(text, /if \(!open && shown\.length === 0\) return capsule;/,
+    /* 2026-12-27: the TEST is the same - one early return, below every
+       hook. Only what it reads changed. It was `shown.length === 0`, the
+       SERVER's message list, so the panel reopened itself whenever that
+       list came back non-empty and Dismiss appeared not to work. The
+       condition is the optimistic echo now (`thinking`), which hydration
+       cannot revive. Asserted as "returns capsule when shut and nothing
+       is in flight" rather than as one exact spelling. */
+    assert.match(text, /if \(!open && !thinking\) return capsule;/,
       "a shut chatbot with nothing in flight is a single bar, not the whole card");
-    assert.ok(text.indexOf("useOptimistic(") < text.indexOf("if (!open && shown.length === 0)"),
+    assert.ok(text.indexOf("useOptimistic(") < text.indexOf("if (!open && !thinking) return capsule;"),
       "every hook above the return");
     assert.match(text, /EVERY HOOK ABOVE THIS LINE/, "and the reason, where the next edit happens");
   });

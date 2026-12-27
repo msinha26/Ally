@@ -93,6 +93,46 @@ export function findCompanyMessage(cityName: string): string {
 export const FALLBACK =
   "I'm sorry, I don't have a reliable answer for that right now.";
 
+
+/* The sentence Ally says when it cannot understand - the SAME one the other
+   three free-text boxes use (companyVet, localNeedVet, placeAskVet), so one
+   app speaks with one voice. Exported because the chat screen says it too:
+   see asksNothing below. */
+export const COULD_NOT_UNDERSTAND =
+  "Sorry, I could not understand what you typed. Please re-type your question again.";
+
+/** Text that asks NOTHING: a placeholder word on its own, or a run of
+ *  characters with no vowel and no meaning.
+ *
+ *  PM 2026-12-27: "there is no message shown to user saying that AI could
+ *  not understand what the user typed. All user saw is 'AI is thinking'."
+ *  This decision costs no network and takes about 3ms - but it was reached
+ *  only on the server, so the refusal appeared only after the whole round
+ *  trip (the awaited writes, then /home re-rendering). The chat screen
+ *  calls THIS function to show the refusal at once. Exported rather than
+ *  copied: the rule has one definition, and the server still writes the
+ *  authoritative message.
+ *
+ *  Deliberately narrow, because a short message is usually a real question
+ *  ("rent?", "gyms nearby", "where to eat"). Anything longer, or carrying a
+ *  question mark or a question word, goes through as before and the AI's own
+ *  judgement applies. */
+export function asksNothing(text: string): boolean {
+  const bare = text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim();
+  const words = bare ? bare.split(/\s+/) : [];
+  const PLACEHOLDERS = new Set([
+    "test", "testing", "test123", "hello", "hi", "hey", "hmm", "ok", "okay",
+    "asdf", "asdfgh", "qwerty", "abc", "abcd", "xyz", "blah", "foo", "bar",
+  ]);
+  const gibberish = (w: string) =>
+    w.length >= 6 && !/[aeiou]/.test(w) && /^[a-z]+$/.test(w);
+  return words.length > 0
+    && words.length <= 2
+    && !/\?/.test(text)
+    && !/\b(what|where|when|who|why|how|which|is|are|can|do|does|any|near|best|good)\b/i.test(text)
+    && words.every((w) => PLACEHOLDERS.has(w) || gibberish(w));
+}
+
 /** Vet one chatbot question against the constitution. */
 export function vetChatbotQuestion(
   text: string,
@@ -114,27 +154,8 @@ export function vetChatbotQuestion(
      characters with no vowel and no meaning. Anything longer, or carrying
      a question mark or a question word, goes through as before and the
      AI's own judgement applies. */
-  const bare = text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim();
-  const words = bare ? bare.split(/\s+/) : [];
-  const PLACEHOLDERS = new Set([
-    "test", "testing", "test123", "hello", "hi", "hey", "hmm", "ok", "okay",
-    "asdf", "asdfgh", "qwerty", "abc", "abcd", "xyz", "blah", "foo", "bar",
-  ]);
-  const gibberish = (w: string) =>
-    w.length >= 6 && !/[aeiou]/.test(w) && /^[a-z]+$/.test(w);
-  const asksNothing =
-    words.length > 0
-    && words.length <= 2
-    && !/\?/.test(text)
-    && !/\b(what|where|when|who|why|how|which|is|are|can|do|does|any|near|best|good)\b/i.test(text)
-    && words.every((w) => PLACEHOLDERS.has(w) || gibberish(w));
-  if (asksNothing) {
-    return {
-      ok: false, kind: "garbage",
-      /* The same sentence the other three boxes use, so one app speaks
-         with one voice when it cannot understand. */
-      message: "Sorry, I could not understand what you typed. Please re-type your question again.",
-    };
+  if (asksNothing(text)) {
+    return { ok: false, kind: "garbage", message: COULD_NOT_UNDERSTAND };
   }
 
   /* HARM, CRIME, FRAUD, DRUGS AND CHILD SAFETY, in code, before any

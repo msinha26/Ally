@@ -298,9 +298,110 @@ function revoicedLines(text: string): RevoicedLine[] {
 }
 
 /** The about-you text, re-voiced to "you", dead chips dropped. */
+/* ------------------------------------------------- dictation cleanup --- */
+
+/* PM report 2026-12-27, on a profile reading "You think the...",
+   "you're you're a you're an aspiring actor" and "You are, you are moving
+   here to learn".
+
+   This block is the FALLBACK path. The AI writer (profile-writer.v7)
+   already forbids stutters and half-sentences, but when it has no key,
+   times out, refuses, or returns something the sanitizer rejects,
+   rulesSummaries answers instead - and this is what it says. Dictation
+   arrives with every restart and every abandoned thought intact, and all
+   that happened to it was a pronoun swap.
+
+   These two rules only DROP and DEDUPE her own words. Nothing is ever
+   completed, rephrased or invented: an unfinished thought leaves nothing
+   behind, which is the honest answer and the one the grounding rule
+   requires. */
+
+/** A word that cannot END a finished thought. A sentence stopping on one
+ *  is a restart the person abandoned, not something they said. */
+const DANGLING_END = new Set([
+  "the", "a", "an", "and", "but", "or", "so", "to", "of", "in", "on", "at",
+  "for", "with", "that", "which", "is", "are", "was", "were", "am", "be",
+  "been", "you", "your", "my", "it", "he", "she", "they", "we", "if", "as",
+  "than", "then", "very", "just", "about", "like", "because", "mean",
+  "means", "think", "thinks", "from", "by", "into", "over", "up",
+]);
+
+/** Collapse a spoken restart, keeping the attempt that was finished.
+ *
+ *  Two shapes, both from the reported transcript:
+ *    "I I do like" / "to to drink"      - a word said twice in a row
+ *    "I'm I'm a I'm an aspiring actor"  - the opener tried again
+ *
+ *  The second only applies when the repeats are CLOSE and nothing joins
+ *  them: "you are quiet AND you are reserved" is two real clauses, and
+ *  collapsing it would delete something she said. */
+function collapseRestarts(line: string): string {
+  let out = line;
+  /* The same word (or "word," ) immediately repeated. Runs collapse by
+     repeating the pass - "I I I" is one stutter, not two. */
+  for (let i = 0; i < 3; i += 1) {
+    out = out.replace(/\b([\w']+)\b(\s*,)?\s+\1\b/gi, "$1");
+  }
+  /* The opener restarted with nothing but a comma between - "I am, I am
+     moving here to learn". Tight on purpose: only the same opener, only a
+     comma, so a real two-clause sentence is untouched. */
+  out = out.replace(
+    /\b(you(?:'re| are| were| have|'ve)?)\s*,\s*\1\b/gi,
+    (_m, opener: string) => opener,
+  );
+  /* An opener tried again after nothing but an ARTICLE - "you're a
+     you're an aspiring actor". The gap is deliberately tiny and may hold
+     no comma and no content word: "You love panipuri, normal, you mean"
+     is two clauses, not a stutter, and treating it as one deleted
+     panipuri from her profile. */
+  out = out.replace(
+    /\b(you(?:'re| are| were| have|'ve)?)\s+(?:a|an|the|my|your)\s+\1\b/gi,
+    (_m, opener: string) => opener,
+  );
+
+  return out.replace(/\s+/g, " ").replace(/\s+,/g, ",").trim();
+}
+
+/** True when a sentence was abandoned rather than finished. */
+function isUnfinished(sentence: string): boolean {
+  const bare = sentence.replace(/[.!?…]+\s*$/u, "").replace(/[,;:]+\s*$/, "").trim();
+  if (!bare) return true;
+  const words = bare.split(/\s+/);
+  const last = words[words.length - 1]!.toLowerCase().replace(/[^\w']/g, "");
+  if (!last) return true;
+  /* A one-word answer can be the whole answer ("Nobody."), so length is
+     never the test - only whether it STOPS on a word that needs more. */
+  return DANGLING_END.has(last);
+}
+
+/** Drop the thoughts the person abandoned, keep the ones they finished. */
+function dropUnfinished(line: string): string {
+  const parts = line.match(/[^.!?…]+(?:[.!?…]+|$)/gu) ?? [line];
+  const kept: string[] = [];
+  for (const raw of parts) {
+    let p = raw.trim();
+    if (!p) continue;
+    /* Trim the trailing clause rather than losing the sentence. She said
+       "I love panipuri, normal, I mean," - the hedge is the last clause,
+       and dropping the whole line would take panipuri with it. Peel
+       comma-clauses off the end until it stops on a real word. */
+    let guard = 0;
+    while (p && isUnfinished(p) && p.includes(",") && guard < 6) {
+      p = p.replace(/,[^,]*$/, "").trim();
+      guard += 1;
+    }
+    if (!p || isUnfinished(p)) continue;
+    /* An ellipsis is dictation trailing off, never punctuation to keep. */
+    p = p.replace(/…/gu, "").replace(/\.{2,}/g, "").trim();
+    if (p) kept.push(/[.!?]$/.test(p) ? p : `${p}.`);
+  }
+  return kept.join(" ").replace(/\s+/g, " ").trim();
+}
+
 export function revoiceAboutYou(text: string): string {
   return revoicedLines(text)
-    .map((l) => l.text)
+    .map((l) => dropUnfinished(collapseRestarts(l.text)))
+    .filter(Boolean)
     .join(" ")
     .replace(/\byou am\b/gi, "you are")
     .replace(/,\s*\./g, ".")

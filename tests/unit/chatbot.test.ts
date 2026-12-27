@@ -209,7 +209,11 @@ test("the home chatbot is text-only - no mic / speak option (PM 2026-12-16)", ()
    curation-styled, and LOCKED once clicked. */
 describe("thumbs on Ally's chatbot responses", () => {
   test("the vote control renders only for ally messages, inside a hover host", () => {
-    assert.match(CHATBOT, /\{m\.role === "ally" && <ChatbotVote messageId=\{m\.id\} vote=\{m\.vote \?\? null\} \/>\}/);
+    /* 2026-12-27: ...and NOT for an optimistic one. The chat now echoes
+       the "could not understand" refusal with the question, and that
+       message has no id on the server yet - the vote forms post a
+       messageId, so thumbs on it would post one that cannot exist. */
+    assert.match(CHATBOT, /\{m\.role === "ally" && !m\.optimistic && <ChatbotVote messageId=\{m\.id\} vote=\{m\.vote \?\? null\} \/>\}/);
     assert.match(CHATBOT, /className=\{m\.role === "ally" \? "hover-host" : undefined\}/);
     assert.match(CHATBOT, /className="hover-reveal"/);
   });

@@ -49,15 +49,27 @@ describe("the question is on screen before the answer is", () => {
        collapsed chatbot rendered only the capsule and the echoed question
        stayed invisible until the whole round trip came back - question and
        answer then landed together after 2-3 s. Now the panel renders
-       whenever an echo is in flight, even while shut. */
-    assert.match(CHAT, /if \(!open && shown\.length === 0\) return capsule;/,
+       whenever an echo is in flight, even while shut.
+
+       2026-12-27: the condition says that DIRECTLY now. It used to read
+       `shown.length === 0`, which only happened to mean "nothing in
+       flight" while the server's list was empty - and the rest of the
+       time it meant "the server has messages", which forced the panel
+       open against `open` and is why Dismiss appeared not to collapse
+       the chat. `!thinking` is the in-flight echo itself. */
+    assert.match(CHAT, /if \(!open && !thinking\) return capsule;/,
       "collapsed + nothing in flight = capsule only; an in-flight echo opens the panel");
   });
 });
 
 describe("Ally shows it is working", () => {
   test("thinking is exactly 'an echoed question with no answer yet'", () => {
-    assert.match(CHAT, /const thinking = shown\.length > messages\.length;/,
+    /* 2026-12-27: still derived, still clearing the instant the real
+       answer lands - with one more condition. A question Ally cannot read
+       is now answered OPTIMISTICALLY, in the same tick as the echo, so an
+       echo is no longer proof that no answer exists. The last shown
+       message being the person's own is what "no answer yet" means. */
+    assert.match(CHAT, /const thinking = shown\.length > messages\.length\s*\n?\s*&& shown\[shown\.length - 1\]\?\.role === "user";/,
       "derived, so it clears the instant the real answer lands");
   });
 
