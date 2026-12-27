@@ -1217,27 +1217,36 @@ export function noFixedPlace(a: Answers): boolean {
       if (does.includes("Student"))
         return `Do you go to a college or university${where}, or do you study from home?`;
       /* PM 2026-12-20: "frelancer may r may not work from office" - so the
-         question may not presume one. A freelancer is asked where their
-         work happens, with no office assumed in the asking. */
-      if (does.includes("Freelancer"))
-        return `Where does your work usually happen${where}?`;
-      return `Do you go to an office${where}, or do you work from home?`;
+         question may not presume one.
+
+         PM 2026-12-27: and neither may it for anyone else. A DANCER who
+         performs on stage was asked "Do you go to an office in North
+         Delhi, or do you work from home?" - she has places she travels to,
+         studios and venues, and not one of them is an office or her home,
+         so no answer on the screen was true. The binary was never what the
+         gate needed: it only needs to know whether ONE fixed place exists
+         to ask the address of. The neutral wording written for the
+         freelancer is the right question for every working person -
+         nurses, teachers across sites, field staff, performers. Student
+         keeps its own, because a campus really is the thing being asked
+         about. */
+      return `Where does your work usually happen${where}?`;
     },
     optionsFor: (a) => {
       const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
       if (does.includes("Student"))
         return ["I go to a campus", "Some days at the campus, some at home", "I study from home",
                 "I haven't joined one here yet"];
-      /* The freelancer's four. "No fixed place" is its own answer: a
-         person moving between clients and cafes is not working from
-         home, and saying so should not require pretending otherwise. */
-      if (does.includes("Freelancer"))
-        return ["I work from an office or co-working space",
-                "Some days out, some at home",
-                "I work from home",
-                "No fixed place - cafes, clients' places",
-                "I don't have one here yet"];
-      return ["I go to an office", "Some days at the office, some at home", "I work from home",
+      /* "No fixed place" is its own answer: a person moving between
+         clients, cafes, studios or venues is not working from home, and
+         saying so should not require pretending otherwise. Written for
+         the freelancer (PM 2026-12-20), now shown to every working
+         person (PM 2026-12-27, the dancer) - because the office-or-home
+         pair had no true answer for her. */
+      return ["I work from an office or co-working space",
+              "Some days out, some at home",
+              "I work from home",
+              "No fixed place - cafes, clients' places",
               "I don't have one here yet"];
     },
     help: "Your answer anchors Ally's suggestions - campus, office or home. If you don't have one here yet, Ally builds the suggestions around home instead, and does not ask for an address.",
@@ -1909,8 +1918,45 @@ const MOVED_REASON_CHIP: Record<string, string> = {
 
 /** The option a stored answer should light up, or the answer itself when
     it is the person's own words and belongs on screen as it is. */
-export function storedAsOption(key: string, stored: string): string {
+/** Which of anchor_goes_out's five answers a wording means, so the same
+ *  answer can be recognised across every set optionsFor offers. */
+function goesOutClass(v: string): string {
+  const t = v.trim();
+  if (/^some days/i.test(t)) return "mixed";
+  if (/^no fixed place/i.test(t)) return "nofixed";
+  if (/(haven't joined|don't have) one here yet/i.test(t)) return "none";
+  if (/from home$/i.test(t)) return "home";
+  return "out";
+}
+
+export function storedAsOption(key: string, stored: string, answers?: Answers): string {
   if (key === "moved_reason") return MOVED_REASON_CHIP[stored] ?? stored;
+  /* PM 2026-12-27, from two reports of one screen.
+     (1) The dancer's screen showed FIVE chips, two saying the same thing -
+         "I work from home" and "I work or study from home", the second
+         selected.
+     (2) "those two pins to its right vanished the moment I clicked the
+         selected one."
+     One cause. chipsOf publishes the NEUTRAL wording to the AI review's
+     schema while the screen shows wording tailored to the person, and
+     nothing translated between them - so the review could only answer in
+     words the screen never offers. OnboardingFlow renders an off-list
+     answer as an EXTRA chip so it is at least visible, and that chip
+     exists only while it is the chosen one: tap a real option and it
+     disappears, taking the row's layout with it.
+     Translating here means there is no off-list answer to begin with, so
+     no extra chip is ever added and none can vanish. */
+  if (key === "anchor_goes_out" && answers) {
+    const shown = questionByKey(key)?.optionsFor?.(answers) ?? [];
+    if (shown.length === 0 || shown.includes(stored)) return stored;
+    const want = goesOutClass(stored);
+    /* The same answer in this screen's words; failing that, any answer
+       that gates the SAME WAY - a student is offered no "no fixed place",
+       and "I study from home" asks for no address either. */
+    return shown.find((o) => goesOutClass(o) === want)
+      ?? shown.find((o) => NO_FIXED_PLACE.has(o) === NO_FIXED_PLACE.has(stored))
+      ?? stored;
+  }
   return stored;
 }
 

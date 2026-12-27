@@ -827,7 +827,7 @@ export default function OnboardingFlow({ userId, googleName = "" }: { userId: st
      translated out of the shape the store keeps it in. */
   const chosenOption =
     q.type === "choice"
-      ? (draft !== "" ? draft : storedAsOption(q.key, answers[q.key] ?? ""))
+      ? (draft !== "" ? draft : storedAsOption(q.key, answers[q.key] ?? "", answers))
       : "";
   /* PM rule 2026-12-08, verbatim: "User MUST not be allowed to select
      mutually exclusive descriptions. e.g student cant be retired." An

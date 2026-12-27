@@ -86,7 +86,11 @@ describe("door 2: answering a mandatory question does not remove it", () => {
     const extracted = { has_place: "Not yet" };
     pinnedMandatory(extracted, {} as Answers);
     assert.equal(extracted.has_place, "Not yet");
-    assert.match(PAGE, /storedAsOption\(q\.key, answers\[q\.key\] \?\? ""\)/);
+    /* PM 2026-12-27: storedAsOption now also takes the answers, so a
+       neutral value the review pinned can be shown as the chip THIS
+       screen offers - without it the pin arrived as an off-list extra
+       chip that vanished on the first tap. */
+    assert.match(PAGE, /storedAsOption\(q\.key, answers\[q\.key\] \?\? "", answers\)/);
   });
 });
 

@@ -22,7 +22,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { applicableFor, chipsOf, questionByKey, noFixedPlace, MULTI_SEP, type Answers }
+import { applicableFor, chipsOf, questionByKey, noFixedPlace, storedAsOption, MULTI_SEP, type Answers }
   from "../../src/frontend/lib/onboarding.ts";
 
 const keys = (a: Answers) => applicableFor(a).map((q) => q.key);
@@ -202,12 +202,15 @@ describe("the new question itself", () => {
       "the address question still follows - it is the ANSWER that removes it");
   });
 
-  test("it names the campus or the office, and the city, never both kinds at once", () => {
+  test("it names the campus, or asks neutrally, and the city, never both kinds at once", () => {
     const q = questionByKey("anchor_goes_out")!;
     assert.equal(q.promptFor!(looking({ occupation: "Student" })),
       "Do you go to a college or university in Mahe, or do you study from home?");
+    /* PM 2026-12-27, the dancer: the office-or-home binary presumed a
+       desk. Everyone who is not a student is asked WHERE the work
+       happens, which has a true answer whatever the work is. */
     assert.equal(q.promptFor!(looking({ occupation: "Working professional" })),
-      "Do you go to an office in Mahe, or do you work from home?");
+      "Where does your work usually happen in Mahe?");
     assert.ok(!/[{}]/.test(q.promptFor!({})), "and it reads as English with no city known");
   });
 
@@ -216,9 +219,26 @@ describe("the new question itself", () => {
     assert.deepEqual(q.optionsFor!(looking({ occupation: "Student" })),
       ["I go to a campus", "Some days at the campus, some at home", "I study from home",
        "I haven't joined one here yet"]);
+    /* PM 2026-12-27: a DANCER who performs on stage was asked "Do you go
+       to an office in North Delhi, or do you work from home?". She has
+       places she travels to - studios, venues - and not one of them is an
+       office or her home, so no answer on the screen was true. The
+       office-or-home binary was never the thing being asked: the gate
+       only needs to know whether ONE fixed place exists to ask the
+       address of. The freelancer's neutral wording - already written for
+       exactly this reason (PM 2026-12-20, "frelancer may r may not work
+       from office") - is now what everyone who is not a student sees, so
+       nurses, teachers across sites, field staff and performers all have
+       a true answer. Student keeps its own wording. */
     assert.deepEqual(q.optionsFor!(looking({ occupation: "Working professional" })),
-      ["I go to an office", "Some days at the office, some at home", "I work from home",
+      ["I work from an office or co-working space",
+       "Some days out, some at home",
+       "I work from home",
+       "No fixed place - cafes, clients' places",
        "I don't have one here yet"]);
+    assert.equal(q.promptFor!(looking({ occupation: "Working professional" })),
+      "Where does your work usually happen in Mahe?",
+      "not \"do you go to an office\" - a dancer has neither an office nor a desk at home");
     /* The neutral set is what chipsOf publishes to the AI review's schema. */
     assert.deepEqual(chipsOf("anchor_goes_out"),
       ["I go out to an office or campus", "Some days out, some at home",
@@ -426,5 +446,55 @@ describe("somebody who moved HERE TO LOOK for work is asked for no workplace", (
       anchor_goes_out: "I go to an office" });
     assert.ok(asks(a, "anchor_address"));
     assert.ok(asks(a, "anchor_nearer"));
+  });
+});
+
+/* PM 2026-12-27, the second half of the dancer's screen: it showed FIVE
+   chips, two of them saying the same thing - "I work from home" and "I
+   work or study from home", the latter selected.
+
+   The two vocabularies are deliberate: chipsOf publishes the NEUTRAL set
+   to the AI review's schema, while the screen shows wording tailored to
+   the person. What was missing is the translation between them. The
+   review can only answer in neutral words, the screen never offers those
+   words, and OnboardingFlow appends any chosen value that is not in the
+   list as an extra chip - so EVERY pinned answer here became a duplicate,
+   not just hers.
+
+   storedAsOption now maps the neutral answer onto the equivalent chip the
+   screen is actually showing. */
+describe("a pinned neutral answer lights a chip the screen really shows", () => {
+  const q = questionByKey("anchor_goes_out")!;
+  const shown = (a: Answers) => q.optionsFor!(a);
+
+  for (const occupation of ["Working professional", "Freelancer", "Student"]) {
+    test(`every neutral value maps onto a shown chip - ${occupation}`, () => {
+      const a = looking({ occupation });
+      for (const neutral of chipsOf("anchor_goes_out")) {
+        const chip = storedAsOption("anchor_goes_out", neutral, a);
+        assert.ok(shown(a).includes(chip),
+          `"${neutral}" maps to "${chip}", which ${occupation} is never shown`);
+      }
+    });
+
+    test(`the mapping keeps the MEANING - ${occupation}`, () => {
+      const a = looking({ occupation });
+      for (const neutral of chipsOf("anchor_goes_out")) {
+        const chip = storedAsOption("anchor_goes_out", neutral, a);
+        assert.equal(noFixedPlace({ anchor_goes_out: chip }),
+          noFixedPlace({ anchor_goes_out: neutral }),
+          `"${neutral}" -> "${chip}" changed whether an address is asked for`);
+      }
+    });
+  }
+
+  test("a value already on the screen is left alone", () => {
+    const a = looking({ occupation: "Student" });
+    assert.equal(storedAsOption("anchor_goes_out", "I go to a campus", a), "I go to a campus");
+  });
+
+  test("without answers it is a no-op, so existing callers are unchanged", () => {
+    assert.equal(storedAsOption("anchor_goes_out", "I work or study from home"),
+      "I work or study from home");
   });
 });
