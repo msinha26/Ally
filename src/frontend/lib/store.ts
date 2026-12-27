@@ -30,6 +30,7 @@ import * as taste from "./taste.ts";
 import { rankPicks } from "./picksWriter.ts";
 import { checkPatterns, leaksSystem, replyFor } from "./systemPrivacyGuard.ts";
 import { isPermanentSchemaError } from "./supabase.ts";
+import { replayPickFeedback } from "./feedbackLedger.ts";
 import {
   CURATION_SIZE, ESSENTIALS_POOL, ESSENTIALS_SHOWN, PER_GROUP_RESULTS, categoryGroups,
   mergeKeepingOrder, rankEvents, stillUpcoming,
@@ -936,46 +937,19 @@ export async function hydrateUserContent(userId: string): Promise<void> {
    * and likedSnapshots empty and every thumb went blank. Bookmarks survived
    * the same trip only because saved_picks IS fetched (above).
    *
-   * Replayed OLDEST FIRST: the table is an append-only ledger where taking
-   * an answer back is its own row, so the last row for a pick is the
-   * current answer and "like, unlike, like" must end liked.
-   *
-   * In-process state wins throughout - a warm lambda already holds the
-   * truth, and this must never resurrect something just un-liked. */
-  for (const f of pickFeedback) {
-    const likeKey = (id: string) => id;
-    if (f.action === "like") {
-      if (!d.likedPickIds.includes(f.pickId)) d.likedPickIds.push(likeKey(f.pickId));
-      if (f.placeId && !d.likedSnapshots.some((x) => x.placeId === f.placeId)) {
-        /* categories are not in the ledger and are NOT guessed: an empty
-           list is honest, and the taste signals read what is there. */
-        d.likedSnapshots.push({ pickId: f.pickId, placeId: f.placeId, name: f.name, categories: [] });
-      }
-    } else if (f.action === "unlike") {
-      d.likedPickIds = d.likedPickIds.filter((x) => x !== f.pickId);
-      if (f.placeId) d.likedSnapshots = d.likedSnapshots.filter((x) => x.placeId !== f.placeId);
-    }
-    /* The ledger itself backs isDisliked and isSavedPick, which match on
-       the pick id OR the place - that is what lets a renumbered, rebuilt
-       list still recognise the card. NEWEST FIRST, because those readers
-       take the first match as the current answer (see the saved_picks
-       unshift above). */
-    if (f.action === "not_for_me" || f.action === "undislike"
-        || f.action === "save" || f.action === "unsave") {
-      const already = d.feedback.some((x) =>
-        x.pickId === f.pickId && x.action === f.action && x.at === f.at);
-      if (!already) {
-        d.feedback.unshift({
-          pickId: f.pickId, placeId: f.placeId, action: f.action as never,
-          reason: f.reason, at: f.at,
-        });
-      }
-    }
+   * The replay itself is in feedbackLedger.ts, with its own tests: the
+   * table is append-only and taking an answer back is its own row, so the
+   * ordering IS the meaning and it deserves more than a source-grep. */
+  {
+    const merged = replayPickFeedback(pickFeedback, {
+      likedPickIds: d.likedPickIds,
+      likedSnapshots: d.likedSnapshots,
+      feedback: d.feedback,
+    });
+    d.likedPickIds = merged.likedPickIds;
+    d.likedSnapshots = merged.likedSnapshots as typeof d.likedSnapshots;
+    d.feedback = merged.feedback as typeof d.feedback;
   }
-  /* Newest first, so the "first match wins" readers above are right even
-     though the ledger arrived oldest first and the saved rows were
-     unshifted separately. */
-  d.feedback.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
     d.checkins.push({
       userId,
@@ -3064,9 +3038,20 @@ function pickRow(pickId: string): Pick | undefined {
  *  in between rebuilt the list and renumbered the ids). */
 export function isDisliked(pickId: string): boolean {
   const pk = pickRow(pickId);
-  return db().feedback.some((f) =>
-    f.action === "not_for_me" &&
+  /* LATEST WINS, exactly as isSavedPick does below.
+   *
+   * This used to be a bare `.some(action === "not_for_me")`, which was safe
+   * only because recording a like DELETES the opposite row in memory. Now
+   * that the persisted ledger is replayed on hydration (feedbackLedger.ts),
+   * an old not_for_me row survives alongside the undislike that cancelled
+   * it - and "any match" would bring back a dislike the person had taken
+   * off an hour earlier. pick_feedback is append-only: the newest row for
+   * this pick, or for this PLACE when a rebuild renumbered the list, is the
+   * current answer. */
+  const latest = db().feedback.find((f) =>
+    (f.action === "not_for_me" || f.action === "undislike") &&
     (f.pickId === pickId || (pk?.placeId != null && f.placeId === pk.placeId)));
+  return latest?.action === "not_for_me";
 }
 
 /** Whether this pick is bookmarked. The pick id first; when a rebuild has
