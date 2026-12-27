@@ -84,14 +84,17 @@ describe("plan screen SAVE button", () => {
 });
 
 describe("rhythm screen EDIT and SAVE buttons", () => {
-  test("SlotCard Edit and Save", () => {
+  test("SlotCard: the card's Edit stays dark slim; the EDIT FORM has Cancel black, Save white", () => {
     assert.match(SLOT_CARD, /className="btn2 btn-slim-dark"[\s\S]{0,160}Edit/);
-    assert.match(SLOT_CARD, /className="btn btn-slim-dark"[\s\S]{0,60}Save</);
+    /* PM 2026-12-26: in the editing form the pairing is inverted - Cancel is
+       the black .btn, Save is the white .btn2. */
+    assert.match(SLOT_CARD, /type="button" className="btn" style=\{\{ flex: 1 \}\} onClick=\{\(\) => setEditing\(false\)\}>Cancel</);
+    assert.match(SLOT_CARD, /type="submit" className="btn2" style=\{\{ flex: 1\.4 \}\}>Save</);
   });
 
-  test("AddSlot Edit and Save", () => {
-    assert.match(ADD_SLOT, /className="btn2 btn-slim-dark"[\s\S]{0,160}Edit/);
-    assert.match(ADD_SLOT, /className="btn btn-slim-dark"[\s\S]{0,60}Save</);
+  test("AddSlot edit form: Cancel black, Save white", () => {
+    assert.match(ADD_SLOT, /type="button" className="btn" style=\{\{ flex: 1 \}\} onClick=\{\(\) => setEditing\(false\)\}>Cancel</);
+    assert.match(ADD_SLOT, /type="submit" className="btn2" style=\{\{ flex: 1\.4 \}\}>Save</);
   });
 });
 
@@ -117,5 +120,24 @@ describe("PM 2026-12-26: loading screen matches the attached Loader UI", () => {
     const H = read("app/(app)/home/loading.tsx");
     assert.match(H, /ally-just-onboarded/);
     assert.match(H, /Give us a moment\. Ally is finding picks for you\./);
+  });
+});
+
+describe("PM 2026-12-27: the area-change loading card is the standard loader (animated ll) with the area subline", () => {
+  test("FetchingNote renders the sm wordmark, the shared heading, and the area message", () => {
+    const A = read("components/AreaSelect.tsx");
+    assert.match(A, /className="working-overlay" role="status" aria-live="polite"/);
+    assert.match(A, /ally-loader-logo ally-loader-logo-sm/);
+    assert.match(A, /height: 28, background: "#e8557f"/);
+    assert.match(A, /height: 24, background: "#e59a00"/);
+    assert.match(A, /ally-loader-h">Just a moment</);
+    assert.match(A, /Preparing a recommendation for \{name\} …/);
+    /* the full-screen loaders are unchanged */
+    const L = read("components/AllyLoader.tsx");
+    assert.match(L, /height: 56, background: "#e8557f"/);
+    assert.match(L, /heading = "Just a moment"/);
+    const CSS = read("app/globals.css");
+    assert.match(CSS, /\.ally-loader-logo-sm \{ height: 36px; font-size: 36px; gap: 3px; \}/);
+    assert.match(CSS, /\.ally-loader-logo-sm \.ally-loader-bar \{ width: 7px; border-radius: 3\.5px; \}/);
   });
 });

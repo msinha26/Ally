@@ -35,7 +35,7 @@ export default async function NewChatPage({
     const area = areas.areaById(draft.prefs.areaId ?? searchAreaId());
     return (
       <div className="wrap mid">
-        <Link href="/chats" className="back">← My Queries</Link>
+        <Link href="/chats" className="back">← Queries</Link>
         <div className="page-head">
           <div>
             <h1 className="h1">Is this what you&apos;re looking for?</h1>
@@ -80,7 +80,7 @@ export default async function NewChatPage({
     const prefs = req.prefs;
     return (
       <div className="wrap mid">
-        <Link href="/chats" className="back">← My Queries</Link>
+        <Link href="/chats" className="back">← Queries</Link>
         <div className="page-head">
           <div>
             <h1 className="h1">Your question</h1>
@@ -109,7 +109,7 @@ export default async function NewChatPage({
           <Link href={`/requests/${req.id}/people?from=chats`} className="btn" style={{ minHeight: 44 }}>
             See who was asked (map)
           </Link>
-          <Link href="/chats" className="btn2" style={{ minHeight: 44 }}>My Queries</Link>
+          <Link href="/chats" className="btn2" style={{ minHeight: 44 }}>Queries</Link>
         </div>
       </div>
     );
@@ -120,7 +120,7 @@ export default async function NewChatPage({
       {/* The PM's reference, 2026-12-21: a quiet back link, a large light
           title, the lead under it, and the whole form on one white card.
           Nothing it posts changed. */}
-      <Link href="/chats" className="fc-back">← My Queries</Link>
+      <Link href="/chats" className="fc-back">← Queries</Link>
       {error === "dating" && (
         <div className="card flat" style={{ borderColor: "var(--danger-border)", fontSize: 13.5, lineHeight: 1.55 }}>
           Ally is <strong>not a dating platform</strong> - for finding a dating partner, please use a

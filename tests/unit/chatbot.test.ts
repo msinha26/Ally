@@ -96,7 +96,7 @@ describe("the guardrails", () => {
       assert.equal(v.ok, false, q);
       if (!v.ok) {
         assert.equal(v.kind, "companionship", q);
-        assert.match(v.message, /Find Company in the My Queries tab/, q);
+        assert.match(v.message, /Find Company in the Queries tab/, q);
       }
     }
   });

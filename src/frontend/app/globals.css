@@ -1365,16 +1365,20 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   font-size: 11px; line-height: 14px; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.55px; color: var(--pl-section); margin: 0;
 }
-/* PM 2026-12-26: the plan ADD button has the SAME SHAPE as the curation
-   card's "+ Add to rhythm" link (bare text, accent ink, no pill border) and
-   the SAME 44px vertical height as the KYC button (.st-btn). */
+/* PM 2026-12-26: the plan ADD button has the SAME SHAPE as every other
+   button in Ally - the standard .btn2 outline control (white surface, hairline
+   border, 12px radius, 15px text) - and the SAME 44px vertical height as the
+   KYC button (.st-btn). */
 .pl-add {
   display: inline-flex; align-items: center; gap: 5px;
-  min-height: 44px; padding: 0; border: none; border-radius: 0;
-  background: none; font: inherit; font-size: 12px; font-weight: 500;
-  color: var(--accent-deep); cursor: pointer;
+  min-height: 44px; padding: 0 18px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-family: inherit; font-size: 15px; font-weight: 500;
+  color: var(--ink); cursor: pointer;
 }
-.pl-add:hover { background: none; color: var(--accent-deep); text-decoration: underline; }
+.pl-add:hover { background: #fafafb; color: var(--ink); }
 .pl-stack { display: flex; flex-direction: column; gap: 12px; }
 .pl-helper { font-size: 12px; color: var(--pl-muted); margin: 0; }
 
@@ -1594,6 +1598,10 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   animation: ally-loader-b 1.2s ease-in-out infinite;
 }
 .ally-loader-bar-2 { animation-delay: 0.2s; }
+/* PM 2026-12-27: the small wordmark for in-card loading (area change) - same
+   bars, same animation, half size. */
+.ally-loader-logo-sm { height: 36px; font-size: 36px; gap: 3px; }
+.ally-loader-logo-sm .ally-loader-bar { width: 7px; border-radius: 3.5px; }
 @keyframes ally-loader-b {
   50% { transform: translateY(-10px); }
 }

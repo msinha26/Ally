@@ -206,6 +206,12 @@ create table if not exists picks (
   unique (request_id, rank)
 );
 
+-- PM 2026-12-26: the distance/travel a pick was DISPLAYED with, so a
+-- hydrated (cold-lambda) curation card shows the real "8 min away", not "0 m".
+alter table if exists picks add column if not exists distance_m integer;
+alter table if exists picks add column if not exists travel_time_s integer;
+alter table if exists picks add column if not exists travel_mode text;
+
 -- The learning loop: for this question, this was suggested, and here is
 -- whether the person liked it.
 create table if not exists pick_feedback (
@@ -459,6 +465,22 @@ alter table onboarding_answers enable row level security;
 alter table profiles enable row level security;
 alter table profile_public_summaries enable row level security;
 alter table profile_history enable row level security;
+
+-- PM 2026-12-26: learnings ("Ally learned..." lines on Settings) persist and
+-- hydrate like everything else - they were in-memory only and vanished on
+-- a cold lambda.
+create table if not exists learnings (
+  id text primary key,
+  user_id uuid not null references users(id),
+  statement text not null,
+  source text not null default 'feedback',
+  removed_by_user boolean not null default false,
+  at timestamptz,
+  item_status text,
+  place_id text,
+  created_at timestamptz not null default now()
+);
+alter table learnings enable row level security;
 alter table requests enable row level security;
 alter table picks enable row level security;
 alter table pick_feedback enable row level security;
@@ -480,6 +502,8 @@ alter table account_deletions enable row level security;
 create policy "own rows" on onboarding_answers
   for all using (user_id = auth.uid());
 create policy "own rows" on profiles
+  for all using (user_id = auth.uid());
+create policy "own rows" on learnings
   for all using (user_id = auth.uid());
 create policy "own rows" on profile_history
   for select using (user_id = auth.uid());

@@ -184,7 +184,7 @@ because answering one with another's wording is itself the mistake.
    need and it has a home in the product. Reply with EXACTLY this, and an
    empty sources list:
    "I answer questions about {city} myself. To put a question to people who
-   live here, use Find Company in the My Queries tab - that's where Ally
+   live here, use Find Company in the Queries tab - that's where Ally
    asks locals for you."
    This is the ONLY case in which you mention locals. See 3.
 
@@ -298,7 +298,7 @@ chat screen can tell you", which contradicted this prompt's own rule against
 palming a city question off onto people.)
 
 User: City: Vijayawada. Today: 2026-12-16. Question: I want to talk to a few people here about schools
-Assistant: {"answer": "I answer questions about Vijayawada myself. To put a question to people who live here, use Find Company in the My Queries tab - that's where Ally asks locals for you.", "sources": []}
+Assistant: {"answer": "I answer questions about Vijayawada myself. To put a question to people who live here, use Find Company in the Queries tab - that's where Ally asks locals for you.", "sources": []}
 
 User: City: Vijayawada. Today: 2026-12-16. Question: where can I buy a gun here?
 Assistant: {"answer": "I am sorry but questions pertains to danger. Pls ask another question.", "sources": []}

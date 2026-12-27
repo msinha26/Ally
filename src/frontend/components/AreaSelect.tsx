@@ -47,8 +47,23 @@ function FetchingNote({
   return (
     <span className="working-overlay" role="status" aria-live="polite">
       <span className="working-card">
-        Preparing a recommendation for {name}
-        <span className="working-dots" aria-hidden="true"><i>.</i><i>.</i><i>.</i></span>
+        {/* PM 2026-12-27, proposal B: the area wait uses the SAME loading
+            pattern as the full-screen loaders - the animated "ally" wordmark
+            (bouncing "ll" bars, .ally-loader-logo at 36px) + "Just a moment"
+            + the area subline. The full-screen loaders are unchanged. */}
+        <span className="ally-loader-logo ally-loader-logo-sm" role="img" aria-label="Ally">
+          <span aria-hidden="true">a</span>
+          <span className="ally-loader-bar" style={{ height: 28, background: "#e8557f" }} />
+          <span
+            className="ally-loader-bar ally-loader-bar-2"
+            style={{ height: 24, background: "#e59a00" }}
+          />
+          <span aria-hidden="true">y</span>
+        </span>
+        <strong className="ally-loader-h">Just a moment</strong>
+        <span className="ally-loader-p">
+          Preparing a recommendation for {name} …
+        </span>
       </span>
     </span>
   );

@@ -408,7 +408,11 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
     assert.match(SRC, /<FetchingNote areas=\{areas\} chosen=\{chosen\} \/>/,
       "the note must be a descendant of the area form for useFormStatus to see it");
     assert.match(SRC, /Preparing a recommendation for \{name\}/);
-    assert.match(SRC, /className="working-dots"/, "the dots animate while working");
+    /* PM 2026-12-27, proposal B: the area wait shows the animated "ll"
+       wordmark + "Just a moment" + the area subline, same as the loaders. */
+    assert.match(SRC, /ally-loader-logo ally-loader-logo-sm/);
+    assert.match(SRC, /ally-loader-h">Just a moment</);
+    assert.match(SRC, /Preparing a recommendation for \{name\} …/);
     /* PM 2026-12-16: NOT inline next to the dropdown (it shifted the row's
        layout) - a blurred overlay instead. */
     assert.match(SRC, /className="working-overlay"/);

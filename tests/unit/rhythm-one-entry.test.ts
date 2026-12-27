@@ -176,3 +176,20 @@ describe("PM 2026-12-26: Add / Add more buttons are the KYC button's 44px height
     assert.match(CSS, /\.st-btn \{\s*width: 100%;\s*height: 44px;/);
   });
 });
+
+describe("PM 2026-12-26: edit-form Cancel is black and Save is white, both at the Why-KYC 44px height", () => {
+  test("rhythm edit forms: Cancel=btn (black), Save=btn2 (white)", () => {
+    for (const f of ["SlotCard.tsx", "AddSlot.tsx"]) {
+      const C = F("app", "(app)", "rhythm", f);
+      assert.match(C, /className="btn" style=\{\{ flex: 1 \}\} onClick=\{\(\) => setEditing\(false\)\}>Cancel</);
+      assert.match(C, /type="submit" className="btn2" style=\{\{ flex: 1\.4 \}\}>Save</);
+      assert.ok(!/className="btn btn-slim-dark"[^>]*>Save</.test(C), "Save is no longer black in the edit form");
+    }
+    const CSS = F("app", "globals.css");
+    /* Why KYC trigger + Start KYC are .st-btn = 44px; .btn/.btn2/btn-slim-dark all 44px now */
+    assert.match(CSS, /\.st-btn \{\s*width: 100%;\s*height: 44px;/);
+    assert.match(CSS, /\.btn \{[\s\S]*?min-height: 44px;/);
+    assert.match(CSS, /\.btn2 \{\s*min-height: 44px;/);
+    assert.match(CSS, /\.btn-slim-dark,[\s\S]*?height: 44px;/);
+  });
+});

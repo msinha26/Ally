@@ -115,3 +115,22 @@ describe("PM 2026-12-26: 'How others see you' falls back to the approved AI draf
     assert.match(STORE, /if \(me && draftPublic && !me\.publicSummary\.summary\)/);
   });
 });
+
+describe("PM 2026-12-26: learnings persist and hydrate", () => {
+  test("schema has the learnings table with RLS and an own-rows policy", () => {
+    const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase", "schema.sql"), "utf8");
+    assert.match(SCHEMA, /create table if not exists learnings \(/);
+    assert.match(SCHEMA, /alter table learnings enable row level security;/);
+    assert.match(SCHEMA, /create policy "own rows" on learnings/);
+  });
+  test("every learnings mutation mirrors persistLearning; hydration merges by id", () => {
+    const STORE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "store.ts"), "utf8");
+    assert.equal((STORE.match(/persist\.mirror\(\(\) => persist\.persistLearning\(/g) ?? []).length, 3);
+    assert.match(STORE, /fetchLearningsStrict\(userId\)/);
+    assert.match(STORE, /for \(const l of dbLearnings\) \{/);
+    assert.match(STORE, /if \(existing\.removedByUser && !l\.removedByUser\) continue;/);
+    const PERSIST = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "lib", "persist.ts"), "utf8");
+    assert.match(PERSIST, /sbUpsert\("learnings", \[/);
+    assert.match(PERSIST, /sbSelectStrict\(\s*"learnings",/);
+  });
+});

@@ -159,17 +159,33 @@ describe("PM 2026-12-26: source popup keeps its fields on hydrated (legacy) pick
     const STORE = read("src/frontend/lib/store.ts");
     const block = STORE.slice(STORE.indexOf("a legacy pick row"));
     assert.match(block, /confidenceReason: p\.reason \|\| "Curated for you from live city data"/);
-    assert.match(block, /whyRecommended: p\.reason \|\| null/);
+    assert.match(block, /whyRecommended: personalisationLine\(p\.name\) \?\? \(p\.reason \|\| null\)/);
     assert.match(block, /query_place_id=\$\{p\.placeId\}/);
     assert.ok(!/name: "Curation", date: "", confidence: "high", confidenceReason: "", openUrl: ""/.test(block));
   });
-  test("the plan ADD button is the add-to-rhythm shape at the KYC 44px height", () => {
+  test("PM 2026-12-26: the plan ADD button has the standard button shape at the KYC 44px height", () => {
     const CSS = read("src/frontend/app/globals.css");
     const block = CSS.slice(CSS.indexOf(".pl-add {"));
-    assert.match(block, /min-height: 44px;[^}]*border: none;/);
-    assert.match(block, /font-size: 12px;/);
-    assert.match(block, /color: var\(--accent-deep\);/);
-    const TRUST = read("src/frontend/components/Trust.tsx");
-    assert.match(TRUST, /\+ Add to rhythm/);
+    assert.match(block, /min-height: 44px;[^}]*border: 1px solid var\(--border-strong\);/);
+    assert.match(block, /border-radius: var\(--r-control\);/);
+    assert.match(block, /background: var\(--surface\);/);
+    assert.match(block, /font-size: 15px;/);
+  });
+});
+
+describe("PM 2026-12-26: hydrated curation shows the real distance/travel, not 0 m", () => {
+  test("picks persist and hydrate distance_m / travel_time_s / travel_mode", () => {
+    const SCHEMA = read("supabase/schema.sql");
+    const PERSIST = read("src/frontend/lib/persist.ts");
+    const STORE = read("src/frontend/lib/store.ts");
+    assert.match(SCHEMA, /picks add column if not exists distance_m integer/);
+    assert.match(SCHEMA, /picks add column if not exists travel_time_s integer/);
+    assert.match(SCHEMA, /picks add column if not exists travel_mode text/);
+    assert.match(PERSIST, /distance_m: typeof p\.distanceM === "number" \? Math\.round\(p\.distanceM\) : null/);
+    assert.match(PERSIST, /select=app_key,request_id,rank,name,reason,place_id,source,distance_m,travel_time_s,travel_mode/);
+    assert.match(PERSIST, /distanceM: r\.distance_m == null \? null : Number\(r\.distance_m\)/);
+    const hyd = STORE.slice(STORE.indexOf("picksByRequest"), STORE.indexOf("for (const r of hydratedRequests)"));
+    assert.match(hyd, /distanceM: p\.distanceM \?\? 0,/);
+    assert.ok(!/distanceM: 0, travelTimeS: null, travelMode: null,/.test(hyd), "the hydration no longer hardcodes 0 m");
   });
 });

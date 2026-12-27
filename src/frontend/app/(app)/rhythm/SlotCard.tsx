@@ -65,8 +65,9 @@ export function SlotCard({ slot, existing, busy, configured }: {
           endTime={slot.endTime}
         />
         <div style={{ display: "flex", gap: 8 }}>
-          <button type="button" className="btn2" style={{ flex: 1 }} onClick={() => setEditing(false)}>Cancel</button>
-          <button type="submit" className="btn btn-slim-dark" style={{ flex: 1.4 }}>Save</button>
+          {/* PM 2026-12-26: Cancel is BLACK, Save is WHITE (the settings pairing). */}
+          <button type="button" className="btn" style={{ flex: 1 }} onClick={() => setEditing(false)}>Cancel</button>
+          <button type="submit" className="btn2" style={{ flex: 1.4 }}>Save</button>
         </div>
       </form>
     );

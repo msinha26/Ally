@@ -38,7 +38,7 @@ export default async function ChatsPage() {
       <div className="page-head">
         <div>
           <h1 className="h1" style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            My Queries
+            Queries
             {questions.length > 0 && (
               <span className="pill pill-neutral" aria-label={`${questions.length} queries`}>
                 {questions.length}

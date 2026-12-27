@@ -297,6 +297,48 @@ export async function fetchLatestProfileDraft(
   return { summaryPrivate: String(r.summary_private ?? ""), summaryPublic: String(r.summary_public ?? "") };
 }
 
+/** PM 2026-12-26: a learning line ("Ally learned...") - upserted by id, so a
+ *  removal (removed_by_user) overwrites the row like any other change. */
+export async function persistLearning(l: {
+  id: string; userId: string; statement: string; source: string;
+  removedByUser: boolean; at?: string | null; itemStatus?: string | null; placeId?: string | null;
+}): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("learnings", [{
+    id: l.id,
+    user_id: mirrorUuid(l.userId),
+    statement: l.statement,
+    source: l.source,
+    removed_by_user: l.removedByUser,
+    at: l.at ?? null,
+    item_status: l.itemStatus ?? null,
+    place_id: l.placeId ?? null,
+  }], "id");
+}
+
+/** All of the person's learning lines, for cold-lambda hydration
+ *  (PM 2026-12-26). */
+export async function fetchLearningsStrict(userId: string): Promise<Array<{
+  id: string; userId: string; statement: string; source: string;
+  removedByUser: boolean; at: string | null; itemStatus: string | null; placeId: string | null;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "learnings",
+    `select=id,statement,source,removed_by_user,at,item_status,place_id&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
+  );
+  return rows.map((r) => ({
+    id: String(r.id ?? ""),
+    userId,
+    statement: String(r.statement ?? ""),
+    source: String(r.source ?? "feedback"),
+    removedByUser: Boolean(r.removed_by_user),
+    at: r.at == null ? null : String(r.at),
+    itemStatus: r.item_status == null ? null : String(r.item_status),
+    placeId: r.place_id == null ? null : String(r.place_id),
+  })).filter((r) => r.id !== "");
+}
+
 /** The public summary is its own agreement (R-04). */
 export async function persistPublicSummary(
   userId: string,
@@ -905,7 +947,7 @@ export async function fetchRequestsForUserStrict(userId: string): Promise<DbRequ
 
 export interface DbPick {
   id: string; requestId: string; rank: number; name: string; reason: string; placeId: string | null;
-  source: unknown;
+  source: unknown; distanceM: number | null; travelTimeS: number | null; travelMode: string | null;
 }
 
 /** The persisted picks of the given requests, for cold-lambda hydration of
@@ -917,7 +959,7 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
   if (requestAppKeys.length === 0) return [];
   const rows = await sbSelectStrict(
     "picks",
-    `select=app_key,request_id,rank,name,reason,place_id,source` +
+    `select=app_key,request_id,rank,name,reason,place_id,source,distance_m,travel_time_s,travel_mode` +
     `&request_id=in.(${requestAppKeys.map((k) => `"${mirrorUuid(k)}"`).join(",")})&order=rank.asc`,
   );
   return rows.map((r) => ({
@@ -928,6 +970,9 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
     reason: String(r.reason ?? ""),
     placeId: typeof r.place_id === "string" ? r.place_id : null,
     source: parseJsonish(r.source) ?? null,
+    distanceM: r.distance_m == null ? null : Number(r.distance_m),
+    travelTimeS: r.travel_time_s == null ? null : Number(r.travel_time_s),
+    travelMode: r.travel_mode == null ? null : String(r.travel_mode),
   })).filter((r) => r.id !== "");
 }
 
@@ -1270,7 +1315,7 @@ export async function fetchLatestSearchEventStrict(userId: string): Promise<DbSe
  *  was the curation which was displayed" before any like/dislike on it. */
 export async function persistCuration(
   req: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string },
-  picks: Array<{ id: string; rank: number; name: string; reason: string; placeId?: string | null; source?: unknown }>,
+  picks: Array<{ id: string; rank: number; name: string; reason: string; placeId?: string | null; source?: unknown; distanceM?: number; travelTimeS?: number | null; travelMode?: string | null }>,
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsert("requests", [requestRow(req)], "id");
@@ -1284,6 +1329,9 @@ export async function persistCuration(
       app_key: p.id,
       place_id: p.placeId ?? null,
       source: p.source ? JSON.stringify(p.source) : null,
+      distance_m: typeof p.distanceM === "number" ? Math.round(p.distanceM) : null,
+      travel_time_s: p.travelTimeS ?? null,
+      travel_mode: p.travelMode ?? null,
       request_id: mirrorUuid(req.id),
       rank: p.rank,
       name: p.name,

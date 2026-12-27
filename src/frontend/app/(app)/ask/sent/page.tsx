@@ -52,7 +52,7 @@ export default async function AskSentPage({
         ) : (
           <>Your question went to the locals of {where}.</>
         )}
-        The moment anyone replies, it appears in My Queries.
+        The moment anyone replies, it appears in Queries.
       </p>
 
       {/* One pin per selected area. */}
@@ -76,7 +76,7 @@ export default async function AskSentPage({
       )}
 
       <Link href={req ? `/chats#q-${req.id}` : "/chats"} className="btn" style={{ minHeight: 44, padding: "0 22px" }}>
-        Go to My Queries →
+        Go to Queries →
       </Link>
     </div>
   );

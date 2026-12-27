@@ -70,7 +70,7 @@ describe("4. inappropriate is flagged as inappropriate", () => {
 });
 
 describe("5. wanting to talk to people is sent to Find Company", () => {
-  test("the verdict points at Find Company in My Queries", () => {
+  test("the verdict points at Find Company in Queries", () => {
     for (const q of ["where can I meet people for drinks?",
                      "I want to connect with people here to ask a few questions",
                      "how do I make friends in Bengaluru"]) {
@@ -79,13 +79,13 @@ describe("5. wanting to talk to people is sent to Find Company", () => {
       if (!v.ok) {
         assert.equal(v.kind, "companionship", q);
         assert.match(v.message, /Find Company/, q);
-        assert.match(v.message, /My Queries/, q);
+        assert.match(v.message, /Queries/, q);
       }
     }
   });
 
   test("the prompt carries the same sentence, and calls it the only locals case", () => {
-    assert.match(PROMPT, /use Find Company in the My Queries tab/);
+    assert.match(PROMPT, /use Find Company in the Queries tab/);
     assert.match(PROMPT, /ONLY case in which you mention locals/i);
   });
 
@@ -127,8 +127,8 @@ describe("what was already right stays right", () => {
 });
 
 describe("the tab's new name is used everywhere it is named", () => {
-  test("the signpost says My Queries", () => {
-    assert.match(findCompanyMessage("Bengaluru"), /My Queries/);
+  test("the signpost says Queries", () => {
+    assert.match(findCompanyMessage("Bengaluru"), /Queries/);
     assert.ok(!/Your Questions/i.test(findCompanyMessage("Bengaluru")));
   });
 
@@ -136,7 +136,8 @@ describe("the tab's new name is used everywhere it is named", () => {
     const root = join(import.meta.dirname, "..", "..", "src", "frontend");
     const nav = readFileSync(join(root, "components", "Nav.tsx"), "utf8");
     const page = readFileSync(join(root, "app", "(app)", "chats", "page.tsx"), "utf8");
-    assert.match(nav, /label: "My Queries"/);
-    assert.match(page, /My Queries/);
+    assert.match(nav, /label: "Queries"/);
+    assert.ok(/>\s*Queries\s/.test(page), "the screen heading says Queries");
+    assert.ok(!/My Queries/.test(page + nav), "no 'My Queries' left in nav or screen");
   });
 });

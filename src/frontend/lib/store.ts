@@ -379,7 +379,7 @@ export function markOnboardingCompleted(confirmedAt: string): void {
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, latestDraft, latestSearch] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -458,6 +458,22 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       console.error("[hydrateUserContent] requests read failed 3x -",
         lastErr instanceof Error ? lastErr.message : lastErr);
       return [] as Awaited<ReturnType<typeof persist.fetchRequestsForUserStrict>>;
+    })(),
+    /* PM 2026-12-26: the learnings too ("Ally learned..." on Settings) -
+       they were in-memory only and vanished on a cold lambda. */
+    (async () => {
+      let lastErr: unknown = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await persist.fetchLearningsStrict(userId);
+        } catch (e) {
+          lastErr = e;
+          await new Promise((r) => setTimeout(r, 400));
+        }
+      }
+      console.error("[hydrateUserContent] learnings read failed 3x -",
+        lastErr instanceof Error ? lastErr.message : lastErr);
+      return [] as Awaited<ReturnType<typeof persist.fetchLearningsStrict>>;
     })(),
     /* PM 2026-12-26: the latest AI draft's summaries too - for an account
        approved BEFORE the strict profile_public_summaries write existed, the
@@ -606,6 +622,40 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     });
     d.requests.push(hydratedRequests[hydratedRequests.length - 1]);
   }
+  /* PM 2026-12-26: personalisation line for a hydrated pick whose source
+     was never persisted (legacy row). The live build takes it from the
+     ranking model / rules.whyRecommended ("coffee and tea are your
+     thing"); a legacy row can be re-derived from the person's OWN profile:
+     their interest tags plus the place's name. */
+  const personalisationLine = (name: string): string | null => {
+    const n = name.toLowerCase();
+    const tags = interestTags();
+    const KEYWORDS: Record<string, string[]> = {
+      coffee_tea: ["coffee", "tea", "cafe", "café", "chai"],
+      cooking: ["restaurant", "bakery", "kitchen", "food"],
+      music: ["music"],
+      films: ["cinema", "movie", "film", "theatre", "theater"],
+      reading: ["book", "library"],
+      fitness: ["gym", "fitness"],
+      swimming: ["pool", "swim"],
+      sports: ["sport", "court", "ground", "stadium"],
+      dance: ["dance"],
+      art: ["art", "gallery", "studio"],
+      crafts: ["craft"],
+      yoga_meditation: ["yoga", "meditation"],
+      faith: ["temple", "church", "mosque", "gurudwara", "faith"],
+      outdoors: ["park", "garden", "lake", "trail"],
+    };
+    for (const t of tags) {
+      const words = KEYWORDS[t] ?? [t.replace(/_/g, " ")];
+      if (words.some((w) => n.includes(w))) {
+        return rules.whyRecommended({ matched: [], interestTags: tags, householdTags: householdTags() })
+          ?? null;
+      }
+    }
+    return null;
+  };
+
   if (hydratedRequests.length > 0) {
     const appKeys = hydratedRequests.map((r) => r.id);
     let dbThreads: Awaited<ReturnType<typeof persist.fetchThreadsForRequestsStrict>> = [];
@@ -630,7 +680,12 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       const list = picksByRequest.get(reqId) ?? [];
       list.push({
         id: p.id, rank: p.rank, name: p.name, placeId: p.placeId, eventId: null,
-        distanceM: 0, travelTimeS: null, travelMode: null,
+        /* PM 2026-12-26: the real displayed distance/travel, persisted with
+           the pick - hydration used to hardcode 0, so every hydrated card
+           read "0 m". */
+        distanceM: p.distanceM ?? 0,
+        travelTimeS: p.travelTimeS ?? null,
+        travelMode: (p.travelMode ?? null) as Pick["travelMode"],
         reason: p.reason, saved: d.savedPickIds.includes(p.id), unbacked: false,
         safetyFlag: null, categories: [], whyItFits: [], reviewSummary: null,
         travelTimeEstimated: false, startsAt: null,
@@ -646,7 +701,10 @@ export async function hydrateUserContent(userId: string): Promise<void> {
           date: "",
           confidence: "high" as const,
           confidenceReason: p.reason || "Curated for you from live city data",
-          whyRecommended: p.reason || null,
+          /* PM 2026-12-26: bring back the AI/profile personalisation reason
+             ("coffee and tea are your thing") on hydrated legacy picks - the
+             empty stub dropped it. */
+          whyRecommended: personalisationLine(p.name) ?? (p.reason || null),
           openUrl: p.placeId
             ? `https://www.google.com/maps/search/?api=1&query=Google&query_place_id=${p.placeId}`
             : "",
@@ -672,6 +730,23 @@ export async function hydrateUserContent(userId: string): Promise<void> {
         status: m.status as Message["status"], blockReason: m.blockReason, createdAt: m.createdAt,
       });
     }
+  }
+  /* PM 2026-12-26: learnings hydrate too - merged by id, in-process rows
+     win (a warm lambda already has them; a removal pressed in this process
+     must not be revived by the database row). */
+  for (const l of dbLearnings) {
+    const existing = d.learnings.find((x) => x.id === l.id);
+    if (existing) {
+      if (existing.removedByUser && !l.removedByUser) continue;
+      existing.removedByUser = l.removedByUser;
+      continue;
+    }
+    d.learnings.push({
+      id: l.id, userId: l.userId, statement: l.statement,
+      source: l.source as Learning["source"], removedByUser: l.removedByUser,
+      at: l.at, itemStatus: (l.itemStatus ?? null) as Learning["itemStatus"],
+      placeId: l.placeId,
+    });
   }
   /* PM 2026-12-25: rhythm day marks hydrate too - a cold lambda must not
      lose the week's done/missed record. */
@@ -3163,10 +3238,14 @@ function recordItemStatusLearning(
   const statement = name
     ? (kind === "like" ? `Liked ${name}` : `Disliked ${name}`)
     : (kind === "like" ? "Liked a suggestion" : "Turned down a suggestion");
-  d.learnings.unshift({
-    id: id("l"), userId: uid, statement, source: "feedback",
-    removedByUser: false, at, itemStatus: kind, placeId,
-  });
+  const row = {
+    id: id("l"), userId: uid, statement, source: "feedback" as const,
+    removedByUser: false, at, itemStatus: kind as "like" | "dislike", placeId,
+  };
+  d.learnings.unshift(row);
+  /* PM 2026-12-26: learnings persist (they were in-memory only and vanished
+     on a cold lambda - Settings' "Ally learned..." list went empty). */
+  persist.mirror(() => persist.persistLearning(row));
 }
 
 /* The toggle-off clears the answer, so the item's status row goes too -
@@ -3325,10 +3404,12 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
        not once per press (PM 2026-12-16: no repeated rows). */
     if (!db().learnings.some((l) =>
       l.userId === actingUserId() && l.source === "feedback" && !l.itemStatus && l.statement === statement)) {
-      db().learnings.unshift({
+      const row = {
         id: id("l"), userId: actingUserId(),
-        statement, source: "feedback", removedByUser: false, at,
-      });
+        statement, source: "feedback" as const, removedByUser: false, at,
+      };
+      db().learnings.unshift(row);
+      persist.mirror(() => persist.persistLearning(row));
     }
     recordItemStatusLearning("dislike", pk?.placeId ?? null, pk?.name ?? null, at);
   }
@@ -5885,7 +5966,11 @@ function removeChannel(ch: "whatsapp" | "email"): void {
 
 export function removeLearning(lid: string): void {
   const l = db().learnings.find((x) => x.id === lid);
-  if (l) l.removedByUser = true;
+  if (l) {
+    l.removedByUser = true;
+    /* PM 2026-12-26: the removal persists too (upsert by id). */
+    persist.mirror(() => persist.persistLearning(l));
+  }
 }
 
 export function setPublicSummaryVisible(visible: boolean): void {

@@ -87,7 +87,7 @@ export function inappropriateMessage(category: string): string {
  *  the person can. */
 export function findCompanyMessage(cityName: string): string {
   return `I answer questions about ${cityName} myself. To put a question to people who live here, `
-    + "use Find Company in the My Queries tab - that's where Ally asks locals for you.";
+    + "use Find Company in the Queries tab - that's where Ally asks locals for you.";
 }
 
 export const FALLBACK =

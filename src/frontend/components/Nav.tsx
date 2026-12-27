@@ -20,7 +20,7 @@ import { Logo } from "./Logo";
 const TABS = [
   { id: "home", label: "Home", href: "/home" },
   /* PM 2026-12-20: renamed from "Your Questions". */
-  { id: "chats", label: "My Queries", href: "/chats" },
+  { id: "chats", label: "Queries", href: "/chats" },
   { id: "plan", label: "Plan", href: "/plan" },
   /* PM 2026-12-16: Rhythm and Bookmarks are SEPARATE tabs. */
   { id: "rhythm", label: "Rhythm", href: "/rhythm" },

@@ -106,7 +106,7 @@ describe("create-chat: the chat list offers Create, the screen is mic-first", ()
     const confirmBody = ACTIONS.split("export async function confirmChatAction")[1] ?? "";
     /* PM 2026-12-25: agree → My Queries (/chats) with the query listed and
        its preference pins; disagree → back to the mic screen. */
-    assert.match(confirmBody, /redirect\("\/chats"\)/, "agree → My Queries");
+    assert.match(confirmBody, /redirect\("\/chats"\)/, "agree → Queries");
     assert.match(confirmBody, /redirect\("\/chats\/new"\)/, "disagree → back to the mic screen");
   });
 

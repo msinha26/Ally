@@ -71,7 +71,7 @@ export default async function RhythmPage({
           {/* PM 2026-12-13: "Rename Rythm to Rythm & Bookmark." The saved
               places section was always here; the title now says so. */}
           {/* PM 2026-12-16: bookmarks have their own tab now (/bookmarks). */}
-          <h1 className="h1">Your rhythm</h1>
+          <h1 className="h1">Rhythm</h1>
           {/* PM 2026-12-13: "We should also display settle-in city as pin
               on top for which rythm and ookmark is shown because user can
               use Ally when he moves to different cities. So we should

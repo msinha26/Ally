@@ -72,7 +72,7 @@ describe("the dates sit in the title row, right-aligned (PM 2026-12-16)", () => 
 
 describe("the header matches the reference: count badge + arrow CTA", () => {
   test("the title carries a count badge and the CTA has an arrow", () => {
-    assert.match(PAGE, /My Queries/);
+    assert.match(PAGE, /Queries/);
     assert.match(PAGE, /aria-label=\{\`\$\{questions\.length\} queries\`\}/);
     assert.match(PAGE, /\+ Find Company →/);
   });

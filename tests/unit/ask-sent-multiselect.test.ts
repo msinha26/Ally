@@ -95,7 +95,7 @@ describe("the confirmation screen after a local ask", () => {
     assert.match(sent, /className="ally-tick"/);
     assert.match(sent, /Locals have been notified/);
     assert.match(sent, /\/chats#q-\$\{req\.id\}|\/chats/);
-    assert.match(sent, /Go to My Queries/);
+    assert.match(sent, /Go to Queries/);
     /* one pin per selected area */
     assert.match(sent, /areaNames\.map/);
   });

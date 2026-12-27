@@ -276,7 +276,7 @@ async function j12() {
   await store.chatbotAsk("where can I meet people for drinks?");
   s = store.chatbotSession();
   check("wanting to meet people is sent to Find Company in My Queries",
-    /Find Company in the My Queries tab/.test(s.messages.at(-1)!.text));
+    /Find Company in the Queries tab/.test(s.messages.at(-1)!.text));
   await store.chatbotAsk("find me a girlfriend here");
   s = store.chatbotSession();
   check("dating is refused as inappropriate, not as off-topic",
