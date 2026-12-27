@@ -188,7 +188,12 @@ describe("a landmark searches wider than an area, and the AI still ranks it", ()
     const src = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
     const bare = src.replace(/\/\*[\s\S]*?\*\//g, "");
     const uses = (bare.match(/radiusKm: searchRadiusKm\(\)/g) ?? []).length;
-    assert.equal(uses, 2, "both Curated for you and Essentials must use it");
+    /* 2026-12-28: three now - the events rail is a registered request too
+       (registerEventPicks), so that a bookmarked event has a real pick row
+       to take its name and details from. It asks for the same radius for
+       the same reason: the rule is that no rail hard-codes one. */
+    assert.equal(uses, 3, "Essentials, For You and the events rail must all use it");
+    assert.ok(!/radiusKm: \d+/.test(bare), "and none of them hard-codes a radius");
   });
 
   test("the fixed radius is in code, never in a prompt (constitution 6)", () => {

@@ -31,6 +31,7 @@ import { rankPicks } from "./picksWriter.ts";
 import { checkPatterns, leaksSystem, replyFor } from "./systemPrivacyGuard.ts";
 import { isPermanentSchemaError } from "./supabase.ts";
 import { replayPickFeedback } from "./feedbackLedger.ts";
+import { mergePersistedSteps } from "./planMerge.ts";
 import {
   CURATION_SIZE, ESSENTIALS_POOL, ESSENTIALS_SHOWN, PER_GROUP_RESULTS, categoryGroups,
   mergeKeepingOrder, rankEvents, stillUpcoming,
@@ -824,9 +825,12 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     const slot = { ...s, companionUserId: null, companionConsentAt: null, calendarEventId: null, calendarConsentAt: null } as never;
     if (!d.rhythmSlots.find((x) => x.id === s.id)) d.rhythmSlots.push(slot);
   }
-  for (const s of steps) {
-    if (!d.planSteps.find((x) => x.id === s.id)) d.planSteps.push(s as never);
-  }
+  /* PM 2026-12-28: this was INSERT-ONLY, so a process that already held a
+     step threw the database row away - cross a to-do out on one lambda,
+     come back on another, and it was live again. mergePersistedSteps
+     corrects the two ONE-WAY facts (removed, done) without pretending to
+     know which write was newer for anything else. See planMerge.ts. */
+  d.planSteps = mergePersistedSteps(d.planSteps as never[], steps as never[]) as typeof d.planSteps;
   /* The confirmed profile and both summaries are the database's to hand
      back: a cold lambda starts with an empty in-memory profile, so the
      persisted row is merged over it (per-account, keyed by userId). In a
@@ -4332,6 +4336,72 @@ export const EVENTS_LOOKAHEAD_DAYS = 30;
  *  is one, with the title and start time behind it. The same event is the
  *  same id on every fetch, in any order, in any process - which is what
  *  makes a like survive the rail being rebuilt. */
+/** The events rail, as real Pick rows in a real request.
+ *
+ *  PM 2026-12-28: "user bookmarked an event, but on the bookmark page some
+ *  weird ID was shown in place of the event. Ensure that just like the
+ *  other entries, the entry for a bookmarked event is also similar - the
+ *  name, the details, the structure."
+ *
+ *  The id was `ev-8h566`, because recordFeedback snapshots a bookmark as
+ *  `name: pk?.name ?? pickId` and an event had NO pick row to read a name
+ *  from - the rail was built as bare objects and rendered straight to the
+ *  screen. Everything downstream of a bookmark goes looking for that row:
+ *  the snapshot's name and distance, isSavedPick's place fallback, the
+ *  un-bookmark path, withSavedPicks.
+ *
+ *  So the rail is registered the way the other two are. One request, real
+ *  picks, and an event is then the same kind of thing as every other card
+ *  rather than a lookalike that falls apart the moment it is saved. */
+export function registerEventPicks(
+  events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>,
+): Pick[] {
+  const id = `r-events:${searchScopeKey()}`;
+  const picks: Pick[] = events.map((e, i) => ({
+    id: eventKey(e),
+    rank: i,
+    name: e.title,
+    /* The event's own key stands in for a place id: an event has none, and
+       this is what "+ Add to rhythm", the bookmark snapshot and the
+       feedback ledger all match on. Stable across re-ranks by design. */
+    placeId: eventKey(e),
+    eventId: eventKey(e),
+    distanceM: 0,
+    travelTimeS: null,
+    travelMode: null,
+    travelTimeEstimated: false,
+    reason: e.placeName ? `Happening at ${e.placeName}` : "Happening near you",
+    startsAt: e.startsAt,
+    source: {
+      name: "Organiser",
+      date: e.startsAt.slice(0, 10),
+      confidence: "medium",
+      confidenceReason: "found by search and confirmed against its own booking link",
+      openUrl: e.bookingUrl,
+    },
+    safetyFlag: null,
+    unbacked: false,
+    saved: isSavedPick(eventKey(e)),
+    categories: ["event"],
+    reviewSummary: null,
+    whyItFits: [],
+  }));
+  const existing = db().requests.find((r) => r.id === id);
+  if (existing) existing.picks = picks;
+  else {
+    db().requests.push({
+      id, userId: actingUserId(), kind: "places",
+      questionText: "what is on near me",
+      areaId: searchAreaId(), radiusKm: searchRadiusKm(),
+      categories: [], nicheCategories: [], budgetMinor: null,
+      audience: "anyone", audienceText: null, includeBrokers: false,
+      status: "answered", routerLabel: "places", needsLocalJudgement: false,
+      answer: null, picks, createdAt: nowIso(),
+    } as AllyRequest);
+  }
+  return picks;
+}
+
 export function eventKey(e: { title: string; startsAt: string; bookingUrl: string }): string {
   const basis = `${e.bookingUrl || ""}|${e.title}|${e.startsAt}`;
   /* FNV-1a: short, stable, and dependency-free. This is an identifier, not

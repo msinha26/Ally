@@ -32,7 +32,7 @@ import { cookies } from "next/headers";
 import {
   chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces, withSavedPicks,
   onboardingAnswersOf,
-  anchorAreaId, eventKey, eventsForHome, isHomeListRequest, isSavedPick, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  anchorAreaId, eventsForHome, isHomeListRequest, isSavedPick, lastGoodHomeEvents, meView, registerEventPicks, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId, EVENTS_LOOKAHEAD_DAYS } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -160,6 +160,10 @@ export default async function HomePage({
   await persist.mirrorIdle();
   /* The third rail (PM 2026-12-14). */
   const events = await eventsP;
+  /* Registered as a real request with real picks, so a bookmark, a like or
+     an un-bookmark finds a row to read the name and details from - see
+     registerEventPicks. */
+  const eventPicks = registerEventPicks(events);
   const eventsWhere = me.searchLandmark
     ?? areas.areaById(searchAreaId())?.name
     ?? cityName
@@ -458,34 +462,30 @@ export default async function HomePage({
 
                  Ally still copies no listing (PRD 6.4) - the title and
                  Source both open the organiser's own page, in a new tab. */
-              events.map((e) => {
-                const key = eventKey(e);
-                return (
-                  <PickCard
-                    key={key}
-                    pickId={key}
-                    placeId={key}
-                    href={e.bookingUrl}
-                    newTab
-                    name={e.title}
-                    startsAt={e.startsAt}
-                    distanceM={0}
-                    reason={e.placeName ? `Happening at ${e.placeName}` : "Happening near you"}
-                    saved={isSavedPick(key)}
-                    liked={isLiked(key)}
-                    disliked={isDisliked(key)}
-                    inRhythm={isInRhythm(key)}
-                    back="home"
-                    source={{
-                      name: "Organiser",
-                      date: e.startsAt.slice(0, 10),
-                      confidence: "medium",
-                      confidenceReason: "found by search and confirmed against its own booking link",
-                      openUrl: e.bookingUrl,
-                    }}
-                  />
-                );
-              })
+              /* PM 2026-12-28: these are REAL pick rows now
+                 (registerEventPicks), not cards assembled here. A bookmark
+                 snapshots `pk.name`, so an event without a row was saved as
+                 its raw id - "ev-8h566" on the bookmarks screen. Same rows,
+                 same component, same structure as every other entry. */
+              eventPicks.map((p) => (
+                <PickCard
+                  key={p.id}
+                  pickId={p.id}
+                  placeId={p.placeId}
+                  href={p.source.openUrl}
+                  newTab
+                  name={p.name}
+                  startsAt={p.startsAt}
+                  distanceM={p.distanceM}
+                  reason={p.reason}
+                  source={p.source}
+                  saved={isSavedPick(p.id)}
+                  liked={isLiked(p.id)}
+                  disliked={isDisliked(p.id)}
+                  inRhythm={isInRhythm(p.id)}
+                  back="home"
+                />
+              ))
             )}
           </div>
 

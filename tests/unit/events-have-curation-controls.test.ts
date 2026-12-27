@@ -24,6 +24,8 @@ const HOME = readFileSync(
   new URL("../../src/frontend/app/(app)/home/page.tsx", import.meta.url), "utf8");
 const TRUST = readFileSync(
   new URL("../../src/frontend/components/Trust.tsx", import.meta.url), "utf8");
+const STORE = readFileSync(
+  new URL("../../src/frontend/lib/store.ts", import.meta.url), "utf8");
 
 const ev = (over: Partial<{ title: string; startsAt: string; bookingUrl: string }> = {}) => ({
   title: "Garba night at Town Hall",
@@ -67,26 +69,27 @@ describe("an event's id is its content, never its position", () => {
 
 describe("the four controls, from the same component the other rails use", () => {
   test("the events rail renders a PickCard, not its own markup", () => {
-    assert.match(HOME, /events\.map\(\(e\) => \{/);
-    assert.match(HOME, /<PickCard\s*\n\s*key=\{key\}/);
+    assert.match(HOME, /eventPicks\.map\(\(p\) => \(/);
+    assert.match(HOME, /<PickCard\s*\n\s*key=\{p\.id\}/);
     assert.ok(!/Opens the organiser&apos;s page/.test(HOME),
       "the hand-rolled event anchor is gone - that is what had no controls");
   });
 
-  test("the id is passed as BOTH pickId and placeId", () => {
-    /* pickId is what Bookmark and the thumbs key off; placeId is what
-       "+ Add to rhythm" needs, and what the feedback ledger matches on
-       when a rail has been rebuilt. */
-    assert.match(HOME, /pickId=\{key\}/);
-    assert.match(HOME, /placeId=\{key\}/);
-    assert.match(HOME, /const key = eventKey\(e\);/);
+  test("REAL pick rows, so a bookmark has a name to snapshot", () => {
+    /* PM 2026-12-28: a bookmarked event showed as "ev-8h566". The snapshot
+       is `name: pk?.name ?? pickId`, and an event had no row at all. */
+    assert.match(HOME, /const eventPicks = registerEventPicks\(events\);/);
+    assert.match(STORE, /export function registerEventPicks\(/);
+    assert.match(STORE, /id: eventKey\(e\),/);
+    assert.match(STORE, /placeId: eventKey\(e\),/);
+    assert.match(STORE, /name: e\.title,/);
   });
 
   test("its current state is read, so a like SHOWS when you come back", () => {
-    assert.match(HOME, /saved=\{isSavedPick\(key\)\}/);
-    assert.match(HOME, /liked=\{isLiked\(key\)\}/);
-    assert.match(HOME, /disliked=\{isDisliked\(key\)\}/);
-    assert.match(HOME, /inRhythm=\{isInRhythm\(key\)\}/);
+    assert.match(HOME, /saved=\{isSavedPick\(p\.id\)\}/);
+    assert.match(HOME, /liked=\{isLiked\(p\.id\)\}/);
+    assert.match(HOME, /disliked=\{isDisliked\(p\.id\)\}/);
+    assert.match(HOME, /inRhythm=\{isInRhythm\(p\.id\)\}/);
   });
 
   test("PickCard gates only rhythm on placeId - Source, Bookmark and thumbs need just the pick", () => {
@@ -99,13 +102,13 @@ describe("the four controls, from the same component the other rails use", () =>
 
 describe("Ally still copies no listing (PRD 6.4)", () => {
   test("the card links to the organiser's own page, in a new tab", () => {
-    assert.match(HOME, /href=\{e\.bookingUrl\}/);
+    assert.match(HOME, /href=\{p\.source\.openUrl\}/);
     assert.match(HOME, /newTab/);
     assert.match(TRUST, /\{\.\.\.\(newTab \? \{ target: "_blank", rel: "noopener noreferrer" \} : \{\}\)\}/);
   });
 
   test("and Source opens that same page", () => {
-    assert.match(HOME, /openUrl: e\.bookingUrl,/);
+    assert.match(STORE, /openUrl: e\.bookingUrl,/);
   });
 
   test("a curation card is NOT turned into an outbound link by this", () => {
@@ -114,6 +117,7 @@ describe("Ally still copies no listing (PRD 6.4)", () => {
   });
 
   test("the reason is never empty - PickCard throws on one by design", () => {
-    assert.match(HOME, /reason=\{e\.placeName \? `Happening at \$\{e\.placeName\}` : "Happening near you"\}/);
+    assert.match(STORE, /reason: e\.placeName \? `Happening at \$\{e\.placeName\}` : "Happening near you",/);
+    assert.match(HOME, /reason=\{p\.reason\}/);
   });
 });
