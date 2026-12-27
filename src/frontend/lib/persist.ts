@@ -1782,23 +1782,94 @@ export async function clearAccountDeletionStrict(userId: string): Promise<void> 
 
 export async function persistAccountDeletion(userId: string, deletedAt: string): Promise<void> {
   if (!supabaseOn()) return;
-  await sbInsert("account_deletions", [{
+  /* UPSERT, not insert: account_deletions.user_id is the primary key, so a
+     person who deletes, is revived by a re-signup (7b20b5d), then deletes
+     again would 409 here and lose the tombstone. */
+  await sbUpsert("account_deletions", [{
     user_id: mirrorUuid(userId),
     deleted_at: deletedAt,
-  }]);
+  }], "user_id");
   await sbUpdate("users", `id=eq.${mirrorUuid(userId)}`, { deleted_at: deletedAt });
   const uid = mirrorUuid(userId);
+
+  /* PM 2026-12-27, from a LIVE AUDIT of a real deletion: this used to clear
+     ten tables and leave fifteen. Measured on the deleted account:
+     onboarding_answers 37 rows, requests 21, plan_steps 4, rhythm_slots 3,
+     profiles 1, profile_public_summaries 1, onboarding_drafts 1 - the
+     person's own answers and questions, still there after "Delete my
+     account". The list is every table carrying a user_id, and a test derives
+     that set from the schema so a new one cannot be forgotten.
+
+     ORDER IS THE WHOLE PROBLEM HERE, and a first attempt got it wrong:
+     children must die before parents or Postgres refuses, and sbDelete
+     swallows the refusal. The user's own rows go first (that clears
+     pick_feedback and saved_picks, which reference picks), THEN the
+     request-scoped rows that carry no user_id of their own, THEN requests. */
   const tables = ["sessions", "search_events", "saved_picks", "response_feedback",
     "chatbot_sessions", "chatbot_messages", "chatbot_feedback",
-    "pick_feedback", "profile_history", "lantern_events"];
-  for (const t of tables) await sbDelete(t, `user_id=eq.${uid}`);
-  /* PM 2026-12-24: the account row itself goes too (accounts.user_id
-     holds the demo id) - otherwise a deleted account could sign back
-     in with its password and "return", which R-29 forbids. confirm_tokens
-     die with it. */
+    "pick_feedback", "profile_history", "lantern_events",
+    "chat_drafts", "checkins", "hidden_places", "kyc_uploads", "learnings",
+    "onboarding_answers", "onboarding_drafts", "plan_steps",
+    "profile_public_summaries", "profiles", "rhythm_marks", "rhythm_slots",
+    "thread_outcomes", "thread_participants",
+    "requests"];
+  for (const t of tables) {
+    if (t === "requests") continue;            // last, after its children
+    await sbDelete(t, `user_id=eq.${uid}`);
+  }
+
+  /* picks and threads hang off requests and carry NO user_id of their own. */
+  const reqRows = await sbSelect("requests", `select=id&user_id=eq.${uid}`);
+  const reqIds = reqRows.map((r) => String(r.id)).filter(Boolean);
+  if (reqIds.length > 0) {
+    const inReq = `(${reqIds.map((i) => `"${i}"`).join(",")})`;
+    const thrRows = await sbSelect("threads", `select=id&request_id=in.${inReq}`);
+    const thrIds = thrRows.map((t) => String(t.id)).filter(Boolean);
+    if (thrIds.length > 0) {
+      const inThr = `(${thrIds.map((i) => `"${i}"`).join(",")})`;
+      for (const t of ["messages", "helper_reply_assessments", "thread_participants",
+        "thread_outcomes", "lantern_events"]) {
+        await sbDelete(t, `thread_id=in.${inThr}`);
+      }
+      await sbDelete("threads", `id=in.${inThr}`);
+    }
+    /* Another person's feedback or bookmark can still point at these picks -
+       the loop above only cleared this user's. Clear by pick, then the pick. */
+    const pickRows = await sbSelect("picks", `select=id&request_id=in.${inReq}`);
+    const pickIds = pickRows.map((r) => String(r.id)).filter(Boolean);
+    if (pickIds.length > 0) {
+      const inPick = `(${pickIds.map((i) => `"${i}"`).join(",")})`;
+      for (const t of ["pick_feedback", "saved_picks"]) {
+        await sbDelete(t, `pick_id=in.${inPick}`);
+      }
+    }
+    await sbDelete("picks", `request_id=in.${inReq}`);
+    await sbDelete("requests", `user_id=eq.${uid}`);
+  }
+
+  /* PM 2026-12-27: PROVEN against the live database - this delete returned
+       409 23503: update or delete on table "accounts" violates foreign key
+       constraint "confirm_tokens_account_id_fkey" on table "confirm_tokens"
+     The old comment assumed a leftover token was "inert". It is not inert to
+     POSTGRES: the FK blocks the parent row, sbDelete swallows the failure,
+     and the accounts row SURVIVED every deletion - so a deleted account
+     could sign back in, the exact thing R-29 forbids. The token goes first. */
+  const accountRows = await sbSelect("accounts",
+    `select=id&user_id=eq.${encodeURIComponent(userId)}`);
+  for (const a of accountRows) {
+    await sbDelete("confirm_tokens", `account_id=eq.${encodeURIComponent(String(a.id))}`);
+  }
   await sbDelete("accounts", `user_id=eq.${encodeURIComponent(userId)}`);
-  /* confirm_tokens need no delete: confirmAccount answers "invalid" for an
-     account that no longer exists, so a leftover token is inert. */
+
+  /* Say so if anything survived: all of this failed silently for weeks. */
+  const leftAccounts = await sbSelect("accounts", `select=id&user_id=eq.${encodeURIComponent(userId)}`);
+  if (leftAccounts.length > 0) {
+    console.error(`persistAccountDeletion: accounts row SURVIVED for ${userId} - a deleted account can still sign in (R-29)`);
+  }
+  const leftRequests = await sbSelect("requests", `select=id&user_id=eq.${uid}`);
+  if (leftRequests.length > 0) {
+    console.error(`persistAccountDeletion: ${leftRequests.length} requests SURVIVED for ${userId}`);
+  }
 }
 
 /* ---------- onboarding drafts (per-account resume) -------------------------

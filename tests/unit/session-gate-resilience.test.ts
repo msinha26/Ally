@@ -104,10 +104,21 @@ describe("PM 2026-12-24: account deletion is durable in the database", () => {
   test("persistAccountDeletion also removes the accounts row (no sign-back-in)", () => {
     const P = readFileSync(join(FE, "lib", "persist.ts"), "utf8");
     const fn = P.slice(P.indexOf("export async function persistAccountDeletion"));
-    assert.match(fn, /sbInsert\("account_deletions"/);
+    /* PM 2026-12-27: UPSERT now, not insert - account_deletions.user_id is
+       the primary key, so a delete / revive-on-re-signup / delete again
+       used to 409 and lose the second tombstone. */
+    assert.match(fn, /sbUpsert\("account_deletions"/);
     assert.match(fn, /sbUpdate\("users"[\s\S]*?deleted_at/);
     assert.match(fn, /sbDelete\("accounts", `user_id=eq\.\$\{encodeURIComponent\(userId\)\}`\)/);
     assert.match(fn, /const tables = \["sessions", "search_events"/);
+    /* PROVEN against the live database: the accounts delete returned 409
+       23503 while a confirm_tokens row referenced it, sbDelete swallowed
+       the failure, and the account survived every deletion - able to sign
+       back in, which R-29 forbids. The token must go first. */
+    const tokens = fn.indexOf('sbDelete("confirm_tokens"');
+    const accounts = fn.indexOf('sbDelete("accounts"');
+    assert.ok(tokens !== -1 && tokens < accounts,
+      "confirm_tokens must be deleted before accounts, or the FK blocks it");
   });
 });
 
