@@ -6079,8 +6079,12 @@ export function setPublicSummaryVisible(visible: boolean): void {
    generated summary with room to edit; the DB column is plain text, so no
    schema limit. Both write paths share the one constant, and the Settings
    and Profile screens show the same "n/max" counter off it. */
-export const PUBLIC_SUMMARY_MAX = 1000;
-export const PRIVATE_SUMMARY_MAX = 4000;
+/* Imported from lib/summaryLimits.ts (client-safe, no node imports) and
+   re-exported, so server code keeps reading them from the store while
+   "use client" components import the module directly instead of pulling
+   the store into the browser bundle. */
+export { PUBLIC_SUMMARY_MAX, PRIVATE_SUMMARY_MAX } from "./summaryLimits.ts";
+import { PUBLIC_SUMMARY_MAX, PRIVATE_SUMMARY_MAX } from "./summaryLimits.ts";
 
 export function setPublicSummaryText(text: string): void {
   const me = currentUser();

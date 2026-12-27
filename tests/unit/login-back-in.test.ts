@@ -394,8 +394,15 @@ describe("PM 2026-12-24: the generated profile/summary persists even if never ap
 
   test("PM 2026-12-27: the summary cap is 1000 (not 300), shown as a counter, and Save never truncates the displayed text", () => {
     const S = F("lib", "store.ts");
-    assert.match(S, /export const PUBLIC_SUMMARY_MAX = 1000;/);
-    assert.match(S, /export const PRIVATE_SUMMARY_MAX = 4000;/);
+    const L = F("lib", "summaryLimits.ts");
+    assert.match(L, /export const PUBLIC_SUMMARY_MAX = 1000;/);
+    assert.match(L, /export const PRIVATE_SUMMARY_MAX = 4000;/);
+    const Lcode = L.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
+    assert.ok(!/node:crypto|node:fs|node:path/.test(Lcode), "summaryLimits stays client-safe");
+    assert.match(S, /export \{ PUBLIC_SUMMARY_MAX, PRIVATE_SUMMARY_MAX \} from "\.\/summaryLimits\.ts";/);
+    /* the two client components must NOT import the store (webpack node: scheme error) */
+    assert.ok(!/from "@\/lib\/store"/.test(F("app", "(app)", "me", "Controls.tsx")));
+    assert.ok(!/from "@\/lib\/store"/.test(F("app", "(app)", "profile", "PrivateSummaryForm.tsx")));
     assert.ok(!/slice\(0, 300\)/.test(S), "no 300-char slice left on any summary write path");
     assert.equal(S.match(/slice\(0, PUBLIC_SUMMARY_MAX\)/g)?.length, 2, "both public-summary writes use the shared max");
     const C = F("app", "(app)", "me", "Controls.tsx");

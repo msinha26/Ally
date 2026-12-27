@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { savePrivateSummaryAction } from "@/lib/actions";
-import { PRIVATE_SUMMARY_MAX } from "@/lib/store";
+import { PRIVATE_SUMMARY_MAX } from "@/lib/summaryLimits";
 
 /* The "How Ally sees you" card, as a client component so the Save button
    can answer one question: has anything been typed? PM 2026-12-16: "Save

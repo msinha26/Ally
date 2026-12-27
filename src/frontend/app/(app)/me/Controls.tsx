@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { checkinsAction, helperOpenAction, publicSummaryAction, removeLearningAction } from "@/lib/actions";
-import { PUBLIC_SUMMARY_MAX } from "@/lib/store";
+import { PUBLIC_SUMMARY_MAX } from "@/lib/summaryLimits";
 import { stamp } from "@/lib/when";
 
 /** Each learned line from Ally's own review, check-ins or rhythm is
