@@ -405,7 +405,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -544,6 +544,7 @@ export async function hydrateUserContent(userId: string): Promise<void> {
        draft. All strict-with-retries via fetchStrict3, degrading to the
        empty fallback like the reads above. */
     fetchStrict3("chatbot_messages", [] as Awaited<ReturnType<typeof persist.fetchChatbotMessagesForUserStrict>>, () => persist.fetchChatbotMessagesForUserStrict(userId)),
+    fetchStrict3("chatbot_dismissed", null as string | null, () => persist.fetchChatbotDismissedAtStrict(userId)),
     fetchStrict3("chatbot_feedback", [] as Awaited<ReturnType<typeof persist.fetchChatbotFeedbackForUserStrict>>, () => persist.fetchChatbotFeedbackForUserStrict(userId)),
     fetchStrict3("response_feedback", [] as Awaited<ReturnType<typeof persist.fetchResponseFeedbackForUserStrict>>, () => persist.fetchResponseFeedbackForUserStrict(userId)),
     fetchStrict3("thread_outcomes", [] as Awaited<ReturnType<typeof persist.fetchThreadOutcomesForUserStrict>>, () => persist.fetchThreadOutcomesForUserStrict(userId)),
@@ -889,11 +890,21 @@ export async function hydrateUserContent(userId: string): Promise<void> {
   }
   /* Chatbot: rebuild the live session's messages when this process has
      none; votes are read live from chatbotFeedback by chatbotSession(). */
-  if (cbMessages.length > 0 && !(d.chatbot[userId]?.messages.length)) {
+  /* PM 2026-12-27: only messages from the LIVE session rebuild the chat.
+     A chatbot message carries no session id, so the dismissal moment is
+     the boundary: anything at or before it belonged to a session the
+     person ended, and bringing it back is what made the old conversation
+     reappear after Dismiss. Those messages are NOT deleted - they stay in
+     chatbot_messages and still show in My Queries.
+     An already-ended in-memory session is left alone for the same reason. */
+  const live = dismissedAt
+    ? cbMessages.filter((m) => m.at > dismissedAt)
+    : cbMessages;
+  if (live.length > 0 && !(d.chatbot[userId]?.messages.length) && !d.chatbot[userId]?.ended) {
     d.chatbot[userId] = {
       id: `cs-${userId}-hydrated`,
       open: false,
-      messages: cbMessages.map((m) => ({ id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined, requestId: m.requestId, at: m.at, whySuggested: m.whySuggested ?? undefined })),
+      messages: live.map((m) => ({ id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined, requestId: m.requestId, at: m.at, whySuggested: m.whySuggested ?? undefined })),
     };
   }
   for (const f of cbFeedback) {
@@ -1003,7 +1014,18 @@ export function chatbotVoteOf(messageId: string): "like" | "dislike" | null {
  *  thumb or un-voted - the call is ignored. Stored with its date-time and
  *  mirrored to the database. */
 export function recordChatbotFeedback(messageId: string, action: "like" | "dislike"): void {
-  const m = db().chatbot[actingUserId()]?.messages.find((x) => x.id === messageId);
+  /* PM 2026-12-27: "ensure that all the likes and dislikes are getting
+     persisted". They were not. The message was looked up in the LIVE
+     session only, so a thumb on an answer from a dismissed session - which
+     is exactly what My Queries shows - found nothing and returned in
+     silence. The same held on a cold lambda for anything older than the
+     live chat. The history is searched too now; the vote is the person's
+     either way. */
+  const uid = actingUserId();
+  const m = db().chatbot[uid]?.messages.find((x) => x.id === messageId)
+    ?? (db().chatbotHistory?.[uid] ?? [])
+      .flatMap((sess) => sess.messages)
+      .find((x) => x.id === messageId);
   if (!m || m.role !== "ally") return;
   if (db().chatbotFeedback.some((f) => f.userId === actingUserId() && f.messageId === messageId)) return;
   const at = nowIso();
@@ -1028,6 +1050,13 @@ export function setChatbotOpen(open: boolean): void {
     const history = (db().chatbotHistory ??= {});
     (history[uid] ??= []).push(s);
     db().chatbot[uid] = { ...s, messages: [] };
+    /* PM 2026-12-27: and RECORD the boundary, or the next cold lambda
+       rebuilds this very session from chatbot_messages - a message carries
+       no session id, so without this marker hydration cannot tell a
+       dismissed chat from the live one, and the old conversation came
+       back. The messages themselves are kept: My Queries still shows the
+       whole Q&A. */
+    persist.mirror(() => persist.persistChatbotDismissed(uid, nowIso()));
     return;
   } else {
     /* Reopening after a cross-out is a NEW session, not the old one. */
@@ -1943,7 +1972,7 @@ async function buildPicksAsync(
       .test(req.questionText.toLowerCase());
   let eventPicks: Array<{ title: string; startsAt: string; bookingUrl: string }> = [];
   if (wantsEvents) {
-    const found = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
+    const found = await eventsClient().search({ areaName: area.name, lookaheadDays: EVENTS_LOOKAHEAD_DAYS });
     if (found.events.length > 0) {
       collectSources(req.id, [
         { kind: "web_search", name: EVENTS_SOURCE_NAME, url: null },
@@ -3389,6 +3418,26 @@ const TENURE_LABEL: Record<string, string> = {
   "One to three years ago": "1-3 years",
   "Three to five years ago": "3-5 years",
   "More than five years ago": "5+ years",
+  /* PM 2026-12-27: "the user selected he is in the settle-in city since a
+     week, yet the homepage shows Day 0 in Anand". Two things were wrong.
+
+     The arrived_on answer is a RANGE, and the day count read it as a
+     DATE: "This week" maps to nought days ago, so arrivedOn became today
+     and the header counted from there. Ally does not know which day she
+     arrived - only the week - so a precise "Day N" claims a precision the
+     answer never carried, and for the first option it reads as Day 0:
+     the one thing she had just said was not true.
+
+     A newcomer's range gets its own phrase, the same way a settled
+     local's does. The 30/60/90 checkpoints still run off arrivedOn and
+     are untouched - this is what the HEADER says, not what Ally counts. */
+  "This week": "First week",
+  "Earlier this month": "First month",
+  "One to three months ago": "1-3 months",
+  "More than three months ago": "3+ months",
+  /* Not arrived is its own case: there is nothing to count from yet, and
+     "Day 0" for somebody still packing is the same wrong claim. */
+  "Not arrived yet": "Arriving soon",
 };
 
 /** The tenure phrase for a settled local ("1-3 years"), or null for a
@@ -4127,7 +4176,7 @@ export async function eventsNear(areaId: string): Promise<
 > {
   const area = areas.areaById(areaId);
   if (!area) return [];
-  const { events } = await eventsClient().search({ areaName: area.name, lookaheadDays: 7 });
+  const { events } = await eventsClient().search({ areaName: area.name, lookaheadDays: EVENTS_LOOKAHEAD_DAYS });
   return events;
 }
 
@@ -4144,6 +4193,14 @@ export async function eventsNear(areaId: string): Promise<
  *  by name when there is one, otherwise the area. Places, which do carry
  *  coordinates, are bounded by the real 10 km (rules.LANDMARK_RADIUS_KM).
  */
+/** PM 2026-12-27: "try to fetch relevant events which are happening 30
+ *  days from today's date" - the rails said "nothing on just yet / Ally
+ *  couldn't find anything happening near Bakrol in the week ahead", and a
+ *  week is a short window for a city's listings: a festival, a gig or a
+ *  workshop is usually announced further out than that. Declared once, so
+ *  the three call sites and the empty-state copy cannot drift apart. */
+export const EVENTS_LOOKAHEAD_DAYS = 30;
+
 export async function eventsForHome(): Promise<
   Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>
 > {
@@ -4161,7 +4218,7 @@ export async function eventsForHome(): Promise<
   if (!whereFinal) return [];
   let events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }> = [];
   try {
-    ({ events } = await eventsClient().search({ areaName: whereFinal, lookaheadDays: 7, prefs: interestTags() }));
+    ({ events } = await eventsClient().search({ areaName: whereFinal, lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags() }));
   } catch (e) {
     console.warn("events search failed, serving the last good list -",
       e instanceof Error ? e.message : String(e));

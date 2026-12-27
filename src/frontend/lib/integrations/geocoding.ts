@@ -114,9 +114,29 @@ const TOO_BROAD = new Set([
 export function isRealLandmark(body: unknown): boolean {
   const r0 = (body as { results?: Array<{ partial_match?: boolean; types?: string[] }> })?.results?.[0];
   if (!r0) return false;
-  if (r0.partial_match === true) return false;
   const types = r0.types ?? [];
-  return types.length > 0 && types.some((t) => !TOO_BROAD.has(t));
+  const specific = types.length > 0 && types.some((t) => !TOO_BROAD.has(t));
+  /* PM report 2026-12-27: "Smruti Stambh" in Anand curated NOTHING.
+     Measured against the live Google API, the answer for it is:
+       status OK, partial_match TRUE, types [premise, street_address],
+       location 22.5397,72.9725 - a real point inside Anand
+     and Nominatim, the fallback, returns ZERO results for it. So the
+     blanket refusal of a partial match was the whole of the bug: a real
+     place two kilometres from the city centre was thrown away, areaId
+     came back null, and searchAreaId() answers "" for a landmark with no
+     area - which is no curation at all.
+
+     The refusal is still right for what it was written for: Google
+     answering a locality or a region, which is its way of saying "I could
+     not find that, here is roughly where you asked". That case is already
+     described by the TYPES. A partial match whose types are SPECIFIC - a
+     premise, a street address, a point of interest - is a real place near
+     what was typed, and curating from it beats curating from nowhere. The
+     person's own words stay in the box and the dropdown still shows
+     nothing chosen, so Ally never claims it found the exact landmark. */
+  /* Both cases answer the same thing now, and that IS the fix: whether
+     Google called the match partial no longer decides this - the TYPES do. */
+  return specific;
 }
 
 /** The point Google answers with, used once and dropped. */

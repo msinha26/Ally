@@ -205,8 +205,24 @@ describe("a landmark Google cannot place is refused, not rounded to the city", (
      partial_match true, types [locality, political] - Google falling
      back to the city in the query. Taken at face value that curates a
      real neighbourhood for a typo and tells the person Ally found it. */
-  test("a partial match is not a landmark", () => {
-    assert.equal(isRealLandmark({ results: [{ partial_match: true, types: ["route"] }] }), false);
+  /* PM 2026-12-27, SECOND PASS: the refusal is by TYPE, not by the
+     partial_match flag. The evidence above is a LOCALITY fallback and is
+     still refused. But "Smruti Stambh, Anand" answers, live:
+       OK, partial_match TRUE, types [premise, street_address],
+       22.5397,72.9725 - a real point inside Anand
+     and Nominatim returns ZERO results for it. Refusing that threw the
+     point away, areaId came back null, and a landmark with no area gets
+     "" from searchAreaId - no curation at all, which is what was
+     reported. A partial match whose types are SPECIFIC is a real place
+     near what was typed. */
+  test("Google falling back to the CITY is not a landmark, partial or not", () => {
+    assert.equal(isRealLandmark({ results: [{ partial_match: true, types: ["locality", "political"] }] }), false);
+    assert.equal(isRealLandmark({ results: [{ partial_match: true, types: ["administrative_area_level_2"] }] }), false);
+  });
+
+  test("but a partial match on a SPECIFIC place still curates", () => {
+    assert.equal(isRealLandmark({ results: [{ partial_match: true, types: ["premise", "street_address"] }] }), true);
+    assert.equal(isRealLandmark({ results: [{ partial_match: true, types: ["route"] }] }), true);
   });
 
   test("a city or a region is not a landmark", () => {
@@ -705,7 +721,11 @@ describe("PM 2026-12-27: events are actually fetched (schema.org extraction + ho
     const fn = S.slice(S.indexOf("export async function eventsForHome"));
     const body = fn.slice(0, fn.indexOf("\n}\n"));
     assert.match(body, /const whereFinal = where \|\| me\.homeAreaName \|\| "";/);
-    assert.match(body, /areaName: whereFinal, lookaheadDays: 7/);
+    /* PM 2026-12-27: 30 days, not 7 - "fetch relevant events which are
+       happening 30 days from today's date". Declared once as
+       EVENTS_LOOKAHEAD_DAYS so the three call sites and the empty-state
+       copy cannot drift apart. */
+    assert.match(body, /areaName: whereFinal, lookaheadDays: EVENTS_LOOKAHEAD_DAYS/);
   });
 });
 
@@ -746,7 +766,7 @@ describe("PM 2026-12-27: Brave results are chosen/ranked by the user's profile a
     const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
     assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{\s*\n\s*likes: \[\.\.\.me\.interests/);
     assert.match(S, /absoluteNos: p\.absoluteNos/);
-    assert.match(S, /eventsClient\(\)\.search\(\{ areaName: whereFinal, lookaheadDays: 7, prefs: interestTags\(\) \}\)/);
+    assert.match(S, /eventsClient\(\)\.search\(\{ areaName: whereFinal, lookaheadDays: EVENTS_LOOKAHEAD_DAYS, prefs: interestTags\(\) \}\)/);
     const E = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/integrations/events.ts"), "utf8");
     assert.match(E, /const likeQ = \(args\.prefs \?\? \[\]\)\.filter\(Boolean\)\.slice\(0, 3\)\.join\(" "\)/);
   });

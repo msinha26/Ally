@@ -321,7 +321,12 @@ test("a clear gap separates the last text character from the thumbs, on cards an
   assert.match(trust, /<span className="row" style=\{\{ marginTop: 12 \}\}>/, "card actions row sits well below the text");
   assert.match(trust, /gap: 16, flexWrap: "wrap"/, "wider gap between bookmark and thumbs");
   assert.ok(!/marginTop: 2 \}\}>/.test(trust), "the cramped marginTop 2 is gone");
-  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 8, marginTop: 2 \}\}/, "chat thumbs row sits tight under the response - no line gap (PM 2026-12-24)");
+/* PM 2026-12-27: the thumb TARGET is 44x44 now (it was 22x26 around a
+     12px glyph, which is why a vote took several clicks). The padding
+     carries the gap, so the row's own gap/marginTop came down - the
+     intent pinned here, that the thumbs sit tight under the answer with
+     no line gap, is unchanged. */
+  assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 2, marginTop: 0 \}\}/, "chat thumbs row sits tight under the response - no line gap");
   assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/, "voted thumb keeps the same tight gap");
   /* PM 2026-12-27: trailing whitespace is still trimmed - \\s+$ catches a
      trailing space as well as a newline - AND runs of newlines INSIDE the

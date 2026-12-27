@@ -1,7 +1,7 @@
 # Netlify deployment for Ally. The app is a Next.js app rooted at
 # src/frontend; Netlify builds it there and serves it with the Next.js
-# runtime plugin (SSR/ISR handled), so youronlyally.netlify.app serves
-# the app instead of a 404.
+# runtime plugin (SSR/ISR handled), so itsmyally.netlify.app serves the
+# app instead of a 404.
 
 [build]
   base = "src/frontend"
@@ -13,7 +13,15 @@
 
 [build.environment]
   NODE_VERSION = "22"
-  # NEXT_PUBLIC_ vars are shipped to the browser by design (the Google Maps
-  # browser key is referrer-restricted); Netlify's secrets scan must not
-  # fail the build on them.
-  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY"
+  # NEXT_PUBLIC_ vars are shipped to the browser BY DESIGN - that is what
+  # the prefix means - so finding one in the build output is the expected
+  # result, not a leak. The Google Maps browser key is referrer-restricted;
+  # NEXT_PUBLIC_APP_URL is the site's own public address.
+  #
+  # 2026-12-27: the deploy failed with 'Secret env var "NEXT_PUBLIC_APP_URL"
+  # value detected ... 14743 files scanned'. The variable had been added to
+  # the site's environment since the last green build and was not on this
+  # list, so every build failed at the secrets-scan stage - after compiling
+  # and bundling cleanly, which is why the log reads like a success until
+  # the last line. Any further NEXT_PUBLIC_ var has to be added here too.
+  SECRETS_SCAN_OMIT_KEYS = "NEXT_PUBLIC_GOOGLE_MAPS_BROWSER_KEY,NEXT_PUBLIC_APP_URL"

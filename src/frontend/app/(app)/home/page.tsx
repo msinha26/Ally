@@ -33,7 +33,7 @@ import {
   chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces, withSavedPicks,
   onboardingAnswersOf,
   anchorAreaId, eventsForHome, isHomeListRequest, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
-  searchAreaId, selectedAreaId } from "@/lib/store";
+  searchAreaId, selectedAreaId, EVENTS_LOOKAHEAD_DAYS } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
 import { Empty } from "@/components/States";
@@ -420,7 +420,7 @@ export default async function HomePage({
             {events.length === 0 ? (
               <Empty
                 title="Nothing on just yet"
-                body={`Ally couldn't find anything happening near ${eventsWhere} in the week ahead.`}
+                body={`Ally couldn't find anything happening near ${eventsWhere} in the next ${EVENTS_LOOKAHEAD_DAYS} days.`}
               />
             ) : (
               events.map((e) => (

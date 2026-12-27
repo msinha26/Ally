@@ -27,13 +27,19 @@ interface Msg {
    appear only on hover over the response; once clicked, only the clicked
    thumb remains and the vote is LOCKED - it can never be changed or undone. */
 function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "dislike" | null }) {
+  /* PM 2026-12-27: "make the like-dislike easily clickable so the user
+     doesn't have to click multiple times". It was 22x26 around a 12px
+     glyph - under half the 44px every other control in the app uses, so
+     most of what looks like the button was not the button. The TARGET is
+     44x44 now; the drawn circle stays small, because the padding does the
+     work and the thumbs must not grow into the answer above them. */
   const baseBtn = {
-    font: "inherit" as const, minHeight: 22, minWidth: 26, padding: "2px 0",
+    font: "inherit" as const, minHeight: 44, minWidth: 44, padding: 0,
     display: "inline-flex" as const, alignItems: "center", justifyContent: "center",
     borderRadius: 999, background: "transparent",
   };
   const ThumbIcon = ({ down, filled }: { down?: boolean; filled?: boolean }) => (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor"
+    <svg width="15" height="15" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor"
       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {down ? (
         <>
@@ -68,7 +74,7 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
     );
   }
   return (
-    <span className="hover-reveal" style={{ display: "inline-flex", gap: 8, marginTop: 2 }}>
+    <span className="hover-reveal" style={{ display: "inline-flex", gap: 2, marginTop: 0 }}>
       <form action={chatbotFeedbackAction} style={{ display: "inline-flex" }}>
         <input type="hidden" name="messageId" value={messageId} />
         <input type="hidden" name="action" value="like" />

@@ -438,6 +438,16 @@ create table if not exists chatbot_sessions (
   user_id uuid primary key references users(id),
   opened_at timestamptz not null default now()
 );
+-- PM 2026-12-27: Dismiss ENDS the session - "when he clicks again, a new
+-- session should open with the previous chat information not shown". The
+-- store did that correctly in memory, but hydration rebuilt the live
+-- session from EVERY chatbot message the person had ever sent (there is no
+-- session id on a message) and dropped the ended flag with it, so the old
+-- chat came back on the next cold lambda. This is the boundary: messages at
+-- or before it belong to a dismissed session and are history, not the live
+-- chat. They stay in chatbot_messages and still show in My Queries.
+alter table if exists chatbot_sessions add column if not exists dismissed_at timestamptz;
+
 
 create table if not exists chatbot_messages (
   id uuid primary key,

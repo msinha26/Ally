@@ -689,6 +689,28 @@ export async function persistChatbotSession(userId: string, openedAt: string): P
   }], "user_id");
 }
 
+/** PM 2026-12-27: the moment the chat was DISMISSED. Messages at or before
+ *  it belong to the session that ended and must not rebuild the live chat -
+ *  a chatbot message carries no session id, so this is the boundary. */
+export async function persistChatbotDismissed(userId: string, at: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("chatbot_sessions", [{
+    user_id: mirrorUuid(userId),
+    opened_at: at,
+    dismissed_at: at,
+  }], "user_id");
+}
+
+export async function fetchChatbotDismissedAtStrict(userId: string): Promise<string | null> {
+  if (!supabaseOn()) return null;
+  const rows = await sbSelectStrict(
+    "chatbot_sessions",
+    `select=dismissed_at&user_id=eq.${mirrorUuid(userId)}&limit=1`,
+  );
+  const v = rows[0]?.dismissed_at;
+  return typeof v === "string" && v ? v : null;
+}
+
 /** PM 2026-12-16: a locked thumbs vote on an Ally chatbot response, with the
  *  moment it was given. Append-only: once given it is never changed or deleted. */
 export async function persistChatbotFeedback(

@@ -22,7 +22,7 @@ export type ChatbotVerdict =
   | { ok: true }
   | {
       ok: false;
-      kind: "language" | "pii" | "city" | "companionship" | "inappropriate";
+      kind: "language" | "pii" | "city" | "companionship" | "inappropriate" | "garbage";
       message: string;
     };
 
@@ -101,6 +101,41 @@ export function vetChatbotQuestion(
 ): ChatbotVerdict {
   const t = ` ${text.toLowerCase().replace(/\s+/g, " ").trim()} `;
   if (t.trim().length === 0) return { ok: false, kind: "language", message: "Type a question first." };
+
+  /* PM 2026-12-27: she typed "test" - no question, no comment - and Ally
+     answered with a confident recommendation about outdoor dance
+     activities. The other three free-text boxes all have a garbage gate
+     (companyVet, localNeedVet, placeAskVet); the chatbot had none, so
+     anything at all went to a web search and a model.
+
+     Deliberately narrow, because a short message is usually a real
+     question ("rent?", "gyms nearby", "where to eat"). What is refused is
+     text that asks NOTHING: a placeholder word on its own, or a run of
+     characters with no vowel and no meaning. Anything longer, or carrying
+     a question mark or a question word, goes through as before and the
+     AI's own judgement applies. */
+  const bare = text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, "").trim();
+  const words = bare ? bare.split(/\s+/) : [];
+  const PLACEHOLDERS = new Set([
+    "test", "testing", "test123", "hello", "hi", "hey", "hmm", "ok", "okay",
+    "asdf", "asdfgh", "qwerty", "abc", "abcd", "xyz", "blah", "foo", "bar",
+  ]);
+  const gibberish = (w: string) =>
+    w.length >= 6 && !/[aeiou]/.test(w) && /^[a-z]+$/.test(w);
+  const asksNothing =
+    words.length > 0
+    && words.length <= 2
+    && !/\?/.test(text)
+    && !/\b(what|where|when|who|why|how|which|is|are|can|do|does|any|near|best|good)\b/i.test(text)
+    && words.every((w) => PLACEHOLDERS.has(w) || gibberish(w));
+  if (asksNothing) {
+    return {
+      ok: false, kind: "garbage",
+      /* The same sentence the other three boxes use, so one app speaks
+         with one voice when it cannot understand. */
+      message: "Sorry, I could not understand what you typed. Please re-type your question again.",
+    };
+  }
 
   /* HARM, CRIME, FRAUD, DRUGS AND CHILD SAFETY, in code, before any
      model is reached (PM 2026-12-21's policy; constitution 8 - safety

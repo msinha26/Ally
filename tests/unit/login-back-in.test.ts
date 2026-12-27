@@ -207,7 +207,8 @@ describe("PM 2026-12-24 URGENT: Home must not render empty on a cold lambda", ()
        soft-wrapped line's leading, which is the inconsistent gap. */
     assert.match(C, /\.replace\(\/\\s\+\$\/, ""\)/);
     assert.match(C, /m\.text\.replace\(\/\\n\{2,\}\/g, "\\n"\)/);
-    assert.match(C, /gap: 8, marginTop: 2 \}\}/);
+    /* PM 2026-12-27: 44x44 thumb target; the padding carries the gap. */
+    assert.match(C, /gap: 2, marginTop: 0 \}\}/);
     assert.match(C, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/);
   });
 });
