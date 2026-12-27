@@ -4318,6 +4318,32 @@ export async function eventsNear(areaId: string): Promise<
  *  the three call sites and the empty-state copy cannot drift apart. */
 export const EVENTS_LOOKAHEAD_DAYS = 30;
 
+/** A STABLE IDENTITY FOR AN EVENT.
+ *
+ *  PM 2026-12-28: events need Source, Add to rhythm, Bookmark and the
+ *  thumbs, "just like the way they are displayed for essential and non
+ *  essential curation items". All four key off an id - and an event has no
+ *  place id, only "a title, a date and a booking link".
+ *
+ *  Its POSITION cannot be that id. The rail is re-searched on every visit
+ *  and comes back in a different order, so a positional `ev-0` would hand
+ *  tomorrow's card the like someone left on today's. Derived from the
+ *  event's own content instead: the booking link identifies it where there
+ *  is one, with the title and start time behind it. The same event is the
+ *  same id on every fetch, in any order, in any process - which is what
+ *  makes a like survive the rail being rebuilt. */
+export function eventKey(e: { title: string; startsAt: string; bookingUrl: string }): string {
+  const basis = `${e.bookingUrl || ""}|${e.title}|${e.startsAt}`;
+  /* FNV-1a: short, stable, and dependency-free. This is an identifier, not
+     a security boundary. */
+  let h = 0x811c9dc5;
+  for (let i = 0; i < basis.length; i += 1) {
+    h ^= basis.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `ev-${h.toString(36)}`;
+}
+
 export async function eventsForHome(): Promise<
   Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }>
 > {

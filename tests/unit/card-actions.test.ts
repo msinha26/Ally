@@ -65,7 +65,11 @@ describe("crossing a recommendation out, for good", () => {
     assert.ok(TRUST.includes("export function CrossOutButton"));
     assert.ok(TRUST.includes('position: "absolute", top: 6, right: 8'));
     const card = TRUST.slice(TRUST.indexOf("export function PickCard"));
-    assert.ok(card.indexOf("<CrossOutButton") < card.indexOf("<Link href={href}"),
+    /* The title link is multi-line now: an EVENT card opens the
+       organiser's page in a new tab, so <Link> carries target/rel. The
+       rule under test is unchanged - the cross-out is BEFORE the link,
+       because a form cannot sit inside an anchor. */
+    assert.ok(card.indexOf("<CrossOutButton") < card.indexOf("href={href}"),
       "a form cannot sit inside an anchor, and this must not navigate");
   });
 });

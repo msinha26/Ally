@@ -498,6 +498,9 @@ export interface PickCardProps {
   disliked?: boolean;
   /** Already a rhythm entry, so the control reports instead of inviting. */
   inRhythm?: boolean;
+  /** The card's title links OUT of Ally (an event's organiser page), so it
+      opens in a new tab with rel="noopener". Curation cards link inside. */
+  newTab?: boolean;
   /** Why this is in the list: one line per signal that lifted it. Shown so
       personalisation is visible rather than asserted (PRD 4.7). */
   whyItFits?: string[];
@@ -513,6 +516,7 @@ export function PickCard(props: PickCardProps) {
   const {
     href, pickId, name, distanceM, reason, source, travelTimeS, travelMode, safetyFlag,
     unbacked, saved, primary, liked, disliked, inRhythm, back, whyItFits, travelTimeEstimated, startsAt, placeId,
+    newTab,
   } = props;
 
   if (!reason.trim()) {
@@ -532,7 +536,15 @@ export function PickCard(props: PickCardProps) {
           <CrossOutButton placeId={placeId} pickId={pickId} back={back} />
         </span>
       )}
-      <Link href={href} style={{ textDecoration: "none", color: "var(--ink)" }}>
+      {/* PM 2026-12-28: an EVENT's card links to the organiser's own page,
+          which must open in a new tab and carry rel="noopener" - the rail
+          it replaced always did. A curation card links inside Ally and is
+          unchanged. Ally copies no listing either way (PRD 6.4). */}
+      <Link
+        href={href}
+        {...(newTab ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        style={{ textDecoration: "none", color: "var(--ink)" }}
+      >
         <span className="row" style={{ alignItems: "flex-start", gap: 10 }}>
           <strong className="h2" style={{ fontSize: 15 }}>{name}</strong>
           {safetyFlag && <SafetyFlag flag={safetyFlag} />}

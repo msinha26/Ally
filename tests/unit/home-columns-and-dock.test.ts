@@ -21,7 +21,10 @@ describe("the two Home columns start at the same height", () => {
   });
 
   test("it matches the LEFT heading's own size, not a pixel figure", () => {
-    assert.match(HOME, /<h2 id="curated-heading" className="h2" style=\{\{ fontSize: 19 \}\}>Curated for you<\/h2>/);
+    /* PM 2026-12-28 renamed it to "Picked for you". The point of this test
+       is the SIZE - the right column aligns to this heading rather than to
+       a hard-coded offset - so the wording is not what is pinned. */
+    assert.match(HOME, /<h2 id="curated-heading" className="h2" style=\{\{ fontSize: 19 \}\}>[^<]+<\/h2>/);
     const aside = HOME.slice(HOME.indexOf('<aside className="col">'));
     assert.ok(!/marginTop: \d+/.test(aside.slice(0, 900)), "no hard-coded offset");
   });

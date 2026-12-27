@@ -32,7 +32,7 @@ import { cookies } from "next/headers";
 import {
   chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces, withSavedPicks,
   onboardingAnswersOf,
-  anchorAreaId, eventsForHome, isHomeListRequest, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
+  anchorAreaId, eventKey, eventsForHome, isHomeListRequest, isSavedPick, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId, EVENTS_LOOKAHEAD_DAYS } from "@/lib/store";
 import { tasteSignals } from "@/lib/taste";
 import { PickCard } from "@/components/Trust";
@@ -195,7 +195,7 @@ export default async function HomePage({
      it on its own. */
   const essentialsHeading = (
     <>
-      <strong className="h2" style={{ fontSize: 15 }}>Essentials</strong>
+      <strong className="h2" style={{ fontSize: 15 }}>Everyday essentials</strong>
       {/* PM 2026-12-14: "Verify whether these places belong to the
           attached area..." - the rail names the attached area, and
           its own places always come first.
@@ -286,7 +286,7 @@ export default async function HomePage({
         {/* ═══════════════ LEFT: curated for you ═══════════════ */}
         <section className="col" aria-labelledby="curated-heading">
           <div className="row" style={{ alignItems: "baseline", flexWrap: "wrap", gap: 8 }}>
-            <h2 id="curated-heading" className="h2" style={{ fontSize: 19 }}>Curated for you</h2>
+            <h2 id="curated-heading" className="h2" style={{ fontSize: 19 }}>Picked for you</h2>
             {/* The area controls moved to the top right of the screen on
                 2026-12-21 - see the header above. */}
             {/* PM 2026-12-17: the "staying in Krishna Lanka, Kuragallu,
@@ -371,7 +371,7 @@ export default async function HomePage({
               {/* PM 2026-12-14 named the three sections outright:
                   ESSENTIALS, "You might like to explore these" and
                   "Events". */}
-              <strong className="h2" style={{ fontSize: 15 }}>You might like to explore these</strong>
+              <strong className="h2" style={{ fontSize: 15 }}>Places you might like</strong>
               {/* "near", not "in" - see the Essentials header above. */}
               <span className="muted" style={{ fontSize: 12 }}>near {areaName}</span>
               {/* PM 2026-12-16: the "What Ally knows" hyperlink is removed. */}
@@ -431,30 +431,61 @@ export default async function HomePage({
               store.eventsForHome for why the 10 km bound applies to
               places and not to these. */}
           <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong className="h2" style={{ fontSize: 15 }}>Events this week</strong>
+            <strong className="h2" style={{ fontSize: 15 }}>Coming up near you</strong>
             {events.length === 0 ? (
               <Empty
                 title="Nothing on just yet"
                 body={`Ally couldn't find anything happening near ${eventsWhere} in the next ${EVENTS_LOOKAHEAD_DAYS} days.`}
               />
             ) : (
-              events.map((e) => (
-                <a
-                  key={`${e.title}-${e.startsAt}`}
-                  href={e.bookingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="card"
-                  style={{ display: "flex", flexDirection: "column", gap: 2, padding: "10px 12px" }}
-                >
-                  <strong style={{ fontSize: 14 }}>{e.title}</strong>
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    {stamp(e.startsAt)}{e.placeName ? ` · ${e.placeName}` : ""}
-                  </span>
-                  {/* Ally never copies a listing (PRD 6.4): this links out. */}
-                  <span className="muted" style={{ fontSize: 11 }}>Opens the organiser&apos;s page</span>
-                </a>
-              ))
+              /* PM 2026-12-28: "add Source, + Add to rhythm, Bookmark, Like
+                 and Dislike to events too, just like the way they are
+                 displayed for essential and non essential curation items."
+
+                 So an event is a PickCard now, the same component the other
+                 two rails use - which is where all four controls come from,
+                 and why they behave identically. PickCard already knew how
+                 to show an event: `startsAt` makes it print the date where a
+                 place prints its distance.
+
+                 The id is eventKey(e) - derived from the event's own
+                 content, never its position, because this rail is
+                 re-searched on every visit and comes back in a different
+                 order. A positional id would hand tomorrow's card the like
+                 someone left on today's. It is passed as placeId too: that
+                 is the handle "+ Add to rhythm" needs, and the one the
+                 feedback ledger matches on when a rail is rebuilt.
+
+                 Ally still copies no listing (PRD 6.4) - the title and
+                 Source both open the organiser's own page, in a new tab. */
+              events.map((e) => {
+                const key = eventKey(e);
+                return (
+                  <PickCard
+                    key={key}
+                    pickId={key}
+                    placeId={key}
+                    href={e.bookingUrl}
+                    newTab
+                    name={e.title}
+                    startsAt={e.startsAt}
+                    distanceM={0}
+                    reason={e.placeName ? `Happening at ${e.placeName}` : "Happening near you"}
+                    saved={isSavedPick(key)}
+                    liked={isLiked(key)}
+                    disliked={isDisliked(key)}
+                    inRhythm={isInRhythm(key)}
+                    back="home"
+                    source={{
+                      name: "Organiser",
+                      date: e.startsAt.slice(0, 10),
+                      confidence: "medium",
+                      confidenceReason: "found by search and confirmed against its own booking link",
+                      openUrl: e.bookingUrl,
+                    }}
+                  />
+                );
+              })
             )}
           </div>
 
@@ -497,7 +528,7 @@ export default async function HomePage({
               vanish after visiting other tabs was that, not a bug. */}
           {!p.hasPlace && p.stayLength !== "short" && (
             <div className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <strong className="h2 hm-card-title">Looking for a place?</strong>
+              <strong className="h2 hm-card-title">Find a home</strong>
               {/* The reference is what the person actually said: their
                   office or college if they named one, otherwise the area
                   Ally is curating for. Never a claim about an office that
