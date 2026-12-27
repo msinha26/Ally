@@ -34,7 +34,12 @@ describe("bookmark note collapse behaviour", () => {
   });
   test("after a successful save the textbox collapses and the note shows", () => {
     assert.match(f, /useActionState\(/, "save goes through useActionState, not a blind submit");
-    assert.match(f, /if \(saved === "saved"\) setOpen\(false\);/,
+/* PM 2026-12-27: the reducer returned the CONSTANT "saved", and React
+       bails out of a re-render when the next state is Object.is-equal to
+       the current - so the first save collapsed the box and every save
+       after it did not. A count changes every time. The intent pinned
+       here is unchanged: collapse only AFTER the action returned. */
+    assert.match(f, /if \(saveCount > 0\) setOpen\(false\);/,
       "collapse happens only AFTER the server action returned");
     assert.match(f, /\{!open && note && \(/, "the saved note renders as plain text when closed");
   });

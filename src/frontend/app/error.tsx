@@ -39,6 +39,25 @@ export default function ErrorBoundary({
     const t = setTimeout(() => window.location.reload(), 1500);
     return () => clearTimeout(t);
   }, [retrying]);
+  /* 2026-12-27, THIRD pass, and the reason the first two did not hold:
+     reset() re-renders the segment, and when it throws again React MOUNTS
+     A NEW BOUNDARY. A fresh instance starts with retrying=false and the
+     timeout above is cleared by the old instance's unmount, so the
+     fallback reload never ran - "Try again does nothing", reported three
+     times.
+
+     The intent has to outlive the component, so it is written where a
+     remount can still see it. One reload only: if the page comes back
+     and still errors, reloading again would be a loop, and the person is
+     better served by the screen standing still. */
+  useEffect(() => {
+    let armed = false;
+    try { armed = sessionStorage.getItem("ally-retry-armed") === "1"; } catch { /* private mode */ }
+    if (!armed) return;
+    try { sessionStorage.removeItem("ally-retry-armed"); } catch { /* ignore */ }
+    const t = setTimeout(() => window.location.reload(), 1200);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <span className="working-overlay working-overlay-interactive" role="alert">
       <span className="working-card">
@@ -65,12 +84,23 @@ export default function ErrorBoundary({
           className="btn"
           onClick={() => {
             if (staleAction) {
-              if (!sessionStorage.getItem("ally-reloaded-for-action")) {
-                sessionStorage.setItem("ally-reloaded-for-action", "1");
+              /* 2026-12-27: these two touches were bare. sessionStorage
+                 THROWS on access when a browser blocks site data (private
+                 mode, strict settings), and this is the error screen -
+                 the one place that must not be able to fail. A throw here
+                 took the whole button out, which is one more way "Try
+                 again" could do nothing. */
+              let reloadedOnce = false;
+              try {
+                reloadedOnce = sessionStorage.getItem("ally-reloaded-for-action") === "1";
+              } catch { /* storage blocked: treat as not yet reloaded */ }
+              if (!reloadedOnce) {
+                try { sessionStorage.setItem("ally-reloaded-for-action", "1"); } catch { /* ignore */ }
                 window.location.reload();
                 return;
               }
             }
+            try { sessionStorage.setItem("ally-retry-armed", "1"); } catch { /* private mode */ }
             setRetrying(true);
             reset();
           }}

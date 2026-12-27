@@ -3784,7 +3784,24 @@ export function withSavedPicks(rail: Pick[]): Pick[] {
       id: s2.pickId, rank: rail.length + extra.length + 1, name: s2.name, placeId: s2.placeId,
       eventId: null, distanceM: s2.distanceM ?? 0, travelTimeS: s2.travelTimeS ?? null,
       travelMode: (s2.travelMode ?? null) as Pick["travelMode"],
-      reason: "", saved: true, unbacked: false, safetyFlag: null, categories: [], whyItFits: [],
+      /* PM 2026-12-27: this was a hard-coded EMPTY reason, and PickCard
+         throws on one by design (Trust.tsx, PRD 8.1) - so the whole of
+         Home rendered as "Something went wrong" the moment a saved place
+         was NOT already in the rail. Reproduced: bookmark a pick, open
+         Bookmarks, un-bookmark it, go to Home.
+
+         It sat here harmlessly for as long as a saved place was almost
+         always still in the rebuilt rail (the inRail check above). Making
+         the rail's cache key stable (searchScopeKey, earlier today) is
+         what rebuilt the rail under a new key, left the saved place out
+         of it, and walked straight into this line.
+
+         The person's own note is the truest reason when they wrote one;
+         otherwise say plainly why the card is here. Never empty: the
+         invariant in PickCard is right, and nothing may hand it an empty
+         string. */
+      reason: savedPickNote(s2.placeId)?.trim() || "You bookmarked this",
+      saved: true, unbacked: false, safetyFlag: null, categories: [], whyItFits: [],
       reviewSummary: null, travelTimeEstimated: false, startsAt: null,
       source: { name: "Bookmarked", date: s2.at, confidence: "high", confidenceReason: "", openUrl: "" },
     });

@@ -65,7 +65,12 @@ describe("cold-lambda hydration restores the bookmark ledger", () => {
 describe("bookmark screen UI contract", () => {
   test("the note textbox has a Save button and collapses after a successful save", () => {
     assert.match(NOTE, /<button type="submit"[^>]*>\s*Save\s*<\/button>/);
-    assert.match(NOTE, /if \(saved === "saved"\) setOpen\(false\)/);
+/* PM 2026-12-27: the reducer returned the CONSTANT "saved", and React
+       bails out of a re-render when the next state is Object.is-equal to
+       the current - so the first save collapsed the box and every save
+       after it did not. A count changes every time. The intent pinned
+       here is unchanged: collapse only AFTER the action returned. */
+    assert.match(NOTE, /if \(saveCount > 0\) setOpen\(false\)/);
     assert.match(NOTE, /onClick=\{\(\) => setOpen\(\(v\) => !v\)\}/);
   });
   test("the bookmark icon in the bookmark list posts unsave with the pick id", () => {

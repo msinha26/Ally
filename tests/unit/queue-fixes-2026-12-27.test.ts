@@ -244,3 +244,116 @@ describe("the housing ask says it is working, and lands on My Queries", () => {
     assert.ok(mirror > catchAt, "mirrorIdle must sit outside the create try/catch");
   });
 });
+
+/* PM 2026-12-27, the bookmark note, five requirements in one flow:
+   save persists and shows; the box collapses on Save AND on Cancel;
+   Cancel discards the unsaved edit; re-opening shows the SAVED note;
+   editing then cancelling keeps the previously saved note. */
+describe("the bookmark note saves, collapses, and discards an abandoned edit", () => {
+  const NOTE = read("src/frontend/app/(app)/bookmarks/BookmarkNote.tsx");
+  const STORE2 = read("src/frontend/lib/store.ts");
+  const ACTIONS = read("src/frontend/lib/actions.ts");
+
+  test("EVERY save collapses the box, not just the first", () => {
+    /* The reducer used to return the constant "saved". React bails out of
+       a re-render when the next state is Object.is-equal to the current,
+       so the second save changed nothing and the effect never re-ran. */
+    assert.match(NOTE, /return prev \+ 1;/,
+      "a constant return cannot re-trigger the collapse effect");
+    assert.match(NOTE, /if \(saveCount > 0\) setOpen\(false\);/);
+    assert.doesNotMatch(NOTE, /return "saved";/);
+  });
+
+  test("Cancel collapses without saving", () => {
+    const cancel = NOTE.slice(NOTE.indexOf('type="button"', NOTE.indexOf("Cancel") - 700));
+    assert.match(NOTE, /onClick=\{\(\) => setOpen\(false\)\}/);
+    assert.ok(cancel.length > 0);
+  });
+
+  test("the box is uncontrolled and keyed on the saved note", () => {
+    /* An abandoned edit then has nowhere to survive: closing unmounts the
+       textarea, and re-opening mounts a new one carrying what is stored. */
+    assert.match(NOTE, /key=\{note \?\? ""\}/);
+    assert.match(NOTE, /defaultValue=\{note \?\? ""\}/);
+    assert.doesNotMatch(NOTE, /value=\{note/, "a controlled box would need its own reset");
+  });
+
+  test("the note reaches its own column, and is awaited before the response", () => {
+    assert.match(STORE2, /if \(action === "note"\) await persist\.persistSavedPickNote\(uid, effId, reason\)/);
+    const at = ACTIONS.indexOf("export async function feedbackAction");
+    const body = ACTIONS.slice(at, ACTIONS.indexOf("\n}\n", at));
+    assert.match(body, /await persist\.mirrorIdle\(8_000\)/,
+      "a lambda freeze must not lose the note");
+    assert.match(body, /revalidatePath\("\/bookmarks"\)/,
+      "and the saved note must be on screen when the box closes");
+  });
+});
+
+/* PM 2026-12-27, reported THREE times: "when the user clicks Try again,
+   nothing happens."
+
+   Pass 1 read a ref inside a mount-only effect - a ref mutation re-runs
+   no effect, so the timeout was never scheduled.
+   Pass 2 made it state - but reset() re-renders the segment and, when it
+   throws again, React MOUNTS A NEW BOUNDARY: the fresh instance starts
+   with retrying=false and the old instance's unmount clears the timeout.
+   So the intent has to outlive the component. */
+describe("Try again cannot be defeated by the boundary remounting", () => {
+  const ERR = read("src/frontend/app/error.tsx");
+
+  test("the intent is written somewhere a remount can still read it", () => {
+    assert.match(ERR, /sessionStorage\.setItem\("ally-retry-armed", "1"\)/);
+    assert.match(ERR, /sessionStorage\.getItem\("ally-retry-armed"\) === "1"/);
+  });
+
+  test("and it is consumed once, so a still-broken page cannot loop", () => {
+    assert.match(ERR, /sessionStorage\.removeItem\("ally-retry-armed"\)/);
+  });
+
+  test("every storage touch is guarded - private mode throws on access", () => {
+    const touches = [...ERR.matchAll(/sessionStorage\.(get|set|remove)Item/g)];
+    assert.ok(touches.length >= 3);
+    for (const m of touches) {
+      const before = ERR.slice(Math.max(0, m.index! - 120), m.index!);
+      assert.match(before, /try \{|sessionStorage/, "a bare sessionStorage call can throw");
+    }
+  });
+});
+
+/* PM 2026-12-27: "I bookmarked GH Patel College, un-bookmarked it from the
+   Bookmarks screen, clicked Home - and got Something went wrong."
+
+   Reproduced against this very account: PickCard: reason must not be empty
+   (PRD 8.1). withSavedPicks synthesises a card for a saved place that is
+   NOT in the rebuilt rail, and that synthetic pick carried a hard-coded
+   reason: "". PickCard throws on an empty reason BY DESIGN.
+
+   It had sat there harmlessly while a saved place was almost always still
+   in the rail. Making the rail's cache key stable (searchScopeKey, earlier
+   the same day) rebuilt the rail under a new key, left the saved place
+   out, and walked straight into it. */
+describe("a bookmarked card added back to the rail has a real reason", () => {
+  const STORE2 = read("src/frontend/lib/store.ts");
+  const body = (() => {
+    const at = STORE2.indexOf("export function withSavedPicks");
+    return STORE2.slice(at, STORE2.indexOf("\n}\n", at));
+  })();
+
+  test("no empty reason is ever synthesised", () => {
+    assert.doesNotMatch(body, /reason: ""/,
+      "PickCard throws on an empty reason - nothing may hand it one");
+  });
+
+  test("the person's own note is used when they wrote one", () => {
+    assert.match(body, /savedPickNote\(s2\.placeId\)\?\.trim\(\)/);
+  });
+
+  test("and there is always a truthful fallback", () => {
+    assert.match(body, /\|\| "You bookmarked this"/);
+  });
+
+  test("PickCard's invariant is untouched - it is the thing that caught this", () => {
+    const TRUST = read("src/frontend/components/Trust.tsx");
+    assert.match(TRUST, /throw new Error\("PickCard: reason must not be empty \(PRD 8\.1\)"\)/);
+  });
+});

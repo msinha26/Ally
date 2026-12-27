@@ -9,6 +9,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { feedbackAction } from "@/lib/actions";
+import { SavingNote } from "@/components/SavingNote";
 
 export function BookmarkNote({
   pickId, note, back,
@@ -20,17 +21,24 @@ export function BookmarkNote({
   const [open, setOpen] = useState(false);
   /* useActionState so the collapse happens only AFTER the server action
      returned - not optimistically, which would hide the box even when
-     the save failed. */
-  const [saved, formAction] = useActionState(
-    async (_prev: string | null, formData: FormData) => {
+     the save failed.
+
+     PM 2026-12-27: the reducer used to return the constant "saved", and
+     React bails out of a re-render when the next state is Object.is-equal
+     to the current one. So the FIRST save collapsed the box and every save
+     after it did not: the state was already "saved", nothing re-rendered,
+     the effect below never ran again. A COUNT changes every time, so each
+     save collapses. */
+  const [saveCount, formAction] = useActionState(
+    async (prev: number, formData: FormData) => {
       await feedbackAction(formData);
-      return "saved";
+      return prev + 1;
     },
-    null as string | null,
+    0,
   );
   useEffect(() => {
-    if (saved === "saved") setOpen(false);
-  }, [saved]);
+    if (saveCount > 0) setOpen(false);
+  }, [saveCount]);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -57,10 +65,24 @@ export function BookmarkNote({
       )}
       {open && (
         <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          {/* PM 2026-12-27: "when Save is clicked nothing happens for a few
+              seconds and the user thinks nothing is happening". The wait is
+              real - the note is written and awaited before the response, so
+              a lambda freeze cannot lose it - what was missing was saying
+              so. Same card as every other wait in the app. */}
+          <SavingNote heading="Please wait, your note is being updated." sub={null} />
           <input type="hidden" name="pickId" value={pickId} />
           <input type="hidden" name="action" value="note" />
           <input type="hidden" name="back" value={back} />
+          {/* PM 2026-12-27: "if he presses Cancel his current unsaved update
+              is discarded, while his previously saved note remains saved."
+              The box is UNCONTROLLED and keyed on the saved note, so
+              closing it unmounts the textarea and re-opening mounts a new
+              one carrying whatever is stored now - an abandoned edit has
+              nowhere to survive, and a save that changed the note brings
+              the new text back rather than the text it replaced. */}
           <textarea
+            key={note ?? ""}
             name="reason"
             className="input"
             rows={2}
