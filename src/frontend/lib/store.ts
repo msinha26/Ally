@@ -6993,6 +6993,16 @@ export function misuseStrikeCount(): number {
  *  database (account_deletions row + users.deleted_at). Reports and
  *  moderation cases are kept for other people's safety, per the settings
  *  copy, with the reporter link anonymised. Returns the deletion timestamp. */
+/** PM 2026-12-27: signing in again with a deleted account's address revives
+ *  it - the in-memory deletedAt flag clears (the DB row is cleared by the
+ *  caller via clearAccountDeletionStrict). Without this, a delete-then-
+ *  re-signup landed on "Something went wrong" because hydration re-marked
+ *  the revived user as deleted. */
+export function reviveAccount(userId: string): void {
+  const u = db().users.find((x) => x.id === userId);
+  if (u) u.deletedAt = null;
+}
+
 export function deleteAccount(userId: string): string {
   const d = db();
   const at = nowIso();

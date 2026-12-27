@@ -1771,6 +1771,15 @@ export async function persistLanternEvent(
 /** PM 2026-12-17, constitutional: account deletion is captured in the
  *  database with its date-time - an account_deletions row AND
  *  users.deleted_at - and every reference row is removed. */
+/** PM 2026-12-27: re-signing up with the same address REVIVES the account -
+ *  the account_deletions row goes and users.deleted_at clears, so hydration
+ *  on a later lambda no longer marks the revived user deleted. */
+export async function clearAccountDeletionStrict(userId: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbDeleteStrict("account_deletions", `user_id=eq.${mirrorUuid(userId)}`);
+  await sbUpdate("users", `id=eq.${mirrorUuid(userId)}`, { deleted_at: null });
+}
+
 export async function persistAccountDeletion(userId: string, deletedAt: string): Promise<void> {
   if (!supabaseOn()) return;
   await sbInsert("account_deletions", [{

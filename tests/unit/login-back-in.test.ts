@@ -452,3 +452,16 @@ test("PM 2026-12-27: the Something-went-wrong screen never shows raw internal er
   assert.ok(!/error\.message\}/.test(E), "error.message is never rendered on the error screen");
   assert.match(E, /was not found on the server/); // stale-action detection still uses the message internally
 });
+
+test("PM 2026-12-27: delete-then-re-signup with the same address REVIVES the account (no Something-went-wrong)", () => {
+  const CB = F("app", "api", "auth", "google", "callback", "route.ts");
+  assert.match(CB, /clearAccountDeletionStrict\(existing\.userId\)/);
+  assert.match(CB, /store\.reviveAccount\(existing\.userId\)/);
+  assert.match(CB, /fetchAccountDeletionStrict\(existing\.userId\)/);
+  const P = F("lib", "persist.ts");
+  assert.match(P, /export async function clearAccountDeletionStrict\(/);
+  assert.match(P, /sbDeleteStrict\("account_deletions"/);
+  assert.match(P, /deleted_at: null/);
+  const S = F("lib", "store.ts");
+  assert.match(S, /export function reviveAccount\(userId: string\)/);
+});

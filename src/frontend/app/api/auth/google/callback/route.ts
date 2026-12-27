@@ -65,6 +65,19 @@ export async function GET(request: Request) {
 
   const existing = auth.accountByEmail(identity.email);
   if (existing) {
+    /* PM 2026-12-27: delete-then-re-signup with the same address must REVIVE
+       the account, not land on "Something went wrong" - clear the deletion
+       in memory AND in the database (hydration re-marks deleted users from
+       account_deletions on every cold lambda). */
+    const { fetchAccountDeletionStrict, clearAccountDeletionStrict } = await import("@/lib/persist");
+    const deleted = store.db().users.find((u) => u.id === existing.userId)?.deletedAt
+      ?? await fetchAccountDeletionStrict(existing.userId).catch(() => null);
+    if (deleted) {
+      store.reviveAccount(existing.userId);
+      try { await clearAccountDeletionStrict(existing.userId); } catch (e) {
+        console.error("google callback: deletion clear failed:", e instanceof Error ? e.message : e);
+      }
+    }
     if (!existing.confirmedAt) auth.confirmViaGoogle(existing.id);
     const token = auth.startSession(existing.id);
     await setSessionCookie(token);
