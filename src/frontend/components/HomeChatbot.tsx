@@ -269,7 +269,17 @@ export function HomeChatbot({
               whiteSpace: "pre-wrap",
             }}
           >
-            {m.text.replace(/\n+$/, "")}
+            {/* PM 2026-12-27: "the gap between the second last and the last
+                line is inconsistent". whiteSpace is pre-wrap, so a BLANK
+                LINE in the model's text renders as a real empty line -
+                much taller than the 1.35 leading a soft-wrapped line gets.
+                Trailing newlines were already stripped; runs INSIDE the
+                answer were not, so one paragraph break made one gap look
+                wrong while every other line sat tight. Runs collapse to a
+                single newline, so every line in a bubble is spaced the
+                same. A deliberate single break (a short list) still
+                breaks. */}
+            {m.text.replace(/\n{2,}/g, "\n").replace(/\s+$/, "")}
             {/* PM 2026-12-27: "why was this suggested" - the reasoning lines,
                 personalised first, right under the answer. */}
             {m.role === "ally" && m.whySuggested && m.whySuggested.length > 0 && (

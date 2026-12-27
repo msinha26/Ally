@@ -323,7 +323,13 @@ test("a clear gap separates the last text character from the thumbs, on cards an
   assert.ok(!/marginTop: 2 \}\}>/.test(trust), "the cramped marginTop 2 is gone");
   assert.match(CHATBOT, /hover-reveal" style=\{\{ display: "inline-flex", gap: 8, marginTop: 2 \}\}/, "chat thumbs row sits tight under the response - no line gap (PM 2026-12-24)");
   assert.match(CHATBOT, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/, "voted thumb keeps the same tight gap");
-  assert.match(CHATBOT, /m\.text\.replace\(\/\\n\+\$\/, ""\)/, "trailing newlines are trimmed so pre-wrap cannot paint a phantom line");
+  /* PM 2026-12-27: trailing whitespace is still trimmed - \\s+$ catches a
+     trailing space as well as a newline - AND runs of newlines INSIDE the
+     answer now collapse, because a blank line rendered under pre-wrap was
+     far taller than a soft-wrapped line's 1.35 leading ("the gap between
+     the second last and the last line is inconsistent"). */
+  assert.match(CHATBOT, /\.replace\(\/\\s\+\$\/, ""\)/, "trailing whitespace is trimmed so pre-wrap cannot paint a phantom line");
+  assert.match(CHATBOT, /m\.text\.replace\(\/\\n\{2,\}\/g, "\\n"\)/, "and a blank line inside the answer cannot make one gap taller");
 });
 
 test("sign-up works in production: /signup/sent reads the live confirm link from Supabase; dev keeps the mailbox card", () => {

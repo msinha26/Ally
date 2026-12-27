@@ -142,8 +142,16 @@ describe("the Home list cache", () => {
     /* Built from searchScopeKey since 2026-12-20, which carries the person,
        the area AND the landmark - two landmarks in one area now search from
        different origins, so they are different curations. */
-    assert.match(STORE2, /\$\{actingUserId\(\)\}:\$\{searchAreaId\(\)\}/,
+    /* PM 2026-12-27: the area is still in the key, but by NAME. An area's
+       ID depends on which source answered that fetch and the mirrors fail
+       routinely, so one lambda resolved "Bakrol" and the next did not -
+       and the key moved under her, serving a DIFFERENT cached curation on
+       the way back from the Bookmarks tab. The intent pinned here is
+       unchanged: the person AND the area are both in the key. */
+    assert.match(STORE2, /\$\{actingUserId\(\)\}:\$\{areaKey\}/,
       "the person AND the area must be in the key");
+    assert.match(STORE2, /searchAreaName/,
+      "the area is keyed by the name the person chose, which does not move");
     assert.match(STORE2, /return `\$\{kind\}:\$\{searchScopeKey\(\)\}`;/);
     assert.ok(!/id: "r-foryou", userId/.test(STORE2), "the constant id is gone");
     assert.ok(!/id: "r-essentials", userId/.test(STORE2));
@@ -152,7 +160,10 @@ describe("the Home list cache", () => {
   test("the list follows the area, because the area is in the key", () => {
     /* The same constant also meant changing the neighbourhood re-read a
        cache keyed on nothing, so the picks never moved. */
-    assert.match(STORE2, /\$\{searchAreaId\(\)\}\$\{where\}`;/);
+    /* PM 2026-12-27: the area part is the NAME now (see above), so the
+       key still moves with the neighbourhood - it just stops moving when
+       only the FETCH changed. */
+    assert.match(STORE2, /\$\{areaKey\}\$\{where\}`;/);
   });
 
   test("one definition of 'this is Home's own list', used everywhere", () => {

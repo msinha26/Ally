@@ -3018,6 +3018,27 @@ export function homeListId(kind: (typeof HOME_LIST_IDS)[number]): string {
  *  and compared, and the point is never part of it. */
 export function searchScopeKey(): string {
   const me = currentUser();
+  /* PM report 2026-12-27: "GH Patel College was the first item in the
+     curation list. I bookmarked it, went to Bookmarks, un-bookmarked it,
+     came back to Home - and it was gone. The curation should not change
+     when I switch tabs and come back."
+
+     It was not the bookmark. This KEY was moving. An area's id depends on
+     which source answered that fetch, and the mirrors fail routinely, so
+     a cold lambda can resolve the person's stated home area ("Bakrol")
+     and the next one cannot - and searchAreaId then falls through to
+     firstAreaId(), the alphabetically-first area of whatever set happened
+     to load. Her own rows show it: two cached lists eight seconds apart,
+     r-essentials:...:area-osm-319090999 and ...:area-osm-320252752. Two
+     keys means two cached curations, so Home served a different one on
+     the way back.
+
+     The area's NAME is what the person chose and it does not move
+     between fetches, so the key is built from the name whenever one is
+     known. The id stays the fallback for an area that has no name yet. */
+  const areaKey = (me.searchAreaName ?? "").trim()
+    ? `~${(me.searchAreaName ?? "").trim().toLowerCase()}`
+    : searchAreaId();
   /* A landmark is identified by its WORDS, so re-typing the same one reuses
      the same curation. A shared position has no words - and no two taps are
      the same place - so it is identified by the gesture's own sequence
@@ -3029,7 +3050,7 @@ export function searchScopeKey(): string {
     : me.searchOrigin === "position"
       ? `#${me.searchSeq ?? 0}`
       : "";
-  return `${actingUserId()}:${searchAreaId()}${where}`;
+  return `${actingUserId()}:${areaKey}${where}`;
 }
 
 /** True for Home's own cached lists, which nobody asked for and which must

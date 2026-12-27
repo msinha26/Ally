@@ -201,7 +201,12 @@ describe("PM 2026-12-24 URGENT: Home must not render empty on a cold lambda", ()
 
   test("the chat bubble trims trailing newlines and the thumbs row sits tight (no line gap)", () => {
     const C = F("components", "HomeChatbot.tsx");
-    assert.match(C, /m\.text\.replace\(\/\\n\+\$\/, ""\)/);
+    /* PM 2026-12-27: trailing whitespace still trimmed (\s+$ covers a
+       trailing space too), and runs of newlines INSIDE the answer now
+       collapse - a blank line under pre-wrap was far taller than a
+       soft-wrapped line's leading, which is the inconsistent gap. */
+    assert.match(C, /\.replace\(\/\\s\+\$\/, ""\)/);
+    assert.match(C, /m\.text\.replace\(\/\\n\{2,\}\/g, "\\n"\)/);
     assert.match(C, /gap: 8, marginTop: 2 \}\}/);
     assert.match(C, /is-answered" style=\{\{ display: "inline-flex", marginTop: 2 \}\}/);
   });

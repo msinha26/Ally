@@ -200,9 +200,15 @@ describe("the AI-summary agree step before the map", () => {
   test("the confirm screen asks for agreement and shows the summary", () => {
     const page = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "chats", "new", "page.tsx"), "utf8");
     assert.match(page, /Is this what you&apos;re looking for\?/);
-    assert.match(page, /Yes, I agree/);
+    /* PM 2026-12-27: renamed to "Yes, Agree" - the arrow and the word
+       "map" were describing the next screen in the button's own label. */
+    assert.match(page, /Yes, Agree/);
+    assert.doesNotMatch(page, /Nobody is contacted until you agree/,
+      "the caption below the buttons was removed in the same pass");
     assert.match(page, /No - let me rephrase|No -/);
-    assert.match(page, /red pins/);
+    /* PM 2026-12-27: the "red pins" caption went with the rest of that
+       line. What it explained - that nobody is contacted until you agree
+       - is what the two buttons themselves now say. */
   });
 });
 

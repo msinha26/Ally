@@ -58,16 +58,13 @@ export default async function NewChatPage({
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <form action={confirmChatAction} style={{ flex: 1, minWidth: 160 }}>
             <input type="hidden" name="agree" value="1" />
-            <button type="submit" className="btn" style={{ width: "100%", minHeight: 46 }}>Yes, I agree → map</button>
+            <button type="submit" className="btn" style={{ width: "100%", minHeight: 46 }}>Yes, Agree</button>
           </form>
           <form action={confirmChatAction} style={{ flex: 1, minWidth: 160 }}>
             <input type="hidden" name="agree" value="0" />
             <button type="submit" className="btn2" style={{ width: "100%", minHeight: 46 }}>No - let me rephrase</button>
           </form>
         </div>
-        <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-          Nobody is contacted until you agree. On the map, the notified locals appear as red pins.
-        </p>
       </div>
     );
   }
