@@ -22,6 +22,26 @@ import * as rules from "./rules.ts";
 
 const nowIso = () => new Date().toISOString();
 
+/** The safe fixed line a pick falls back to, the same one writeReason and
+ *  the fact-check rescue in store.ts already use. */
+export const FALLBACK_REASON = "close to you";
+
+/** A pick's reason, never empty.
+ *
+ *  Constitution rule 1 promises "a pick cannot be stored without a distance
+ *  and a reason, because the database refuses it". picks.reason is `text not
+ *  null`, and "" is not null - so the database accepted "" and the promise
+ *  was not kept. A reason-less row then reached PickCard, whose deliberate
+ *  throw (Trust.tsx, PRD 8.1) took the whole of Home down with it, for good:
+ *  the row is persisted, so every reload reproduced it.
+ *
+ *  Every site that writes a pick row, and the hydration that reads one back,
+ *  goes through here. PickCard's throw STAYS - it is the invariant, and it
+ *  should now be unreachable rather than load-bearing. */
+export function safeReason(raw: string | null | undefined): string {
+  return (raw ?? "").trim() || FALLBACK_REASON;
+}
+
 /* ------------------------------------------------------------ the queue -- */
 
 /** The tail of the mirror queue. Every mirror task runs after the one
@@ -1092,7 +1112,7 @@ export async function ensureBookmarkParentsStrict(
     request_id: mirrorUuid(reqId),
     rank: pick?.rank ?? 0,
     name: pick?.name ?? pickId,
-    reason: pick?.reason ?? "",
+    reason: safeReason(pick?.reason),
   }], "id");
 }
 
@@ -1193,7 +1213,7 @@ export async function fetchPicksForRequestsStrict(requestAppKeys: string[]): Pro
     requestId: "",
     rank: Number(r.rank ?? 0),
     name: String(r.name ?? ""),
-    reason: String(r.reason ?? ""),
+    reason: safeReason(typeof r.reason === "string" ? r.reason : null),
     placeId: typeof r.place_id === "string" ? r.place_id : null,
     source: parseJsonish(r.source) ?? null,
     distanceM: r.distance_m == null ? null : Number(r.distance_m),

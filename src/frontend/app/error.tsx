@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 
 /* Global error boundary. Constitutional instruction 2026-12-16: a runtime
    error must be handled gracefully - never a raw 500 wall. Any uncaught error
@@ -27,14 +27,18 @@ export default function ErrorBoundary({
      screen and the tap appeared to do NOTHING. So: reset first; if this
      boundary is still mounted 1.5 s later (the error came straight back),
      fall back to a full reload, which always lands on a fresh render. */
-  const retrying = useRef(false);
+  /* 2026-12-27, second pass: the first version read `retrying.current`
+     inside a `useEffect(..., [])`. At mount the ref is false, so the effect
+     returned before scheduling anything - and mutating a ref re-runs no
+     effect and triggers no render, so the timeout was NEVER set and the
+     button still did nothing. The retry is state now, so arming it actually
+     re-runs the effect. */
+  const [retrying, setRetrying] = useState(false);
   useEffect(() => {
-    if (!retrying.current) return;
-    const t = setTimeout(() => {
-      if (retrying.current) window.location.reload();
-    }, 1500);
+    if (!retrying) return;
+    const t = setTimeout(() => window.location.reload(), 1500);
     return () => clearTimeout(t);
-  }, []);
+  }, [retrying]);
   return (
     <span className="working-overlay" role="alert">
       <span className="working-card">
@@ -67,7 +71,7 @@ export default function ErrorBoundary({
                 return;
               }
             }
-            retrying.current = true;
+            setRetrying(true);
             reset();
           }}
         >

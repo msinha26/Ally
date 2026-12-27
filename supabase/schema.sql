@@ -208,6 +208,20 @@ create table if not exists picks (
 
 -- PM 2026-12-26: the distance/travel a pick was DISPLAYED with, so a
 -- hydrated (cold-lambda) curation card shows the real "8 min away", not "0 m".
+-- PM 2026-12-27: constitution rule 1 says "a pick cannot be stored without a
+-- distance and a reason, because the database refuses it". picks.reason is
+-- `text not null`, and "" is NOT null - so a reason-less pick written on a
+-- cold lambda was accepted, hydrated back, and threw in PickCard (PRD 8.1),
+-- taking Home down permanently for that person. The database refuses it now.
+-- NOT VALID: existing rows are healed on read by persist.safeReason, so this
+-- constrains new writes without failing the migration on historic poison.
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'picks_reason_not_blank') then
+    alter table picks add constraint picks_reason_not_blank
+      check (length(btrim(reason)) > 0) not valid;
+  end if;
+end $$;
+
 alter table if exists picks add column if not exists distance_m integer;
 alter table if exists picks add column if not exists travel_time_s integer;
 alter table if exists picks add column if not exists travel_mode text;

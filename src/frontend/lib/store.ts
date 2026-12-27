@@ -3462,7 +3462,7 @@ function mirrorFeedbackRow(
     requestId: owning?.id ?? "",
     rank: effPick?.rank ?? 0,
     name: effPick?.name ?? placeId ?? pickId,
-    reason: effPick?.reason ?? "",
+    reason: persist.safeReason(effPick?.reason),
   };
   /* requests.user_id references users(id), so the person's row goes first
      or the whole chain (requests -> picks -> pick_feedback) 400s and the

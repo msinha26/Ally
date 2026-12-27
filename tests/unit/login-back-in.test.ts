@@ -434,8 +434,16 @@ test("PM 2026-12-27: the error screen is the loader-shaped card - ally wordmark,
   assert.match(E, /Ally hit an unexpected error while drawing this screen\. Nothing you did was lost - your answers, likes and bookmarks are already saved\./);
   assert.match(E, /\{staleAction \? "Reload Ally" : "Try again"\}/);
   assert.match(E, /onClick=\{\(\) => \{/);
-  assert.match(E, /retrying\.current = true;\s*\n\s*reset\(\);/);
-  assert.match(E, /if \(retrying\.current\) window\.location\.reload\(\);/,
+  /* 2026-12-27, second pass: this used to pin `retrying.current = true`
+     and a ref read inside the effect. That implementation could never
+     fire - a ref mutation re-runs no effect, and the effect was
+     mount-only, so the timeout was never scheduled and Try again still
+     did nothing. The retry is STATE now, which is what actually re-runs
+     the effect; the behaviour asserted here is unchanged. */
+  assert.match(E, /setRetrying\(true\);\s*\n\s*reset\(\);/);
+  assert.match(E, /useEffect\(\(\) => \{\s*\n\s*if \(!retrying\) return;/,
+    "the fallback must key off state, not a ref, or the effect never re-runs");
+  assert.match(E, /setTimeout\(\(\) => window\.location\.reload\(\), 1500\);/,
     "if the error re-throws after reset, the boundary falls back to a full reload - Try again always visibly does something");
 });
 
