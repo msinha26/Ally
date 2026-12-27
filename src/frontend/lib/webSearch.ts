@@ -115,8 +115,30 @@ export async function searchForCityQuestion(
 ): Promise<WebResult[]> {
   const key = process.env.BRAVE_SEARCH_API_KEY?.trim() || "";
   if (!key || !question.trim()) return [];
-  const likeQ = (prefs?.likes ?? []).filter(Boolean).slice(0, 3).join(" ");
-  const q = `${question.trim()} ${cityName}${likeQ ? ` ${likeQ}` : ""}`.slice(0, 380);
+  /* PM 2026-12-27: THE QUESTION IS THE QUERY. 8ecc85a appended the
+     person's top likes here, and measured against the live Brave API with
+     a real profile (likes: acting, dance):
+
+       "I want to know of good acting classes in anand Anand Acting dance"
+          -> #1 "Top Dance Classes For Bollywood in Anand"
+       "I want to know of good acting classes in anand"
+          -> #1 "Acting Schools in Anand | Acting Classes Anand"
+
+     So her side interest pushed DANCE to the top of an ACTING question,
+     and Ally then said it had no reliable answer - correctly, because
+     dance-class results do not answer a question about acting classes.
+     The same injection is why a meaningless "test" produced a confident
+     recommendation: "test Anand Acting dance" is a meaningful search even
+     though "test" is not a question.
+
+     Interests belong in how results are ORDERED (rankResultsByProfile
+     still does that, and still demotes an absolute-no), never in what was
+     asked. And the city is only added when the question does not already
+     name it - "acting classes in anand Anand" searched it twice. */
+  const asked = question.trim();
+  const namesCity = cityName.trim() !== ""
+    && asked.toLowerCase().includes(cityName.trim().toLowerCase());
+  const q = (namesCity ? asked : `${asked} ${cityName}`).trim().slice(0, 380);
   const doFetch = fetcherForTests ?? fetch;
   try {
     const res = await doFetch(

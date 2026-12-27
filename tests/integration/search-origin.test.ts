@@ -710,7 +710,17 @@ describe("PM 2026-12-27: events are actually fetched (schema.org extraction + ho
 });
 
 describe("PM 2026-12-27: Brave results are chosen/ranked by the user's profile and preferences", () => {
-  test("webSearch re-ranks by likes and demotes absolute-nos; query carries likes", async () => {
+  /* PM 2026-12-27, SECOND PASS: the query must NOT carry the likes. This
+     test pinned that it did, and that is what broke the chatbot - measured
+     against the live Brave API with a real profile (likes: acting, dance):
+       "...good acting classes in anand Anand Acting dance"
+          -> #1 "Top Dance Classes For Bollywood in Anand"
+       "...good acting classes in anand"
+          -> #1 "Acting Schools in Anand | Acting Classes Anand"
+     Her side interest pushed dance to the top of an acting question and
+     Ally then had nothing it could honestly answer from. The RANKING half
+     is right and stays pinned below; only the query injection is gone. */
+  test("webSearch re-ranks by likes and demotes absolute-nos; the query is the question", async () => {
     const W = await import("../../src/frontend/lib/webSearch.ts");
     const ranked = W.rankResultsByProfile(
       [
@@ -724,7 +734,11 @@ describe("PM 2026-12-27: Brave results are chosen/ranked by the user's profile a
     assert.equal(ranked[0].url, "https://b.example", "the like-matching result leads");
     assert.equal(ranked[ranked.length - 1].url, "https://c.example", "the absolute-no sinks to last");
     const SRC = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/webSearch.ts"), "utf8");
-    assert.match(SRC, /const likeQ = \(prefs\?\.likes \?\? \[\]\)\.filter\(Boolean\)\.slice\(0, 3\)\.join\(" "\)/);
+    const fn = SRC.slice(SRC.indexOf("export async function searchForCityQuestion"));
+    const qLine = /const q = [^;]+;/.exec(fn.slice(0, fn.indexOf("\n}\n")));
+    assert.ok(qLine, "the query construction must be findable");
+    assert.doesNotMatch(qLine[0], /like/i,
+      "the question asked is the question searched - interests order results, they do not change the query");
     assert.match(SRC, /count=\$\{prefs \? 20 : MAX_RESULTS\}/);
     assert.match(SRC, /rankResultsByProfile\(raw, prefs\?\.likes \?\? \[\], prefs\?\.absoluteNos \?\? \[\]\)\.slice\(0, MAX_RESULTS\)/);
   });
