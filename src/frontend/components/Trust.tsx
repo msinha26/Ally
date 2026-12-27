@@ -47,7 +47,18 @@ export function SourceLink({ source }: { source: Source }) {
      side, not a fixed 70vh - a fixed cap could still push it past the
      viewport edge and truncate the content. Whatever fits is what shows;
      the rest scrolls inside the popup. */
-  const [maxH, setMaxH] = useState<number>(window.innerHeight * 0.7);
+  /* 2026-12-27: this used to read `window.innerHeight` as a PLAIN useState
+     argument. A useState argument is evaluated on every render INCLUDING the
+     server's, where there is no window - so SourceLink threw "ReferenceError:
+     window is not defined" during SSR, and because SourceLink sits on every
+     pick, the whole of Home rendered as "Something went wrong". Deterministic,
+     so a reload reproduced it exactly and Try again could not help.
+
+     A lazy initialiser, guarded: the server never paints the popup (it is
+     behind `open && geo`, both client-only), so 0 is never seen - the effect
+     below sets the real height before it can open. */
+  const [maxH, setMaxH] = useState<number>(() =>
+    typeof window === "undefined" ? 0 : window.innerHeight * 0.7);
   /* PM 2026-12-24: the popup is rendered through a PORTAL into document.body
      with position:fixed. It used to be absolutely positioned inside the
      card, and the "You might like to explore these" rail is a horizontal
