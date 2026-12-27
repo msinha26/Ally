@@ -200,11 +200,15 @@ describe("PM 2026-12-26: button colour pairs (Settings KYC + pick detail)", () =
 });
 
 describe("PM 2026-12-26: place-ask AI gate is wired into askAction", () => {
+  /* PM 2026-12-27: the system-privacy guard now runs between `if (place)`
+     and the relevance vet - a message asking how Ally works is refused
+     before any model call. The vet must still run inside the branch, which
+     is what this pins; it no longer requires the two to be adjacent. */
   test("the ask form posts the place; askAction vets safety+relevance when present", () => {
     const fn = ACTIONS.slice(ACTIONS.indexOf("export async function askAction"));
     const body = fn.slice(0, fn.indexOf("export async function", 10));
     assert.match(body, /formData\.get\("place"\)/);
-    assert.match(body, /if \(place\) \{\s*\n\s*const placeVet = await placeAskVet\.vetPlaceAskWithAI\(place, areaId \?\? "", questionText\)/);
+    assert.match(body, /if \(place\) \{[\s\S]{0,600}?const placeVet = await placeAskVet\.vetPlaceAskWithAI\(place, areaId \?\? "", questionText\)/);
     assert.match(body, /&error=\$\{placeVet\.reason\}&why=/);
     assert.match(body, /&place=\$\{encodeURIComponent\(place\)\}/);
     const askPage = read("src/frontend/app/(app)/ask/page.tsx");

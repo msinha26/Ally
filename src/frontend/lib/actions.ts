@@ -11,6 +11,7 @@
    =========================================================================== */
 
 import { revalidatePath } from "next/cache";
+import { checkPatterns, replyFor } from "./systemPrivacyGuard.ts";
 import { redirect } from "next/navigation";
 import * as store from "./store";
 import * as auth from "./auth";
@@ -242,6 +243,19 @@ export async function askAction(formData: FormData) {
      keeps mode/area/place so the person lands back on the same form with
      the typed text still in the box and Ally's "could not understand"
      message on top. */
+  /* SYSTEM PRIVACY (PM 2026-12-27): a message trying to learn how Ally
+     works is refused HERE, in code, before any model call, any match and
+     any local is notified. _guardrails.md already forbade revealing the
+     system and the chatbot leaked anyway, so the refusal is not left to a
+     prompt. Runs after the offline safety net, which outranks it. */
+  {
+    const sysPrivacy = checkPatterns(questionText);
+    if (sysPrivacy) {
+      redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
+        + (areaId ? `area=${encodeURIComponent(areaId)}&` : "")
+        + `error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "ask_locals_housing")!)}`);
+    }
+  }
   {
     const localVet = await localNeedVet.vetLocalNeedWithAI(questionText);
     if (!localVet.ok) {
@@ -264,6 +278,11 @@ export async function askAction(formData: FormData) {
      health/clinic questions, never music/dance/sports. Refused questions go
      back to the same screen with the text kept in the box. */
   if (place) {
+    const sysPrivacy = checkPatterns(questionText);
+    if (sysPrivacy) {
+      redirect(`/ask?mode=ask_locals&area=${encodeURIComponent(areaId ?? "")}&place=${encodeURIComponent(place)}`
+        + `&error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "curation_item")!)}`);
+    }
     const placeVet = await placeAskVet.vetPlaceAskWithAI(place, areaId ?? "", questionText);
     if (!placeVet.ok) {
       redirect(`/ask?mode=ask_locals&area=${encodeURIComponent(areaId ?? "")}&place=${encodeURIComponent(place)}`
@@ -1127,6 +1146,17 @@ export async function createChatAction(formData: FormData) {
      reader. The keyword rule is what answers when the model cannot be
      asked at all (no key, a timeout, bad JSON), which is the offline
      case it was always right for. */
+  /* SYSTEM PRIVACY (PM 2026-12-27): a message trying to learn how Ally
+     works is refused HERE, in code, before any model call, any match and
+     any local is notified. _guardrails.md already forbade revealing the
+     system and the chatbot leaked anyway, so the refusal is not left to a
+     prompt. Runs after the offline safety net, which outranks it. */
+  {
+    const sysPrivacy = checkPatterns(questionText);
+    if (sysPrivacy) {
+      redirect(`/chats/new?error=system&why=${encodeURIComponent(replyFor(sysPrivacy, "find_company")!)}`);
+    }
+  }
   const aiVet = await companyVetAI.vetCompanyWithAI(questionText);
   if (!aiVet.ok) {
     /* PM 2026-12-26: "garbage" carries the re-type message in ?why= (like
