@@ -29,6 +29,7 @@ import * as rules from "./rules.ts";
 import * as taste from "./taste.ts";
 import { rankPicks } from "./picksWriter.ts";
 import { checkPatterns, leaksSystem, replyFor } from "./systemPrivacyGuard.ts";
+import { isPermanentSchemaError } from "./supabase.ts";
 import {
   CURATION_SIZE, ESSENTIALS_POOL, ESSENTIALS_SHOWN, PER_GROUP_RESULTS, categoryGroups,
   mergeKeepingOrder, rankEvents, stillUpcoming,
@@ -393,9 +394,20 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
   let lastErr: unknown = null;
   for (let attempt = 0; attempt < 3; attempt++) {
     try { return await fn(); }
-    catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 400)); }
+    catch (e) {
+      lastErr = e;
+      /* PM 2026-12-27: a missing column is not bad luck, and three tries
+         400ms apart cannot conjure it. The live database was missing
+         chatbot_sessions.dismissed_at, and this loop spent ~2.2s per
+         request discovering that again - on EVERY authenticated page,
+         because requireUser() hydrates on every request. Give up at once
+         on a fault the retry cannot address; keep retrying the transient
+         ones, which is what this loop is for. */
+      if (isPermanentSchemaError(e)) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
   }
-  console.error(`[hydrateUserContent] ${label} read failed 3x -`,
+  console.error(`[hydrateUserContent] ${label} read failed -`,
     lastErr instanceof Error ? lastErr.message : lastErr);
   return fallback;
 }
@@ -405,7 +417,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -558,6 +570,9 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     /* PM 2026-12-27: crossed-out places too - hidden_places rows hydrate into
        hiddenPlaceIds so a cold lambda never resurrects a crossed-out place. */
     fetchStrict3("hidden_places", [] as string[], () => persist.fetchHiddenPlacesStrict(userId)),
+    /* PM 2026-12-27: and the LIKES AND DISLIKES, which were written since
+       2026-12-16 and never once read back - see the replay below. */
+    fetchStrict3("pick_feedback", [] as Awaited<ReturnType<typeof persist.fetchPickFeedbackStrict>>, () => persist.fetchPickFeedbackStrict(userId)),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -873,9 +888,94 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     if (me && !me.deletedAt) me.deletedAt = acctDeletion;
   }
   if (onbDraft && !d.onboardingDrafts[userId]) d.onboardingDrafts[userId] = onbDraft;
+  /* THE ID COUNTER MUST NOT REWIND.
+   *
+   * PM report 2026-12-27: "User typed ABC ... the chat-generated answer
+   * appeared ALREADY DISLIKED by the system. How can that happen?"
+   *
+   * Because ids are `${prefix}-${db().seq++}` and db().seq is seeded at 1
+   * in memory. A cold lambda therefore mints cm-1, cm-2, cm-3 again - ids
+   * that the person's own earlier messages already carry in the database.
+   * chatbotVoteOf() matches a vote by messageId (for this user), so a vote
+   * left on the OLD cm-57 attached itself to a brand new cm-57. And a
+   * chatbot vote is LOCKED by design, so she could not even take back a
+   * dislike she never gave.
+   *
+   * Nothing about the id's SHAPE changes here - ids are parsed elsewhere
+   * (pickRequestId and friends) and that is not worth disturbing. The
+   * counter simply starts above everything this account already owns, so a
+   * reused number cannot be minted in the first place. Votes are already
+   * scoped per user, so this account's own ids are the whole risk. */
+  {
+    let highest = d.seq;
+    const noteId = (v: unknown) => {
+      if (typeof v !== "string") return;
+      /* The trailing number of `cm-57`, `r-3`, `l-12` - the suffix this
+         counter produced. Anything else contributes nothing. */
+      const m = /-(\d+)$/.exec(v);
+      if (!m) return;
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n >= highest) highest = n + 1;
+    };
+    for (const m of cbMessages) noteId(m.id);
+    for (const f of cbFeedback) noteId(f.messageId);
+    for (const f of respFeedback) noteId(f.messageId);
+    for (const r of dbRequests) noteId(r.id);
+    for (const l of dbLearnings) noteId((l as { id?: unknown }).id);
+    d.seq = highest;
+  }
   if (hiddenPlaces.length > 0) {
     d.hiddenPlaceIds = [...new Set([...d.hiddenPlaceIds, ...hiddenPlaces])];
   }
+  /* THE LIKES AND DISLIKES COME BACK.
+   *
+   * PM 2026-12-27: "User liked 2-3 items in the curation, went to the query
+   * page, landed back on curation. All the likes and dislikes are no longer
+   * displayed." pick_feedback was write-only - faithfully recorded since
+   * 2026-12-16, never read - so any cold lambda started with likedPickIds
+   * and likedSnapshots empty and every thumb went blank. Bookmarks survived
+   * the same trip only because saved_picks IS fetched (above).
+   *
+   * Replayed OLDEST FIRST: the table is an append-only ledger where taking
+   * an answer back is its own row, so the last row for a pick is the
+   * current answer and "like, unlike, like" must end liked.
+   *
+   * In-process state wins throughout - a warm lambda already holds the
+   * truth, and this must never resurrect something just un-liked. */
+  for (const f of pickFeedback) {
+    const likeKey = (id: string) => id;
+    if (f.action === "like") {
+      if (!d.likedPickIds.includes(f.pickId)) d.likedPickIds.push(likeKey(f.pickId));
+      if (f.placeId && !d.likedSnapshots.some((x) => x.placeId === f.placeId)) {
+        /* categories are not in the ledger and are NOT guessed: an empty
+           list is honest, and the taste signals read what is there. */
+        d.likedSnapshots.push({ pickId: f.pickId, placeId: f.placeId, name: f.name, categories: [] });
+      }
+    } else if (f.action === "unlike") {
+      d.likedPickIds = d.likedPickIds.filter((x) => x !== f.pickId);
+      if (f.placeId) d.likedSnapshots = d.likedSnapshots.filter((x) => x.placeId !== f.placeId);
+    }
+    /* The ledger itself backs isDisliked and isSavedPick, which match on
+       the pick id OR the place - that is what lets a renumbered, rebuilt
+       list still recognise the card. NEWEST FIRST, because those readers
+       take the first match as the current answer (see the saved_picks
+       unshift above). */
+    if (f.action === "not_for_me" || f.action === "undislike"
+        || f.action === "save" || f.action === "unsave") {
+      const already = d.feedback.some((x) =>
+        x.pickId === f.pickId && x.action === f.action && x.at === f.at);
+      if (!already) {
+        d.feedback.unshift({
+          pickId: f.pickId, placeId: f.placeId, action: f.action as never,
+          reason: f.reason, at: f.at,
+        });
+      }
+    }
+  }
+  /* Newest first, so the "first match wins" readers above are right even
+     though the ledger arrived oldest first and the saved rows were
+     unshifted separately. */
+  d.feedback.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
     d.checkins.push({
       userId,
@@ -3775,8 +3875,23 @@ export function savedPicks(): Pick[] {
  *  because the rebuilt list dropped it and the last-good list is memory-only).
  *  Any saved place missing from the rail is appended from its snapshot (with
  *  the distance/minutes captured at save time), marked saved. */
-export function withSavedPicks(rail: Pick[]): Pick[] {
+export function withSavedPicks(rail: Pick[], alsoShown?: ReadonlySet<string>): Pick[] {
+  /* PM 2026-12-27: "Essentials and non-essentials cannot display the same
+     overlapping curation item. Why is Sayaji Paper displayed in essentials
+     as well as in non-essentials?"
+
+     Because this ran on EACH rail independently and only ever looked at
+     the rail in front of it. A bookmarked place that lives in Essentials
+     is, by definition, "missing" from For You - so it was appended there
+     too, and the duplicate was always the bookmarked one.
+
+     `alsoShown` is the places the OTHER rail has already put on screen.
+     Essentials is built first and wins (a basic need outranks something to
+     explore - the same ranking forYou() uses), so Home passes its final
+     list down here. The bookmark still cannot vanish from Home; it simply
+     appears once. */
   const inRail = new Set(rail.map((p) => p.placeId).filter(Boolean));
+  if (alsoShown) for (const p of alsoShown) inRail.add(p);
   const extra: Pick[] = [];
   for (const s2 of db().savedSnapshots) {
     if (!s2.placeId || !isSavedPlace(s2.placeId) || inRail.has(s2.placeId)) continue;

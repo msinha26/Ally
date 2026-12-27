@@ -45,6 +45,15 @@ function dayMonth(iso: string): string {
   return FMT_DMY.format(d);
 }
 
+/** The moment a step was slid done: the date AND the time, because that is
+ *  what the person is being told - "Done by {date time when user marked todo
+ *  to done}" (PM 2026-12-27). Full ISO in, local reading out. */
+function dayMonthTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${FMT_DMY.format(d)}, ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
 const pad2 = (n: number) => String(n).padStart(2, "0");
 /** A Date as a local yyyy-mm-dd, the shape a date input's min/max speak. */
 function localIso(d: Date): string {
@@ -71,6 +80,33 @@ export function PlanStepRow({ step }: { step: Step }) {
   const [, startTransition] = useTransition();
   const [removed, applyRemoved] = useOptimistic(false, (_s, _v: true) => true);
   const [doneOverride, applyDone] = useOptimistic<boolean | null, boolean>(null, (_, v) => v);
+  /* PM 2026-12-27: "when user deletes all the done to-do tasks, the coloured
+     portion of the top milestone line must be uncoloured immediately. It
+     takes time."
+
+     It did arrive - late. The ROW is optimistic (above), so it vanishes on
+     the tap, but PlanHeader is a plain function of the server's done/total
+     /cats, so the bar could not move until planDeleteStepAction had awaited
+     its writes and revalidated three paths - and that price is paid once
+     PER deleted item. Rows gone, bar still coloured.
+
+     The header is a SIBLING, not a child, and the page between them is a
+     server component - so they are told the same way the filter pill is
+     already told (ally:plan-filter above): a window event. The row says
+     what it just did, and withdraws it when the action settles, so a
+     failed delete takes its own guess back with it rather than leaving
+     the bar wrong. */
+  const progress = useRef(0);
+  function signalProgress(doneDelta: number, totalDelta: number): number {
+    const id = (progress.current += 1);
+    window.dispatchEvent(new CustomEvent("ally:plan-progress", {
+      detail: { id, group: step.group, done: doneDelta, total: totalDelta },
+    }));
+    return id;
+  }
+  function releaseProgress(id: number): void {
+    window.dispatchEvent(new CustomEvent("ally:plan-progress", { detail: { id, release: true } }));
+  }
   const isDone = doneOverride ?? step.status === "done";
   const addedOn = (step.createdAt ?? step.source.lastCheckedAt).slice(0, 10);
   /* PM 2026-12-16: any plan item can be DRAGGED onto any section. The grip
@@ -292,7 +328,11 @@ export function PlanStepRow({ step }: { step: Step }) {
           <form
             action={(fd) => {
               applyDone(!isDone);
-              startTransition(() => planStepAction(fd));
+              /* The count moves with the switch, not with the round trip. */
+              const id = signalProgress(isDone ? -1 : 1, 0);
+              startTransition(async () => {
+                try { await planStepAction(fd); } finally { releaseProgress(id); }
+              });
             }}
             onClick={(e) => e.stopPropagation()}
             style={{ display: "flex", alignItems: "center" }}
@@ -340,7 +380,12 @@ export function PlanStepRow({ step }: { step: Step }) {
         <form
           action={(fd) => {
             applyRemoved(true);
-            startTransition(() => planDeleteStepAction(fd));
+            /* Deleting a DONE item takes one off both sides of "x of y
+               done"; deleting a to-do takes one off the total only. */
+            const id = signalProgress(isDone ? -1 : 0, -1);
+            startTransition(async () => {
+              try { await planDeleteStepAction(fd); } finally { releaseProgress(id); }
+            });
           }}
           onClick={(e) => e.stopPropagation()}
           style={{ display: "flex" }}
@@ -406,7 +451,25 @@ export function PlanStepRow({ step }: { step: Step }) {
               or saved any more; it shows as plain text. */}
           {isDone ? (
             <span className="muted" style={{ fontSize: 12 }}>
-              Done by {step.targetDate ? dayMonth(step.targetDate) : "-"}
+              {/* PM 2026-12-27: "suppose the user created a to-do, he did
+                  not open it, he just marked it to done. Then when he opens
+                  it, the done by will have the date and time at which the
+                  user moved it to done."
+
+                  This read step.targetDate - the date the person had
+                  chosen to do it BY, which is a different fact and one
+                  they will usually never have set. A to-do created, never
+                  opened and slid straight to done therefore showed
+                  "Done by -", with the one date Ally actually knows
+                  sitting unused in completedAt.
+
+                  completedAt first, with its time, because that is what
+                  "done by" is asking. targetDate stays as the fallback for
+                  a row finished before completedAt was recorded - never
+                  invented, and "-" when neither is known. */}
+              Done by {step.completedAt
+                ? dayMonthTime(step.completedAt)
+                : step.targetDate ? dayMonth(step.targetDate) : "-"}
             </span>
           ) : (
           <form

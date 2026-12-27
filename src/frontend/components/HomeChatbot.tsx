@@ -64,9 +64,18 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
         <span
           aria-label={vote === "like" ? "You liked this answer" : "You disliked this answer"}
           title={vote === "like" ? "Liked" : "Not helpful"}
+          /* PM 2026-12-27: "what is this large circle on the thumb? The
+             circle is not supposed to be so large. Remove the circle
+             altogether, just keep the thumb."
+
+             The circle was a 1px border on the BUTTON, and the button
+             became 44x44 when the tap target was widened - so the ring
+             grew with the target and drew a saucer around a 15px glyph.
+             The target stays 44x44 (it must); only the ring goes. The
+             coloured glyph is what says which way the vote went. */
           style={{
             ...baseBtn,
-            border: `1px solid ${vote === "like" ? "var(--lantern-ink)" : "var(--danger)"}`,
+            border: "none",
             color: vote === "like" ? "var(--lantern-ink)" : "var(--danger)",
             cursor: "default",
           }}
@@ -85,7 +94,7 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
           type="submit"
           aria-label="Like this answer"
           title="Like"
-          style={{ ...baseBtn, border: "1px solid var(--border)", color: "var(--ink-muted)", cursor: "pointer" }}
+          style={{ ...baseBtn, border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
         >
           <ThumbIcon />
         </button>
@@ -97,7 +106,7 @@ function ChatbotVote({ messageId, vote }: { messageId: string; vote: "like" | "d
           type="submit"
           aria-label="Dislike this answer"
           title="Not helpful"
-          style={{ ...baseBtn, border: "1px solid var(--border)", color: "var(--ink-muted)", cursor: "pointer" }}
+          style={{ ...baseBtn, border: "none", color: "var(--ink-muted)", cursor: "pointer" }}
         >
           <ThumbIcon down />
         </button>

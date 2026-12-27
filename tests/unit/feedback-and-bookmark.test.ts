@@ -150,7 +150,7 @@ test("bookmarks are mirrored to saved_picks with the click's own time, one row p
   assert.match(storeSrc, /if \(action === "unsave"\) await persist\.persistUnsavedPick\(/);
 });
 
-test("thumbs are border-only; pressed, only the glyph fills - not the circle (PM 2026-12-15/16)", () => {
+test("thumbs are the GLYPH ALONE - no circle at all; the colour says the vote (PM 2026-12-27)", () => {
   const bare = TRUST.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   /* The button background NEVER fills - the circle outside the thumb stays
      uncoloured even when pressed. */
@@ -161,8 +161,20 @@ test("thumbs are border-only; pressed, only the glyph fills - not the circle (PM
   assert.match(bare, /fill=\{isDown \? "currentColor" : "none"\}/);
   assert.match(bare, /color: isUp \? "var\(--lantern-ink\)" : "var\(--ink-muted\)"/);
   assert.match(bare, /color: isDown \? "var\(--danger\)" : "var\(--ink-muted\)"/);
-  assert.match(bare, /border: `1px solid \$\{isUp \? "var\(--lantern-ink\)" : "var\(--border\)"\}`/);
-  assert.match(bare, /border: `1px solid \$\{isDown \? "var\(--danger\)" : "var\(--border\)"\}`/);
+  /* PM 2026-12-27, superseding the 12-15/16 border rule: "what is this
+     large circle on the thumb? The circle is not supposed to be so large.
+     Remove the circle altogether, just keep the thumb."
+
+     The ring was a 1px border on the BUTTON. When the tap target was
+     widened to 44x44 the ring grew with it and drew a saucer around a
+     15px glyph. The target must stay 44 - that is the accessibility
+     rule - so the ring is what goes. The colour still carries the vote,
+     which the three assertions above check. */
+  assert.match(bare, /border: "none",/, "no ring around the thumb");
+  assert.ok(!/border: `1px solid \$\{isUp/.test(bare), "the old like ring is gone");
+  assert.ok(!/border: `1px solid \$\{isDown/.test(bare), "the old dislike ring is gone");
+  /* The tap target is NOT shrunk to achieve that. */
+  assert.match(bare, /minHeight: \d+/, "the thumb keeps a real tap target");
   /* The two are never the same colour, and a pressed thumb is never disabled
      (the person may switch like <-> dislike on the SAME item). */
   assert.ok(!/disabled=\{answered\}/.test(bare), "switching on the same item must stay possible");

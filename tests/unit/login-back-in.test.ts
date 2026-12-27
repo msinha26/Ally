@@ -218,8 +218,14 @@ describe("PM 2026-12-24: plan ADD / delete / done taps are instant (optimistic)"
     const R = F("app", "(app)", "plan", "PlanStepRow.tsx");
     assert.match(R, /useOptimistic\(false, \(_s, _v: true\) => true\)/, "delete: row removed optimistically");
     assert.match(R, /if \(removed\) return null;/);
-    assert.match(R, /applyDone\(!isDone\);\s*\n\s*startTransition\(\(\) => planStepAction\(fd\)\)/);
-    assert.match(R, /applyRemoved\(true\);\s*\n\s*startTransition\(\(\) => planDeleteStepAction\(fd\)\)/);
+    /* 2026-12-27: between the optimistic apply and the transition the row
+       now signals the milestone bar what it just did, so the bar moves on
+       the tap too (it was a plain function of the server's counts and sat
+       lit until the round trip). The apply still comes FIRST and the post
+       still happens inside the transition - which is what this test is
+       about - so that order is what is asserted, not the old spelling. */
+    assert.match(R, /applyDone\(!isDone\);[\s\S]{0,250}?startTransition\(async \(\) => \{[\s\S]{0,80}?planStepAction\(fd\)/);
+    assert.match(R, /applyRemoved\(true\);[\s\S]{0,250}?startTransition\(async \(\) => \{[\s\S]{0,80}?planDeleteStepAction\(fd\)/);
   });
 
   test("the section ADD appends the new row optimistically while the action runs", () => {
@@ -293,8 +299,9 @@ describe("PM 2026-12-24: the Done filter view shows only done tasks, and a frien
 describe("PM 2026-12-24: the done-slider is one tap, and hover says done is final", () => {
   test("the toggle and delete forms stopPropagation - a slider tap never expands the row", () => {
     const R = F("app", "(app)", "plan", "PlanStepRow.tsx");
-    const toggle = R.slice(R.indexOf("applyDone(!isDone)"), R.indexOf("planStepAction(fd)") + 160);
-    const del = R.slice(R.indexOf("applyRemoved(true)"), R.indexOf("planDeleteStepAction(fd)") + 160);
+    /* +600: the handler grew a progress signal and a finally. */
+    const toggle = R.slice(R.indexOf("applyDone(!isDone)"), R.indexOf("planStepAction(fd)") + 600);
+    const del = R.slice(R.indexOf("applyRemoved(true)"), R.indexOf("planDeleteStepAction(fd)") + 600);
     assert.match(toggle, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
     assert.match(del, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
   });

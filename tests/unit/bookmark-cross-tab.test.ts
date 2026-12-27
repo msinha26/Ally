@@ -125,7 +125,20 @@ describe("PM 2026-12-26: search scope hydrates so the home curation does not cha
   test("search_events persist the gesture seq and schema has the column", () => {
     const SCHEMA = read("supabase/schema.sql");
     const PERSIST = read("src/frontend/lib/persist.ts");
-    assert.ok(SCHEMA.includes("search_events add column if not exists seq integer"));
+    /* 2026-12-27: BIGINT, not integer. nextSeq() is wall-clock based (so a
+       remount cannot re-issue a number the server has already passed) and
+       Date.now() is ~1.77e12 - three orders of magnitude past int4's
+       2147483647. Every insert answered
+         400 {"code":"22003","message":"value \"1766...\" is out of range
+              for type integer"}
+       and the mirror swallowed it, so NO "where" gesture was ever stored
+       and cold lambdas restored no search scope at all. The column must be
+       wide enough for what nextSeq() actually produces. */
+    assert.ok(SCHEMA.includes("search_events add column if not exists seq bigint"),
+      "seq holds a wall-clock sequence number - int4 cannot");
+    assert.ok(SCHEMA.includes("alter column seq type bigint"),
+      "and existing databases are widened, not just new ones");
+    assert.ok(!/seq integer/.test(SCHEMA), "the int4 declaration must be gone");
     assert.match(PERSIST, /export async function fetchLatestSearchEventStrict\(userId: string\)/);
     assert.match(PERSIST, /select=origin,area_id,landmark,seq&user_id=eq\./);
     assert.match(PERSIST, /seq: seq \?\? null,/);
@@ -226,7 +239,14 @@ describe("PM 2026-12-27: a bookmarked item stays visible in the home rails after
   test("home page runs both rails through withSavedPicks", () => {
     const H = read("src/frontend/app/(app)/home/page.tsx");
     assert.match(H, /const basics = withSavedPicks\(await safeRail\(essentials\(\)/);
-    assert.match(H, /const picks = withSavedPicks\(await safeRail\(forYou\(\)/);
+    /* 2026-12-27: the For You call is multi-line now - it is passed the
+       places Essentials already shows, so a bookmarked place that lives on
+       Essentials is not appended here as well ("essentials and
+       non-essentials cannot display the same overlapping curation item").
+       Both rails still go through withSavedPicks, which is what this test
+       is for: a bookmark may move between rails, never disappear. */
+    assert.match(H, /const picks = withSavedPicks\(\s*\n?\s*await safeRail\(forYou\(\)/);
+    assert.match(H, /shownOnBasics,/, "and For You is told what Essentials took");
   });
   test("bookmarks page is force-dynamic (fresh render, no refresh needed)", () => {
     const B = read("src/frontend/app/(app)/bookmarks/page.tsx");

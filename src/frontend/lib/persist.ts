@@ -963,6 +963,55 @@ export async function fetchSavedPicksFromDb(userId: string): Promise<DbSavedPick
     .filter((r) => r.pickId !== "");
 }
 
+export interface DbPickFeedback {
+  pickId: string; placeId: string | null; name: string;
+  action: string; reason: string | null; at: string;
+}
+
+/** THE LIKE/DISLIKE LEDGER, READ BACK.
+ *
+ *  PM report 2026-12-27: "User liked 2-3 items in the curation, went to the
+ *  query page, landed back on curation. All the likes and dislikes are no
+ *  longer displayed. Why should this happen?"
+ *
+ *  Because pick_feedback was WRITE-ONLY. Every like, dislike and their
+ *  undos have been written faithfully since 2026-12-16 and nothing has ever
+ *  read them: there was no fetch for this table at all, and nothing in
+ *  hydrateUserContent. So the moment db() was rebuilt - any cold lambda -
+ *  likedPickIds and likedSnapshots were [] again and every thumb went
+ *  blank. Bookmarks survived the same trip only because saved_picks IS
+ *  fetched and seeded into the same ledger.
+ *
+ *  The rows carry no place of their own, so the pick is joined for its
+ *  app_key and place_id - the two things a rebuilt, renumbered list needs
+ *  to recognise the same card again.
+ *
+ *  Oldest first, because this is an append-only ledger and the caller
+ *  replays it: the current answer is the LAST row for that pick. */
+export async function fetchPickFeedbackStrict(userId: string): Promise<DbPickFeedback[]> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "pick_feedback",
+    `select=action,reason,created_at,picks(app_key,place_id,name)` +
+    `&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+  );
+  return rows
+    .map((r) => {
+      const pick = r.picks as { app_key?: unknown; place_id?: unknown; name?: unknown } | null;
+      const pickId = pick && typeof pick.app_key === "string" ? pick.app_key : "";
+      return {
+        pickId,
+        placeId: pick && typeof pick.place_id === "string" ? pick.place_id : null,
+        name: pick && typeof pick.name === "string" ? pick.name : pickId,
+        action: typeof r.action === "string" ? r.action : "",
+        reason: typeof r.reason === "string" ? r.reason : null,
+        at: typeof r.created_at === "string" ? r.created_at : "",
+      };
+    })
+    /* A row whose pick has gone leaves nothing to match a card by. */
+    .filter((r) => r.pickId !== "" && r.action !== "");
+}
+
 /** Rhythm day marks (done/missed). PM 2026-12-25: these were in-memory
  *  only; the Rhythm screen's whole point is this record, so it now has a
  *  table and these writes. */

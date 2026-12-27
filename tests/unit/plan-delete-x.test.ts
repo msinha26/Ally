@@ -46,7 +46,13 @@ describe("the small x on the row (PM rule 2026-12-09)", () => {
 
   test("the row carries a small x button that posts the delete", () => {
     const body = stripComments(ROW);
-    assert.match(body, /startTransition\(\(\) => planDeleteStepAction\(fd\)\)/, "delete posts via the action in a transition (optimistic, PM 2026-12-24)");
+    /* 2026-12-27: the action is ASYNC now - it still applies the change
+       optimistically and still posts inside startTransition, but it also
+       tells PlanHeader what it just did and withdraws that in a finally,
+       so the milestone bar moves on the tap instead of waiting for the
+       round trip. Asserted as "posted inside the transition" rather than
+       as one exact spelling. */
+      assert.match(body, /startTransition\(async \(\) => \{\s*\n?\s*try \{ await planDeleteStepAction\(fd\); \} finally \{ releaseProgress\(id\); \}/, "delete posts via the action in a transition (optimistic, PM 2026-12-24)");
     assert.match(body, /aria-label=\{`Delete \$\{step\.title\}`\}/);
     assert.match(body, /title="Remove this to do"/);
     assert.match(body, /✕/);

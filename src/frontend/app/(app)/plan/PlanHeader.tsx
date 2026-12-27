@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { applyPendingProgress, segmentWidth, type PlanCat, type PlanDelta } from "./progress";
 
 /**
  * The plan's header: the count, the All / To do / Done filter, and the
@@ -22,10 +23,41 @@ const FILTERS = [
   ["done", "Done"],
 ] as const;
 
-export interface PlanCat { group: string; label: string; done: number; total: number }
+export type { PlanCat } from "./progress";
 
 export function PlanHeader({ done, total, cats }: { done: number; total: number; cats: PlanCat[] }) {
   const [filter, setFilter] = useState<"all" | "todo" | "done">("all");
+  /* PM 2026-12-27: "when user deletes all the done to-do tasks, the coloured
+     portion of the top milestone line must be uncoloured immediately. It
+     takes time."
+
+     done/total/cats are the SERVER's, and the rows above are optimistic -
+     so the rows went and the bar stayed lit for as long as the action took
+     to write and revalidate, once per deleted item. Each row now announces
+     what it just did and withdraws it when its action settles, so a failed
+     delete takes its guess back rather than leaving the bar wrong. Nothing
+     is fetched and nothing is stored: these are held only while the server
+     catches up. */
+  const [pending, setPending] = useState<Map<number, PlanDelta>>(() => new Map());
+  useEffect(() => {
+    const onProgress = (e: Event) => {
+      const d = (e as CustomEvent<PlanDelta & { id: number; release?: boolean }>).detail;
+      if (!d || typeof d.id !== "number") return;
+      setPending((prev) => {
+        const next = new Map(prev);
+        if (d.release) next.delete(d.id);
+        else next.set(d.id, { group: d.group, done: d.done, total: d.total });
+        return next;
+      });
+    };
+    window.addEventListener("ally:plan-progress", onProgress);
+    return () => window.removeEventListener("ally:plan-progress", onProgress);
+  }, []);
+
+  /* The server's numbers plus whatever has not landed yet - the arithmetic
+     is in ./progress.ts so it can be tested on its own. */
+  const { done: shownDone, total: shownTotal, cats: shownCats } =
+    applyPendingProgress({ done, total, cats }, pending.values());
   /* Milestone bar (PM 2026-12-23): ONE horizontal line, one sub-segment per
      CATEGORY (not per to-do) - so it never wraps into several lines. A
      segment fills by its category's own progress and clicking it navigates
@@ -50,7 +82,7 @@ export function PlanHeader({ done, total, cats }: { done: number; total: number;
       <h1 className="pl-title">Your settle-in plan</h1>
 
       <div className="pl-meta">
-        <span className="pl-count">{done} of {total} done</span>
+        <span className="pl-count">{shownDone} of {shownTotal} done</span>
         <div className="pl-pills" role="tablist" aria-label="Filter tasks">
           {FILTERS.map(([key, label]) => (
             <button
@@ -74,8 +106,8 @@ export function PlanHeader({ done, total, cats }: { done: number; total: number;
         </div>
       </div>
 
-      <div className="pl-bar" role="group" aria-label={`${done} of ${total} done - one segment per category`}>
-        {cats.map((c) => (
+      <div className="pl-bar" role="group" aria-label={`${shownDone} of ${shownTotal} done - one segment per category`}>
+        {shownCats.map((c) => (
           <button
             type="button"
             key={c.group}
@@ -84,7 +116,7 @@ export function PlanHeader({ done, total, cats }: { done: number; total: number;
             title={c.label}
             onClick={() => goTo(c.group)}
           >
-            <span style={{ width: c.total > 0 ? `${Math.round((c.done / c.total) * 100)}%` : "0%" }} />
+            <span style={{ width: segmentWidth(c) }} />
           </button>
         ))}
       </div>

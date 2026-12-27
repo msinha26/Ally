@@ -312,14 +312,18 @@ export function FeedbackButtons(
   };
   const isUp = pressed === "like";
   const isDown = pressed === "dislike";
+  /* PM 2026-12-27: "remove the circle altogether, just keep the thumb" -
+     the ring around the glyph goes here too, so the curation card and the
+     chatbot answer say a vote the same way. The COLOUR still carries it:
+     lantern ink for like, danger red for dislike, muted when unanswered. */
   const upStyle = {
     ...base,
-    border: `1px solid ${isUp ? "var(--lantern-ink)" : "var(--border)"}`,
+    border: "none",
     color: isUp ? "var(--lantern-ink)" : "var(--ink-muted)",
   };
   const downStyle = {
     ...base,
-    border: `1px solid ${isDown ? "var(--danger)" : "var(--border)"}`,
+    border: "none",
     color: isDown ? "var(--danger)" : "var(--ink-muted)",
   };
   return (
@@ -593,7 +597,12 @@ export function PickCard(props: PickCardProps) {
           </span>
 
         </span>
-        {saved && <span className="pill pill-accent">Saved</span>}
+        {/* PM 2026-12-27: "no need to write the label 'Saved' in any curation
+            item (essential, non essential, events etc) because the coloured
+            bookmark icon denotes that the curation is bookmarked."
+            The filled bookmark above already says it, in every rail - two
+            things saying one thing is one too many. `saved` still drives
+            that icon; only this chip goes. */}
       </span>
     </div>
   );

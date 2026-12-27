@@ -72,7 +72,13 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
     const body = stripComments(ROW);
     assert.match(body, /role="switch"/);
     assert.match(body, /aria-checked=\{isDone\}/);
-    assert.match(body, /startTransition\(\(\) => planStepAction\(fd\)\)/, "the switch posts via the action in a transition (optimistic, PM 2026-12-24)");
+    /* 2026-12-27: the action is ASYNC now - it still applies the change
+       optimistically and still posts inside startTransition, but it also
+       tells PlanHeader what it just did and withdraws that in a finally,
+       so the milestone bar moves on the tap instead of waiting for the
+       round trip. Asserted as "posted inside the transition" rather than
+       as one exact spelling. */
+      assert.match(body, /startTransition\(async \(\) => \{\s*\n?\s*try \{ await planStepAction\(fd\); \} finally \{ releaseProgress\(id\); \}/, "the switch posts via the action in a transition (optimistic, PM 2026-12-24)");
     assert.match(body, /name="status" value=\{isDone \? "todo" : "done"\}/);
   });
 
@@ -81,7 +87,7 @@ describe("each row is a done / not-done slider with rename, dates and x", () => 
     assert.match(body, /Added \{dayMonth\(addedOn\)\}/);
     assert.match(body, /by \{dayMonth\(step\.targetDate\)\}/);
     assert.match(body, /done \{dayMonth\(step\.completedAt\.slice\(0, 10\)\)\}/);
-    assert.match(body, /startTransition\(\(\) => planDeleteStepAction\(fd\)\)/);
+    assert.match(body, /startTransition\(async \(\) => \{\s*\n?\s*try \{ await planDeleteStepAction\(fd\); \} finally \{ releaseProgress\(id\); \}/);
     /* PM 2026-12-26: the title's Enter submits the one save form (name+date). */
     assert.match(body, /id=\{`save-\$\{step\.id\}`\}\s+action=\{planTargetDateAction\}/);
     assert.match(body, /name="title"/);

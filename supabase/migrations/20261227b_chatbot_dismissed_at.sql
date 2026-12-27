@@ -1,0 +1,16 @@
+-- 2026-12-27: chatbot_sessions.dismissed_at, which the code has required
+-- since the Dismiss fix but the live database never had.
+--
+-- It was declared in schema.sql and never applied, so in production every
+-- hydration read answered
+--   400 {"code":"42703","message":"column chatbot_sessions.dismissed_at
+--        does not exist"}
+-- and the write answered PGRST204. Two consequences, both reported:
+--
+--   1. Dismiss could not work. The dismissal moment is the boundary that
+--      tells a dismissed chat from the live one; with nowhere to store it,
+--      hydration rebuilt the old session every time and the panel came back.
+--   2. /home sat at an 8 SECOND median. requireUser() hydrates on every
+--      request, and the strict reader retried this un-retryable 400 three
+--      times with 400ms between - ~2.2s added to every authenticated page.
+alter table if exists chatbot_sessions add column if not exists dismissed_at timestamptz;

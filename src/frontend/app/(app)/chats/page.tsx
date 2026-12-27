@@ -59,7 +59,7 @@ export default async function ChatsPage() {
             lives in the header only when there are queries; on the empty
             screen it sits BELOW the empty container instead (see below). */}
         {questions.length > 0 && (
-          <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>Find Company →</Link>
+          <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>Find Company</Link>
         )}
       </div>
 
@@ -79,7 +79,7 @@ export default async function ChatsPage() {
             className="btn"
             style={{ minHeight: 42, alignSelf: "flex-start" }}
           >
-            Find Company →
+            Find Company
           </Link>
         </>
       ) : (

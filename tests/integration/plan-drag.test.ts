@@ -251,10 +251,18 @@ test("the open edit input carries the dark focus border of the reference card; a
 test("the milestone bar is ONE line with ONE segment per category, clickable to that section (PM 2026-12-23)", () => {
   const body = HEADER.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/SEGMENTS|repeat\(5, 1fr\)/.test(body), "no fixed multi-segment bar");
-  assert.match(body, /cats\.map\(\(c\) => \(/, "one segment per category");
+  /* shownCats = the server cats plus whatever a row has done optimistically. */
+  assert.match(body, /shownCats\.map\(\(c\) => \(/, "one segment per category");
   assert.match(body, /onClick=\{\(\) => goTo\(c\.group\)\}/, "clicking a segment navigates to its section");
   assert.match(body, /scrollIntoView/, "navigation scrolls to the category section");
-  assert.match(body, /width: c\.total > 0 \? `\$\{Math\.round\(\(c\.done \/ c\.total\) \* 100\)\}%` : "0%"/, "a segment fills by its category's progress");
+  /* 2026-12-27: the same arithmetic, moved into ./progress.ts so it can be
+     tested on its own rather than only grepped for here - a segment that
+     fills wrongly is something a person SEES, and "0 of 0" must read as
+     empty, not full. See tests/unit/plan-milestone-bar.test.ts. */
+  assert.match(body, /width: segmentWidth\(c\)/, "a segment fills by its category's progress");
+  const prog = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "plan", "progress.ts"), "utf8");
+  assert.match(prog, /cat\.total > 0 \? `\$\{Math\.round\(\(cat\.done \/ cat\.total\) \* 100\)\}%` : "0%"/,
+    "and that is still proportional fill, not a rounded lie");
   const css = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "globals.css"), "utf8");
   assert.match(css, /\.pl-bar \{[^}]*display: flex[^}]*\}/, "one flexible line, never wrapping into several");
   assert.ok(!/grid-template-columns: repeat\(5/.test(css), "the fixed 5-column grid is gone");

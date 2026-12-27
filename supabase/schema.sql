@@ -408,7 +408,24 @@ create index if not exists search_events_user_idx on search_events (user_id, cre
 -- keys the home lists exactly as the in-process one did (a shared position
 -- is keyed by seq). Without it a cold lambda restored the area but not the
 -- seq, and homeListId missed the persisted curation -> the rail rebuilt.
-alter table if exists search_events add column if not exists seq integer;
+alter table if exists search_events add column if not exists seq bigint;
+-- PM 2026-12-27, a HOME OUTAGE traced to this one word. The column was
+-- created `integer` when nextSeq() was a small counter. nextSeq() became
+-- WALL-CLOCK based (commit 16a9697, so a remount could not re-issue a seq
+-- the server had already passed), and Date.now() is ~1.77e12 - three orders
+-- of magnitude past int4's 2147483647. EVERY search_events insert has been
+-- failing 400 "out of range for type integer" ever since, silently, because
+-- the write goes through the fire-and-forget mirror.
+--
+-- What that broke, all from the one cause: search_events stayed EMPTY, so a
+-- cold lambda had no latest gesture to restore - no area, no origin, no seq.
+-- searchAreaId() then fell back to the home area, homeListId() keyed a
+-- DIFFERENT scope than the pick had just built, and the rail never matched:
+-- "user updated the drop-down value and curation is taking forever ... in
+-- fact, curation is not getting displayed". The same missing origin is why
+-- the area dropdown re-populated itself after a landmark, instead of
+-- resetting to "Choose an area" (selectedAreaId() reads searchOrigin).
+alter table if exists search_events alter column seq type bigint;
 
 create table if not exists saved_picks (
   id uuid primary key default gen_random_uuid(),

@@ -138,7 +138,22 @@ export default async function HomePage({
   /* PM 2026-12-17, constitutional: curation must NEVER vanish on like/dislike -
      if a rail rebuild throws, safeRail falls back to the LAST GOOD list, not []. */
   const basics = withSavedPicks(await safeRail(essentials(), lastGoodHomeList("r-essentials")));
-  const picks = withSavedPicks(await safeRail(forYou(), lastGoodHomeList("r-foryou")));
+  /* PM 2026-12-27: "Essentials and non-essentials cannot display the same
+     overlapping curation item." Essentials is settled first and WINS - a
+     basic need outranks something to explore, which is the same ranking
+     forYou() already applies to its own build. Two guards, because the
+     duplicate could arrive by two routes:
+       - alsoShown stops a bookmarked place being APPENDED to this rail
+         when it is already on Essentials (that was the reported case:
+         the duplicate was always the bookmarked card);
+       - the filter then enforces the rule outright, whatever produced it -
+         a stale cached list, or a place Essentials shows beyond the first
+         ESSENTIALS_SHOWN that forYou's own exclusion does not cover. */
+  const shownOnBasics = new Set(basics.map((p) => p.placeId).filter(Boolean) as string[]);
+  const picks = withSavedPicks(
+    await safeRail(forYou(), lastGoodHomeList("r-foryou")),
+    shownOnBasics,
+  ).filter((p) => !p.placeId || !shownOnBasics.has(p.placeId));
   /* The curation mirror (requests/picks) is queued while the rails build;
      wait for it before the response, or a lambda freeze loses it and later
      bookmark/like rows 400 on the missing picks FK (2026-12-24). */

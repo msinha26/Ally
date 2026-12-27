@@ -198,6 +198,37 @@ export async function sbSelect(
  *  two must not be confused, or a transient Supabase failure becomes a
  *  redirect (PM 2026-12-24: a signed-in user was bounced to /onboarding when
  *  the marker read failed on a cold lambda). */
+/** A failure that RETRYING CANNOT FIX: the request is wrong, not unlucky.
+ *
+ *  PM 2026-12-27, from the production logs. `chatbot_sessions.dismissed_at`
+ *  was declared in schema.sql but never applied to the live database, so
+ *  every hydration read came back
+ *
+ *    400 {"code":"42703","message":"column chatbot_sessions.dismissed_at
+ *         does not exist"}
+ *
+ *  and the strict reader tried it THREE times with 400ms between - roughly
+ *  2.2 seconds added to every authenticated request, on a result that could
+ *  never change. /home sat at an 8 second median because of it.
+ *
+ *  A missing column, an unknown table or a malformed query is a deployment
+ *  fact: it will answer the same way in 400ms as it does now. Only the
+ *  transient failures - a timeout, a 5xx, a dropped socket, a rate limit -
+ *  are worth another go. Retrying still cannot invent the column; what this
+ *  saves is the WAIT, and it makes the one honest log line arrive at once
+ *  instead of three times. */
+export function isPermanentSchemaError(e: unknown): boolean {
+  const m = e instanceof Error ? e.message : String(e);
+  /* PostgREST: 42703 undefined column, 42P01 undefined table, 42883
+     undefined function; PGRST
+     204 (column not in the schema cache) and 202/100 (bad query shape). */
+  if (/\b(42703|42P01|42883|PGRST204|PGRST202|PGRST100)\b/.test(m)) return true;
+  /* Any other 4xx except the ones that genuinely come and go: 408 timeout,
+     425 too early, 429 rate limited. */
+  const code = m.match(/\b(4\d{2})\b/);
+  return code ? !["408", "425", "429"].includes(code[1]!) : false;
+}
+
 export async function sbSelectStrict(
   table: string,
   query: string,

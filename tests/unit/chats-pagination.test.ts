@@ -71,10 +71,14 @@ describe("the dates sit in the title row, right-aligned (PM 2026-12-16)", () => 
 });
 
 describe("the header matches the reference: count badge + arrow CTA", () => {
-  test("the title carries a count badge and the CTA has an arrow", () => {
+  test("the title carries a count badge; the CTA is the words alone", () => {
     assert.match(PAGE, /Queries/);
     assert.match(PAGE, /aria-label=\{\`\$\{questions\.length\} queries\`\}/);
-    assert.match(PAGE, /Find Company →/);
+    assert.match(PAGE, /Find Company/);
+    /* PM 2026-12-27: "remove the arrow from Find Company button" - the
+       words are the button. The '+' went earlier the same day for the
+       same reason. */
+    assert.ok(!/Find Company →/.test(PAGE), "no arrow on the Find Company button");
     assert.ok(!/\+ Find Company/.test(PAGE), "PM 2026-12-27: no '+' sign on the Find Company button");
   });
 
