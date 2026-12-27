@@ -347,12 +347,12 @@ export async function fetchLearningsStrict(userId: string): Promise<Array<{
 export async function fetchChatbotMessagesForUserStrict(userId: string): Promise<Array<{
   id: string; role: "user" | "ally"; text: string;
   sources: Array<{ name: string; url: string }> | null;
-  requestId: string | null; at: string;
+  requestId: string | null; at: string; whySuggested: string[] | null;
 }>> {
   if (!supabaseOn()) return [];
   const rows = await sbSelectStrict(
     "chatbot_messages",
-    `select=app_key,role,text,sources,request_app_key,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+    `select=app_key,role,text,sources,why_suggested,request_app_key,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
   );
   return rows.map((r) => ({
     id: String(r.app_key ?? r.id ?? ""),
@@ -361,6 +361,9 @@ export async function fetchChatbotMessagesForUserStrict(userId: string): Promise
     sources: r.sources ? (typeof r.sources === "string" ? JSON.parse(r.sources) : r.sources) as Array<{ name: string; url: string }> : null,
     requestId: r.request_app_key ? String(r.request_app_key) : null,
     at: String(r.created_at ?? ""),
+    whySuggested: r.why_suggested
+      ? ((typeof r.why_suggested === "string" ? JSON.parse(r.why_suggested) : r.why_suggested) as string[]).filter((x) => typeof x === "string")
+      : null,
   })).filter((m) => m.id !== "");
 }
 
@@ -514,6 +517,26 @@ export async function fetchCheckinsStrict(userId: string): Promise<CheckinsRow |
   };
 }
 
+/* PM 2026-12-27: crossed-out places ("not for me") - persisted strictly on
+   hide and read back on hydration, so a cold lambda cannot resurrect them. */
+export async function persistHiddenPlaceStrict(userId: string, placeId: string, at?: string): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsertStrict("hidden_places", [{
+    user_id: mirrorUuid(userId),
+    place_id: placeId,
+    hidden_at: at ?? new Date().toISOString(),
+  }], "user_id,place_id");
+}
+
+export async function fetchHiddenPlacesStrict(userId: string): Promise<string[]> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "hidden_places",
+    `select=place_id&user_id=eq.${mirrorUuid(userId)}`,
+  );
+  return rows.map((r) => String(r.place_id ?? "")).filter(Boolean);
+}
+
 /** The public summary is its own agreement (R-04). */
 export async function persistPublicSummary(
   userId: string,
@@ -665,7 +688,7 @@ export async function persistChatbotFeedback(
  *  own date-time, linked to the request it created when there was one. */
 export async function persistChatbotMessage(
   userId: string,
-  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string },
+  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string; whySuggested?: string[] | null },
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbInsert("chatbot_messages", [{
@@ -675,6 +698,7 @@ export async function persistChatbotMessage(
     role: msg.role,
     text: msg.text,
     sources: msg.sources && msg.sources.length > 0 ? JSON.stringify(msg.sources) : null,
+    why_suggested: msg.whySuggested && msg.whySuggested.length > 0 ? JSON.stringify(msg.whySuggested) : null,
     request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
     request_app_key: msg.requestId ?? null,
     created_at: msg.at,
@@ -688,7 +712,7 @@ export async function persistChatbotMessage(
  *  freeze). Throws on failure so the caller retries. */
 export async function persistChatbotMessageStrict(
   userId: string,
-  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string },
+  msg: { id: string; role: string; text: string; sources?: Array<{ name: string; url: string }>; requestId?: string | null; at: string; whySuggested?: string[] | null },
 ): Promise<void> {
   if (!supabaseOn()) return;
   await sbUpsertStrict("chatbot_messages", [{
@@ -698,6 +722,7 @@ export async function persistChatbotMessageStrict(
     role: msg.role,
     text: msg.text,
     sources: msg.sources && msg.sources.length > 0 ? JSON.stringify(msg.sources) : null,
+    why_suggested: msg.whySuggested && msg.whySuggested.length > 0 ? JSON.stringify(msg.whySuggested) : null,
     request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
     request_app_key: msg.requestId ?? null,
     created_at: msg.at,
@@ -818,7 +843,8 @@ export async function persistPickFeedback(
  *  per (user, pick) - bookmarking another item never touches this one. */
 export async function persistSavedPick(
   userId: string,
-  pick: { id: string; requestId: string; rank: number; name: string; reason: string },
+  pick: { id: string; requestId: string; rank: number; name: string; reason: string;
+          distanceM?: number | null; travelTimeS?: number | null; travelMode?: string | null },
   request: { id: string; userId: string; kind: string; questionText: string; areaId: string | null; status: string } | null,
   at: string,
 ): Promise<void> {
@@ -846,6 +872,11 @@ export async function persistSavedPick(
     pick_id: mirrorUuid(pick.id),
     app_key: pick.id,
     created_at: at,
+    /* PM 2026-12-27: persist what the card showed, so the bookmark screen
+       keeps the real minutes even after the live pick row is rebuilt. */
+    distance_m: typeof pick.distanceM === "number" ? Math.round(pick.distanceM) : null,
+    travel_time_s: pick.travelTimeS ?? null,
+    travel_mode: pick.travelMode ?? null,
   }], "user_id,pick_id");
 }
 
@@ -857,6 +888,11 @@ export interface DbSavedPick {
   at: string;
   /** null on rows written before the place_id column existed. */
   placeId?: string | null;
+  /** PM 2026-12-27: the distance/travel shown when the item was bookmarked -
+     null on rows written before these columns existed. */
+  distanceM?: number | null;
+  travelTimeS?: number | null;
+  travelMode?: string | null;
 }
 
 /** PM 2026-12-17: the bookmark SCREEN reads the bookmarked items from the
@@ -986,7 +1022,7 @@ export async function deleteChatDraftStrict(userId: string, draftId: string): Pr
 export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSavedPick[]> {
   const rows = await sbSelectStrict(
     "saved_picks",
-    `select=created_at,app_key,place_id,picks(name,reason)` +
+    `select=created_at,app_key,place_id,distance_m,travel_time_s,travel_mode,picks(name,reason)` +
     `&user_id=eq.${mirrorUuid(userId)}&order=created_at.desc`,
   );
   return rows
@@ -998,6 +1034,9 @@ export async function fetchSavedPicksFromDbStrict(userId: string): Promise<DbSav
         name: pick && typeof pick.name === "string" ? pick.name : appKey,
         at: typeof r.created_at === "string" ? r.created_at : "",
         placeId: typeof r.place_id === "string" ? r.place_id : null,
+        distanceM: r.distance_m == null ? null : Number(r.distance_m),
+        travelTimeS: r.travel_time_s == null ? null : Number(r.travel_time_s),
+        travelMode: typeof r.travel_mode === "string" ? r.travel_mode : null,
       };
     })
     .filter((r) => r.pickId !== "");
@@ -1061,13 +1100,20 @@ export async function ensureBookmarkParentsStrict(
  *  (with retries by the caller) in feedbackAction - the mirror's swallowing
  *  write can be lost to a lambda freeze, and then the next lambda's bookmark
  *  screen never sees the bookmark. */
-export async function persistSavedPickRowStrict(userId: string, pickId: string, at: string, placeId?: string | null): Promise<void> {
+export async function persistSavedPickRowStrict(
+  userId: string, pickId: string, at: string, placeId?: string | null,
+  travel?: { distanceM?: number | null; travelTimeS?: number | null; travelMode?: string | null },
+): Promise<void> {
   await sbUpsertStrict("saved_picks", [{
     user_id: mirrorUuid(userId),
     pick_id: mirrorUuid(pickId),
     app_key: pickId,
     place_id: placeId ?? null,
     created_at: at,
+    /* PM 2026-12-27: carry the card's distance/travel onto the bookmark row. */
+    distance_m: travel && typeof travel.distanceM === "number" ? Math.round(travel.distanceM) : null,
+    travel_time_s: travel?.travelTimeS ?? null,
+    travel_mode: travel?.travelMode ?? null,
   }], "user_id,pick_id");
 }
 

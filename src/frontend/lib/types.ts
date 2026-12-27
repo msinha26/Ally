@@ -347,6 +347,9 @@ export interface ChatbotMessage {
   at: string;
   /** The person's locked thumbs vote on Ally's response (PM 2026-12-16). */
   vote?: "like" | "dislike" | null;
+  /** PM 2026-12-27: why Ally suggested something, when asked - personalised
+     reason first. */
+  whySuggested?: string[] | null;
 }
 
 export interface ChatbotSession {

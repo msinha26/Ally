@@ -17,6 +17,9 @@ interface Msg {
   sources?: Array<{ name: string; url: string }>;
   requestId?: string | null;
   vote?: "like" | "dislike" | null;
+  /** PM 2026-12-27: why Ally suggested something, when the person asks -
+     the personalised reason is always the first line. */
+  whySuggested?: string[] | null;
 }
 
 /* Thumbs up/down below ALLY's response, looking exactly like the curation
@@ -267,6 +270,15 @@ export function HomeChatbot({
             }}
           >
             {m.text.replace(/\n+$/, "")}
+            {/* PM 2026-12-27: "why was this suggested" - the reasoning lines,
+                personalised first, right under the answer. */}
+            {m.role === "ally" && m.whySuggested && m.whySuggested.length > 0 && (
+              <span style={{ display: "block", marginTop: 4, fontSize: 12 }}>
+                {m.whySuggested.map((w, i) => (
+                  <span key={i} style={{ display: "block", color: "var(--ink-soft)" }}>· {w}</span>
+                ))}
+              </span>
+            )}
             {m.sources && m.sources.length > 0 && (
               <span style={{ display: "block", marginTop: 4, fontSize: 11.5 }}>
                 {m.sources.map((s) => (

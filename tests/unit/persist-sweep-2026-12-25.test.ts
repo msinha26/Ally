@@ -231,3 +231,29 @@ describe("PM 2026-12-27: check-in settings (When should Ally reach out?) persist
     assert.match(CONTROLS, /24-hour time, e\.g\. 09:00 for 9 am or 18:30 for 6:30 pm\./);
   });
 });
+
+describe("PM 2026-12-27: crossed-out places (hiddenPlaceIds) persist AND hydrate", () => {
+  test("schema has hidden_places + RLS policy", () => {
+    const SCHEMA4 = readFileSync(join(ROOT, "..", "..", "supabase", "schema.sql"), "utf8");
+    assert.match(SCHEMA4, /create table if not exists hidden_places \(/);
+    assert.match(SCHEMA4, /primary key \(user_id, place_id\)/);
+    assert.match(SCHEMA4, /alter table hidden_places enable row level security;/);
+    assert.match(SCHEMA4, /create policy "own rows" on hidden_places/);
+  });
+  test("write: hidePlace queues a strict retried hidden_places write inside the mirror", () => {
+    const S4 = readFileSync(join(ROOT, "lib", "store.ts"), "utf8");
+    const fn = S4.slice(S4.indexOf("export function hidePlace"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /persist\.mirror\(async \(\) => \{/);
+    assert.match(body, /await persist\.persistHiddenPlaceStrict\(actingUserId\(\), placeId\)/);
+    assert.match(body, /attempt < 3/);
+  });
+  test("read: fetchHiddenPlacesStrict exists and hydration merges rows into hiddenPlaceIds", () => {
+    assert.match(PERSIST, /export async function persistHiddenPlaceStrict\(/);
+    assert.match(PERSIST, /export async function fetchHiddenPlacesStrict\(/);
+    const S4 = readFileSync(join(ROOT, "lib", "store.ts"), "utf8");
+    const hyd = S4.slice(S4.indexOf("export async function hydrateUserContent"));
+    assert.ok(hyd.includes("fetchHiddenPlacesStrict(userId)"));
+    assert.match(hyd, /d\.hiddenPlaceIds = \[\.\.\.new Set\(\[\.\.\.d\.hiddenPlaceIds, \.\.\.hiddenPlaces\]\)\]/);
+  });
+});

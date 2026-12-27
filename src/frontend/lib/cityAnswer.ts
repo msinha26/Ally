@@ -27,6 +27,9 @@ const CAPS = { answer: 6000, name: 80, url: 300 } as const;
 export interface CityAnswer {
   text: string;
   sources: Array<{ name: string; url: string }>;
+  /** PM 2026-12-27: why a suggestion was made, when the person asks - the
+     personalised reason always first (chatbot-city-answer.v9). */
+  whySuggested?: string[];
 }
 
 type FetchFn = typeof fetch;
@@ -64,7 +67,16 @@ export function sanitizeCityAnswer(raw: unknown): CityAnswer | null {
       if (name && url && /^https:\/\/[^\s/]+\.[^\s/]+/.test(url)) sources.push({ name, url });
     }
   }
-  return { text, sources };
+  /* PM 2026-12-27: the reasoning lines, capped - personalised first as the
+     prompt orders them. */
+  const whySuggested: string[] = [];
+  if (Array.isArray(rec.whySuggested)) {
+    for (const w of rec.whySuggested.slice(0, 5)) {
+      const line = cleanStr(w, 140);
+      if (line) whySuggested.push(line);
+    }
+  }
+  return { text, sources, ...(whySuggested.length > 0 ? { whySuggested } : {}) };
 }
 
 function schema() {

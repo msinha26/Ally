@@ -93,7 +93,7 @@ export const PLAN_CITY_PROMPT = "plan-city-content.v1.md";
    about the person's city as of today, with citations - the old loose
    title matcher answered an ice-cream question with the housing item).
    v1 is its first version. */
-export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v8.md";
+export const CHATBOT_ANSWER_PROMPT = "chatbot-city-answer.v10.md";
 
 /** The PRD 12.3 part headers, in the order every prompt must carry them.
     Guardrails and Voice are composed from the shared blocks, so a prompt

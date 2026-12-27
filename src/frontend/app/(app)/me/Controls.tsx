@@ -71,18 +71,19 @@ export function PublicSummaryToggle({ summary, visible, savedAt }: { summary: st
         <div>
           <strong className="st-title">How others see you</strong>
         </div>
-        <span className={on ? "st-pill st-pill-green" : "st-pill st-pill-plain"}>
-          {on ? "Shown" : "Hidden"}
+        <span className="row" style={{ gap: 8, alignItems: "center" }}>
+          {/* PM 2026-12-27: after a Save, "Updated: {date time}" sits at the
+              LEFT of the Shown/Hidden pill, in the same green as the
+              "Connected" pill on this page. */}
+          {savedAt && (
+            <span className="st-pill st-pill-green">Updated: {stamp(savedAt)}</span>
+          )}
+          <span className={on ? "st-pill st-pill-green" : "st-pill st-pill-plain"}>
+            {on ? "Shown" : "Hidden"}
+          </span>
         </span>
       </div>
 
-      {/* PM 2026-12-27: after a Save, a green pin just above the textbox says
-          WHEN it was updated. */}
-      {savedAt && (
-        <span className="st-pill st-pill-green" style={{ alignSelf: "flex-start" }}>
-          Updated: {stamp(savedAt)}
-        </span>
-      )}
       {/* Editable, because it is the person's own statement. Ally does not
           rewrite it: what they type is what a helper reads, verbatim. */}
       <SavingNote />

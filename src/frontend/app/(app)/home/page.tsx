@@ -30,7 +30,7 @@ import type { Area } from "@/lib/types";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import {
-  chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces,
+  chatbotSession, cityTenureLabel, currentUser, dayCount, essentials, forYou, greeting, isDisliked, isInRhythm, isLiked, lastGoodHomeList, likedPlaces, withSavedPicks,
   onboardingAnswersOf,
   anchorAreaId, eventsForHome, isHomeListRequest, lastGoodHomeEvents, meView, myQuestions, myRequests, myThreads, notifiedFor, pickWhyItFits, planView, profile,
   searchAreaId, selectedAreaId } from "@/lib/store";
@@ -137,8 +137,8 @@ export default async function HomePage({
   const eventsP = safeRail(eventsForHome(), lastGoodHomeEvents());
   /* PM 2026-12-17, constitutional: curation must NEVER vanish on like/dislike -
      if a rail rebuild throws, safeRail falls back to the LAST GOOD list, not []. */
-  const basics = await safeRail(essentials(), lastGoodHomeList("r-essentials"));
-  const picks = await safeRail(forYou(), lastGoodHomeList("r-foryou"));
+  const basics = withSavedPicks(await safeRail(essentials(), lastGoodHomeList("r-essentials")));
+  const picks = withSavedPicks(await safeRail(forYou(), lastGoodHomeList("r-foryou")));
   /* The curation mirror (requests/picks) is queued while the rails build;
      wait for it before the response, or a lambda freeze loses it and later
      bookmark/like rows 400 on the missing picks FK (2026-12-24). */

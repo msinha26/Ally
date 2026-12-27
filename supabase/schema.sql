@@ -760,3 +760,26 @@ create table if not exists checkins (
 alter table checkins enable row level security;
 create policy "own rows" on checkins
   for all using (user_id = auth.uid());
+
+-- PM 2026-12-27: a bookmark carries the distance/travel the curation card
+-- showed at save time, so the bookmark screen never reads "0 m" for a
+-- bookmarked item whose live pick row was rebuilt away.
+alter table if exists saved_picks add column if not exists distance_m integer;
+alter table if exists saved_picks add column if not exists travel_time_s integer;
+alter table if exists saved_picks add column if not exists travel_mode text;
+
+-- PM 2026-12-27: the chatbot's "why was this suggested" reasoning, personalised
+-- reason first, persists with the message and hydrates on cold lambdas.
+alter table if exists chatbot_messages add column if not exists why_suggested jsonb;
+
+-- PM 2026-12-27: crossed-out places ("not for me") persist and hydrate - they
+-- were in-memory only, so a cold lambda let a crossed-out place reappear.
+create table if not exists hidden_places (
+  user_id uuid not null references users(id),
+  place_id text not null,
+  hidden_at timestamptz not null default now(),
+  primary key (user_id, place_id)
+);
+alter table hidden_places enable row level security;
+create policy "own rows" on hidden_places
+  for all using (user_id = auth.uid());

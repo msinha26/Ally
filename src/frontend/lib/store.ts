@@ -115,7 +115,10 @@ interface State {
   /** PM 2026-12-17: a snapshot of every bookmarked pick (name, place, when),
      so the bookmark screen shows it even after a rebuild renumbers the ids
      and the pick row is gone from the live lists. */
-  savedSnapshots: Array<{ pickId: string; placeId: string | null; name: string; at: string }>;
+  savedSnapshots: Array<{ pickId: string; placeId: string | null; name: string; at: string;
+    /** PM 2026-12-27: what the curation card showed at save time - without
+       these the bookmark screen reads "0 m" once the live pick row is gone. */
+    distanceM?: number | null; travelTimeS?: number | null; travelMode?: string | null }>;
   /* Places the person CROSSED OUT. PM 2026-12-13: "An item which was once
      crossed out will never be displayed to user in recommened curation
      again." Keyed by PLACE, not by pick: a pick id is rebuilt every time
@@ -401,7 +404,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -550,6 +553,9 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     /* PM 2026-12-27: check-in settings too ("When should Ally reach out?"
        time, day, channels) - persisted strictly on change, hydrated here. */
     fetchStrict3("checkins", null as Awaited<ReturnType<typeof persist.fetchCheckinsStrict>>, () => persist.fetchCheckinsStrict(userId)),
+    /* PM 2026-12-27: crossed-out places too - hidden_places rows hydrate into
+       hiddenPlaceIds so a cold lambda never resurrects a crossed-out place. */
+    fetchStrict3("hidden_places", [] as string[], () => persist.fetchHiddenPlacesStrict(userId)),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -630,7 +636,10 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     if (newest && newest.action === "unsave") continue;
     if (!d.savedPickIds.includes(row.pickId)) d.savedPickIds.push(row.pickId);
     if (!d.savedSnapshots.some((s2) => s2.pickId === row.pickId)) {
-      d.savedSnapshots.push({ pickId: row.pickId, placeId: row.placeId ?? null, name: row.name, at: row.at });
+      d.savedSnapshots.push({
+        pickId: row.pickId, placeId: row.placeId ?? null, name: row.name, at: row.at,
+        distanceM: row.distanceM ?? null, travelTimeS: row.travelTimeS ?? null, travelMode: row.travelMode ?? null,
+      });
     }
     if (!newest) d.feedback.unshift({ pickId: row.pickId, placeId: row.placeId ?? null, action: "save", reason: null, at: row.at });
   }
@@ -862,6 +871,9 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     if (me && !me.deletedAt) me.deletedAt = acctDeletion;
   }
   if (onbDraft && !d.onboardingDrafts[userId]) d.onboardingDrafts[userId] = onbDraft;
+  if (hiddenPlaces.length > 0) {
+    d.hiddenPlaceIds = [...new Set([...d.hiddenPlaceIds, ...hiddenPlaces])];
+  }
   if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
     d.checkins.push({
       userId,
@@ -880,7 +892,7 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     d.chatbot[userId] = {
       id: `cs-${userId}-hydrated`,
       open: false,
-      messages: cbMessages.map((m) => ({ id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined, requestId: m.requestId, at: m.at })),
+      messages: cbMessages.map((m) => ({ id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined, requestId: m.requestId, at: m.at, whySuggested: m.whySuggested ?? undefined })),
     };
   }
   for (const f of cbFeedback) {
@@ -1038,8 +1050,8 @@ export async function chatbotAsk(question: string): Promise<void> {
   if (s.ended) s = { id: `cs-${uid}-${Date.now()}`, open: true, messages: [] };
   s.open = true;
   db().chatbot[uid] = s;
-  const push = (role: "user" | "ally", text: string, sources?: Array<{ name: string; url: string }>, requestId?: string) => {
-    const msg = { id: id("cm"), role, text, sources, requestId: requestId ?? null, at: nowIso() };
+  const push = (role: "user" | "ally", text: string, sources?: Array<{ name: string; url: string }>, requestId?: string, whySuggested?: string[]) => {
+    const msg = { id: id("cm"), role, text, sources, requestId: requestId ?? null, at: nowIso(), ...(whySuggested && whySuggested.length > 0 ? { whySuggested } : {}) };
     s.messages.push(msg);
     /* Constitutional audit 2026-12-16: every chatbot exchange - the
        question asked and Ally's response - is stored with its date-time. */
@@ -1108,6 +1120,10 @@ export async function chatbotAsk(question: string): Promise<void> {
   const p = profile();
   const profileCtx = [
     `Name: ${me.displayName}`,
+    /* PM 2026-12-27: the first exchange of a session greets the person by
+       FIRST name (prompt v10); later turns never repeat it. */
+    `First name: ${me.displayName.split(/\s+/)[0] ?? me.displayName}`,
+    `First exchange of this session: ${s.messages.filter((m) => m.role === "user").length <= 1 ? "yes" : "no"}`,
     `City they are settling in: ${cityName}`,
     me.homeAreaName ? `Home area: ${me.homeAreaName}` : null,
     me.anchorAreaName ? `Office/college anchor area: ${me.anchorAreaName}` : null,
@@ -1124,7 +1140,7 @@ export async function chatbotAsk(question: string): Promise<void> {
     const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx)
       .catch(() => null);
     if (!sourced || !sourced.text.trim()) return false;
-    push("ally", sourced.text, sourced.sources, requestId);
+    push("ally", sourced.text, sourced.sources, requestId, sourced.whySuggested);
     return true;
   };
 
@@ -2840,6 +2856,17 @@ export function isLiked(pickId: string): boolean {
 export function hidePlace(placeId: string, pickId?: string): void {
   if (!placeId) return;
   if (!db().hiddenPlaceIds.includes(placeId)) db().hiddenPlaceIds.push(placeId);
+  /* PM 2026-12-27: persist the cross-out STRICTLY (awaited by mirrorIdle in
+     the action) - it was memory-only, so a cold lambda showed the place
+     again. */
+  persist.mirror(async () => {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistHiddenPlaceStrict(actingUserId(), placeId); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("hidePlace: hidden_places strict write failed 3x:", err instanceof Error ? err.message : err);
+  });
   if (pickId) recordFeedback(pickId, "not_for_me", null);
   /* The lists are rebuilt rather than filtered in place: a pick's
      distance has to stay true to the list it was measured for. */
@@ -3508,7 +3535,10 @@ export function recordFeedback(pickId: string, action: string, reason: string | 
        the pick row is rebuilt away (PM 2026-12-17). */
     const placeId = pk?.placeId ?? null;
     if (placeId && !db().savedSnapshots.some((s2) => s2.placeId === placeId)) {
-      db().savedSnapshots.push({ pickId, placeId, name: pk?.name ?? pickId, at: nowIso() });
+      db().savedSnapshots.push({
+        pickId, placeId, name: pk?.name ?? pickId, at: nowIso(),
+        distanceM: pk?.distanceM ?? null, travelTimeS: pk?.travelTimeS ?? null, travelMode: pk?.travelMode ?? null,
+      });
     }
   }
   /* The bookmark is a toggle, so it can be taken back - from the curation
@@ -3625,7 +3655,10 @@ export function savedPicks(): Pick[] {
     .filter((s2) => s2.placeId && isSavedPlace(s2.placeId) && !livePlaces.has(s2.placeId))
     .map((s2, i): Pick => ({
       id: s2.pickId, rank: i + 1, name: s2.name, placeId: s2.placeId, eventId: null,
-      distanceM: 0, travelTimeS: null, travelMode: null,
+      /* PM 2026-12-27: the bookmark snapshot's own distance/travel, captured
+         at save time - the old hardcoded 0 read "0 m" on the bookmark screen. */
+      distanceM: s2.distanceM ?? 0, travelTimeS: s2.travelTimeS ?? null,
+      travelMode: (s2.travelMode ?? null) as Pick["travelMode"],
       reason: "", saved: true, unbacked: false, safetyFlag: null, categories: [],
       whyItFits: [], reviewSummary: null, travelTimeEstimated: false, startsAt: null,
       source: { name: "Bookmarked", date: s2.at, confidence: "high", confidenceReason: "", openUrl: "" },
@@ -3634,6 +3667,29 @@ export function savedPicks(): Pick[] {
   for (const f of db().feedback) if ((f.action === "save" || f.action === "unsave") && f.placeId) byPlace.set(f.placeId, f.at);
   const atOf = (p: Pick) => (p.placeId && byPlace.get(p.placeId)) || "";
   return [...live, ...snaps].sort((a, b) => atOf(b).localeCompare(atOf(a)));
+}
+
+/** PM 2026-12-27: a bookmarked place must stay VISIBLE in the home rails when
+ *  the person returns to Home (PM bug: after bookmarking an item and coming
+ *  back, the card had vanished from the curation list on a cold lambda,
+ *  because the rebuilt list dropped it and the last-good list is memory-only).
+ *  Any saved place missing from the rail is appended from its snapshot (with
+ *  the distance/minutes captured at save time), marked saved. */
+export function withSavedPicks(rail: Pick[]): Pick[] {
+  const inRail = new Set(rail.map((p) => p.placeId).filter(Boolean));
+  const extra: Pick[] = [];
+  for (const s2 of db().savedSnapshots) {
+    if (!s2.placeId || !isSavedPlace(s2.placeId) || inRail.has(s2.placeId)) continue;
+    extra.push({
+      id: s2.pickId, rank: rail.length + extra.length + 1, name: s2.name, placeId: s2.placeId,
+      eventId: null, distanceM: s2.distanceM ?? 0, travelTimeS: s2.travelTimeS ?? null,
+      travelMode: (s2.travelMode ?? null) as Pick["travelMode"],
+      reason: "", saved: true, unbacked: false, safetyFlag: null, categories: [], whyItFits: [],
+      reviewSummary: null, travelTimeEstimated: false, startsAt: null,
+      source: { name: "Bookmarked", date: s2.at, confidence: "high", confidenceReason: "", openUrl: "" },
+    });
+  }
+  return extra.length > 0 ? [...rail, ...extra] : rail;
 }
 
 /* The bookmark's own note ("why I saved this") and the moment it was

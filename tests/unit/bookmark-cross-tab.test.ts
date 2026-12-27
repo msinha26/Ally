@@ -54,7 +54,7 @@ describe("cold-lambda hydration restores the bookmark ledger", () => {
   });
   test("saved_picks rows merge into savedPickIds + savedSnapshots + a save feedback row", () => {
     assert.match(hyd, /d\.savedPickIds\.push\(row\.pickId\)/);
-    assert.match(hyd, /d\.savedSnapshots\.push\(\{ pickId: row\.pickId/);
+    assert.match(hyd, /d\.savedSnapshots\.push\(\{\s*\n\s*pickId: row\.pickId/);
     assert.match(hyd, /action: "save"/);
   });
   test("an in-process unsave is never revived by the database row", () => {
@@ -89,10 +89,10 @@ describe("PM 2026-12-26: saved_picks carries place_id so cold-lambda matching wo
     assert.match(PERSIST2, /placeId: typeof r\.place_id === "string" \? r\.place_id : null/);
   });
   test("feedbackAction passes the pick's placeId into the saved_picks row", () => {
-    assert.match(ACTIONS2, /persistSavedPickRowStrict\(me\.id, pickId, at, pk\?\.placeId \?\? null\)/);
+    assert.match(ACTIONS2, /persistSavedPickRowStrict\(me\.id, pickId, at, pk\?\.placeId \?\? null, \{\s*\n\s*distanceM: pk\?\.distanceM \?\? null/);
   });
   test("hydration keeps the place id on snapshots, feedback rows and merged bookmark rows", () => {
-    assert.match(STORE2, /savedSnapshots\.push\(\{ pickId: row\.pickId, placeId: row\.placeId \?\? null/);
+    assert.match(STORE2, /savedSnapshots\.push\(\{\s*\n\s*pickId: row\.pickId, placeId: row\.placeId \?\? null/);
     assert.match(STORE2, /action: "save", reason: null, at: row\.at \}\)/);
     assert.match(STORE2, /placeId: existing\?\.placeId \?\? d\.placeId \?\? null/);
   });
@@ -206,5 +206,25 @@ describe("PM 2026-12-27: unbookmarking from the bookmark screen shows the 3-row 
     assert.match(N, /ally-loader-logo ally-loader-logo-sm/);
     assert.match(N, /<strong className="ally-loader-h">\{heading\}<\/strong>/);
     assert.match(N, /useFormStatus/);
+  });
+});
+
+describe("PM 2026-12-27: a bookmarked item stays visible in the home rails after returning (no refresh needed)", () => {
+  test("withSavedPicks appends saved places missing from the rail, marked saved, with saved-time distance", () => {
+    const S = read("src/frontend/lib/store.ts");
+    const fn = S.slice(S.indexOf("export function withSavedPicks"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /!isSavedPlace\(s2\.placeId\) \|\| inRail\.has\(s2\.placeId\)/);
+    assert.match(body, /saved: true/);
+    assert.match(body, /distanceM: s2\.distanceM \?\? 0, travelTimeS: s2\.travelTimeS \?\? null/);
+  });
+  test("home page runs both rails through withSavedPicks", () => {
+    const H = read("src/frontend/app/(app)/home/page.tsx");
+    assert.match(H, /const basics = withSavedPicks\(await safeRail\(essentials\(\)/);
+    assert.match(H, /const picks = withSavedPicks\(await safeRail\(forYou\(\)/);
+  });
+  test("bookmarks page is force-dynamic (fresh render, no refresh needed)", () => {
+    const B = read("src/frontend/app/(app)/bookmarks/page.tsx");
+    assert.match(B, /export const dynamic = "force-dynamic";/);
   });
 });

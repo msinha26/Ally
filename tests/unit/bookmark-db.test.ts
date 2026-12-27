@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeEach, test } from "node:test";
+import { beforeEach, describe, test } from "node:test";
 import * as store from "../../src/frontend/lib/store.ts";
 import * as auth from "../../src/frontend/lib/auth.ts";
 
@@ -108,4 +108,27 @@ test("PM 2026-12-25: the bookmarks tab carries no Home back arrow (it is a tab, 
   const bare = PAGE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
   assert.ok(!/className="back"/.test(bare), "no back link on the bookmarks page");
   assert.ok(!/← Home/.test(bare), "no ← Home link on the bookmarks page");
+});
+
+describe("PM 2026-12-27: a bookmark keeps the card's distance/minutes (no more 0 m on the bookmark screen)", () => {
+  const SCHEMA = readFileSync(join(ROOT, "supabase", "schema.sql"), "utf8");
+  const P = readFileSync(join(ROOT, "src/frontend/lib/persist.ts"), "utf8");
+  const S = readFileSync(join(ROOT, "src/frontend/lib/store.ts"), "utf8");
+
+  test("saved_picks carries distance_m / travel_time_s / travel_mode", () => {
+    assert.match(SCHEMA, /alter table if exists saved_picks add column if not exists distance_m integer;/);
+    assert.match(SCHEMA, /alter table if exists saved_picks add column if not exists travel_time_s integer;/);
+    assert.match(SCHEMA, /alter table if exists saved_picks add column if not exists travel_mode text;/);
+    assert.match(P, /distance_m: typeof pick\.distanceM === "number"/);
+    assert.match(P, /travel_time_s: pick\.travelTimeS \?\? null/);
+    assert.match(P, /select=created_at,app_key,place_id,distance_m,travel_time_s,travel_mode,picks\(name,reason\)/);
+  });
+
+  test("the in-memory snapshot captures them at save, hydrates them back, and savedPicks() uses them", () => {
+    assert.match(S, /distanceM: pk\?\.distanceM \?\? null, travelTimeS: pk\?\.travelTimeS \?\? null/);
+    assert.match(S, /distanceM: row\.distanceM \?\? null/);
+    assert.match(S, /distanceM: s2\.distanceM \?\? 0, travelTimeS: s2\.travelTimeS \?\? null/);
+    assert.ok(!/id: s2\.pickId, rank: i \+ 1, name: s2\.name, placeId: s2\.placeId, eventId: null,\s*\n\s*distanceM: 0,/.test(S),
+      "the bookmark fallback no longer hardcodes distanceM: 0");
+  });
 });

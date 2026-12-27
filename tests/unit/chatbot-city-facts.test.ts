@@ -103,7 +103,7 @@ describe("(3) a city question needs no area", () => {
   });
 
   test("it carries the citations, which is the whole point of the rule", () => {
-    assert.match(ASK, /push\("ally", sourced\.text, sourced\.sources, requestId\);/);
+    assert.match(ASK, /push\("ally", sourced\.text, sourced\.sources, requestId, sourced\.whySuggested\);/);
   });
 
   test("and an empty answer is not an answer", () => {

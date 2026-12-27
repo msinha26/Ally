@@ -21,13 +21,13 @@ export function PrivateSummaryForm({ summary, savedAt }: { summary: string; save
     <form action={savePrivateSummaryAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="row">
         <strong className="h2">How Ally sees you</strong>
+        {/* PM 2026-12-27: "Updated: {date time}" at the left of the pill, same
+            green as "Connected" on the settings page. */}
+        {savedAt && (
+          <span className="st-pill st-pill-green">Updated: {stamp(savedAt)}</span>
+        )}
         <span className="pill pill-neutral">Private to you</span>
       </div>
-      {savedAt && (
-        <span className="st-pill st-pill-green" style={{ alignSelf: "flex-start" }}>
-          Updated: {stamp(savedAt)}
-        </span>
-      )}
       <SavingNote />
       <textarea
         name="summaryPrivate"

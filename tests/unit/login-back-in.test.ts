@@ -414,3 +414,14 @@ describe("PM 2026-12-24: the generated profile/summary persists even if never ap
     assert.match(P, /\{len\}\/\{PRIVATE_SUMMARY_MAX\}/, "the Profile screen shows its own n/4000 counter");
   });
 });
+
+test("PM 2026-12-27: 'Updated: {date time}' pin sits LEFT of the Shown/Hidden pill, in the Connected green", () => {
+  const C = F("app", "(app)", "me", "Controls.tsx");
+  const head = C.slice(C.indexOf('className="st-head"'), C.indexOf("</span>", C.indexOf('on ? "Shown"')));
+  assert.ok(head.indexOf("Updated: {stamp(savedAt)}") !== -1 && head.indexOf("Updated: {stamp(savedAt)}") < head.indexOf('on ? "Shown"'),
+    "the Updated pin renders before (left of) the Shown/Hidden pill");
+  assert.match(head, /st-pill st-pill-green">Updated: \{stamp\(savedAt\)\}<\/span>/, "same green class as the Connected pill");
+  const P = F("app", "(app)", "profile", "PrivateSummaryForm.tsx");
+  const phead = P.slice(P.indexOf('className="row"'), P.indexOf("Private to you"));
+  assert.ok(phead.indexOf("Updated: {stamp(savedAt)}") !== -1, "Profile header carries the pin too");
+});

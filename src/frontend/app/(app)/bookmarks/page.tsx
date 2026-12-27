@@ -9,6 +9,10 @@
    only. */
 
 import { requireUser } from "@/lib/session";
+
+/* PM 2026-12-27: always rendered fresh - a just-pressed bookmark must show
+   on this screen without a refresh, so no caching of the list. */
+export const dynamic = "force-dynamic";
 import { bookmarkRows, currentUser, myRequests, pickWhyItFits, placeDetail } from "@/lib/store";
 import { cityById } from "@/lib/cities";
 import { BookmarksList, type BookmarkItem } from "./BookmarksList";

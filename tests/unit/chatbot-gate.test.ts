@@ -141,3 +141,67 @@ describe("the tab's new name is used everywhere it is named", () => {
     assert.ok(!/My Queries/.test(page + nav), "no 'My Queries' left in nav or screen");
   });
 });
+
+describe("PM 2026-12-27: the Chat AI shares WHY something was suggested - personalised always first", () => {
+  test("the answer prompt is v9 with the whySuggested field and the priority order", () => {
+    const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+    assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v10\.md"/);
+    const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v10.md"), "utf8");
+    assert.match(P9, /whySuggested: array of strings/);
+    const iPers = P9.indexOf("matches THEIR profile");
+    const iLiked = P9.indexOf("others in their area liked it");
+    const iReviews = P9.indexOf("great reviews");
+    const iOccasion = P9.indexOf("occasion or season");
+    const iTrending = P9.indexOf("trending now");
+    assert.ok(iPers !== -1 && iLiked !== -1 && iReviews !== -1 && iOccasion !== -1 && iTrending !== -1
+      && iPers < iLiked && iLiked < iReviews && iReviews < iOccasion && iOccasion < iTrending,
+      "reasoning priority: personalised > area likes > reviews > occasion/season > trending");
+    assert.match(P9, /personalised ALWAYS first/);
+  });
+  test("sanitizeCityAnswer parses whySuggested (capped), and the message carries it through persist + hydrate + UI", () => {
+    const CA = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/cityAnswer.ts"), "utf8");
+    assert.match(CA, /whySuggested\?: string\[\]/);
+    assert.match(CA, /rec\.whySuggested/);
+    const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.match(S, /push\("ally", sourced\.text, sourced\.sources, requestId, sourced\.whySuggested\)/);
+    assert.match(S, /whySuggested: m\.whySuggested \?\? undefined/);
+    const PR = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/persist.ts"), "utf8");
+    assert.match(PR, /why_suggested: msg\.whySuggested/);
+    assert.match(PR, /select=app_key,role,text,sources,why_suggested,request_app_key,created_at/);
+    const H = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/components/HomeChatbot.tsx"), "utf8");
+    assert.match(H, /m\.whySuggested\.map/);
+    const SCHEMA = readFileSync(join(import.meta.dirname, "..", "..", "supabase/schema.sql"), "utf8");
+    assert.match(SCHEMA, /alter table if exists chatbot_messages add column if not exists why_suggested jsonb;/);
+  });
+});
+
+
+test("PM 2026-12-27: the FIRST exchange of a session greets by FIRST name; later turns never repeat it", () => {
+  const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  const ctxStart = S.indexOf("const profileCtx = [");
+  const ctx = S.slice(ctxStart, ctxStart + 1400);
+  assert.ok(ctx.indexOf("First name: ${me.displayName.split(/") !== -1, "first name is in the profile context");
+  assert.ok(ctx.indexOf('First exchange of this session: ${s.messages.filter((m) => m.role === "user").length <= 1 ? "yes" : "no"}') !== -1,
+    "the first-exchange flag travels with the context");
+  const C = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/compose.ts"), "utf8");
+  assert.match(C, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v10\.md"/);
+  const P10 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v10.md"), "utf8");
+  assert.match(P10, /First exchange of this\s+session: yes/);
+  assert.match(P10, /FIRST NAME/);
+  assert.match(P10, /never repeat the name greeting - no name in later answers/);
+});
+
+test("PM 2026-12-27: the chatbot answer is built WITH the asker's profile - name first - and the prompt reads it first", () => {
+  const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+  const ctxStart = S.indexOf("const profileCtx = [");
+  const ctx = S.slice(ctxStart, ctxStart + 1200);
+  assert.ok(ctx.indexOf("Name: " + "${me.displayName}") !== -1, "profile context leads with the name");
+  assert.match(ctx, /Likes: /);
+  assert.match(ctx, /absolute nos/);
+  assert.match(ctx, /Profession: /);
+  assert.match(ctx, /summaryPrivate/);
+  assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx\)/);
+  const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v10.md"), "utf8");
+  assert.match(P9, /READ THE ASKER PROFILE FIRST/);
+  assert.match(P9, /by name when natural/);
+});

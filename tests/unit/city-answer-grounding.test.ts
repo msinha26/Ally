@@ -205,7 +205,7 @@ describe("PM 2026-12-23: the session's earlier exchanges travel with the questio
   });
 
   test("the live prompt tells the model to resolve follow-ups from the session", () => {
-    const p = readFileSync(at("src", "frontend", "lib", "prompts", "chatbot-city-answer.v8.md"), "utf8");
+    const p = readFileSync(at("src", "frontend", "lib", "prompts", "chatbot-city-answer.v10.md"), "utf8");
     assert.match(p, /Follow-up questions \(PM 2026-12-23\)/);
     assert.match(p, /resolve it from\s+those earlier exchanges/i);
   });

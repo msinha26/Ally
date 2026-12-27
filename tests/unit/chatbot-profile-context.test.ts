@@ -11,16 +11,16 @@ import { join } from "node:path";
 const ROOT = join(import.meta.dirname, "..", "..", "src/frontend");
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
-const PROMPT = read("lib/prompts/chatbot-city-answer.v8.md");
+const PROMPT = read("lib/prompts/chatbot-city-answer.v10.md");
 const COMPOSE = read("lib/prompts/compose.ts");
 const CITY = read("lib/cityAnswer.ts");
 const STORE = read("lib/store.ts");
 const HOME = read("app/(app)/home/page.tsx");
 const REPORTS = read("app/(app)/reports/page.tsx");
 
-describe("chatbot-city-answer.v8 is live and mandates profile-first", () => {
+describe("chatbot-city-answer.v10 is live and mandates profile-first", () => {
   test("pointer", () => {
-    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v8\.md"/);
+    assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v10\.md"/);
   });
   test("instruction 0: read the ASKER PROFILE before answering, never suggest absolute nos", () => {
     assert.match(PROMPT, /READ THE ASKER PROFILE FIRST/);
@@ -89,7 +89,7 @@ describe("PM 2026-12-24: a bookmarked curation always shows on the bookmark scre
   test("the save/unsave press writes the saved_picks row STRICTLY, awaited, retried", () => {
     assert.match(PERSIST, /export async function persistSavedPickRowStrict/);
     assert.match(PERSIST, /export async function deleteSavedPickRowStrict/);
-    assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId, at(?:, pk\?\.placeId \?\? null)?\)/);
+    assert.match(ACT, /if \(action === "save" \|\| action === "unsave"\) \{[\s\S]*?persistSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId, at(?:, pk\?\.placeId \?\? null)?(?:, \{\s*\n?\s*distanceM: pk\?\.distanceM \?\? null[^)]*)?\)/);
     assert.match(ACT, /deleteSavedPickRowStrict\((?:store\.currentUser\(\)\.id|me\.id), pickId\)/);
     assert.match(ACT, /for \(let attempt = 0; attempt < 3 && !done; attempt\+\+\)/);
   });
