@@ -310,11 +310,34 @@ export async function askAction(formData: FormData) {
       audience,
       includeBrokers: formData.get("includeBrokers") === "on",
     }));
-    /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */
+  } catch (e) {
+    /* PM 2026-12-27, on "after Ask the person MUST land on My Queries and
+       no other screen": this catch used to send EVERY failure to
+       "?noarea=1" - a screen saying no area was chosen, which for anything
+       but the no-area throw is simply untrue, and it told somebody whose
+       area was fine to go and pick one. The no-area case keeps its own
+       screen; anything else says it could not send and KEEPS the typed
+       question, the way every other refusal on this form does, rather
+       than inventing a cause. */
+    const msg = e instanceof Error ? e.message : String(e);
+    console.warn(`ask: ${msg}`);
+    if (/no area chosen/i.test(msg)) redirect("/ask?noarea=1");
+    redirect(`/ask?${modeRaw ? `mode=${encodeURIComponent(modeRaw)}&` : ""}`
+      + (areaId ? `area=${encodeURIComponent(areaId)}&` : "")
+      + (place ? `place=${encodeURIComponent(place)}&` : "")
+      + `error=failed&why=${encodeURIComponent("Ally could not send that just now. Please try again.")}`
+      + `&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+  }
+  /* PM 2026-12-25 sweep: every user-action write is awaited before the
+     response, so a lambda freeze cannot lose it.
+     OUTSIDE the try since 2026-12-27: the request EXISTS by now, so a slow
+     or failing mirror must not be read as "the question could not be
+     sent" and bounce the person off My Queries. */
+  try {
     await persist.mirrorIdle(8_000);
   } catch (e) {
-    console.warn(`ask: ${e instanceof Error ? e.message : String(e)}`);
-    redirect("/ask?noarea=1");
+    console.warn(`ask: mirror wait failed, the request is already created -`,
+      e instanceof Error ? e.message : String(e));
   }
   /* PM 2026-12-25 sweep: the requests row is what My Queries and /ask/sent
      read next - write it STRICTLY, awaited, retried, so a lambda freeze

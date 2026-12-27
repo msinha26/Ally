@@ -196,3 +196,51 @@ describe("the header says a duration the answer actually supports", () => {
       "this fix is what the HEADER says, not what Ally counts");
   });
 });
+
+/* PM 2026-12-27, the housing ask:
+   "When Ask is clicked, the user waits a few seconds as nothing happens
+    before being navigated to the Query screen" - and, separately,
+   "the user MUST land on the Query screen AND NO OTHER SCREEN". */
+describe("the housing ask says it is working, and lands on My Queries", () => {
+  const ASK_PAGE = read("src/frontend/app/(app)/ask/page.tsx");
+  const ACTIONS = read("src/frontend/lib/actions.ts");
+  const askBody = (() => {
+    const at = ACTIONS.indexOf("export async function askAction");
+    return ACTIONS.slice(at, ACTIONS.indexOf("\n}\n", at));
+  })();
+
+  test("the wait is shown with the same card every other wait uses", () => {
+    assert.match(ASK_PAGE, /<SavingNote/);
+    assert.match(ASK_PAGE, /notify locals of \$\{mapArea\?\.name \?\? "this area"\} of your query/,
+      "it names the area whose locals are being told - that is the thing taking the time");
+  });
+
+  test("and it only promises to notify locals where locals are notified", () => {
+    assert.match(ASK_PAGE, /const notifiesLocals = mode === "housing" \|\| mode === "ask_locals";/,
+      "'Ask Ally' is answered by Ally itself - promising locals there would be untrue");
+  });
+
+  test("the only success exit is My Queries", () => {
+    const exits = [...askBody.matchAll(/redirect\(\s*[`"]([^`"]+)/g)].map((m) => m[1]);
+    const nonForm = exits.filter((e) => !e.startsWith("/ask"));
+    assert.deepEqual([...new Set(nonForm)], ["/chats"],
+      "every exit that is not back to the form must be My Queries");
+  });
+
+  test("a failure that is NOT about the area no longer claims it is", () => {
+    assert.match(askBody, /if \(\/no area chosen\/i\.test\(msg\)\) redirect\("\/ask\?noarea=1"\)/,
+      "only the no-area throw may show the no-area screen");
+    assert.match(askBody, /error=failed/,
+      "anything else says it could not send, and keeps the typed question");
+    assert.match(askBody, /q=\$\{encodeURIComponent\(questionText\.slice\(0, 400\)\)\}/);
+  });
+
+  test("a slow mirror cannot bounce the person off My Queries", () => {
+    /* The request exists by the time the mirror is awaited, so a failing
+       mirror must not be read as "the question could not be sent". */
+    const created = askBody.indexOf("store.createRequest(");
+    const mirror = askBody.indexOf("persist.mirrorIdle(8_000)", created);
+    const catchAt = askBody.indexOf("if (/no area chosen/i", created);
+    assert.ok(mirror > catchAt, "mirrorIdle must sit outside the create try/catch");
+  });
+});

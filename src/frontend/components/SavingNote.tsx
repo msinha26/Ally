@@ -12,7 +12,10 @@ export function SavingNote({
   sub = "Hang on - this takes a few seconds.",
 }: {
   heading?: string;
-  sub?: string;
+  /** PM 2026-12-27: null for a two-row card - the Ask wait says everything
+   *  it needs to in the heading, and an invented subline below it would be
+   *  filler. The three-row callers are unchanged. */
+  sub?: string | null;
 } = {}) {
   const { pending } = useFormStatus();
   if (!pending) return null;
@@ -29,7 +32,7 @@ export function SavingNote({
           <span aria-hidden="true">y</span>
         </span>
         <strong className="ally-loader-h">{heading}</strong>
-        <span className="ally-loader-p">{sub}</span>
+        {sub ? <span className="ally-loader-p">{sub}</span> : null}
       </span>
     </span>
   );

@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/session";
 import Link from "next/link";
 import { BackLink } from "@/components/BackLink";
 import { askAction } from "@/lib/actions";
+import { SavingNote } from "@/components/SavingNote";
 import { currentUser, profile, searchAreaId } from "@/lib/store";
 import * as areas from "@/lib/areas";
 import { AreaMultiSelect } from "@/components/AreaMultiSelect";
@@ -30,6 +31,11 @@ export default async function AskEntryPage({
      the schematic otherwise). PM 2026-12-16: "earlier we used to show map
      view - why is it missing?" */
   const mapArea = areas.areaById(area ?? searchAreaId() ?? "") ?? areas.areasSnapshot()[0];
+
+  /* Housing and the curation-item ask are the two that actually put the
+     question in front of people; "Ask Ally" is answered by Ally itself, so
+     promising to notify locals there would be untrue. */
+  const notifiesLocals = mode === "housing" || mode === "ask_locals";
 
   const heading =
     mode === "company" ? "Find company"
@@ -181,6 +187,21 @@ export default async function AskEntryPage({
           </label>
         )}
 
+        {/* PM 2026-12-27: "when Ask is clicked, nothing happens for a few
+            seconds before the user is navigated to the Query screen".
+            askAction vets the question with a model, resolves the area and
+            notifies the locals before it redirects, so the wait is real -
+            what was missing was saying so. The same card every other wait
+            in the app uses, and it NAMES the area whose locals are being
+            told, because that is the thing taking the time. */}
+        <SavingNote
+          heading={
+            notifiesLocals
+              ? `Please wait while we notify locals of ${mapArea?.name ?? "this area"} of your query.`
+              : "Please wait while we send your question."
+          }
+          sub={null}
+        />
         <button type="submit" className="btn">Ask</button>
       </form>
 
