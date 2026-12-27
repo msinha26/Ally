@@ -458,6 +458,62 @@ export async function fetchAccountDeletionStrict(userId: string): Promise<string
   return rows[0] ? String(rows[0].deleted_at ?? "") : null;
 }
 
+/* PM 2026-12-27: check-in settings (the "When should Ally reach out?" time,
+   preferred day, channels) - one row per user, upserted on every change and
+   read back on hydration. */
+export interface CheckinsRow {
+  userId: string; dailyEnabled: boolean; weeklyEnabled: boolean;
+  preferredTime: string | null; preferredDay: string[] | null;
+  learnedTime: string | null; channels: string[]; pausedUntil: string | null;
+}
+
+function checkinsRow(r: CheckinsRow): Record<string, unknown> {
+  return {
+    user_id: mirrorUuid(r.userId),
+    daily_enabled: r.dailyEnabled,
+    weekly_enabled: r.weeklyEnabled,
+    preferred_time: r.preferredTime,
+    preferred_day: (r.preferredDay ?? []).join(","),
+    learned_time: r.learnedTime,
+    channels: JSON.stringify(r.channels),
+    paused_until: r.pausedUntil,
+    updated_at: new Date().toISOString(),
+  };
+}
+
+export async function persistCheckins(r: CheckinsRow): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsert("checkins", [checkinsRow(r)], "user_id");
+}
+
+export async function persistCheckinsStrict(r: CheckinsRow): Promise<void> {
+  if (!supabaseOn()) return;
+  await sbUpsertStrict("checkins", [checkinsRow(r)], "user_id");
+}
+
+export async function fetchCheckinsStrict(userId: string): Promise<CheckinsRow | null> {
+  if (!supabaseOn()) return null;
+  const rows = await sbSelectStrict(
+    "checkins",
+    `select=daily_enabled,weekly_enabled,preferred_time,preferred_day,learned_time,channels,paused_until&user_id=eq.${mirrorUuid(userId)}&limit=1`,
+  );
+  const r = rows[0];
+  if (!r) return null;
+  const ch = r.channels;
+  return {
+    userId,
+    dailyEnabled: Boolean(r.daily_enabled),
+    weeklyEnabled: Boolean(r.weekly_enabled),
+    preferredTime: r.preferred_time == null ? null : String(r.preferred_time),
+    preferredDay: r.preferred_day == null || String(r.preferred_day) === ""
+      ? null
+      : String(r.preferred_day).split(",").map((x) => x.trim()).filter(Boolean),
+    learnedTime: r.learned_time == null ? null : String(r.learned_time),
+    channels: Array.isArray(ch) ? ch.map(String) : (typeof ch === "string" ? JSON.parse(ch).map(String) : ["email"]),
+    pausedUntil: r.paused_until == null ? null : String(r.paused_until),
+  };
+}
+
 /** The public summary is its own agreement (R-04). */
 export async function persistPublicSummary(
   userId: string,

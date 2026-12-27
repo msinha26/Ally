@@ -98,3 +98,9 @@ test("the 'Show this summary to others' block names the app family explicitly (P
   assert.match(controls, /Show this summary to others[\s\S]*?fontFamily: "var\(--font-body\)"|fontFamily: "var\(--font-body\)"[\s\S]*?Show this summary to others/,
     "the settings-screen label pins var(--font-body)");
 });
+
+test("PM 2026-12-27: 'Show this summary to others' hugs its checkbox (right-aligned group)", () => {
+  const controls = read("app/(app)/me/Controls.tsx");
+  assert.match(controls, /<label className="st-row st-row-right">[\s\S]*?Show this summary to others/);
+  assert.match(CSS, /\.st-row-right \{ justify-content: flex-end; gap: 10px; \}/);
+});

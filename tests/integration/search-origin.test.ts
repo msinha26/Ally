@@ -134,11 +134,12 @@ describe("only one of the three says where, at any time", () => {
     assert.equal(store.selectedAreaId(), area.id);
   });
 
-  test("clearing the landmark box leaves no stale area behind", () => {
+  test("clearing the landmark box clears only the LABEL - a resolved area stays put (PM 2026-12-27)", () => {
     store.setSearchFromLandmark("near Koramangala 5th block", areas.areaByName("Koramangala")!.id);
     store.setSearchFromLandmark("", null);
-    assert.equal(store.searchOrigin(), null);
-    assert.equal(store.currentUser().searchLandmark, null);
+    assert.equal(store.currentUser().searchLandmark, null, "the label is cleared");
+    assert.equal(store.currentUser().searchAreaId, areas.areaByName("Koramangala")!.id,
+      "the resolved area is NOT wiped by an empty clear - that is what wedged the dropdown pick after a failed landmark");
   });
 });
 
@@ -413,6 +414,11 @@ describe("the curation dropdown keeps the pick and says work is happening (PM 20
     assert.match(SRC, /ally-loader-logo ally-loader-logo-sm/);
     assert.match(SRC, /ally-loader-h">Just a moment</);
     assert.match(SRC, /Preparing a recommendation for \{name\} …/);
+    assert.match(SRC, /\{name \? <>Preparing a recommendation for \{name\} …<\/> : <>Preparing a recommendation …<\/>\}/);
+    /* PM 2026-12-27: the LANDMARK form's note is neutral - while a landmark
+       submit is pending, the resolved area is not known yet, so the card
+       must not name the previous area ("test" showed "Abupur"). */
+    assert.match(SRC, /<FetchingNote areas=\{areas\} chosen=\{chosen\} neutral \/>/);
     // PM 2026-12-27: the wait card stacks 3 rows - wordmark / "Just a moment" /
     // area line - via flex-direction: column on .working-card.
     const CSS = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/app/globals.css"), "utf8");
@@ -646,18 +652,40 @@ test("a dropdown pick is retained even when a re-render lands on an empty server
   assert.match(src, /return storedPick\(\)\?\.id \?\? "";/, "empty current restores the sessionStorage pick");
 });
 
-describe("PM 2026-12-27: the landmark submit shows the same loading card, labelled with the RESOLVED area", () => {
-  test("the landmark form carries a FetchingNote labelled with the curation area, not the landmark text", () => {
+describe("PM 2026-12-27: the landmark submit shows the same loading card, NEUTRAL (resolved area unknown until the server answers)", () => {
+  test("the landmark form carries a NEUTRAL FetchingNote - never the previous area, never the landmark text", () => {
     const SRC2 = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "components", "AreaSelect.tsx"), "utf8");
     const forms = SRC2.split(/<form/).slice(1);
     const landmarkForm = forms.find((f) => f.includes("setSearchLandmarkAction"))!;
     assert.ok(landmarkForm, "landmark form exists");
-    assert.match(landmarkForm, /<FetchingNote areas=\{areas\} chosen=\{chosen\} label=\{curationAreaName\} \/>/);
-    assert.match(SRC2, /const name = label \?\? areas\.find\(\(a\) => a\.id === chosen\)\?\.name \?\? "this area";/);
+    /* PM bug 2026-12-27: entering "test" showed "Preparing a recommendation
+       for Abupur" - the stale pre-submit area. The landmark form is neutral. */
+    assert.match(landmarkForm, /<FetchingNote areas=\{areas\} chosen=\{chosen\} neutral \/>/);
+    assert.match(SRC2, /const name = neutral \? null : \(label \?\? areas\.find\(\(a\) => a\.id === chosen\)\?\.name \?\? "this area"\);/);
     assert.match(SRC2, /curationAreaName\?: string;/);
+    /* the dropdown form still names the area being fetched for */
+    const dropdownForm = forms.find((f) => f.includes("setSearchAreaAction"))!;
+    assert.match(dropdownForm, /<FetchingNote areas=\{areas\} chosen=\{chosen\} \/>/);
   });
   test("home passes the resolved curation area (searchAreaId) as curationAreaName", () => {
     const PAGE = readFileSync(join(import.meta.dirname, "..", "..", "src", "frontend", "app", "(app)", "home", "page.tsx"), "utf8");
     assert.match(PAGE, /curationAreaName=\{areas\.areaById\(searchAreaId\(\)\)\?\.name \?\? cityName \?\? ""\}/);
+  });
+});
+
+describe("PM 2026-12-27: a failed landmark then a dropdown pick must stick (no wedge)", () => {
+  test("an EMPTY landmark clear never touches a set area, whatever the origin", () => {
+    const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const fn = S.slice(S.indexOf("export function setSearchFromLandmark"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /if \(t\.length === 0 && areaId === null && me\.searchAreaId\) \{\s*\n\s*me\.searchLandmark = null;\s*\n\s*return;/,
+      "empty clear only clears the label - origin/area untouched even when origin is landmark");
+  });
+  test("homeRail bounds the whole build so a hung upstream cannot wedge /home in the loader", () => {
+    const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.match(S, /const RAIL_BUILD_TIMEOUT_MS = 20_000;/);
+    const fn = S.slice(S.indexOf("async function homeRail"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /Promise\.race\(\[\s*\n\s*build\(\),\s*\n\s*new Promise<Pick\[\]>\(\(resolve\) => setTimeout\(\(\) => resolve\(\[\]\), RAIL_BUILD_TIMEOUT_MS\)\)/);
   });
 });

@@ -195,3 +195,39 @@ describe("PM 2026-12-27: the write-only ledgers are HYDRATED too", () => {
     assert.match(hyd, /d\.onboardingDrafts\[userId\] = onbDraft/);
   });
 });
+
+describe("PM 2026-12-27: check-in settings (When should Ally reach out?) persist AND hydrate", () => {
+  const SCHEMA3 = readFileSync(join(ROOT, "..", "..", "supabase", "schema.sql"), "utf8");
+  const STORE3 = readFileSync(join(ROOT, "lib", "store.ts"), "utf8");
+  const CONTROLS = readFileSync(join(ROOT, "app", "(app)", "me", "Controls.tsx"), "utf8");
+
+  test("schema has the checkins table + RLS policy", () => {
+    assert.match(SCHEMA3, /create table if not exists checkins \(/);
+    assert.match(SCHEMA3, /preferred_time text/);
+    assert.match(SCHEMA3, /alter table checkins enable row level security;/);
+    assert.match(SCHEMA3, /create policy "own rows" on checkins/);
+  });
+
+  test("write path: updateCheckins queues a strict retried write inside the mirror (awaited by mirrorIdle)", () => {
+    const fn = STORE3.slice(STORE3.indexOf("export function updateCheckins"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /persist\.mirror\(async \(\) => \{/);
+    assert.match(body, /await persist\.persistCheckinsStrict\(ck\)/);
+    assert.match(body, /attempt < 3/);
+    assert.match(body, /await persist\.persistCheckins\(ck\)/);
+  });
+
+  test("read path: persistCheckinsStrict + fetchCheckinsStrict exist; hydrateUserContent merges the row", () => {
+    assert.match(PERSIST, /export async function persistCheckinsStrict\(/);
+    assert.match(PERSIST, /export async function fetchCheckinsStrict\(/);
+    const hyd = STORE3.slice(STORE3.indexOf("export async function hydrateUserContent"));
+    assert.ok(hyd.includes("fetchCheckinsStrict(userId)"));
+    assert.match(hyd, /if \(checkinsRow && !d\.checkins\.some/);
+    assert.match(hyd, /preferredTime: checkinsRow\.preferredTime/);
+  });
+
+  test("the time input shows a suggested format (placeholder + help example)", () => {
+    assert.match(CONTROLS, /name="preferredTime"[^>]*placeholder="e\.g\. 09:00 am \/ 6:30 pm"/);
+    assert.match(CONTROLS, /24-hour time, e\.g\. 09:00 for 9 am or 18:30 for 6:30 pm\./);
+  });
+});

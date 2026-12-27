@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { checkinsAction, helperOpenAction, publicSummaryAction, removeLearningAction } from "@/lib/actions";
 import { PUBLIC_SUMMARY_MAX } from "@/lib/summaryLimits";
+import { SavingNote } from "@/components/SavingNote";
 import { stamp } from "@/lib/when";
 
 /** Each learned line from Ally's own review, check-ins or rhythm is
@@ -43,7 +44,7 @@ export function LearningRow({
 
 /** Visibility is its own agreement, and turning it on stamps the time it was
     given. The database refuses visible without it (R-04). */
-export function PublicSummaryToggle({ summary, visible }: { summary: string; visible: boolean }) {
+export function PublicSummaryToggle({ summary, visible, savedAt }: { summary: string; visible: boolean; savedAt?: string | null }) {
   /* Held locally so the switch moves the instant it is pressed, and
      RE-SYNCED when the server answers - the same pair the card thumbs and
      the bookmark learned on 2026-12-16. Without the second half a failed
@@ -69,15 +70,22 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
       <div className="st-head">
         <div>
           <strong className="st-title">How others see you</strong>
-          <p className="st-sub">Your words, shown beside your pin</p>
         </div>
         <span className={on ? "st-pill st-pill-green" : "st-pill st-pill-plain"}>
           {on ? "Shown" : "Hidden"}
         </span>
       </div>
 
+      {/* PM 2026-12-27: after a Save, a green pin just above the textbox says
+          WHEN it was updated. */}
+      {savedAt && (
+        <span className="st-pill st-pill-green" style={{ alignSelf: "flex-start" }}>
+          Updated: {stamp(savedAt)}
+        </span>
+      )}
       {/* Editable, because it is the person's own statement. Ally does not
           rewrite it: what they type is what a helper reads, verbatim. */}
+      <SavingNote />
       <textarea
         name="summary"
         className="st-textarea"
@@ -102,7 +110,9 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
       <div className="st-form">
         {/* PM 2026-12-16: the toggle sits at the RIGHT edge of its row, label
             on the left - the settings pattern, not a box before the words. */}
-        <label className="st-row">
+        {/* PM 2026-12-27: the label sits next to its checkbox (right-aligned
+            as a group), not at the far left of the row. */}
+        <label className="st-row st-row-right">
           <span className="st-check-label" style={{ fontFamily: "var(--font-body)" }}>Show this summary to others</span>
           <input
             type="checkbox"
@@ -253,7 +263,7 @@ export function CheckinSettingsForm({
   daily: boolean;
   weekly: boolean;
   preferredTime: string | null;
-  preferredDay: string | null;
+  preferredDay: string[] | null;
   channels: string[];
 }) {
   return (
@@ -278,19 +288,29 @@ export function CheckinSettingsForm({
         <label className="st-field">
           <span className="st-label">When should Ally reach out?</span>
           <span className="st-shell">
-            <input name="preferredTime" type="time" className="st-input" defaultValue={preferredTime ?? ""} />
+            {/* PM 2026-12-27: a suggested input so the expected format is
+                clear - 24-hour HH:MM, e.g. 09:00 or 18:30. */}
+            <input name="preferredTime" type="time" className="st-input" defaultValue={preferredTime ?? ""} placeholder="e.g. 09:00 am / 6:30 pm" aria-label="Preferred check-in time, 24-hour format, e.g. 09:00 or 18:30" />
           </span>
           <span className="st-help">
-            Leave this empty and Ally starts at weekends, then learns from when you reply.
+            24-hour time, e.g. 09:00 for 9 am or 18:30 for 6:30 pm. Leave this empty and Ally starts at weekends, then learns from when you reply.
           </span>
         </label>
 
         <label className="st-field">
           <span className="st-label">Which day should check-ins wait for?</span>
+          {/* PM 2026-12-27: MULTI-select - the user can be notified on more
+              than one day (e.g. Monday and Friday). Hold Ctrl/Cmd to pick
+              several; none selected means any day. */}
           <span className="st-shell">
-            <select name="preferredDay" className="st-select" defaultValue={preferredDay ?? "any"}>
-              <option value="any">Any day</option>
-              <option value="weekend">Weekends (Saturday or Sunday)</option>
+            <select
+              name="preferredDay"
+              className="st-select"
+              multiple
+              size={7}
+              defaultValue={(preferredDay ?? []).map((d) => (d === "weekend" ? ["0", "6"] : [d])).flat()}
+              aria-label="Preferred check-in days - select one or more"
+            >
               <option value="1">Mondays</option>
               <option value="2">Tuesdays</option>
               <option value="3">Wednesdays</option>
@@ -299,12 +319,9 @@ export function CheckinSettingsForm({
               <option value="6">Saturdays</option>
               <option value="0">Sundays</option>
             </select>
-            <svg className="st-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
           </span>
           <span className="st-help">
-            The day-30 / 60 / 90 check-in goes out on the first such day on or after the date.
+            Pick one or more days (hold Ctrl/Cmd to select several) - e.g. Monday and Friday. None selected means any day. The day-30 / 60 / 90 check-in goes out on the first chosen day on or after the date.
           </span>
         </label>
 

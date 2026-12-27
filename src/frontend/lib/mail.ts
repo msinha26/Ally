@@ -264,18 +264,23 @@ function dateKeyOf(d: Date): string {
  *  after it. "weekend" → next Saturday/Sunday; a weekday number → next such
  *  weekday; "any"/unset → the checkpoint date itself. Question emails to
  *  LOCALS are not scheduled - they go out the moment a question is posted. */
-export function scheduledCheckinDate(arrivedOnISO: string, dayIndex: number, pref: string | null): Date {
+export function scheduledCheckinDate(arrivedOnISO: string, dayIndex: number, pref: string[] | null): Date {
   const d = new Date(arrivedOnISO);
   d.setHours(12, 0, 0, 0);
   d.setDate(d.getDate() + dayIndex);
-  if (pref === "weekend") {
-    while (d.getDay() !== 0 && d.getDay() !== 6) d.setDate(d.getDate() + 1);
-    return d;
+  /* PM 2026-12-27: pref is a LIST of weekday keys now (multi-select day
+     dropdown). "weekend" maps to Sunday+Saturday. Empty/null means the
+     checkpoint date itself. Otherwise the first preferred weekday on or
+     after the checkpoint wins. */
+  const wanted = new Set<string>();
+  for (const p of pref ?? []) {
+    if (p === "weekend") { wanted.add("0"); wanted.add("6"); }
+    else if (/^\d$/.test(p)) wanted.add(p);
   }
-  if (pref && /^\d$/.test(pref)) {
-    const want = Number(pref);
-    while (d.getDay() !== want) d.setDate(d.getDate() + 1);
-    return d;
+  if (wanted.size === 0) return d;
+  for (let i = 0; i < 7; i++) {
+    if (wanted.has(String(d.getDay()))) return d;
+    d.setDate(d.getDate() + 1);
   }
   return d;
 }

@@ -74,7 +74,8 @@ describe("the header matches the reference: count badge + arrow CTA", () => {
   test("the title carries a count badge and the CTA has an arrow", () => {
     assert.match(PAGE, /Queries/);
     assert.match(PAGE, /aria-label=\{\`\$\{questions\.length\} queries\`\}/);
-    assert.match(PAGE, /\+ Find Company →/);
+    assert.match(PAGE, /Find Company →/);
+    assert.ok(!/\+ Find Company/.test(PAGE), "PM 2026-12-27: no '+' sign on the Find Company button");
   });
 
   test("the empty state shows when NO query exists in any category", () => {
@@ -92,7 +93,7 @@ describe("the header matches the reference: count badge + arrow CTA", () => {
     const code = PAGE.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
     const emptyBranch = code.slice(code.indexOf("questions.length === 0 ? ("));
     const emptyAt = emptyBranch.indexOf("<Empty");
-    const ctaAt = emptyBranch.indexOf("+ Find Company");
+    const ctaAt = emptyBranch.indexOf("Find Company");
     assert.ok(emptyAt !== -1 && ctaAt !== -1 && ctaAt > emptyAt,
       "the CTA renders after the empty-state container");
   });

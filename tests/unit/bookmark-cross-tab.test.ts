@@ -192,3 +192,19 @@ describe("PM 2026-12-26: hydrated curation shows the real distance/travel, not 0
     assert.ok(!/distanceM: 0, travelTimeS: null, travelMode: null,/.test(hyd), "the hydration no longer hardcodes 0 m");
   });
 });
+
+describe("PM 2026-12-27: unbookmarking from the bookmark screen shows the 3-row working card", () => {
+  test("the unsave form carries a SavingNote with the removal text", () => {
+    const B = read("src/frontend/app/(app)/bookmarks/BookmarksList.tsx");
+    const form = B.slice(B.indexOf('name="action" value="unsave"') - 400, B.indexOf('name="back" value="/bookmarks"'));
+    assert.match(form, /<SavingNote heading="We are removing the bookmarked item\."/);
+    assert.match(B, /import \{ SavingNote \} from "@\/components\/SavingNote";/);
+  });
+  test("SavingNote is prop-driven and renders the animated wordmark + heading + sub rows", () => {
+    const N = read("src/frontend/components/SavingNote.tsx");
+    assert.match(N, /heading = "Please wait, your updates are getting saved…"/);
+    assert.match(N, /ally-loader-logo ally-loader-logo-sm/);
+    assert.match(N, /<strong className="ally-loader-h">\{heading\}<\/strong>/);
+    assert.match(N, /useFormStatus/);
+  });
+});

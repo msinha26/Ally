@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { savePrivateSummaryAction } from "@/lib/actions";
 import { PRIVATE_SUMMARY_MAX } from "@/lib/summaryLimits";
+import { SavingNote } from "@/components/SavingNote";
+import { stamp } from "@/lib/when";
 
 /* The "How Ally sees you" card, as a client component so the Save button
    can answer one question: has anything been typed? PM 2026-12-16: "Save
@@ -10,7 +12,7 @@ import { PRIVATE_SUMMARY_MAX } from "@/lib/summaryLimits";
    an untouched box shows no Save, so there is nothing to press by
    accident; the moment the text differs from what was loaded, Save
    appears. Editing back to the exact original hides it again. */
-export function PrivateSummaryForm({ summary }: { summary: string }) {
+export function PrivateSummaryForm({ summary, savedAt }: { summary: string; savedAt?: string | null }) {
   const [dirty, setDirty] = useState(false);
   /* PM 2026-12-27: the allowed length is shown, not just enforced. */
   const [len, setLen] = useState(summary.length);
@@ -21,6 +23,12 @@ export function PrivateSummaryForm({ summary }: { summary: string }) {
         <strong className="h2">How Ally sees you</strong>
         <span className="pill pill-neutral">Private to you</span>
       </div>
+      {savedAt && (
+        <span className="st-pill st-pill-green" style={{ alignSelf: "flex-start" }}>
+          Updated: {stamp(savedAt)}
+        </span>
+      )}
+      <SavingNote />
       <textarea
         name="summaryPrivate"
         className="textarea"

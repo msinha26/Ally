@@ -132,6 +132,7 @@ describe("PM 2026-12-27: the area-change loading card is the standard loader (an
     assert.match(A, /height: 24, background: "#e59a00"/);
     assert.match(A, /ally-loader-h">Just a moment</);
     assert.match(A, /Preparing a recommendation for \{name\} …/);
+    assert.match(A, /neutral\?: boolean;/);
     /* the full-screen loaders are unchanged */
     const L = read("components/AllyLoader.tsx");
     assert.match(L, /height: 56, background: "#e8557f"/);

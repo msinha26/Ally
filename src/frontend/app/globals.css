@@ -1747,6 +1747,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 
 .st-row-left { justify-content: flex-start; }
+/* PM 2026-12-27: label hugs its checkbox at the right edge instead of
+   stretching to the opposite end of the row. */
+.st-row-right { justify-content: flex-end; gap: 10px; }
 .st-row-top { align-items: flex-start; }
 
 .st-row:has(.st-check:disabled) {

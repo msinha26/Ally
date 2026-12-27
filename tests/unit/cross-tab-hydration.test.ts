@@ -259,3 +259,19 @@ describe("PM 2026-12-27: a housing ask is on Queries immediately after Ask", () 
       "the asked question is in the Queries list with no await/hydration in between");
   });
 });
+
+describe("PM 2026-12-27: returning to Home shows the loader, and 0 m lists are rebuilt", () => {
+  test("home/loading.tsx never renders null - standard AllyLoader without the onboarding cookie", () => {
+    const L = read("src/frontend/app/(app)/home/loading.tsx");
+    assert.ok(!/return null;/.test(L), "no blank loading screen on tab switches");
+    assert.match(L, /return <AllyLoader minHeight="60vh" \/>;/);
+    assert.match(L, /ally-just-onboarded/); // post-onboarding special message still gated
+    assert.match(L, /Give us a moment\. Ally is finding picks for you\./);
+  });
+  test("homeRail does not serve a cached list whose picks all read 0 m (legacy distance_m rows)", () => {
+    const fn = STORE.slice(STORE.indexOf("async function homeRail"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /cached\.picks\.some\(\(p\) => p\.distanceM > 0\)/,
+      "a cached list is only trusted when at least one pick has a real distance");
+  });
+});

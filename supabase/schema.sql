@@ -743,3 +743,20 @@ alter table if exists lantern_events add column if not exists thread_app_key tex
 alter table if exists helper_reply_assessments add column if not exists thread_app_key text;
 alter table if exists helper_reply_assessments add column if not exists message_app_key text;
 alter table if exists helper_reply_assessments add column if not exists helper_app_key text;
+
+-- PM 2026-12-27: check-in settings persist and hydrate like everything else
+-- (they were in-memory only and vanished on a cold lambda). One row per user.
+create table if not exists checkins (
+  user_id uuid primary key references users(id),
+  daily_enabled boolean not null default true,
+  weekly_enabled boolean not null default true,
+  preferred_time text,
+  preferred_day text,
+  learned_time text,
+  channels jsonb not null default '["email"]'::jsonb,
+  paused_until timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table checkins enable row level security;
+create policy "own rows" on checkins
+  for all using (user_id = auth.uid());

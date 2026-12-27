@@ -1318,7 +1318,11 @@ export async function checkinsAction(formData: FormData) {
     dailyEnabled: formData.get("daily") === "on",
     weeklyEnabled: formData.get("weekly") === "on",
     preferredTime: String(formData.get("preferredTime") ?? "") || null,
-    preferredDay: String(formData.get("preferredDay") ?? "") || null,
+    /* PM 2026-12-27: the day dropdown is MULTI-select - one value per chosen
+       day; empty selection means "any day". */
+    preferredDay: (formData.getAll("preferredDay").map(String).filter((v) => /^\d$/.test(v)).length > 0
+      ? formData.getAll("preferredDay").map(String).filter((v) => /^\d$/.test(v))
+      : null),
     channels: (formData.getAll("channels").map(String) as Array<"app" | "whatsapp" | "email">).filter((c) => c !== "whatsapp"),
   });
   /* PM 2026-12-25 sweep: every user-action write is awaited before the response, so a lambda freeze cannot lose it. */

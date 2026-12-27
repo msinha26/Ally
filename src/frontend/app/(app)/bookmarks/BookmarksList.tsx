@@ -12,6 +12,7 @@ import { stamp } from "@/lib/when";
 import { SourceLink } from "@/components/Trust";
 import { formatDistance, formatTravel, type TravelMode } from "@/lib/format";
 import { BookmarkNote } from "./BookmarkNote";
+import { SavingNote } from "@/components/SavingNote";
 import type { Source } from "@/lib/types";
 
 export const BOOKMARKS_PAGE = 5;
@@ -55,6 +56,10 @@ function BookmarkCard({ item }: { item: BookmarkItem }) {
             bookmark screen its hover text says what it does here -
             "Bookmarked. Tap to unbookmark", never "Save". */}
         <form action={feedbackAction} style={{ marginLeft: "auto", display: "inline-flex" }}>
+          {/* PM 2026-12-27: tapping the bookmark icon to unbookmark shows the
+              same 3-row card while the removal runs - row 1 animated Ally,
+              row 2 "We are removing the bookmarked item." */}
+          <SavingNote heading="We are removing the bookmarked item." sub="Hang on - this takes a few seconds." />
           <input type="hidden" name="pickId" value={item.pickId} />
           <input type="hidden" name="action" value="unsave" />
           <input type="hidden" name="back" value="/bookmarks" />

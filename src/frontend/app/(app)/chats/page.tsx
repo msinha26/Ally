@@ -59,13 +59,13 @@ export default async function ChatsPage() {
             lives in the header only when there are queries; on the empty
             screen it sits BELOW the empty container instead (see below). */}
         {questions.length > 0 && (
-          <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>+ Find Company →</Link>
+          <Link href="/chats/new" className="btn" style={{ minHeight: 42 }}>Find Company →</Link>
         )}
       </div>
 
       {questions.length === 0 ? (
         /* NO SECOND BUTTON FOR THE SAME ACTION (PM 2026-12-21): there is
-           exactly one "+ Find Company" on this screen whether or not the
+           exactly one "Find Company" on this screen whether or not the
            list is empty. PM 2026-12-24: when the list IS empty, that one
            button moves BELOW the "You haven't asked anything yet"
            container - not in the header, not duplicated under it. */
@@ -79,7 +79,7 @@ export default async function ChatsPage() {
             className="btn"
             style={{ minHeight: 42, alignSelf: "flex-start" }}
           >
-            + Find Company →
+            Find Company →
           </Link>
         </>
       ) : (

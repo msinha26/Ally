@@ -36,7 +36,7 @@ import {
  *  wait reads as progress without moving anything. pointer-events: none,
  *  so the controls underneath stay usable while the fetch runs. */
 function FetchingNote({
-  areas, chosen, label,
+  areas, chosen, label, neutral = false,
 }: {
   areas: Array<{ id: string; name: string }>;
   chosen: string;
@@ -45,10 +45,15 @@ function FetchingNote({
      resolves to its containing area, e.g. "Anand Vihar"), never the raw
      landmark text. Defaults to the dropdown's pick. */
   label?: string;
+  /** PM 2026-12-27: set by the LANDMARK form. While a landmark submit is
+     pending, the area it will resolve to is only known server-side, so the
+     card must NOT name the PREVIOUS area (that is how "test" showed
+     "Abupur"). Neutral shows no area name at all. */
+  neutral?: boolean;
 }) {
   const { pending } = useFormStatus();
   if (!pending) return null;
-  const name = label ?? areas.find((a) => a.id === chosen)?.name ?? "this area";
+  const name = neutral ? null : (label ?? areas.find((a) => a.id === chosen)?.name ?? "this area");
   return (
     <span className="working-overlay" role="status" aria-live="polite">
       <span className="working-card">
@@ -67,7 +72,7 @@ function FetchingNote({
         </span>
         <strong className="ally-loader-h">Just a moment</strong>
         <span className="ally-loader-p">
-          Preparing a recommendation for {name} …
+          {name ? <>Preparing a recommendation for {name} …</> : <>Preparing a recommendation …</>}
         </span>
       </span>
     </span>
@@ -361,7 +366,7 @@ export function AreaSelect({
           {/* PM 2026-12-27: the landmark form shows the SAME loading card while
               its submit refetches curation - labelled with the resolved
               curation area (curationAreaName), not the landmark text. */}
-          <FetchingNote areas={areas} chosen={chosen} label={curationAreaName} />
+          <FetchingNote areas={areas} chosen={chosen} neutral />
           <label className="sr-only" htmlFor="search-landmark">Nearest landmark</label>
           <input
             id="search-landmark"

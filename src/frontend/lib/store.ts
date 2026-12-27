@@ -401,7 +401,7 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -547,6 +547,9 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     fetchStrict3("helper_reply_assessments", [] as Awaited<ReturnType<typeof persist.fetchReplyAssessmentsForUserStrict>>, () => persist.fetchReplyAssessmentsForUserStrict(userId)),
     fetchStrict3("account_deletions", null as string | null, () => persist.fetchAccountDeletionStrict(userId)),
     fetchStrict3("onboarding_draft", null as Awaited<ReturnType<typeof persist.fetchOnboardingDraftStrict>>, () => persist.fetchOnboardingDraftStrict(userId)),
+    /* PM 2026-12-27: check-in settings too ("When should Ally reach out?"
+       time, day, channels) - persisted strictly on change, hydrated here. */
+    fetchStrict3("checkins", null as Awaited<ReturnType<typeof persist.fetchCheckinsStrict>>, () => persist.fetchCheckinsStrict(userId)),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -859,6 +862,18 @@ export async function hydrateUserContent(userId: string): Promise<void> {
     if (me && !me.deletedAt) me.deletedAt = acctDeletion;
   }
   if (onbDraft && !d.onboardingDrafts[userId]) d.onboardingDrafts[userId] = onbDraft;
+  if (checkinsRow && !d.checkins.some((c) => c.userId === userId)) {
+    d.checkins.push({
+      userId,
+      dailyEnabled: checkinsRow.dailyEnabled,
+      weeklyEnabled: checkinsRow.weeklyEnabled,
+      preferredTime: checkinsRow.preferredTime,
+      preferredDay: checkinsRow.preferredDay,
+      learnedTime: checkinsRow.learnedTime,
+      channels: checkinsRow.channels as never,
+      pausedUntil: checkinsRow.pausedUntil,
+    });
+  }
   /* Chatbot: rebuild the live session's messages when this process has
      none; votes are read live from chatbotFeedback by chatbotSession(). */
   if (cbMessages.length > 0 && !(d.chatbot[userId]?.messages.length)) {
@@ -2629,7 +2644,14 @@ export function setSearchFromLandmark(text: string, areaId: string | null, seq?:
      dropdown pick must not undo it - the landmark box's blur can fire as
      focus moves to the dropdown, and that stale submit can reach the
      server after the area action. The pick stands. */
-  if (t.length === 0 && areaId === null && me.searchOrigin === "area" && me.searchAreaId) {
+  /* PM 2026-12-27: an EMPTY landmark submit must NEVER touch the area/origin,
+     whatever the current origin is - only the label clears. The old guard
+     checked origin === "area", so a blur-clear racing a dropdown pick could
+     land first with the newest seq and wipe the just-picked area: the page
+     then rendered the old area with empty rails and the loader never
+     cleared. (A deliberate clear after a RESOLVED landmark keeps the area -
+     the area is where the person is; the box is only a label.) */
+  if (t.length === 0 && areaId === null && me.searchAreaId) {
     me.searchLandmark = null;
     return;
   }
@@ -3088,6 +3110,9 @@ function reviveIfEmpty(req: AllyRequest): void {
  *
  * So a build is shared, not raced: whoever asks second awaits the SAME
  * promise and gets the same finished list. */
+/** PM 2026-12-27: hard cap on one home-rail build, so a hung upstream can
+ *  never leave /home showing the loader forever. */
+const RAIL_BUILD_TIMEOUT_MS = 20_000;
 const buildsInFlight = new Map<string, Promise<Pick[]>>();
 onResetStore(() => buildsInFlight.clear());
 
@@ -3097,9 +3122,25 @@ async function homeRail(id: string, build: () => Promise<Pick[]>): Promise<Pick[
   const running = buildsInFlight.get(id);
   if (running) return running;
   const cached = db().requests.find((r) => r.id === id);
-  if (cached) return cached.picks;
+  /* PM 2026-12-27: a cached list hydrated from pick rows written BEFORE
+     picks.distance_m existed reads every card as "0 m". Don't serve that -
+     rebuild from live Places instead (the rebuild recomputes real
+     distances). A cached list with at least one real distance is trusted. */
+  if (cached && cached.picks.length > 0 && cached.picks.some((p) => p.distanceM > 0)) {
+    return cached.picks;
+  }
   const started = (async () => {
-    try { return await build(); } finally { buildsInFlight.delete(id); }
+    try {
+      /* PM 2026-12-27: a rail build that hangs (an upstream call without its
+         own bound) used to wedge /home in the loading state forever - the
+         loader card stayed up and no curation appeared even minutes later.
+         Bound the whole build; on timeout the rail falls through to
+         reviveIfEmpty / the last-good list like any empty result. */
+      return await Promise.race([
+        build(),
+        new Promise<Pick[]>((resolve) => setTimeout(() => resolve([]), RAIL_BUILD_TIMEOUT_MS)),
+      ]);
+    } finally { buildsInFlight.delete(id); }
   })();
   buildsInFlight.set(id, started);
   return started;
@@ -6787,6 +6828,18 @@ export function setHelperOpen(
 export function updateCheckins(patch: Partial<CheckinSettings>): CheckinSettings {
   const ck = db().checkins.find((c) => c.userId === actingUserId())!;
   Object.assign(ck, patch);
+  /* PM 2026-12-27: the check-in settings persist STRICTLY (awaited, retried)
+     on every change - they were in-memory only, so the "When should Ally
+     reach out?" time vanished on a cold lambda. */
+  persist.mirror(async () => {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistCheckinsStrict(ck); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("updateCheckins: checkins strict write failed 3x:", err instanceof Error ? err.message : err);
+    await persist.persistCheckins(ck);
+  });
   return ck;
 }
 
