@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 import {
   areaById, areaByName, areasSnapshot, getAreas, looksLikeAnArea, mergeCityAreas, nameKey,
-  nearestAreas, nearestAreasWithDistance, OVERPASS_USER_AGENT, overpassQuery, resetAreasForTests,
+  nearestAreas, nearestAreasWithDistance, OVERPASS_USER_AGENT, overpassQuery, overpassAreaQuery, resetAreasForTests,
   setAreaFetcherForTests, committedBaseline, setAreaBaselineForTests, setActiveCity,
   flushAreaRefreshesForTests, type RawCityArea,
 } from "../../src/frontend/lib/areas.ts";
@@ -467,5 +467,41 @@ describe("console noise (PM 2026-12-16: 'PLS FIX THE ERROR IN CONSOLE')", () => 
     /* ...and every warn on the failure paths is guarded by it */
     assert.match(SRC, /if \(!quiet\)\s*\n?\s*console\.warn\(`\[areas\] every Overpass mirror failed/);
     assert.match(SRC, /if \(!warnedNoKey && !quiet\)/);
+  });
+});
+
+/* PM report 2026-12-27: the areas dropdown for NORTH DELHI offered
+   Kalkaji (South Delhi), Kalyan Puri (East Delhi) and Kanjhawala (North
+   West Delhi). A bounding box is a RECTANGLE and a district is not: a
+   live-registered city's box is a fixed +/-0.25 degrees around its
+   centroid, about 55 x 49 km at Delhi's latitude, which contains most of
+   the NCT. Measured against the live API: the bbox query returns 421
+   areas for North Delhi, the containment query 14 - and every one of the
+   14 is really in the district. */
+describe("areas come from the district, not from a rectangle around it", () => {
+  test("the containment query asks for nodes INSIDE the admin boundary", () => {
+    const q = overpassAreaQuery("city-blr");
+    assert.match(q, /rel\["boundary"="administrative"\]\["name"="[^"]+"\]/);
+    assert.match(q, /map_to_area->\.a;/);
+    assert.match(q, /node\(area\.a\)\["place"~/, "nodes are selected BY AREA, never by bbox");
+    assert.doesNotMatch(q.split("map_to_area")[1] ?? "", /\d+\.\d+,\s*\d+\.\d+/,
+      "no bounding box may bound the node selection");
+  });
+
+  test("the name lookup is anchored to the city's own box", () => {
+    /* Otherwise "North Delhi" could match a same-named boundary anywhere
+       in the world. The bbox bounds the RELATION search only. */
+    const q = overpassAreaQuery("city-blr");
+    const beforeArea = q.split("map_to_area")[0];
+    assert.match(beforeArea, /\]\(\s*[\d.-]+,[\d.-]+,[\d.-]+,[\d.-]+\s*\);?$/,
+      "the relation search carries the city's bbox");
+  });
+
+  test("the bbox query is kept, because a town with no boundary needs it", () => {
+    /* Verified live: Along, Arunachal Pradesh has no boundary relation and
+       the containment query returns nothing there. */
+    const q = overpassQuery("city-blr");
+    assert.match(q, /node\["place"~[^\]]+\]\([\d.-]+,[\d.-]+,[\d.-]+,[\d.-]+\);/);
+    assert.doesNotMatch(q, /map_to_area/);
   });
 });

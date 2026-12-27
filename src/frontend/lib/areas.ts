@@ -154,6 +154,42 @@ export function overpassQuery(cityId: string) {
   );
 }
 
+/** The city's areas by ADMINISTRATIVE CONTAINMENT, not by proximity.
+ *
+ *  PM report 2026-12-27: the areas dropdown for NORTH DELHI offered
+ *  Kalkaji (South Delhi), Kalyan Puri (East Delhi) and Kanjhawala (North
+ *  West Delhi). Measured against the live API: the bbox query above
+ *  returns 421 areas for North Delhi; this one returns 14, and every one
+ *  of them is really in the district.
+ *
+ *  The cause is that a bounding box is a RECTANGLE and a district is not.
+ *  A live-registered city's box is a fixed +/-0.25 degrees around its
+ *  centroid (cities.ts), about 55 x 49 km at Delhi's latitude - which
+ *  contains most of the NCT. It was never a containment test; it was
+ *  "near enough", and for a city that is one district of a larger
+ *  metropolis "near enough" is the whole metropolis.
+ *
+ *  The name lookup is ANCHORED to the city's own box, so "North Delhi"
+ *  cannot match a same-named boundary somewhere else in the world.
+ *
+ *  Not every place has a boundary relation - a small town (Along,
+ *  Arunachal Pradesh) has none, and this query returns NOTHING there.
+ *  Verified against the live API. The caller therefore falls back to the
+ *  bbox query, which is still the right answer for a town that is not
+ *  subdivided. */
+export function overpassAreaQuery(cityId: string) {
+  const b = cityBbox(cityId);
+  const name = cityById(cityId)!.name.replace(/["\\]/g, "");
+  return (
+    `[out:json][timeout:25];` +
+    `rel["boundary"="administrative"]["name"="${name}"]` +
+    `(${b.south},${b.west},${b.north},${b.east});` +
+    `map_to_area->.a;` +
+    `node(area.a)["place"~"^(suburb|quarter|hamlet|village)$"];` +
+    `out;`
+  );
+}
+
 /** Overpass mirrors, tried in order. Public, no key, no account.
  *
  *  Measured 2026-12-06 against the live query for Jaipur: overpass-api.de
@@ -692,11 +728,12 @@ async function googleFetch(cityId: string, quiet = false): Promise<RawCityArea[]
 async function overpassAttempt(
   endpoint: string,
   cityId: string,
+  mode: "admin" | "bbox" = "bbox",
 ): Promise<{ areas: RawCityArea[] } | { status: string }> {
   try {
     const res = await fetch(endpoint, {
       method: "POST",
-      body: overpassQuery(cityId),
+      body: mode === "admin" ? overpassAreaQuery(cityId) : overpassQuery(cityId),
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       headers: { "User-Agent": OVERPASS_USER_AGENT, "Content-Type": "text/plain" },
     });
@@ -725,6 +762,32 @@ async function overpassAttempt(
 
 async function overpassFetch(cityId: string, quiet = false): Promise<RawCityArea[] | null> {
   const statuses: string[] = [];
+  /* PM 2026-12-27: ADMINISTRATIVE CONTAINMENT FIRST. North Delhi's
+     dropdown held Kalkaji, Kalyan Puri and Kanjhawala - South, East and
+     North West Delhi - because the bbox below is a rectangle and a
+     district is not. One race over the mirrors, so a city that HAS a
+     boundary relation (every metropolis, which is exactly where the bug
+     bites) costs no extra time: the answer arrives here and the bbox
+     path is never walked.
+     A place with no boundary relation answers zero - verified live for
+     Along, Arunachal Pradesh - and falls through to the bbox query
+     below, which is still right for a town that is not subdivided. */
+  const byArea = await Promise.all(
+    OVERPASS_ENDPOINTS.map((endpoint) => overpassAttempt(endpoint, cityId, "admin")),
+  );
+  let bestArea: RawCityArea[] | null = null;
+  byArea.forEach((r, i) => {
+    if ("areas" in r) {
+      if (!bestArea || r.areas.length > bestArea.length) bestArea = r.areas;
+    } else {
+      statuses.push(`${OVERPASS_ENDPOINTS[i]} (admin): ${r.status}`);
+    }
+  });
+  /* Non-empty means the boundary exists and these ARE its areas. A thin
+     list is not a reason to widen back to the rectangle: fourteen areas
+     that are really in North Delhi beat four hundred that are not. The
+     caller still adds Google's results when it is below the floor. */
+  if (bestArea && (bestArea as RawCityArea[]).length > 0) return bestArea;
   /* The mirrors throttle per IP and recover in seconds, so the list is
      walked more than once before Google is asked. The best result across
      all attempts is kept: a mirror that answers 12 areas beats one that

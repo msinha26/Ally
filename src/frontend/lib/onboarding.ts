@@ -1214,8 +1214,16 @@ export function noFixedPlace(a: Answers): boolean {
       const where = a.city ? ` in ${a.city}` : "";
       /* Student wins, the same order anchor_address's own promptFor
          uses: a student who moved for a spouse's job is still a student. */
+      /* PM 2026-12-27, the acting student: she wrote "I am moving here to
+         learn theater acting from Barry John" and was asked "Do you go to
+         a college or university in Anand, or do you study from home?".
+         The reading was fair - she IS going to study - but a drama school
+         is neither a college nor a university, and the two answers on
+         offer were an institution she does not attend and a home she does
+         not study at. Same defect as the office-or-home pair: the branch
+         named an INSTITUTION when all the gate needs is WHERE. */
       if (does.includes("Student"))
-        return `Do you go to a college or university${where}, or do you study from home?`;
+        return `Where does your studying usually happen${where}?`;
       /* PM 2026-12-20: "frelancer may r may not work from office" - so the
          question may not presume one.
 
@@ -1234,8 +1242,14 @@ export function noFixedPlace(a: Answers): boolean {
     },
     optionsFor: (a) => {
       const does = (a.occupation ?? "").split(MULTI_SEP).map((x) => x.trim());
+      /* "or institute" so a drama school, a coaching centre or a studio is
+         covered, and "No fixed place" because a person learning from a
+         teacher rather than at an institution travels to no single one. */
       if (does.includes("Student"))
-        return ["I go to a campus", "Some days at the campus, some at home", "I study from home",
+        return ["I go to a campus or institute",
+                "Some days there, some at home",
+                "I study from home",
+                "No fixed place I travel to",
                 "I haven't joined one here yet"];
       /* "No fixed place" is its own answer: a person moving between
          clients, cafes, studios or venues is not working from home, and
@@ -1249,7 +1263,7 @@ export function noFixedPlace(a: Answers): boolean {
               "No fixed place - cafes, clients' places",
               "I don't have one here yet"];
     },
-    help: "Your answer anchors Ally's suggestions - campus, office or home. If you don't have one here yet, Ally builds the suggestions around home instead, and does not ask for an address.",
+    help: "Your answer anchors Ally's suggestions - wherever your day actually happens. If there is no one place, or you don't have one here yet, Ally builds the suggestions around home instead, and does not ask for an address.",
   },
 
   {

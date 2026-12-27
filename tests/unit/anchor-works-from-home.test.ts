@@ -49,7 +49,7 @@ describe("THE REPORTED CASE: a home-schooled student is not asked for a campus",
   });
 
   test("a student who does go to a campus is asked both, exactly as before", () => {
-    const campus = looking({ occupation: "Student", anchor_goes_out: "I go to a campus" });
+    const campus = looking({ occupation: "Student", anchor_goes_out: "I go to a campus or institute" });
     assert.ok(asks(campus, "anchor_address"));
     assert.ok(asks(campus, "anchor_nearer"));
   });
@@ -204,8 +204,11 @@ describe("the new question itself", () => {
 
   test("it names the campus, or asks neutrally, and the city, never both kinds at once", () => {
     const q = questionByKey("anchor_goes_out")!;
+    /* PM 2026-12-27, the acting student: a drama school is neither a
+       college nor a university, so the branch asks WHERE, not WHICH
+       INSTITUTION - the same correction the office-or-home pair got. */
     assert.equal(q.promptFor!(looking({ occupation: "Student" })),
-      "Do you go to a college or university in Mahe, or do you study from home?");
+      "Where does your studying usually happen in Mahe?");
     /* PM 2026-12-27, the dancer: the office-or-home binary presumed a
        desk. Everyone who is not a student is asked WHERE the work
        happens, which has a true answer whatever the work is. */
@@ -217,7 +220,10 @@ describe("the new question itself", () => {
   test("the options match the wording the prompt used", () => {
     const q = questionByKey("anchor_goes_out")!;
     assert.deepEqual(q.optionsFor!(looking({ occupation: "Student" })),
-      ["I go to a campus", "Some days at the campus, some at home", "I study from home",
+      ["I go to a campus or institute",
+       "Some days there, some at home",
+       "I study from home",
+       "No fixed place I travel to",
        "I haven't joined one here yet"]);
     /* PM 2026-12-27: a DANCER who performs on stage was asked "Do you go
        to an office in North Delhi, or do you work from home?". She has
@@ -365,8 +371,14 @@ describe("somebody who has no workplace here YET", () => {
   });
 
   test("the help line says so, so the answer does not look like a dead end", () => {
+    /* PM 2026-12-27: the help line used to enumerate "campus, office or
+       home" - the same three-place assumption the question itself has
+       dropped. It says WHEREVER THE DAY HAPPENS now, so it is still true
+       for an acting student and a dancer. The intent pinned here (PM
+       2026-12-23) is unchanged: the line must align with the question. */
     assert.match(questionByKey("anchor_goes_out")!.help!,
-      /campus, office or home/i, "the help line aligns with the question asked (PM 2026-12-23)");
+      /wherever your day actually happens/i, "the help line aligns with the question asked");
+    assert.doesNotMatch(questionByKey("anchor_goes_out")!.help!, /campus, office or home/i);
     assert.match(questionByKey("anchor_goes_out")!.help!,
       /does not ask for an address/i);
   });
@@ -490,7 +502,8 @@ describe("a pinned neutral answer lights a chip the screen really shows", () => 
 
   test("a value already on the screen is left alone", () => {
     const a = looking({ occupation: "Student" });
-    assert.equal(storedAsOption("anchor_goes_out", "I go to a campus", a), "I go to a campus");
+    assert.equal(storedAsOption("anchor_goes_out", "I go to a campus or institute", a),
+      "I go to a campus or institute");
   });
 
   test("without answers it is a no-op, so existing callers are unchanged", () => {
