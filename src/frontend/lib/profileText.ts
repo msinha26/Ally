@@ -424,13 +424,54 @@ const LOOK_FOR_PROSE: Record<string, string> = {
   "Help me find company for errands": "company for errands",
 };
 
+/** A value the person TYPED, made readable after "looking for".
+ *
+ *  PM report 2026-12-27: the summary read "Right now, I'm looking for
+ *  connect me with relevant people who can and the essentials nearby."
+ *  LOOK_FOR_PROSE turns each canonical chip into a noun phrase, and the
+ *  fallback simply lowercased whatever else was stored - so an
+ *  IMPERATIVE SENTENCE landed in a noun-phrase slot. The comment above
+ *  anticipated exactly this for older canonical wordings; a value the
+ *  person typed was never covered, though pickOpen deliberately keeps
+ *  one (allowCustom: "anything typed joins the selection verbatim").
+ *
+ *  The chips are all imperatives addressed to Ally, and a person typing
+ *  their own answer copies that shape. Dropping the lead-in leaves the
+ *  thing they actually want, which is what reads after "looking for". */
+const deImperative = (v: string): string => {
+  const t = v.trim();
+  const leads: [RegExp, string][] = [
+    [/^connect me with\s+/i, ""],
+    [/^point me to\s+/i, ""],
+    [/^show me\s+/i, ""],
+    [/^tell me about\s+/i, ""],
+    [/^tell me\s+/i, ""],
+    [/^help me find\s+/i, ""],
+    [/^help me build\s+/i, ""],
+    [/^help me\s+/i, ""],
+    [/^answer my\s+/i, ""],
+    [/^find me\s+/i, ""],
+    [/^i want\s+/i, ""],
+    [/^i'm looking for\s+/i, ""],
+    [/^looking for\s+/i, ""],
+  ];
+  for (const [re, to] of leads) {
+    if (re.test(t)) return lc(t.replace(re, to).trim());
+  }
+  return lc(t);
+};
+
 /** A looking-for answer, readable after "looking for". */
 const lookingForProse = (v: string | undefined): string =>
   proseList(
     multi(v)
-      .map((x) => LOOK_FOR_PROSE[x] ?? lc(x))
+      .map((x) => LOOK_FOR_PROSE[x] ?? deImperative(x))
       .join(" | ")
   );
+
+/** The single-value transform, for tests. */
+export const lookingForProseForTests = (v: string): string =>
+  LOOK_FOR_PROSE[v] ?? deImperative(v);
 
 /** The person's time-off like, from the chip-seeded about-you fragments:
     the words after "Weekends, I like" or "A free evening for me is",

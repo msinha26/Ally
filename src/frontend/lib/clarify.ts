@@ -403,7 +403,23 @@ export function sanitizeExtracted(
   const NO_RESPONSE = "no response";
   const clean = (v: unknown, cap: number): string => {
     if (typeof v !== "string") return "";
-    const out = v.replace(/[<>`*_]/g, "").replace(/\s+/g, " ").trim().slice(0, cap);
+    const whole = v.replace(/[<>`*_]/g, "").replace(/\s+/g, " ").trim();
+    /* PM report 2026-12-27: a chip read "Connect me with relevant people
+       who can" and stopped. She had written "...who can help me in my
+       career", and this cut it at exactly 40 characters - mid-phrase, on
+       a dangling preposition, with the cut's trailing space kept because
+       the trim happened BEFORE the slice.
+       A cut falls back to the last whole word now, and is trimmed AFTER
+       cutting. Her words are the answer (constitution: Ally keeps your
+       words), so if one must be shortened it ends on a word. */
+    let out = whole;
+    if (out.length > cap) {
+      const hard = out.slice(0, cap);
+      const lastSpace = hard.lastIndexOf(" ");
+      /* Only fall back to the word boundary when one exists and leaves a
+         usable phrase - a single very long word is still cut hard. */
+      out = (lastSpace > cap * 0.5 ? hard.slice(0, lastSpace) : hard).trim();
+    }
     return out.toLowerCase() === NO_RESPONSE ? "" : out;
   };
 
@@ -655,7 +671,12 @@ export function sanitizeExtracted(
        words for needs that fit no theme. This joins on the MODEL's
        structured reading, the same closed-set match as the moved_reason
        codes - no free text is inspected here (PM rule 2026-12-04). */
-    const want = pickOpen("looking_for", LOOKING_FOR_THEMES);
+    /* PM 2026-12-27: 80, not the default 40. The longest chip on this very
+       question is 35 characters, so 40 left five characters of headroom for
+       a person's own phrasing - "connect me with relevant people who can
+       help me in my career" died at "who can". Matches meeting_people,
+       the other question whose answers are phrases about people. */
+    const want = pickOpen("looking_for", LOOKING_FOR_THEMES, 80);
     if (want.length > 0) out.looking_for = joinedMulti(want);
   }
   if (!answers.meeting_people) {
