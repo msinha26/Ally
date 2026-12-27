@@ -179,6 +179,10 @@ export async function answerCityQuestion(
      dislikes, food, areas, profession, summary). The model must read it
      before answering (prompt v8, instruction 0). */
   profileCtx?: string,
+  /* PM 2026-12-27: the asker's likes/absolute-nos, so the Brave results
+     themselves are chosen for this person, not just the answer written
+     from them. */
+  prefs?: { likes?: string[]; absoluteNos?: string[] },
 ): Promise<CityAnswer | null> {
   try {
     /* FETCH FIRST. PM 2026-12-20, on "who is the minister in Sikka?"
@@ -196,7 +200,7 @@ export async function answerCityQuestion(
        No results is a real answer, and the caller says it does not know.
        Falling back to the model's memory here would be an uncited claim,
        which is the one thing the grounding rule forbids (constitution 1). */
-    const found = await searchForCityQuestion(question, cityName);
+    const found = await searchForCityQuestion(question, cityName, prefs);
     if (found.length === 0) {
       console.warn("city answer: nothing found to answer from - saying so, not guessing");
       return null;

@@ -689,3 +689,51 @@ describe("PM 2026-12-27: a failed landmark then a dropdown pick must stick (no w
     assert.match(body, /Promise\.race\(\[\s*\n\s*build\(\),\s*\n\s*new Promise<Pick\[\]>\(\(resolve\) => setTimeout\(\(\) => resolve\(\[\]\), RAIL_BUILD_TIMEOUT_MS\)\)/);
   });
 });
+
+describe("PM 2026-12-27: events are actually fetched (schema.org extraction + home-area fallback)", () => {
+  test("live events client reads result pages' JSON-LD Event markup, bounded and deduped", () => {
+    const E = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/integrations/events.ts"), "utf8");
+    assert.match(E, /async function eventsFromPage\(pageUrl: string, fallbackTitle: string\)/);
+    assert.match(E, /application\\\/ld\\\+json/);
+    assert.match(E, /types\.includes\("Event"\)/);
+    assert.match(E, /AbortSignal\.timeout\(6000\)/);
+    assert.match(E, /Promise\.allSettled\(results\.slice\(0, 6\)/);
+    assert.match(E, /seen\.has\(e\.bookingUrl\)/);
+  });
+  test("eventsForHome falls back to the home area name when no area/landmark resolved", () => {
+    const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    const fn = S.slice(S.indexOf("export async function eventsForHome"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    assert.match(body, /const whereFinal = where \|\| me\.homeAreaName \|\| "";/);
+    assert.match(body, /areaName: whereFinal, lookaheadDays: 7/);
+  });
+});
+
+describe("PM 2026-12-27: Brave results are chosen/ranked by the user's profile and preferences", () => {
+  test("webSearch re-ranks by likes and demotes absolute-nos; query carries likes", async () => {
+    const W = await import("../../src/frontend/lib/webSearch.ts");
+    const ranked = W.rankResultsByProfile(
+      [
+        { title: "Cricket match tonight", url: "https://a.example", description: "IPL game", age: null },
+        { title: "Vegan cafe guide", url: "https://b.example", description: "vegetarian food", age: null },
+        { title: "Gambling tips", url: "https://c.example", description: "betting", age: null },
+      ],
+      ["vegetarian"],
+      ["gambling"],
+    );
+    assert.equal(ranked[0].url, "https://b.example", "the like-matching result leads");
+    assert.equal(ranked[ranked.length - 1].url, "https://c.example", "the absolute-no sinks to last");
+    const SRC = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/webSearch.ts"), "utf8");
+    assert.match(SRC, /const likeQ = \(prefs\?\.likes \?\? \[\]\)\.filter\(Boolean\)\.slice\(0, 3\)\.join\(" "\)/);
+    assert.match(SRC, /count=\$\{prefs \? 20 : MAX_RESULTS\}/);
+    assert.match(SRC, /rankResultsByProfile\(raw, prefs\?\.likes \?\? \[\], prefs\?\.absoluteNos \?\? \[\]\)\.slice\(0, MAX_RESULTS\)/);
+  });
+  test("the chatbot passes likes+absoluteNos into the search; events query carries prefs", () => {
+    const S = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/store.ts"), "utf8");
+    assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{\s*\n\s*likes: \[\.\.\.me\.interests/);
+    assert.match(S, /absoluteNos: p\.absoluteNos/);
+    assert.match(S, /eventsClient\(\)\.search\(\{ areaName: whereFinal, lookaheadDays: 7, prefs: interestTags\(\) \}\)/);
+    const E = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/integrations/events.ts"), "utf8");
+    assert.match(E, /const likeQ = \(args\.prefs \?\? \[\]\)\.filter\(Boolean\)\.slice\(0, 3\)\.join\(" "\)/);
+  });
+});

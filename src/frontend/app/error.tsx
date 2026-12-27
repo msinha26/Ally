@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useRef } from "react";
+
 /* Global error boundary. Constitutional instruction 2026-12-16: a runtime
    error must be handled gracefully - never a raw 500 wall. Any uncaught error
    in a route renders this instead, with a retry that re-renders the segment.
@@ -20,6 +22,19 @@ export default function ErrorBoundary({
      submitted from a stale tab. A plain reset replays the same stale ID, so
      this case reloads the page once, which pulls the matching bundle. */
   const staleAction = /was not found on the server|Failed to find Server Action/i.test(error?.message ?? "");
+  /* PM 2026-12-27: "Try again" used to call reset() alone - when the same
+     render error re-threw instantly the boundary re-rendered into the same
+     screen and the tap appeared to do NOTHING. So: reset first; if this
+     boundary is still mounted 1.5 s later (the error came straight back),
+     fall back to a full reload, which always lands on a fresh render. */
+  const retrying = useRef(false);
+  useEffect(() => {
+    if (!retrying.current) return;
+    const t = setTimeout(() => {
+      if (retrying.current) window.location.reload();
+    }, 1500);
+    return () => clearTimeout(t);
+  }, []);
   return (
     <span className="working-overlay" role="alert">
       <span className="working-card">
@@ -52,6 +67,7 @@ export default function ErrorBoundary({
                 return;
               }
             }
+            retrying.current = true;
             reset();
           }}
         >

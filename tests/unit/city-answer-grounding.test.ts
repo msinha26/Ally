@@ -201,7 +201,7 @@ describe("PM 2026-12-23: the session's earlier exchanges travel with the questio
 
   test("chatbotAsk builds the history from the session's earlier messages", () => {
     const store = readFileSync(at("src", "frontend", "lib", "store.ts"), "utf8");
-    assert.match(store, /const history = s\.messages[\s\S]*?answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx\)/);
+    assert.match(store, /const history = s\.messages[\s\S]*?answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{/);
   });
 
   test("the live prompt tells the model to resolve follow-ups from the session", () => {

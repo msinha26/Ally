@@ -169,7 +169,7 @@ export interface EventResult {
 
 export interface EventsClient {
   /** GET https://api.search.brave.com/res/v1/web/search */
-  search(args: { areaName: string; lookaheadDays: number }): Promise<{
+  search(args: { areaName: string; lookaheadDays: number; /** PM 2026-12-27: the person's likes, folded into the query. */ prefs?: string[] }): Promise<{
     events: EventResult[];
     sourceName: string;
   }>;

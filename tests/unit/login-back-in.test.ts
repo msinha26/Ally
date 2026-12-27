@@ -434,6 +434,9 @@ test("PM 2026-12-27: the error screen is the loader-shaped card - ally wordmark,
   assert.match(E, /Ally hit an unexpected error while drawing this screen\. Nothing you did was lost - your answers, likes and bookmarks are already saved\./);
   assert.match(E, /\{staleAction \? "Reload Ally" : "Try again"\}/);
   assert.match(E, /onClick=\{\(\) => \{/);
+  assert.match(E, /retrying\.current = true;\s*\n\s*reset\(\);/);
+  assert.match(E, /if \(retrying\.current\) window\.location\.reload\(\);/,
+    "if the error re-throws after reset, the boundary falls back to a full reload - Try again always visibly does something");
 });
 
 test("PM 2026-12-27: the Something-went-wrong screen never shows raw internal error text (e.g. the PRD 8.1 PickCard line)", () => {

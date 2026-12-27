@@ -48,7 +48,7 @@ function clean(v: unknown, cap: number): string {
 
 /** The results worth showing a model: a real https URL, a title, and
  *  something to read. Anything else is dropped rather than patched. */
-export function sanitizeResults(raw: unknown): WebResult[] {
+export function sanitizeResults(raw: unknown, cap: number = MAX_RESULTS): WebResult[] {
   const list = (raw as { web?: { results?: unknown[] } })?.web?.results;
   if (!Array.isArray(list)) return [];
   const out: WebResult[] = [];
@@ -60,7 +60,7 @@ export function sanitizeResults(raw: unknown): WebResult[] {
     const description = clean(rec.description, 600);
     if (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url) || !title) continue;
     out.push({ title, url, description, age: clean(rec.page_age ?? rec.age, 40) || null });
-    if (out.length >= MAX_RESULTS) break;
+    if (out.length >= cap) break;
   }
   return out;
 }
@@ -76,22 +76,51 @@ export function resultsBlock(results: readonly WebResult[]): string {
     .join("\n");
 }
 
+/** PM 2026-12-27: re-rank raw results by the person's profile. Likes/interests
+ *  matching the title or snippet score up; absolute-nos score down hard and
+ *  can never be promoted above a non-matching result. Pure function of the
+ *  results and the two lists, so tests pin it directly. */
+export function rankResultsByProfile(
+  results: readonly WebResult[],
+  likes: string[],
+  absoluteNos: string[],
+): WebResult[] {
+  const like = likes.map((t) => t.toLowerCase()).filter(Boolean);
+  const no = absoluteNos.map((t) => t.toLowerCase()).filter(Boolean);
+  return [...results]
+    .map((r) => {
+      const hay = `${r.title} ${r.description}`.toLowerCase();
+      let score = 0;
+      for (const t of like) if (hay.includes(t)) score += 2;
+      for (const t of no) if (hay.includes(t)) score -= 100;
+      return { r, score };
+    })
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.r);
+}
+
 /** Search the web for one question about one city.
  *
  *  An empty list is a real answer - no key, an outage, or nothing found -
  *  and the caller must then say it does not know rather than fall back on
  *  the model's memory. That is the whole point: an uncited claim is
- *  exactly what the grounding rule forbids. */
+ *  exactly what the grounding rule forbids.
+ *
+ *  PM 2026-12-27: prefs (the person's likes/interests) are added to the query
+ *  AND used to re-rank what comes back, so the results shown to the AI are
+ *  the ones that fit this person - never their absolute-nos. */
 export async function searchForCityQuestion(
   question: string, cityName: string,
+  prefs?: { likes?: string[]; absoluteNos?: string[] },
 ): Promise<WebResult[]> {
   const key = process.env.BRAVE_SEARCH_API_KEY?.trim() || "";
   if (!key || !question.trim()) return [];
-  const q = `${question.trim()} ${cityName}`.slice(0, 380);
+  const likeQ = (prefs?.likes ?? []).filter(Boolean).slice(0, 3).join(" ");
+  const q = `${question.trim()} ${cityName}${likeQ ? ` ${likeQ}` : ""}`.slice(0, 380);
   const doFetch = fetcherForTests ?? fetch;
   try {
     const res = await doFetch(
-      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=${MAX_RESULTS}`,
+      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=${prefs ? 20 : MAX_RESULTS}`,
       {
         headers: { "X-Subscription-Token": key, Accept: "application/json" },
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -101,7 +130,9 @@ export async function searchForCityQuestion(
       console.warn(`city answer: web search ${res.status} - answering without it`);
       return [];
     }
-    return sanitizeResults(await res.json());
+    const raw = sanitizeResults(await res.json(), prefs ? 20 : MAX_RESULTS);
+    /* Fetch more than shown, then let the profile choose what is shown. */
+    return rankResultsByProfile(raw, prefs?.likes ?? [], prefs?.absoluteNos ?? []).slice(0, MAX_RESULTS);
   } catch (e) {
     console.warn("city answer: web search failed -",
       e instanceof Error ? e.message : String(e));

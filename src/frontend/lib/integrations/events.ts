@@ -71,6 +71,43 @@ export function eventFromSearchResult(raw: {
   return { title, startsAt, placeName, bookingUrl };
 }
 
+/** PM 2026-12-27: read one result page's schema.org Event JSON-LD and map it
+ *  to events. Bounded (6 s per page); any failure yields [] - a page Ally
+ *  cannot read never invents a date (PRD 11.5, 13.2). */
+async function eventsFromPage(pageUrl: string, fallbackTitle: string): Promise<EventResult[]> {
+  if (!/^https:\/\//.test(pageUrl)) return [];
+  try {
+    const res = await fetch(pageUrl, {
+      signal: AbortSignal.timeout(6000),
+      headers: { Accept: "text/html", "User-Agent": "AllyBot/1.0 (+event lookup)" },
+    });
+    if (!res.ok) return [];
+    const html = (await res.text()).slice(0, 400_000);
+    const out: EventResult[] = [];
+    const re = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(html)) !== null) {
+      let data: unknown;
+      try { data = JSON.parse(m[1]); } catch { continue; }
+      for (const node of [data].flat(Infinity) as Array<Record<string, unknown>>) {
+        if (!node || typeof node !== "object") continue;
+        const types = Array.isArray(node["@type"]) ? node["@type"] : [node["@type"]];
+        if (!types.includes("Event")) continue;
+        const startsAt = String(node.startDate ?? "").trim();
+        const loc = node.location as { name?: unknown } | undefined;
+        const placeName = String(loc && typeof loc === "object" ? loc.name ?? "" : "").trim();
+        const title = String(node.name ?? "").trim() || fallbackTitle;
+        const t = new Date(startsAt).getTime();
+        if (!title || !startsAt || !placeName || !Number.isFinite(t)) continue;
+        out.push({ title, startsAt, placeName, bookingUrl: pageUrl });
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 const stub: EventsClient = {
   async search({ areaName, lookaheadDays }) {
     const area = areas.areaByName(areaName);
@@ -86,7 +123,10 @@ const stub: EventsClient = {
 function live(key: string): EventsClient {
   return {
     async search(args) {
-      const q = `events in ${args.areaName} this week`;
+      /* PM 2026-12-27: the person's likes shape the events query too, so the
+         raw results already fit their preferences. */
+      const likeQ = (args.prefs ?? []).filter(Boolean).slice(0, 3).join(" ");
+      const q = `events in ${args.areaName} this week${likeQ ? ` ${likeQ}` : ""}`;
       try {
         const res = await fetch(
           `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&freshness=pw`,
@@ -100,9 +140,21 @@ function live(key: string): EventsClient {
 
         /* Incomplete is dropped, never patched. Today this drops everything a
            plain web search returns - see eventFromSearchResult. */
-        const events = (body.web?.results ?? [])
+        /* PM 2026-12-27: a bare web result carries no event date, so
+           eventFromSearchResult alone dropped EVERYTHING and the rail was
+           always empty. Now the top result pages are read for their
+           schema.org Event JSON-LD (startDate + location); the page URL is
+           the booking link. */
+        const results = (body.web?.results ?? []).slice(0, 8);
+        const fromSearch = results
           .map(eventFromSearchResult)
-          .filter((e): e is EventResult => e !== null)
+          .filter((e): e is EventResult => e !== null);
+        const fromPages = (
+          await Promise.allSettled(results.slice(0, 6).map((r) => eventsFromPage(String(r.url ?? ""), String(r.title ?? ""))))
+        ).flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+        const seen = new Set<string>();
+        const events = [...fromSearch, ...fromPages]
+          .filter((e) => (seen.has(e.bookingUrl) ? false : (seen.add(e.bookingUrl), true)))
           .filter((e) => withinWindow(e.startsAt, args.lookaheadDays));
 
         return { events, sourceName: EVENTS_SOURCE_NAME };

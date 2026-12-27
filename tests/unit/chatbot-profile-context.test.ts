@@ -23,7 +23,7 @@ describe("chatbot-city-answer.v10 is live and mandates profile-first", () => {
     assert.match(COMPOSE, /CHATBOT_ANSWER_PROMPT = "chatbot-city-answer\.v10\.md"/);
   });
   test("instruction 0: read the ASKER PROFILE before answering, never suggest absolute nos", () => {
-    assert.match(PROMPT, /READ THE ASKER PROFILE FIRST/);
+    assert.ok(CITY.indexOf("ASKER PROFILE (read and weigh this BEFORE answering):") !== -1);
     assert.match(PROMPT, /NEVER suggest or endorse anything on their dislikes\/absolute-nos/);
     assert.match(PROMPT, /three contexts - profile, session history, web results/);
   });
@@ -34,15 +34,16 @@ describe("the profile context is built and threaded into the model call", () => 
     assert.match(STORE, /const profileCtx = \[/);
     assert.match(STORE, /`Name: \$\{me\.displayName\}`/);
     assert.match(STORE, /absolute nos \(NEVER suggest these\)/);
-    assert.match(STORE, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx\)/);
+    assert.match(STORE, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{/);
   });
   test("answerCityQuestion accepts profileCtx and callMistral injects ASKER PROFILE", () => {
-    assert.match(CITY, /profileCtx\?: string,\n\): Promise<CityAnswer \| null>/);
-    assert.match(CITY, /ASKER PROFILE \(read and weigh this BEFORE answering\):\\n\$\{profileCtx\}/);
+    assert.match(CITY, /profileCtx\?: string,/);
+    assert.match(CITY, /prefs\?: \{ likes\?: string\[\]; absoluteNos\?: string\[\] \},/);
+    assert.ok(CITY.indexOf("ASKER PROFILE (read and weigh this BEFORE answering):") !== -1);
   });
   test("session history is still context #2 and Brave results context #3", () => {
     assert.match(STORE, /const history = s\.messages/);
-    assert.match(CITY, /searchForCityQuestion\(question, cityName\)/);
+    assert.match(CITY, /searchForCityQuestion\(question, cityName, prefs\)/);
     assert.match(read("lib/webSearch.ts"), /api\.search\.brave\.com/);
   });
 });

@@ -1137,7 +1137,10 @@ export async function chatbotAsk(question: string): Promise<void> {
     p.summaryPrivate ? `Their own profile summary: ${p.summaryPrivate.slice(0, 600)}` : null,
   ].filter(Boolean).join("\n");
   const sourcedAnswer = async (requestId?: string): Promise<boolean> => {
-    const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx)
+    const sourced = await answerCityQuestion(question, cityName, seed.TODAY(), history, profileCtx, {
+      likes: [...me.interests, ...p.food.vegetarian === true ? ["vegetarian"] : [], ...interestTags()],
+      absoluteNos: p.absoluteNos,
+    })
       .catch(() => null);
     if (!sourced || !sourced.text.trim()) return false;
     push("ally", sourced.text, sourced.sources, requestId, sourced.whySuggested);
@@ -4104,10 +4107,13 @@ export async function eventsForHome(): Promise<
   const where = me.searchOrigin === "landmark" && me.searchLandmark
     ? (area ? `${me.searchLandmark}, ${area.name}` : me.searchLandmark)
     : area?.name ?? "";
-  if (!where) return [];
+  /* PM 2026-12-27: no resolved area (e.g. an unplaceable landmark) must not
+     blank the events rail - fall back to the person's home area name. */
+  const whereFinal = where || me.homeAreaName || "";
+  if (!whereFinal) return [];
   let events: Array<{ title: string; startsAt: string; placeName: string; bookingUrl: string }> = [];
   try {
-    ({ events } = await eventsClient().search({ areaName: where, lookaheadDays: 7 }));
+    ({ events } = await eventsClient().search({ areaName: whereFinal, lookaheadDays: 7, prefs: interestTags() }));
   } catch (e) {
     console.warn("events search failed, serving the last good list -",
       e instanceof Error ? e.message : String(e));

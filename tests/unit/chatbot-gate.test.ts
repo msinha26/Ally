@@ -200,7 +200,7 @@ test("PM 2026-12-27: the chatbot answer is built WITH the asker's profile - name
   assert.match(ctx, /absolute nos/);
   assert.match(ctx, /Profession: /);
   assert.match(ctx, /summaryPrivate/);
-  assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx\)/);
+  assert.match(S, /answerCityQuestion\(question, cityName, seed\.TODAY\(\), history, profileCtx, \{/);
   const P9 = readFileSync(join(import.meta.dirname, "..", "..", "src/frontend/lib/prompts/chatbot-city-answer.v10.md"), "utf8");
   assert.match(P9, /READ THE ASKER PROFILE FIRST/);
   assert.match(P9, /by name when natural/);
