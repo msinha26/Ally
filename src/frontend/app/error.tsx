@@ -40,7 +40,7 @@ export default function ErrorBoundary({
     return () => clearTimeout(t);
   }, [retrying]);
   return (
-    <span className="working-overlay" role="alert">
+    <span className="working-overlay working-overlay-interactive" role="alert">
       <span className="working-card">
         <span className="ally-loader-logo ally-loader-logo-sm" role="img" aria-label="Ally">
           <span aria-hidden="true">a</span>

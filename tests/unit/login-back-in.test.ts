@@ -426,9 +426,37 @@ test("PM 2026-12-27: 'Updated: {date time}' pin sits LEFT of the Shown/Hidden pi
   assert.ok(phead.indexOf("Updated: {stamp(savedAt)}") !== -1, "Profile header carries the pin too");
 });
 
+/* PM 2026-12-27: "hovering Try again shows no hand icon and the button does
+   not click."
+
+   ROOT CAUSE: the error screen reuses .working-overlay, the LOADING veil,
+   which carries `pointer-events: none` so the controls underneath a loader
+   stay usable. On a loader that is right - it has no controls of its own.
+   The error screen has a BUTTON, and pointer-events:none on the container
+   disables everything inside it: no :hover, no cursor (.btn does declare
+   cursor:pointer), no click. The press never reached the handler at all,
+   which is the real reason "Try again" appeared to do nothing.
+
+   The two genuine loaders (SavingNote, AreaSelect's FetchingNote) are
+   role="status" and must KEEP pointer-events:none, so the opt-in is a
+   modifier on the error screen rather than a change to the shared rule. */
+test("PM 2026-12-27: Try again is actually clickable - the error overlay opts back into pointer events", () => {
+  const E = F("app", "error.tsx");
+  const CSS = F("app", "globals.css");
+  assert.match(E, /className="working-overlay working-overlay-interactive"/,
+    "the error overlay must opt back in; .working-overlay alone is pointer-events:none");
+  assert.match(CSS, /\.working-overlay-interactive \{ pointer-events: auto; \}/,
+    "and the modifier must exist in the stylesheet");
+  /* The loaders must NOT gain pointer events - they veil a busy screen. */
+  for (const f of [["components", "SavingNote.tsx"], ["components", "AreaSelect.tsx"]] as const) {
+    assert.doesNotMatch(F(...f), /working-overlay-interactive/,
+      `${f[1]} is a loader and must stay click-through`);
+  }
+});
+
 test("PM 2026-12-27: the error screen is the loader-shaped card - ally wordmark, heading, message, Try Again", () => {
   const E = F("app", "error.tsx");
-  assert.match(E, /className="working-overlay" role="alert"/);
+  assert.match(E, /className="working-overlay working-overlay-interactive" role="alert"/);
   assert.match(E, /ally-loader-logo ally-loader-logo-sm/);
   assert.match(E, /<strong className="ally-loader-h">Something went wrong<\/strong>/);
   assert.match(E, /Ally hit an unexpected error while drawing this screen\. Nothing you did was lost - your answers, likes and bookmarks are already saved\./);

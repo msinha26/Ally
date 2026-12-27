@@ -626,6 +626,13 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
   backdrop-filter: blur(1px);
   pointer-events: none; /* the controls underneath stay usable */
 }
+/* PM 2026-12-27: the ERROR screen reuses this card and it has a Try again
+   BUTTON. pointer-events:none above is right for a loader - it veils a busy
+   screen and has no controls of its own - but on the error screen it
+   disabled :hover, the cursor and the click, so the press never reached the
+   handler and the button looked dead. The error boundary opts back in; the
+   two real loaders (SavingNote, AreaSelect) stay click-through. */
+.working-overlay-interactive { pointer-events: auto; }
 /* PM 2026-12-27: the curation-wait card stacks its THREE lines in separate
    rows - line 1 the animated "ally" wordmark, line 2 "Just a moment",
    line 3 "Preparing a recommendation for {area} ..." - like the agreed
