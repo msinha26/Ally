@@ -154,7 +154,15 @@ export async function requireUser(): Promise<{ account: Account; role: AccountRo
   /* Cold lambda: pull this account's rhythm slots and plan steps (per-account
      hydration, merged by id inside store.hydrateUserContent). hydrateUserContent
      also restores the city - re-point the acting user so the active city
-     (and with it every area snapshot) is the person's own again. */
+     (and with it every area snapshot) is the person's own again.
+
+     PM 2026-12-28: this is the single biggest cost in every request - 29
+     Supabase round trips, and this line runs on EVERY page and all 52
+     server actions. /emergency, which renders almost nothing, measured
+     4.5s in production because of it. hydrateUserContent holds a short
+     per-process window now (HYDRATION_TTL_MS) so one interaction pays it
+     once instead of two or three times; the call stays exactly here, and
+     a cold process still reads everything. */
   await store.hydrateUserContent(account.userId);
   store.setActingUser(account.userId);
   return { account, role: rules.roleForEmail(account.email) };

@@ -162,6 +162,11 @@ export async function loginGoogleAction(formData: FormData) {
 function postLoginPath(account: Account): string {
   const role = rules.roleForEmail(account.email);
   if (role === "moderator") return rules.postSignInPath(role);
+  /* A SIGN-IN MUST NOT WAIT OUT THE HYDRATION WINDOW. Whatever this
+     process last read for this account belongs to an earlier session, and
+     the very first screen after signing in is the one where stale state
+     would be most obvious. */
+  store.invalidateHydration(account.userId);
   store.setActingUser(account.userId);
   return store.hasCompletedOnboarding() ? "/home" : "/onboarding";
 }
@@ -957,6 +962,9 @@ export async function deleteAccountAction(formData: FormData) {
      so the browser blocks it too, but THIS is the guard: a form can be
      posted without ever rendering. */
   if (String(formData.get("confirm") ?? "") !== "yes") return;
+  /* Likewise a deletion: nothing about this account may be served from a
+     window opened before it was erased. */
+  store.invalidateHydration(account.userId);
   const at = store.deleteAccount(account.userId);
   /* PM 2026-12-24: the deletion must be DURABLE before the person is
      logged out - it used to go through persist.mirror (a fire-and-forget

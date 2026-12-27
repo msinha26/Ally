@@ -417,7 +417,88 @@ async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>)
 /** Cold-lambda hydration for the acting account's own content rows: rhythm
  *  slots and plan steps, merged by id (in-process rows win). Per-account
  *  only - keyed by the session's userId. */
-export async function hydrateUserContent(userId: string): Promise<void> {
+/* HOW OFTEN THIS ACCOUNT'S ROWS ARE RE-READ, PER PROCESS.
+ *
+ * PM 2026-12-28: "whenever user does an action - a button click, crossing
+ * something out, a search, clicking a tab - the system takes a lot of time
+ * to respond. Find the root cause."
+ *
+ * The root cause is this function, and the fact that requireUser() calls it
+ * on EVERY request - every page and all 52 server actions. It makes 29
+ * Supabase round trips. Production bore it out: /home sat at a 6.3s median,
+ * and /emergency - a page that renders almost nothing - at 4.5s. That 4.5s
+ * is the floor every authenticated request paid before rendering a single
+ * thing of its own. A server action paid it TWICE: once in the action, then
+ * again when the revalidated page re-rendered.
+ *
+ * It is named for a cold lambda and it was never guarded. A warm process
+ * already holds this account's state - every merge in here is written
+ * "in-process wins" for exactly that reason - so re-reading all 29 tables
+ * on the next click re-learns what it already knows.
+ *
+ * WHY FIVE SECONDS, AND WHAT IT COSTS. The window has to be long enough to
+ * cover ONE interaction - the click, the action, the revalidated re-render,
+ * the tab the person lands on - and short enough that a write made on
+ * ANOTHER lambda cannot stay invisible long enough to be noticed. Five
+ * seconds does both. It is deliberately not thirty: a bookmark that takes
+ * half a minute to appear in another tab is the exact class of bug this
+ * codebase has been chasing all week, and no amount of speed is worth
+ * reintroducing it.
+ *
+ * The writing process is never stale by this: a write updates db() in
+ * memory, and in-memory state is what every reader reads. Only a DIFFERENT
+ * lambda can lag, and only until its own window expires. */
+export const HYDRATION_TTL_MS = 5_000;
+
+/** When this process last read each account's rows. */
+const hydratedAt = new Map<string, number>();
+/** A hydration already running for this account, so two requests arriving
+ *  together make one set of round trips rather than 58. */
+const hydrationInFlight = new Map<string, Promise<void>>();
+
+/** Force the next hydrateUserContent for this account to go to the database.
+ *
+ *  For the places that must not wait out the window - a sign-in, an account
+ *  deletion, anything that changes who the person IS rather than what they
+ *  have. Call with no argument to clear every account (tests do). */
+export function invalidateHydration(userId?: string): void {
+  if (userId === undefined) { hydratedAt.clear(); hydrationInFlight.clear(); return; }
+  hydratedAt.delete(userId);
+  hydrationInFlight.delete(userId);
+}
+
+/** Whether this account's rows would be re-read right now. Exported for the
+ *  tests, which must be able to prove the window actually elapses. */
+export function hydrationIsFresh(userId: string, now = Date.now()): boolean {
+  const at = hydratedAt.get(userId);
+  return at !== undefined && now - at < HYDRATION_TTL_MS;
+}
+
+export async function hydrateUserContent(
+  userId: string,
+  opts: { force?: boolean } = {},
+): Promise<void> {
+  if (!opts.force && hydrationIsFresh(userId)) return;
+  /* Already running for this account: join it. Without this, a page and the
+     action it posts can both start a full read of 29 tables. */
+  const running = hydrationInFlight.get(userId);
+  if (running) return running;
+  const started = (async () => {
+    try {
+      await hydrateUserContentNow(userId);
+      /* Stamped AFTER the work, so a slow read does not shorten the next
+         window, and a THROWN one leaves nothing stamped - a failed
+         hydration must be retried on the next request, never cached. */
+      hydratedAt.set(userId, Date.now());
+    } finally {
+      hydrationInFlight.delete(userId);
+    }
+  })();
+  hydrationInFlight.set(userId, started);
+  return started;
+}
+
+async function hydrateUserContentNow(userId: string): Promise<void> {
   const d = db();
   const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, dismissedAt, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft, checkinsRow, hiddenPlaces, pickFeedback] = await Promise.all([
     persist.fetchRhythmSlots(userId),
