@@ -391,4 +391,19 @@ describe("PM 2026-12-24: the generated profile/summary persists even if never ap
     assert.match(comp, /\{dirty && <button type="submit" className="st-btn btn-slim-dark">Save<\/button>\}/, "Save appears only after an edit");
     assert.match(comp, /on \? "Shown" : "Hidden"/, "the pill states the visibility status");
   });
+
+  test("PM 2026-12-27: the summary cap is 1000 (not 300), shown as a counter, and Save never truncates the displayed text", () => {
+    const S = F("lib", "store.ts");
+    assert.match(S, /export const PUBLIC_SUMMARY_MAX = 1000;/);
+    assert.match(S, /export const PRIVATE_SUMMARY_MAX = 4000;/);
+    assert.ok(!/slice\(0, 300\)/.test(S), "no 300-char slice left on any summary write path");
+    assert.equal(S.match(/slice\(0, PUBLIC_SUMMARY_MAX\)/g)?.length, 2, "both public-summary writes use the shared max");
+    const C = F("app", "(app)", "me", "Controls.tsx");
+    const comp = C.slice(C.indexOf("export function PublicSummaryToggle"), C.indexOf("export function", C.indexOf("export function PublicSummaryToggle") + 10));
+    assert.match(comp, /maxLength=\{PUBLIC_SUMMARY_MAX\}/, "the Settings textarea allows the full summary");
+    assert.match(comp, /\{text\.length\}\/\{PUBLIC_SUMMARY_MAX\}/, "the max is SHOWN as n/1000");
+    const P = F("app", "(app)", "profile", "PrivateSummaryForm.tsx");
+    assert.match(P, /maxLength=\{PRIVATE_SUMMARY_MAX\}/);
+    assert.match(P, /\{len\}\/\{PRIVATE_SUMMARY_MAX\}/, "the Profile screen shows its own n/4000 counter");
+  });
 });

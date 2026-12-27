@@ -339,6 +339,125 @@ export async function fetchLearningsStrict(userId: string): Promise<Array<{
   })).filter((r) => r.id !== "");
 }
 
+/* PM 2026-12-27: strict readers for the ledgers that used to be write-only,
+   so hydrateUserContent can rebuild them on a cold lambda. App ids come from
+   the app_key columns (added 2026-12-27); rows written before the ALTER fall
+   back to the mirrored uuid. */
+
+export async function fetchChatbotMessagesForUserStrict(userId: string): Promise<Array<{
+  id: string; role: "user" | "ally"; text: string;
+  sources: Array<{ name: string; url: string }> | null;
+  requestId: string | null; at: string;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "chatbot_messages",
+    `select=app_key,role,text,sources,request_app_key,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+  );
+  return rows.map((r) => ({
+    id: String(r.app_key ?? r.id ?? ""),
+    role: (String(r.role) === "ally" ? "ally" : "user") as "user" | "ally",
+    text: String(r.text ?? ""),
+    sources: r.sources ? (typeof r.sources === "string" ? JSON.parse(r.sources) : r.sources) as Array<{ name: string; url: string }> : null,
+    requestId: r.request_app_key ? String(r.request_app_key) : null,
+    at: String(r.created_at ?? ""),
+  })).filter((m) => m.id !== "");
+}
+
+export async function fetchChatbotFeedbackForUserStrict(userId: string): Promise<Array<{
+  userId: string; messageId: string; action: "like" | "dislike"; at: string;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "chatbot_feedback",
+    `select=app_key,action,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+  );
+  return rows.map((r) => ({
+    userId,
+    messageId: String(r.app_key ?? r.message_id ?? ""),
+    action: (String(r.action) === "dislike" ? "dislike" : "like") as "like" | "dislike",
+    at: String(r.created_at ?? ""),
+  })).filter((f) => f.messageId !== "");
+}
+
+export async function fetchResponseFeedbackForUserStrict(userId: string): Promise<Array<{
+  userId: string; requestId: string | null; messageId: string; action: "like" | "dislike"; at: string;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "response_feedback",
+    `select=app_key,request_app_key,action,created_at&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+  );
+  return rows.map((r) => ({
+    userId,
+    requestId: r.request_app_key ? String(r.request_app_key) : null,
+    messageId: String(r.app_key ?? r.message_id ?? ""),
+    action: (String(r.action) === "dislike" ? "dislike" : "like") as "like" | "dislike",
+    at: String(r.created_at ?? ""),
+  })).filter((f) => f.messageId !== "");
+}
+
+export async function fetchThreadOutcomesForUserStrict(userId: string): Promise<Array<{
+  threadId: string; userId: string; helped: boolean; answeredAt: string;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "thread_outcomes",
+    `select=thread_app_key,helped,answered_at&user_id=eq.${mirrorUuid(userId)}`,
+  );
+  return rows.map((r) => ({
+    threadId: String(r.thread_app_key ?? r.thread_id ?? ""),
+    userId,
+    helped: Boolean(r.helped),
+    answeredAt: String(r.answered_at ?? ""),
+  })).filter((o) => o.threadId !== "");
+}
+
+export async function fetchLanternEventsForUserStrict(userId: string): Promise<Array<{
+  userId: string; delta: number; reason: string; threadId: string | null;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "lantern_events",
+    `select=delta,reason,thread_app_key&user_id=eq.${mirrorUuid(userId)}&order=created_at.asc`,
+  );
+  return rows.map((r) => ({
+    userId,
+    delta: Number(r.delta ?? 0),
+    reason: String(r.reason ?? ""),
+    threadId: r.thread_app_key ? String(r.thread_app_key) : null,
+  })).filter((e) => e.reason !== "");
+}
+
+export async function fetchReplyAssessmentsForUserStrict(userId: string): Promise<Array<{
+  threadId: string; messageId: string; helperId: string;
+  meaningful: boolean; rationale: string | null; model: string | null; at: string;
+}>> {
+  if (!supabaseOn()) return [];
+  const rows = await sbSelectStrict(
+    "helper_reply_assessments",
+    `select=thread_app_key,message_app_key,helper_app_key,meaningful,rationale,model,created_at`,
+  );
+  return rows.map((r) => ({
+    threadId: String(r.thread_app_key ?? r.thread_id ?? ""),
+    messageId: String(r.message_app_key ?? r.message_id ?? ""),
+    helperId: String(r.helper_app_key ?? ""),
+    meaningful: Boolean(r.meaningful),
+    rationale: r.rationale == null ? null : String(r.rationale),
+    model: r.model == null ? null : String(r.model),
+    at: String(r.created_at ?? ""),
+  })).filter((a) => a.threadId !== "");
+}
+
+export async function fetchAccountDeletionStrict(userId: string): Promise<string | null> {
+  if (!supabaseOn()) return null;
+  const rows = await sbSelectStrict(
+    "account_deletions",
+    `select=deleted_at&user_id=eq.${mirrorUuid(userId)}&limit=1`,
+  );
+  return rows[0] ? String(rows[0].deleted_at ?? "") : null;
+}
+
 /** The public summary is its own agreement (R-04). */
 export async function persistPublicSummary(
   userId: string,
@@ -480,6 +599,7 @@ export async function persistChatbotFeedback(
   await sbInsert("chatbot_feedback", [{
     user_id: mirrorUuid(userId),
     message_id: mirrorUuid(messageId),
+    app_key: messageId,
     action: action as never,
     created_at: at,
   }]);
@@ -494,11 +614,13 @@ export async function persistChatbotMessage(
   if (!supabaseOn()) return;
   await sbInsert("chatbot_messages", [{
     id: mirrorUuid(msg.id),
+    app_key: msg.id,
     user_id: mirrorUuid(userId),
     role: msg.role,
     text: msg.text,
     sources: msg.sources && msg.sources.length > 0 ? JSON.stringify(msg.sources) : null,
     request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
+    request_app_key: msg.requestId ?? null,
     created_at: msg.at,
   }]);
 }
@@ -515,11 +637,13 @@ export async function persistChatbotMessageStrict(
   if (!supabaseOn()) return;
   await sbUpsertStrict("chatbot_messages", [{
     id: mirrorUuid(msg.id),
+    app_key: msg.id,
     user_id: mirrorUuid(userId),
     role: msg.role,
     text: msg.text,
     sources: msg.sources && msg.sources.length > 0 ? JSON.stringify(msg.sources) : null,
     request_id: msg.requestId ? mirrorUuid(msg.requestId) : null,
+    request_app_key: msg.requestId ?? null,
     created_at: msg.at,
   }], "id");
 }
@@ -1350,7 +1474,9 @@ export async function persistResponseFeedback(
   await sbInsert("response_feedback", [{
     user_id: mirrorUuid(userId),
     request_id: requestId ? mirrorUuid(requestId) : null,
+    request_app_key: requestId,
     message_id: mirrorUuid(messageId),
+    app_key: messageId,
     action: action as never,
     created_at: at,
   }]);
@@ -1469,6 +1595,7 @@ export async function persistOutcome(
 ): Promise<void> {
   await sbUpsert("thread_outcomes", [{
     thread_id: mirrorUuid(threadId),
+    thread_app_key: threadId,
     user_id: mirrorUuid(userId),
     helped,
     answered_at: answeredAt,
@@ -1482,8 +1609,11 @@ export async function persistReplyAssessment(
 ): Promise<void> {
   await sbUpsert("helper_reply_assessments", [{
     thread_id: mirrorUuid(threadId),
+    thread_app_key: threadId,
     message_id: mirrorUuid(messageId),
+    message_app_key: messageId,
     helper_id: mirrorUuid(helperId),
+    helper_app_key: helperId,
     meaningful,
     rationale,
     model,
@@ -1505,6 +1635,7 @@ export function lanternEventRow(
     delta,
     reason,
     thread_id: threadId ? mirrorUuid(threadId) : null,
+    thread_app_key: threadId,
   };
 }
 
@@ -1664,7 +1795,7 @@ export async function fetchOnboardingAnswersStrict(
 export async function fetchOnboardingDraftStrict(userId: string): Promise<OnboardingDraft | null> {
   const rows = await sbSelectStrict(
     "onboarding_drafts",
-    `select=answers,skipped,i&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&limit=1`,
+    `select=answers,skipped,i,text,text_for,revealed&user_id=eq.${encodeURIComponent(mirrorUuid(userId))}&limit=1`,
   );
   const r = rows[0];
   if (!r) return null;
@@ -1672,6 +1803,9 @@ export async function fetchOnboardingDraftStrict(userId: string): Promise<Onboar
     answers: (r.answers ?? {}) as Record<string, string>,
     skipped: (r.skipped ?? {}) as Record<string, boolean>,
     i: Number(r.i ?? 0),
+    text: r.text ? String(r.text) : undefined,
+    textFor: r.text_for ? String(r.text_for) : undefined,
+    revealed: r.revealed == null ? undefined : Number(r.revealed),
   };
 }
 

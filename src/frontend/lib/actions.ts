@@ -234,10 +234,27 @@ export async function askAction(formData: FormData) {
      locals; the person is pointed to the Home chat. Contacts, unlisted
      skills, local lived experience -> sent. When the model cannot be
      asked, fail open to the existing keyword router. */
-  if (!kindOverride) {
+  /* PM 2026-12-27: the AI gate now reads EVERY ask - housing and
+     ask-locals included. Those are locals asks by construction, so a
+     "publicly answerable" verdict must NOT refuse them (that was the old
+     !kindOverride skip) - but GARBAGE ("qwewewefreter") and inappropriate
+     text must never reach locals or the Queries screen. The redirect
+     keeps mode/area/place so the person lands back on the same form with
+     the typed text still in the box and Ally's "could not understand"
+     message on top. */
+  {
     const localVet = await localNeedVet.vetLocalNeedWithAI(questionText);
     if (!localVet.ok) {
-      redirect(`/ask?error=${localVet.reason}&why=${encodeURIComponent(localVet.message)}&q=${encodeURIComponent(questionText.slice(0, 400))}`);
+      const refuse = !kindOverride || localVet.reason !== "public";
+      if (refuse) {
+        const back = modeRaw
+          ? `&mode=${encodeURIComponent(modeRaw)}`
+            + (areaId ? `&area=${encodeURIComponent(areaId)}` : "")
+            + (place ? `&place=${encodeURIComponent(place)}` : "")
+          : "";
+        redirect(`/ask?error=${localVet.reason}&why=${encodeURIComponent(localVet.message)}`
+          + `&q=${encodeURIComponent(questionText.slice(0, 400))}${back}`);
+      }
     }
   }
 

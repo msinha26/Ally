@@ -110,3 +110,88 @@ describe("PM 2026-12-25: Rhythm and Plan screens are persisted too", () => {
     assert.match(STORE, /export function removeSlot[\s\S]*?persist\.mirror\(\(\) => persist\.persistRhythmSlot\(s\)\)/);
   });
 });
+
+describe("PM 2026-12-27: EVERY user question is strictly persisted at creation, centrally", () => {
+  const STORE = readFileSync(join(ROOT, "lib", "store.ts"), "utf8");
+  const fn = STORE.slice(STORE.indexOf("export async function createRequest("));
+  const body = fn.slice(0, fn.indexOf("\nexport async function", 10));
+
+  test("createRequest itself awaits a retried strict requests write - no caller can skip it", () => {
+    assert.match(body, /db\(\)\.requests\.unshift\(req\);/);
+    assert.match(body, /for \(let attempt = 0; attempt < 3 && !ok; attempt\+\+\)/);
+    assert.match(body, /await persist\.persistRequestStrict\(req\)/, "strict write inside createRequest");
+    assert.match(body, /persist\.persistRequestStrict\(req\)[\s\S]*?persist\.mirror\(/, "strict write runs before the mirror");
+  });
+
+  test("every createRequest caller is covered by the central strict write", () => {
+    const callers = [...STORE.matchAll(/createRequest\(\{/g)].length
+      + [...ACTIONS.matchAll(/store\.createRequest\(\{/g)].length;
+    assert.ok(callers >= 4, `createRequest callers found: ${callers} (chatbotAsk, confirmChatDraft, askAction, setModeAction, askLocalsAboutListAction)`);
+    /* and the requests table carries the question text */
+    const SCHEMA = readFileSync(join(ROOT, "..", "..", "supabase", "schema.sql"), "utf8");
+    assert.match(SCHEMA, /question_text text not null/);
+    assert.match(PERSIST, /question_text: req\.questionText/);
+  });
+
+  test("chatbot textbox questions persist to chatbot_messages strictly (PM 2026-12-26) and requests via createRequest", () => {
+    assert.match(ACTIONS, /await persist\.persistChatbotMessageStrict\(/);
+    assert.match(PERSIST, /export async function persistChatbotMessageStrict\(/);
+  });
+});
+
+describe("PM 2026-12-27: the write-only ledgers are HYDRATED too", () => {
+  const SCHEMA = readFileSync(join(ROOT, "..", "..", "supabase", "schema.sql"), "utf8");
+  const STORE2 = readFileSync(join(ROOT, "lib", "store.ts"), "utf8");
+
+  test("schema carries app_key columns on the ledgers", () => {
+    for (const col of [
+      "alter table if exists chatbot_messages add column if not exists app_key text",
+      "alter table if exists chatbot_messages add column if not exists request_app_key text",
+      "alter table if exists chatbot_feedback add column if not exists app_key text",
+      "alter table if exists response_feedback add column if not exists app_key text",
+      "alter table if exists response_feedback add column if not exists request_app_key text",
+      "alter table if exists thread_outcomes add column if not exists thread_app_key text",
+      "alter table if exists lantern_events add column if not exists thread_app_key text",
+      "alter table if exists helper_reply_assessments add column if not exists thread_app_key text",
+      "alter table if exists helper_reply_assessments add column if not exists message_app_key text",
+      "alter table if exists helper_reply_assessments add column if not exists helper_app_key text",
+    ]) assert.ok(SCHEMA.includes(col), col);
+  });
+
+  test("writers store the app ids alongside the mirrored uuids", () => {
+    assert.match(PERSIST, /app_key: msg\.id,/);
+    assert.match(PERSIST, /request_app_key: msg\.requestId \?\? null,/);
+    assert.match(PERSIST, /app_key: messageId,/);
+    assert.match(PERSIST, /request_app_key: requestId,/);
+    assert.match(PERSIST, /thread_app_key: threadId,/);
+    assert.match(PERSIST, /message_app_key: messageId,/);
+    assert.match(PERSIST, /helper_app_key: helperId,/);
+  });
+
+  test("strict readers exist for every write-only table", () => {
+    for (const fn of ["fetchChatbotMessagesForUserStrict", "fetchChatbotFeedbackForUserStrict",
+      "fetchResponseFeedbackForUserStrict", "fetchThreadOutcomesForUserStrict",
+      "fetchLanternEventsForUserStrict", "fetchReplyAssessmentsForUserStrict",
+      "fetchAccountDeletionStrict", "fetchOnboardingDraftStrict"]) {
+      assert.match(PERSIST, new RegExp(`export async function ${fn}\\(`), fn);
+    }
+  });
+
+  test("hydrateUserContent reads and merges all of them", () => {
+    const hyd = STORE2.slice(STORE2.indexOf("export async function hydrateUserContent"));
+    for (const call of ["fetchChatbotMessagesForUserStrict(userId)", "fetchChatbotFeedbackForUserStrict(userId)",
+      "fetchResponseFeedbackForUserStrict(userId)", "fetchThreadOutcomesForUserStrict(userId)",
+      "fetchLanternEventsForUserStrict(userId)", "fetchReplyAssessmentsForUserStrict(userId)",
+      "fetchAccountDeletionStrict(userId)", "fetchOnboardingDraftStrict(userId)"]) {
+      assert.ok(hyd.includes(call), call);
+    }
+    assert.match(hyd, /d\.chatbot\[userId\] = \{/);
+    assert.match(hyd, /d\.chatbotFeedback\.push\(f\)/);
+    assert.match(hyd, /d\.responseFeedback\.push\(f\)/);
+    assert.match(hyd, /t\.outcome = \{ helped: o\.helped, answeredAt: o\.answeredAt \}/);
+    assert.match(hyd, /d\.lanternEvents\.push\(e\)/);
+    assert.match(hyd, /d\.replyAssessments\.push\(a\)/);
+    assert.match(hyd, /me\.deletedAt = acctDeletion/);
+    assert.match(hyd, /d\.onboardingDrafts\[userId\] = onbDraft/);
+  });
+});

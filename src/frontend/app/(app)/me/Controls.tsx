@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { checkinsAction, helperOpenAction, publicSummaryAction, removeLearningAction } from "@/lib/actions";
+import { PUBLIC_SUMMARY_MAX } from "@/lib/store";
 import { stamp } from "@/lib/when";
 
 /** Each learned line from Ally's own review, check-ins or rhythm is
@@ -82,14 +83,21 @@ export function PublicSummaryToggle({ summary, visible }: { summary: string; vis
         className="st-textarea"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        maxLength={300}
+        maxLength={PUBLIC_SUMMARY_MAX}
         rows={4}
         aria-label="Your public summary"
       />
-      <span className="st-help" style={{ marginTop: 8 }}>
-        Edit these words any time. Leave the text and only change the toggle below, and the summary
-        itself is untouched.
-      </span>
+      {/* PM 2026-12-27: the max is SHOWN, not just enforced - "n/1000" beside
+          the help line, so a full box never silently refuses a keystroke. */}
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline", gap: 10, marginTop: 8 }}>
+        <span className="st-help">
+          Edit these words any time. Leave the text and only change the toggle below, and the summary
+          itself is untouched.
+        </span>
+        <span className="muted" style={{ fontSize: 12, flex: "0 0 auto" }} aria-live="polite">
+          {text.length}/{PUBLIC_SUMMARY_MAX}
+        </span>
+      </div>
 
       <div className="st-form">
         {/* PM 2026-12-16: the toggle sits at the RIGHT edge of its row, label

@@ -149,6 +149,12 @@ interface State {
     action: "like" | "dislike";
     at: string;
   }>;
+  /** PM 2026-12-27: hydrated helper_reply_assessments (the AI's judgement of
+     a helper's reply), so the ledger survives a cold lambda too. */
+  replyAssessments: Array<{
+    threadId: string; messageId: string; helperId: string;
+    meaningful: boolean; rationale: string | null; model: string | null; at: string;
+  }>;
   /** Append-only, per user: every profile version, who changed it and when
       (the PM's continuity rule). The live profile row is the newest
       version; this is the proof of what changed. */
@@ -243,6 +249,7 @@ function build(): State {
     feedback: [],
     responseFeedback: [],
     chatbotFeedback: [],
+    replyAssessments: [],
     strikes: [],
     consent: null,
     onboardingAnswers: {},
@@ -374,12 +381,27 @@ export function markOnboardingCompleted(confirmedAt: string): void {
   profile().confirmedAt = confirmedAt;
 }
 
+/** PM 2026-12-27: strict read with 3 retries, degrading to `fallback` (and a
+ *  log line) instead of failing the whole hydration - the same contract the
+ *  inline IIFEs in hydrateUserContent implement, factored out for the
+ *  ledgers added today. */
+async function fetchStrict3<T>(label: string, fallback: T, fn: () => Promise<T>): Promise<T> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await fn(); }
+    catch (e) { lastErr = e; await new Promise((r) => setTimeout(r, 400)); }
+  }
+  console.error(`[hydrateUserContent] ${label} read failed 3x -`,
+    lastErr instanceof Error ? lastErr.message : lastErr);
+  return fallback;
+}
+
 /** Cold-lambda hydration for the acting account's own content rows: rhythm
  *  slots and plan steps, merged by id (in-process rows win). Per-account
  *  only - keyed by the session's userId. */
 export async function hydrateUserContent(userId: string): Promise<void> {
   const d = db();
-  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch] = await Promise.all([
+  const [slots, steps, profileRow, publicSummary, kyc, cityId, marks, answers, savedRows, dbRequests, dbLearnings, latestDraft, latestSearch, cbMessages, cbFeedback, respFeedback, outcomes, lanternEvts, assessments, acctDeletion, onbDraft] = await Promise.all([
     persist.fetchRhythmSlots(userId),
     persist.fetchPlanSteps(userId),
     persist.fetchProfile(userId),
@@ -512,6 +534,19 @@ export async function hydrateUserContent(userId: string): Promise<void> {
         lastErr instanceof Error ? lastErr.message : lastErr);
       return null;
     })(),
+    /* PM 2026-12-27: the write-only ledgers hydrate too - chatbot messages
+       and votes, response feedback, thread outcomes, lantern events, reply
+       assessments, the account-deletion marker, and the in-progress onboarding
+       draft. All strict-with-retries via fetchStrict3, degrading to the
+       empty fallback like the reads above. */
+    fetchStrict3("chatbot_messages", [] as Awaited<ReturnType<typeof persist.fetchChatbotMessagesForUserStrict>>, () => persist.fetchChatbotMessagesForUserStrict(userId)),
+    fetchStrict3("chatbot_feedback", [] as Awaited<ReturnType<typeof persist.fetchChatbotFeedbackForUserStrict>>, () => persist.fetchChatbotFeedbackForUserStrict(userId)),
+    fetchStrict3("response_feedback", [] as Awaited<ReturnType<typeof persist.fetchResponseFeedbackForUserStrict>>, () => persist.fetchResponseFeedbackForUserStrict(userId)),
+    fetchStrict3("thread_outcomes", [] as Awaited<ReturnType<typeof persist.fetchThreadOutcomesForUserStrict>>, () => persist.fetchThreadOutcomesForUserStrict(userId)),
+    fetchStrict3("lantern_events", [] as Awaited<ReturnType<typeof persist.fetchLanternEventsForUserStrict>>, () => persist.fetchLanternEventsForUserStrict(userId)),
+    fetchStrict3("helper_reply_assessments", [] as Awaited<ReturnType<typeof persist.fetchReplyAssessmentsForUserStrict>>, () => persist.fetchReplyAssessmentsForUserStrict(userId)),
+    fetchStrict3("account_deletions", null as string | null, () => persist.fetchAccountDeletionStrict(userId)),
+    fetchStrict3("onboarding_draft", null as Awaited<ReturnType<typeof persist.fetchOnboardingDraftStrict>>, () => persist.fetchOnboardingDraftStrict(userId)),
   ]);
   if (cityId) {
     const u = d.users.find((x) => x.id === userId);
@@ -814,6 +849,47 @@ export async function hydrateUserContent(userId: string): Promise<void> {
       if (kyc.docType != null && !d.idUploads.some((x) => x.type === kyc.docType)) {
         d.idUploads.push({ type: kyc.docType, size: kyc.docSizeBytes ?? 0, at: kyc.submittedAt });
       }
+    }
+  }
+  /* PM 2026-12-27: the write-only ledgers merge here - in-process rows win
+     (a warm lambda already has them), the database fills the cold lambda's
+     gaps. Every merge is idempotent. */
+  if (acctDeletion) {
+    const me = d.users.find((x) => x.id === userId);
+    if (me && !me.deletedAt) me.deletedAt = acctDeletion;
+  }
+  if (onbDraft && !d.onboardingDrafts[userId]) d.onboardingDrafts[userId] = onbDraft;
+  /* Chatbot: rebuild the live session's messages when this process has
+     none; votes are read live from chatbotFeedback by chatbotSession(). */
+  if (cbMessages.length > 0 && !(d.chatbot[userId]?.messages.length)) {
+    d.chatbot[userId] = {
+      id: `cs-${userId}-hydrated`,
+      open: false,
+      messages: cbMessages.map((m) => ({ id: m.id, role: m.role, text: m.text, sources: m.sources ?? undefined, requestId: m.requestId, at: m.at })),
+    };
+  }
+  for (const f of cbFeedback) {
+    if (!d.chatbotFeedback.some((x) => x.userId === f.userId && x.messageId === f.messageId)) {
+      d.chatbotFeedback.push(f);
+    }
+  }
+  for (const f of respFeedback) {
+    if (!d.responseFeedback.some((x) => x.userId === f.userId && x.messageId === f.messageId && x.action === f.action)) {
+      d.responseFeedback.push(f);
+    }
+  }
+  for (const o of outcomes) {
+    const t = d.threads.find((x) => x.id === o.threadId);
+    if (t && !t.outcome) t.outcome = { helped: o.helped, answeredAt: o.answeredAt };
+  }
+  for (const e of lanternEvts) {
+    if (!d.lanternEvents.some((x) => x.userId === e.userId && x.reason === e.reason && x.threadId === e.threadId)) {
+      d.lanternEvents.push(e);
+    }
+  }
+  for (const a of assessments) {
+    if (!d.replyAssessments.some((x) => x.threadId === a.threadId && x.helperId === a.helperId)) {
+      d.replyAssessments.push(a);
     }
   }
 }
@@ -1487,7 +1563,21 @@ export async function createRequest(input: {
   };
   db().requests.unshift(req);
   /* Constitutional audit 2026-12-16: the question is stored in the database
-     with its creation date-time the moment it is asked. */
+     with its creation date-time the moment it is asked.
+     PM 2026-12-27: EVERY question is now persisted STRICTLY (awaited,
+     retried 3x) right here in createRequest - the fire-and-forget mirror
+     alone can be lost to a lambda freeze, and a question that never
+     reached the requests table vanishes from Queries on any other lambda.
+     Central here so no caller (askAction, confirmChatDraft, chatbotAsk,
+     setModeAction, askLocalsAboutListAction) can skip it. */
+  {
+    let ok = false, err: unknown = null;
+    for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+      try { await persist.persistRequestStrict(req); ok = true; }
+      catch (e) { err = e; await new Promise((r) => setTimeout(r, 400)); }
+    }
+    if (!ok) console.error("createRequest: requests strict write failed 3x:", err instanceof Error ? err.message : err);
+  }
   persist.mirror(async () => {
     await mirrorUserRow(me.id);
     await persist.persistRequest(req);
@@ -5982,9 +6072,19 @@ export function setPublicSummaryVisible(visible: boolean): void {
 /** The person's own words for what others see. They may edit the summary
     itself on Settings, not only hide it: it is their statement, and Ally
     does not rewrite it. Capped, because it is shown beside a pin. */
+/* PM 2026-12-27: the public "How others see you" summary may be longer
+   than the old 300-char cap - the AI-written summary is a few sentences and
+   ran past it, so the FIRST Save silently truncated what was on screen (and
+   a box already at maxLength refuses any keystroke). 1000 fits the longest
+   generated summary with room to edit; the DB column is plain text, so no
+   schema limit. Both write paths share the one constant, and the Settings
+   and Profile screens show the same "n/max" counter off it. */
+export const PUBLIC_SUMMARY_MAX = 1000;
+export const PRIVATE_SUMMARY_MAX = 4000;
+
 export function setPublicSummaryText(text: string): void {
   const me = currentUser();
-  me.publicSummary.summary = text.trim().slice(0, 300);
+  me.publicSummary.summary = text.trim().slice(0, PUBLIC_SUMMARY_MAX);
 }
 
 /** Onboarding is confirmed: the answers become the Profile the person
@@ -6195,7 +6295,7 @@ export function applyOnboardingAnswers(
   }
   if (summaryPublic !== undefined) {
     const me = currentUser();
-    me.publicSummary.summary = summaryPublic.trim().slice(0, 300);
+    me.publicSummary.summary = summaryPublic.trim().slice(0, PUBLIC_SUMMARY_MAX);
   }
   /* The per-question record, kept as the person gave it.
      db().onboardingAnswers was declared with a `modality: "typed" |
@@ -6590,7 +6690,7 @@ export interface ProfileDetailsInput {
 export function setPrivateSummary(text: string): void {
   const t = text.trim();
   if (t) {
-    profile().summaryPrivate = t.slice(0, 4000);
+    profile().summaryPrivate = t.slice(0, PRIVATE_SUMMARY_MAX);
     recordProfileVersion("user_edit", actingUserId(), "you");
   }
 }

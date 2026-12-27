@@ -153,6 +153,9 @@ export interface User {
   memberKind: MemberKind;
   staffRole: StaffRole | null;
   arrivedOn: string | null;
+  /** PM 2026-12-27: set from the account_deletions row on hydration, so a
+     deleted account is still recognisable on a cold lambda. */
+  deletedAt?: string | null;
   verificationState: VerificationState;
   verificationDueAt: string;
   accountFlags: AccountFlag[];

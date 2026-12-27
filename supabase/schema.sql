@@ -729,3 +729,17 @@ alter table if exists picks add column if not exists place_id text;
 -- PM 2026-12-26: picks persist their source, so a cold lambda's hydrated
 -- curation/bookmark cards show the SAME source popup as the live screen.
 alter table if exists picks add column if not exists source jsonb;
+
+-- PM 2026-12-27: app keys on the write-only ledgers so a cold lambda can
+-- hydrate them back to the app's own ids (the requests/threads/messages
+-- pattern). Reads degrade safely until these ALTERs are run.
+alter table if exists chatbot_messages add column if not exists app_key text;
+alter table if exists chatbot_messages add column if not exists request_app_key text;
+alter table if exists chatbot_feedback add column if not exists app_key text;
+alter table if exists response_feedback add column if not exists app_key text;
+alter table if exists response_feedback add column if not exists request_app_key text;
+alter table if exists thread_outcomes add column if not exists thread_app_key text;
+alter table if exists lantern_events add column if not exists thread_app_key text;
+alter table if exists helper_reply_assessments add column if not exists thread_app_key text;
+alter table if exists helper_reply_assessments add column if not exists message_app_key text;
+alter table if exists helper_reply_assessments add column if not exists helper_app_key text;

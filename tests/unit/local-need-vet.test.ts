@@ -50,10 +50,11 @@ describe("askAction gates general asks with safety + AI local-need", () => {
     const iCreate = ACTIONS.indexOf("store.createRequest({");
     assert.ok(iSafety !== -1 && iAi !== -1 && iCreate !== -1, "all three present in askAction");
     assert.ok(iSafety < iAi && iAi < iCreate, "safety -> AI local-need -> createRequest, in order");
-    assert.match(ACTIONS, /if \(!kindOverride\) \{\s*\n\s*const localVet/, "the AI gate applies only to general asks");
+    assert.match(ACTIONS, /const refuse = !kindOverride \|\| localVet\.reason !== "public";/,
+      "PM 2026-12-27: the AI gate applies to EVERY ask; housing/ask-locals skip only the 'public' refusal, never garbage/inappropriate");
   });
   test("refusals ride back with ?error=&why=&q= so the question is kept", () => {
-    assert.match(ACTIONS, /redirect\(`\/ask\?error=\$\{localVet\.reason\}&why=\$\{encodeURIComponent\(localVet\.message\)\}&q=/);
+    assert.match(ACTIONS, /redirect\(`\/ask\?error=\$\{localVet\.reason\}&why=\$\{encodeURIComponent\(localVet\.message\)}`\s*\n\s*\+ `&q=/);
     assert.match(ACTIONS, /redirect\(`\/ask\?error=inappropriate&why=/);
   });
 });

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { savePrivateSummaryAction } from "@/lib/actions";
+import { PRIVATE_SUMMARY_MAX } from "@/lib/store";
 
 /* The "How Ally sees you" card, as a client component so the Save button
    can answer one question: has anything been typed? PM 2026-12-16: "Save
@@ -11,6 +12,8 @@ import { savePrivateSummaryAction } from "@/lib/actions";
    appears. Editing back to the exact original hides it again. */
 export function PrivateSummaryForm({ summary }: { summary: string }) {
   const [dirty, setDirty] = useState(false);
+  /* PM 2026-12-27: the allowed length is shown, not just enforced. */
+  const [len, setLen] = useState(summary.length);
 
   return (
     <form action={savePrivateSummaryAction} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -23,13 +26,20 @@ export function PrivateSummaryForm({ summary }: { summary: string }) {
         className="textarea"
         style={{ minHeight: 140, fontSize: 15, lineHeight: 1.6 }}
         defaultValue={summary}
+        maxLength={PRIVATE_SUMMARY_MAX}
         aria-label="How Ally sees you, editable"
-        onInput={(e) => setDirty(e.currentTarget.value !== summary)}
+        onInput={(e) => {
+          setDirty(e.currentTarget.value !== summary);
+          setLen(e.currentTarget.value.length);
+        }}
       />
       <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <span className="muted" style={{ fontSize: 12 }}>
           Type over anything that isn&apos;t you - the same way as the review screen. Nothing here
           is shown to anyone.
+        </span>
+        <span className="muted" style={{ fontSize: 12, flex: "0 0 auto" }} aria-live="polite">
+          {len}/{PRIVATE_SUMMARY_MAX}
         </span>
         {dirty && (
           <button type="submit" className="btn2 btn-slim-dark" style={{ minWidth: 100, flex: "0 0 auto" }}>
