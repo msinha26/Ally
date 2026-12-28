@@ -899,7 +899,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 /* --- header --- */
 .lp-header { height: 64px; display: flex; align-items: center; }
 .lp-header-inner { display: flex; align-items: center; justify-content: space-between; width: 100%; }
-.lp-login { font-size: var(--text-sm); color: #222; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
+.lp-login { font-size: var(--text-sm); color: var(--ink); min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; }
 .lp-underline { position: relative; display: inline-block; }
 .lp-underline::after {
   content: ""; position: absolute; left: 0; bottom: -2px; width: 100%; height: 1px;
@@ -1337,10 +1337,24 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    =========================================================================== */
 
 .pl {
-  --pl-ink: #1f211e;
-  --pl-ink-2: #7b7d78;
-  --pl-muted: #8a8c86;
-  --pl-section: #8b8d87;
+  /* PM 2026-12-28: "the font colour used in the home page should be applied
+     to plan and other screens."
+
+     Ally had FOUR near-blacks and THREE muted greys. Home uses the app's own
+     tokens (--ink #121a2b, --ink-muted #5f6877); Plan, Settings and
+     Find-company each defined their own, in a different HUE - Plan's family
+     is warm grey, the app's is cool blue-grey. On one Plan card the task
+     title came out #121a2b (PlanStepRow sets it inline) while the section
+     heading above it was #8b8d87, which is why the mismatch was visible
+     rather than merely different.
+
+     These point at the tokens Home uses now. The NAMES are kept because
+     dozens of live rules refer to them: only the values change, so this is a
+     recolour, not a refactor. Papers, cards and borders are untouched. */
+  --pl-ink: var(--ink);
+  --pl-ink-2: var(--ink-muted);
+  --pl-muted: var(--ink-muted);
+  --pl-section: var(--ink-muted);
   --pl-card: #faf9f8;
   --pl-line: #e8e8e4;
   --pl-rail: #faf9f7;
@@ -1438,7 +1452,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 .pl-task:hover .pl-grip { color: var(--pl-ink); opacity: 1; }
 .pl-task-title { font-size: 13.5px; line-height: 19px; font-weight: 500; }
 .pl-task.is-done .pl-task-title { text-decoration: line-through; color: var(--pl-muted); }
-.pl-task-note { margin-top: 6px; font-size: var(--text-xs); line-height: 18px; color: #81837d; }
+.pl-task-note { margin-top: 6px; font-size: var(--text-xs); line-height: 18px; color: var(--pl-muted); }
 .pl-task-date { margin-top: 7px; font-size: 10.5px; line-height: 14px; color: var(--pl-muted); }
 
 .pl-controls { display: flex; align-items: flex-start; gap: 10px; flex-shrink: 0; }
@@ -1472,7 +1486,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
 }
 .pl-save {
   border-radius: 8px; border: 1px solid var(--pl-line); background: #fff;
-  font: inherit; font-size: 11px; padding: 5px 12px; color: #222; cursor: pointer; min-height: 0;
+  font: inherit; font-size: 11px; padding: 5px 12px; color: var(--pl-ink); cursor: pointer; min-height: 0;
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 .pl-save:hover { border-color: var(--pl-muted); background: var(--pl-rail); }
@@ -1505,7 +1519,7 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    =========================================================================== */
 
 .fc {
-  --fc-ink: #111;
+  --fc-ink: var(--ink); /* also focus borders: #111 -> #121a2b */
   --fc-body: #303030;
   --fc-chip: #373737;
   --fc-2: #666;
@@ -1664,9 +1678,9 @@ a.card:hover, button.card:hover { box-shadow: var(--shadow-pop); border-color: v
    =========================================================================== */
 .st {
   --st-card: #ffffff;
-  --st-ink: #111827;
-  --st-ink-2: #4b5563;
-  --st-muted: #6b7280;
+  --st-ink: var(--ink); /* also the dark button's ground: #111827 -> #121a2b, near-black either way */
+  --st-ink-2: var(--ink-soft);
+  --st-muted: var(--ink-muted);
   --st-border: #e5e7eb;
   --st-border-input: #d1d5db;
   --st-hairline: #f3f4f6;

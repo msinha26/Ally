@@ -40,7 +40,9 @@ export default function DangerPage() {
             href={`tel:${EMERGENCY}`}
             className="btn"
             style={{
-              background: "var(--danger)", color: "#fff", minHeight: 64,
+              /* PM 2026-12-28: the one hard-coded text colour left in any
+                   component. --accent-ink is the same white, named. */
+                background: "var(--danger)", color: "var(--accent-ink)", minHeight: 64,
               fontSize: 20, fontWeight: 500,
             }}
           >
